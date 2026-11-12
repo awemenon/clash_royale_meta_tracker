@@ -8,7 +8,7 @@ Hypothèse par défaut : oui, telle quelle.
 ## Q2 — Qui fait les collectes toutes les 6 h ?
 - (a) Tout passe par des tâches planifiées Claude cloud : 4 sessions par jour, la dernière produit aussi le rapport. C'est ta demande, et c'est le plus simple à configurer.
 - (b) Hybride : un cron GitHub Actions fait les collectes (gratuit, aucun LLM nécessaire pour ce travail déterministe) et une seule tâche Claude par jour fait l'analyse et le rapport.
-Hypothèse par défaut : **(a)** pour J0 et le MVP, en mesurant le coût. On passera à (b) si le coût ou la durée gênent.
+Réponse : (b) hybride avec GitHub Actions, plus Supabase et Vercel (2026-11-12). → D5
 
 ## Q3 — Quel classement suit-on ?
 Hypothèse par défaut : **Path of Legends global** (le classement du ladder compétitif actuel). On ne garde que les combats de ce mode, pour un méta homogène.
@@ -17,5 +17,16 @@ Hypothèse par défaut : **Path of Legends global** (le classement du ladder com
 Hypothèse par défaut : on collecte **tous** les combats du mode visé, puis on plafonne **au calcul** (paramètre de `src/config`). Les données brutes restent complètes (P1), et la règle peut changer sans recollecte.
 
 ## Q5 — Clé API (action de ta part, pas avant J0)
-Il faudra créer une clé sur developer.clashroyale.com, autorisée pour l'IP du proxy RoyaleAPI. Je te la demanderai via le formulaire sécurisé de l'environnement : elle ne passe jamais par le chat.
+Il faudra créer une clé sur developer.clashroyale.com, autorisée pour l'IP du proxy RoyaleAPI, puis l'ajouter toi-même comme secret GitHub `CR_API_TOKEN` (Settings → Secrets and variables → Actions). Ne la colle jamais dans le chat.
 Hypothèse par défaut : proxy RoyaleAPI.
+
+## Q6 — Supabase : offre gratuite (500 Mo) ou Pro (25 $/mois, 8 Go) ?
+Avec le schéma compact (D6), environ 2 à 3 Mo par jour, donc environ 6 mois en gratuit. Il faudra ensuite purger les combats de plus de N jours (en gardant les agrégats) ou passer en Pro.
+Hypothèse par défaut : **gratuit**, alerte à 70 % du quota, et rétention des combats bruts en base décidée à l'approche du seuil.
+
+## Q7 — Le repo est-il public ou privé ?
+Cela change le quota de minutes GitHub Actions (illimité ou 2 000 min/mois) et la visibilité des snapshots et des rapports.
+Hypothèse par défaut : **privé**, avec mesure des minutes consommées en J0.
+
+## Q8 — Création des comptes (action de ta part, pas avant le MVP)
+Projet Supabase (région UE), puis `SUPABASE_URL` et `SUPABASE_SERVICE_KEY` en secrets GitHub. Vercel en v0.4 seulement.
