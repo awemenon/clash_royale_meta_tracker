@@ -2,8 +2,8 @@
 
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** J0 — Faisabilité (voir `ROADMAP.md`)
-- **Phase :** design (vision amendée D5 ; validation finale Q1 en hypothèse)
-- **Version de la spec (`docs/GDD.md`) :** — (pas encore rédigée)
+- **Phase :** fondations
+- **Version de la spec (`docs/GDD.md`) :** v1
 - **Écarts spec non tranchés :** 0
 - **Lancer :** — (pas encore de code)
 - **Dernière mise à jour :** 2026-11-12
@@ -12,8 +12,8 @@
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
 |-----|---------|-------|--------|-------------------|
 | L1 | Vision, roadmap, orientation technique | director | fait (proposition) | `VISION.md`, `ROADMAP.md`, D1–D4 |
-| L2 | Spec J0 + MVP : définition d'un combat, clé de dédup, champs normalisés, métriques de qualité | game-designer | en cours | |
-| L3 | Architecture détaillée, `docs/TASKS.md`, squelette `tracker/` | game-architect | à faire (après L2) | |
+| L2 | Spec J0 + MVP : définition d'un combat, clé de dédup, champs normalisés, métriques de qualité | game-designer | fait | `docs/GDD.md` v1, M1–M26, relue par le director ; écarts tranchés D8–D13 |
+| L3 | Architecture détaillée, `docs/TASKS.md`, squelette `tracker/`, workflows, schéma SQL | game-architect | en cours | |
 | L4 | Accès API depuis GitHub Actions (clé, proxy RoyaleAPI, secret `CR_API_TOKEN`) | humain (guidé par director) | à faire | |
 | L5 | Script + workflow de faisabilité (`workflow_dispatch`), mesures | gameplay-developer | à faire (après L3, L4) | |
 | L6 | Rapport de faisabilité | qa-tester | à faire (après L5) | `docs/qa/FAISABILITE.md` |

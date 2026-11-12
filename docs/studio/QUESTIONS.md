@@ -21,7 +21,7 @@ Il faudra créer une clé sur developer.clashroyale.com, autorisée pour l'IP du
 Hypothèse par défaut : proxy RoyaleAPI.
 
 ## Q6 — Supabase : offre gratuite (500 Mo) ou Pro (25 $/mois, 8 Go) ?
-Avec le schéma compact (D6), environ 2 à 3 Mo par jour, donc environ 6 mois en gratuit. Il faudra ensuite purger les combats de plus de N jours (en gardant les agrégats) ou passer en Pro.
+Avec le schéma compact (D6), la spec v1 estime ~3,2 Mo/jour, soit ~110 jours avant 70 % du quota (D8). **Devient bloquante avant le MVP si J0 mesure moins de 90 jours.** Il faudra ensuite purger les combats de plus de N jours (en gardant les agrégats) ou passer en Pro.
 Hypothèse par défaut : **gratuit**, alerte à 70 % du quota, et rétention des combats bruts en base décidée à l'approche du seuil.
 
 ## Q7 — Le repo est-il public ou privé ?

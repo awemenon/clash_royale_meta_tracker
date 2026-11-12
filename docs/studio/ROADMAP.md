@@ -1,7 +1,7 @@
 # Roadmap — Clash Royale Meta Tracker
 
 > Propriétaire : **director**. Mise à jour à chaque revue de jalon.
-> Adaptation du studio à un outil data (D1) : le « GDD » devient la **spécification fonctionnelle** `docs/GDD.md`. Elle définit les métriques M… : formules, seuils chiffrés et clés de `src/config`.
+> Adaptation du studio à un outil data (D1) : le « GDD » devient la **spécification fonctionnelle** `docs/GDD.md`. Elle définit les métriques M… : formules, seuils chiffrés et clés de la config Python (D12).
 
 | Jalon | Objectif | Contenu | Critère de sortie | Statut |
 |-------|----------|---------|-------------------|--------|
@@ -47,7 +47,7 @@
 |---|---|
 | Collector Python + Celery/Redis/cron | script Python dans un workflow GitHub Actions planifié |
 | PostgreSQL | **Supabase** (offre gratuite au départ) |
-| Analytics Engine + Trend Engine | `tracker/analyze.py` (SQL + pandas), seuils dans `src/config` |
+| Analytics Engine + Trend Engine | `tracker/analyze.py` (SQL + pandas), seuils dans la config Python (D12) |
 | AI Analyst (API LLM) | tâche planifiée Claude cloud : elle lit le snapshot et écrit le rapport |
 | REST API (FastAPI) | aucune : Next.js lit Supabase (PostgREST) en lecture seule |
 | Dashboard Next.js + Recharts | **Vercel**, v0.4 |
@@ -58,7 +58,7 @@ Secrets : `CR_API_TOKEN` et `SUPABASE_SERVICE_KEY` dans les secrets GitHub Actio
 Points durs à vérifier en J0 :
 - **Clé API liée à une IP.** Les runners GitHub n'ont pas d'IP fixe. Piste : le proxy RoyaleAPI (`proxy.royaleapi.dev`) avec une clé créée pour son IP.
 - **Le battlelog ne garde que les ~25 à 30 derniers combats.** D'où une collecte toutes les 6 h. La fréquence sera fixée sur les mesures de J0. Le cron GitHub peut avoir du retard : on mesure l'écart réel.
-- **Quota Supabase gratuit : 500 Mo de base.** Une table `battle_cards` normalisée ferait environ 160 000 lignes par jour, soit environ 10 Mo par jour : la base serait pleine en moins de 2 mois. D'où D6 : une ligne par combat, decks en `int[]`, ~2–3 Mo par jour avec les index. Les co-occurrences sont calculées par `unnest` ou en Python, et le JSON brut est archivé hors base. La taille est mesurée en J0 et à chaque collecte. Voir Q6.
+- **Quota Supabase gratuit : 500 Mo de base.** Une table `battle_cards` normalisée ferait environ 160 000 lignes par jour, soit environ 10 Mo par jour : la base serait pleine en moins de 2 mois. D'où D6 : une ligne par combat, decks en `int[]`. La spec v1 estime ~3,2 Mo par jour (fourchette 1,8 à 6,3), soit ~110 jours avant 70 % du quota (D8). L'archive brute va dans des GitHub Releases (D9). Voir Q6.
 - **Pause de Supabase** : un projet gratuit inactif 7 jours est mis en pause. Les écritures toutes les 6 h suffisent à l'éviter.
 - **Minutes GitHub Actions** : illimitées si le repo est public, 2 000 min par mois s'il est privé. 4 collectes de ~5 à 10 min par jour, soit ~600 à 1 200 min par mois : à mesurer.
 - **Vercel Hobby** : réservé à un usage non commercial.
