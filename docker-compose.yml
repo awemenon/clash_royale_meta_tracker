@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: crmeta
+      POSTGRES_PASSWORD: crmeta
+      POSTGRES_DB: crmeta
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "crmeta"]
+      interval: 5s
+      retries: 10
+
+  collector:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://crmeta:crmeta@db:5432/crmeta
+    depends_on:
+      db:
+        condition: service_healthy
+    # One pass every 4 hours (6 passes/day). Override with CR_COLLECT_EVERY_MIN if needed.
+    command: ["collect", "--every", "${CR_COLLECT_EVERY_MIN:-240}"]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
