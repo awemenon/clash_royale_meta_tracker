@@ -49,3 +49,4 @@
 | 2026-11-13 20:35 | Toujours aucun run `schedule` après la réactivation des workflows. Test isolé proposé à l'humain (cron-test.yml toutes les 5 min, commité par lui). |
 | 2026-11-13 21:36 | Aucun run `schedule` dans le dépôt, y compris Cron-test.yml (toutes les 5 min, commité par l'humain à 21 h 05). Paramètres Actions du dépôt vérifiés, normaux. Restent : facturation du compte, statut GitHub, puis support GitHub. |
 | 2026-11-13 22:00 | Facturation vérifiée : 0 $ dû, 0,59 $ sur 12 $ inclus. 5 budgets à 0 $ en état « Usage blocked », aucun moyen de paiement ; budgets non modifiables ni supprimables par l'humain. Hypothèse : ces budgets bloquent la création des passages planifiés. Suite : support GitHub, contournement gratuit au choix de l'humain. |
+| 2026-11-13 22:10 | L'humain a rendu le dépôt public (contournement temporaire pour J0). Vérification des crons dans 15 min. |
