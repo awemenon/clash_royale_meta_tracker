@@ -20,3 +20,4 @@
 | 2026-11-13 | Redémarrage du conteneur pendant L13. Travail retrouvé intact sur le disque, vérifié (suite verte, critères T2/T4/D22/D24 présents) et accepté sans rapport. |
 | 2026-11-13 | Délégations en parallèle : L16 → game-architect (maintenance) ; L17 → gameplay-developer (T5, T6). |
 | 2026-11-13 | L16 terminé (maintenance), tests verts dans les deux modes. |
+| 2026-11-13 | Délégation L18 → gameplay-developer (T16b). |
