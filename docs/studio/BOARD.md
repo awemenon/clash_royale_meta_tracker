@@ -33,7 +33,7 @@
 | L20 | T9 : un passage de sonde (`python -m tracker.probe run`) | gameplay-developer | fait | 455 tests verts ; 12 tests de sonde (dont non-fuite du jeton, 1 000 joueurs simulés) ; D29 |
 | L21 | `timeout-minutes: 40` sur les workflows (D29) ; cocher T5, T6, T9, T16b dans TASKS | game-architect | fait | 456 tests verts ; `probe.yml` relu et conforme ; test « timeout du job > RUN_TIMEOUT_MIN » |
 | L22 | T11 : analyse des passages J0 (`probe analyze`) | gameplay-developer | fait | 479 tests verts ; 24 tests d'analyse, JSON déterministe ; D32 |
-| L25 | Performance : normaliser `ranks` une seule fois (avant T10) | gameplay-developer | en cours | |
+| L25 | Performance : normaliser `ranks` une seule fois (avant T10) | gameplay-developer | fait | 486 tests verts ; passage de 1 000 joueurs à logs pleins : 11,9 s → 5,3 s CPU, 25 M → 376 k appels |
 | L18 | T16b : clés strictes dans `upsert_quality_daily` pour les deux stockages | gameplay-developer | fait | 404 tests verts sans base, 436 avec Postgres 16 ; liste de colonnes unique, vérifiée contre la migration |
 | L23 | PR #1 vers `main` (Q9) | director | fait | fusionnée (`ed1bdf6`), CI verte (test + postgres) |
 | L24 | T10 : premier passage réel (`probe.yml` lancé à la main) | director + humain | à faire | |

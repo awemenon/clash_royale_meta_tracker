@@ -18,11 +18,11 @@ from pathlib import Path
 import pytest
 
 from conftest import FIXTURES, TAG_A, TAG_B, TAG_D
-from tracker import config, probe
+from tracker import config, normalize, probe
 from tracker.api import ApiClient, TokenBucket
 from tracker.archive import read_archive
 from tracker.fake_api import FixtureTransport, fixture_transport
-from tracker.fetch import FATAL_CIRCUIT_OPEN, FATAL_FORBIDDEN, FATAL_RANKING_UNREADABLE
+from tracker.fetch import FATAL_CIRCUIT_OPEN, FATAL_FORBIDDEN, FATAL_RANKING_UNREADABLE, run_fetch
 
 REPO = Path(__file__).resolve().parent.parent
 FAKE_TOKEN = "tok-T9-FAKE-7f3c9e1d-SECRET"  # reconnaissable, jamais un vrai jeton
@@ -442,3 +442,71 @@ def test_world_of_1000_players_with_simulated_clock(tmp_path):
         assert battle_ids_at(obs[synth_tag(low)], when) == battle_ids_at(obs[synth_tag(high)], when)
     raw = list(read_archive(out / probe.RAW_FILE))
     assert sum(1 for r in raw if r["kind"] == "battlelog") == n
+
+
+# ---------------------------------------------------------------------------
+# D32 (6) : coût d'un passage linéaire en joueurs + combats
+# ---------------------------------------------------------------------------
+
+
+def test_normalize_tag_calls_stay_linear_on_1000_players(tmp_path, monkeypatch):
+    n = config.RANKING_TARGET_SIZE
+    world = tmp_path / "world"
+    world.mkdir()
+    write_world(world, n, 100, missing=set())
+    calls = 0
+    original = normalize.normalize_tag
+
+    def counting(raw):
+        nonlocal calls
+        calls += 1
+        return original(raw)
+
+    monkeypatch.setattr(normalize, "normalize_tag", counting)
+    monkeypatch.setattr(probe, "normalize_tag", counting)
+    summary, _ = probe_with(fixture_transport(world), tmp_path / "run")
+    assert summary["status"] == "ok"
+    assert summary["entries_seen"] == 3 * n - 2
+    # avant correctif : len(ranks) appels par combat retenu ≈ 2 × 10⁶
+    assert calls < 50_000, calls
+
+
+def _fetch_fixtures():
+    async def main():
+        async with make_client(fixture_transport(FIXTURES), FakeClock()) as api:
+            return await run_fetch(api)
+
+    return asyncio.run(main())
+
+
+def _ranks(fetch) -> dict[str, int]:
+    ranks: dict[str, int] = {}
+    for item in fetch.ranking.entries:
+        ranks.setdefault(item.tag, item.rank)
+    return ranks
+
+
+def _logs(fetch):
+    for tag in fetch.ranking.tags:
+        response = fetch.battlelogs.get(tag)
+        if response is not None and isinstance(response.payload, list):
+            yield tag, response.payload
+
+
+def test_build_observations_identical_to_per_entry_normalization():
+    """Ancien chemin (rangs bruts renormalisés à chaque entrée) = nouveau chemin, sur les fixtures."""
+    fetch = _fetch_fixtures()
+    ranks = _ranks(fetch)
+    once = normalize.normalize_ranks(ranks)
+    reference = [(tag, [probe.observe_entry(e, tag, ranks) for e in log]) for tag, log in _logs(fetch)]
+    rows = 0
+    for tag, pairs in reference:
+        log = dict(_logs(fetch))[tag]
+        for entry, expected in zip(log, pairs, strict=True):
+            assert probe.observe_entry(entry, tag, once, ranks_normalized=True) == expected
+            rows += expected[1] is not None
+    assert rows == 3 + 3 + 21
+    lines, _ = probe.build_observations(fetch)
+    entries = {line["tag"]: line["entries"] for line in lines}
+    for tag, pairs in reference:
+        assert entries[tag] == [obs for obs, _ in pairs]

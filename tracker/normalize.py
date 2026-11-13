@@ -1,7 +1,7 @@
 """Filtre et normalisation des entrées de battlelog (M7, M8, M14). Logique pure.
 
 Implémenté : `normalize_tag`, `parse_battle_time` (squelette), `classify_entry`,
-`normalize_battle` (T1), `pack_levels`, `pack_variants` et leurs inverses (T2).
+`normalize_battle` (T1), `normalize_ranks`, `pack_levels`, `pack_variants` et leurs inverses (T2).
 
 Codage M14 : la carte d'indice `i` (ordre trié par `id`, comme `deck_*`) occupe les bits
 `[i × BITS, (i + 1) × BITS)` ; la carte 0 est dans les bits de poids faible.
@@ -121,23 +121,38 @@ def _side(player: dict[str, Any], rank: int | None) -> dict[str, Any]:
     }
 
 
+def normalize_ranks(ranks: dict[str, int]) -> dict[str, int]:
+    """Rangs indexés par tag normalisé (M8). En cas de collision, la dernière clé l'emporte.
+
+    À appeler une fois par passage, puis passer le résultat à `normalize_battle` avec
+    `ranks_normalized=True` (D32 (6) : éviter de renormaliser ~1 000 tags par combat).
+    """
+    return {normalize_tag(tag): rank for tag, rank in ranks.items()}
+
+
 def normalize_battle(
     entry: dict[str, Any],
     observer_tag: str,
     ranks: dict[str, int],
     run_id: int | None,
+    *,
+    ranks_normalized: bool = False,
 ) -> BattleRow:
     """M8–M10, M13–M15 : entrée retenue → `BattleRow` en orientation canonique.
 
     `observer_tag` fixe `seen_by_a` / `seen_by_b`. `ranks` donne le rang du passage
     (absent = hors classement → rang vide). Lève `ValueError` si l'entrée n'est pas
     retenue par `classify_entry`.
+
+    Par défaut, les clés de `ranks` sont normalisées à chaque appel (coût en O(len(ranks))).
+    Un appelant qui traite tout un passage doit passer `normalize_ranks(ranks)`, calculé une
+    seule fois, avec `ranks_normalized=True` : le dictionnaire est alors utilisé tel quel.
     """
     rejection = classify_entry(entry)
     if rejection is not None:
         raise ValueError(f"entrée non retenue : {rejection}")
     observer = normalize_tag(observer_tag)
-    norm_ranks = {normalize_tag(tag): rank for tag, rank in ranks.items()}
+    norm_ranks = ranks if ranks_normalized else normalize_ranks(ranks)
     sides = [entry["team"][0], entry["opponent"][0]]
     a, b = sorted(
         (_side(p, norm_ranks.get(normalize_tag(p["tag"]))) for p in sides),

@@ -52,7 +52,13 @@ from tracker.archive import ArchiveWriter
 from tracker.fake_api import fixture_transport
 from tracker.fetch import FetchResult, run_fetch
 from tracker.models import ApiResult, BattleRow, CallOutcome, RunMetrics, RunStatus
-from tracker.normalize import classify_entry, normalize_battle, normalize_tag, parse_battle_time
+from tracker.normalize import (
+    classify_entry,
+    normalize_battle,
+    normalize_ranks,
+    normalize_tag,
+    parse_battle_time,
+)
 from tracker.quality import log_is_full, run_status
 
 SUMMARY_FILE = "summary.json"
@@ -177,9 +183,12 @@ def _entry_time(entry: dict[str, Any]) -> str | None:
 
 
 def observe_entry(
-    entry: Any, observer: str, ranks: dict[str, int]
+    entry: Any, observer: str, ranks: dict[str, int], *, ranks_normalized: bool = False
 ) -> tuple[dict[str, Any], BattleRow | None]:
     """Une entrée de battlelog → (ligne d'observation, `BattleRow` si retenue).
+
+    `ranks_normalized` : voir `normalize_battle` (passer `normalize_ranks(ranks)` une fois par
+    passage plutôt que de renormaliser tout le classement à chaque entrée, D32 (6)).
 
     Les champs sont donnés du point de vue de l'observateur (`team` = lui) ; `battle_id` et
     `deck_hash` ne sont remplis que pour une entrée retenue (M7).
@@ -202,7 +211,7 @@ def observe_entry(
     }
     if rejection is not None:
         return obs, None
-    row = normalize_battle(entry, observer, ranks, run_id=None)
+    row = normalize_battle(entry, observer, ranks, run_id=None, ranks_normalized=ranks_normalized)
     obs["battle_id"] = row.battle_id
     mine_is_a = row.tag_a == normalize_tag(team[0]["tag"])
     obs["deck_hash"] = (
@@ -221,6 +230,7 @@ def build_observations(fetch: FetchResult) -> tuple[list[dict[str, Any]], RunCou
     ranks: dict[str, int] = {}
     for item in fetch.ranking.entries:
         ranks.setdefault(item.tag, item.rank)
+    battle_ranks = normalize_ranks(ranks)  # une fois par passage (D32 (6))
     counts = RunCounts()
     first_row: dict[int, BattleRow] = {}
     seen_a: set[int] = set()
@@ -245,7 +255,7 @@ def build_observations(fetch: FetchResult) -> tuple[list[dict[str, Any]], RunCou
             if log_is_full(len(log)):
                 counts.players_log_full += 1
             for entry in log:
-                obs, row = observe_entry(entry, tag, ranks)
+                obs, row = observe_entry(entry, tag, battle_ranks, ranks_normalized=True)
                 line["entries"].append(obs)
                 rejection = obs["rejection"]
                 if rejection is not None:
