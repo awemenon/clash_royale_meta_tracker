@@ -28,6 +28,7 @@ Hypothèse par défaut : **gratuit**, alerte à 70 % du quota, et rétention des
 ## Q7 — Le repo est-il public ou privé ?
 Cela change le quota de minutes GitHub Actions (illimité ou 2 000 min/mois) et la visibilité des snapshots et des rapports.
 Hypothèse par défaut : **privé**, avec mesure des minutes consommées en J0.
+Réponse : privé (2026-11-14). Budget `ACTIONS_MINUTES_MONTHLY_BUDGET = 2000` confirmé.
 
 ## Q8 — Création des comptes (action de ta part, pas avant le MVP)
 Projet Supabase (région UE), puis l'URL du pooler en mode session dans le secret GitHub `SUPABASE_DB_URL` (D16). Vercel en v0.4 seulement.
