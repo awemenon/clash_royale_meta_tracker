@@ -10,9 +10,10 @@
   - `raw.jsonl.gz`          : pages de classement et logs complets bruts → release `j0-probe`
 `run --offline FIXTURES_DIR` : même chose avec un transport simulé sur des fixtures.
 
-`analyze --input DIR --out FILE` : agrège tous les passages publiés (M11 Δt, M19,
-M20 par cadence simulée 1/2/3/4/6 h, M22, M23, M24, estimation M16 et M25) en un JSON
-que le qa-tester reprend dans `docs/qa/FAISABILITE.md`. Déterministe (P2).
+`analyze DIR [--out FILE] [--verify-ids] [--raw-dir DIR]` : agrège tous les passages publiés
+(M11 Δt, M19, M20 par cadence simulée 1/2/3/4/6 h, M22, M23, M24, estimation M16 et M25) en un
+JSON par mesure J0-x que le qa-tester reprend dans `docs/qa/FAISABILITE.md`. Déterministe (P2).
+Implémentation : `tracker/probe_analyze.py`.
 
 Passage (T9) : la sonde n'a **aucun état** entre deux passages (ARCHITECTURE §5). Elle ne
 calcule que ce qu'un passage peut mesurer seul : M1 (taille du classement), M7 (compteurs
@@ -30,7 +31,7 @@ sortie 1 si le passage est `failed` (403, coupe-circuit, classement illisible, d
 Le jeton n'est écrit nulle part : les textes libres du résumé et de la sortie standard sont en
 plus filtrés (`_scrub`).
 
-Implémenté : T9 (run). À implémenter : T11 (analyze).
+Implémenté : T9 (run), T11 (analyze, dans `tracker.probe_analyze`).
 """
 
 from __future__ import annotations
@@ -513,9 +514,13 @@ def main(argv: list[str] | None = None) -> int:
     run_parser.add_argument("--out", required=True, help="répertoire de sortie du passage")
     run_parser.add_argument("--offline", help="répertoire de fixtures (aucun appel réseau)")
     run_parser.add_argument("--trigger", choices=["schedule", "manual"], default="manual")
-    analyze = sub.add_parser("analyze", help="analyse des passages publiés")
-    analyze.add_argument("--input", required=True, help="racine des passages (branche j0-results)")
-    analyze.add_argument("--out", required=True, help="fichier JSON de résultats")
+    analyze = sub.add_parser("analyze", help="analyse des passages publiés (T11)")
+    analyze.add_argument("input", nargs="?", help="dossier contenant les passages (branche j0-results)")
+    analyze.add_argument("--input", dest="input_opt", help="idem, forme nommée (ARCHITECTURE §1)")
+    analyze.add_argument("--out", help="fichier JSON de résultats (sinon : résumé seul sur stdout)")
+    analyze.add_argument("--verify-ids", action="store_true",
+                         help="recalcule les battle_id depuis les archives brutes et les compare (§9.1)")
+    analyze.add_argument("--raw-dir", help="dossier des assets raw-<clé>.jsonl.gz de la release j0-probe")
     args = parser.parse_args(argv)
     if args.check:
         return cli.run_check(parser.prog)
@@ -524,7 +529,12 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.command == "run":
         return run(args.out, offline=args.offline, trigger=args.trigger)
-    raise NotImplementedError("T11")
+    input_dir = args.input or args.input_opt
+    if not input_dir:
+        parser.error("analyze : dossier des passages manquant")
+    from tracker.probe_analyze import main_analyze  # import tardif : `run` n'en dépend pas
+
+    return main_analyze(input_dir, args.out, verify_ids=args.verify_ids, raw_dir=args.raw_dir)
 
 
 if __name__ == "__main__":
