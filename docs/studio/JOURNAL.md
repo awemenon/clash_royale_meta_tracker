@@ -39,3 +39,4 @@
 | 2026-11-13 | PROBE_ENABLED=true créée par l'humain : début de la sonde horaire de 48 h (T12). Délégation L27 (capacité du battlelog = 30). Page de résultats du premier passage publiée. |
 | 2026-11-13 | L27 terminé : BATTLELOG_CAPACITY = 30, 497 tests verts. |
 | 2026-11-13 | Q8 terminée : tables Supabase créées par l'humain. |
+| 2026-11-13 | Accord de l'humain : étape 6 (MVP) lancée pendant la sonde de 48 h. Délégations parallèles L29 et L30 (contrat d'interface fixé). |
