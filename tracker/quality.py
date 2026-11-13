@@ -5,17 +5,20 @@
 `quality_daily`. Code de sortie 0 même si le jour est invalide (le jour invalide est
 une donnée, pas une panne) ; non nul seulement si le calcul lui-même échoue.
 
-Implémenté : T8 (fonctions pures M17–M25). À implémenter : T16 (agrégat quotidien et main).
+Implémenté : T8 (fonctions pures M17–M25), T16 (agrégat quotidien M26 et main).
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
-from datetime import datetime, timedelta, timezone
+import sys
+import traceback
+from collections.abc import Iterable, Sequence
+from datetime import date, datetime, timedelta, timezone
 
 from tracker import cli, config
 from tracker.models import RunMetrics, RunStatus
+from tracker.storage import Storage, open_storage
 
 # ---------------------------------------------------------------------------
 # M17 — Couverture, M18 — Erreurs API
@@ -325,12 +328,289 @@ def run_status(m: RunMetrics, fatal: str | None = None) -> tuple[RunStatus, list
     return RunStatus.OK, crossed
 
 
+
+
+# ---------------------------------------------------------------------------
+# M26 — Agrégat de qualité quotidien (T16)
+# ---------------------------------------------------------------------------
+
+# Passages dont les compteurs décrivent une lecture complète (couverture, trous, manqués).
+# Les passages `failed` et `abandoned` sont comptés à part (runs_failed, runs_abandoned) ;
+# leur absence de données est déjà sanctionnée par `COLLECT_RUNS_PER_DAY_MIN` et M22.
+_EXPLOITED = (RunStatus.OK, RunStatus.DEGRADED)
+# Statuts qui ferment un écart de calendrier (M22 : « passages `ok` ou `degraded` »).
+_SUCCESSFUL = _EXPLOITED
+# Fenêtre glissante de M23 (minutes Actions) et M25 (croissance de la base).
+ROLLING_DAYS = 7
+DAYS_PER_MONTH = 30
+_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+
+
+def day_bounds(day: date) -> tuple[datetime, datetime]:
+    """Jour UTC `[00:00, 00:00 du lendemain)`, timezone-aware."""
+    start = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+    return start, start + timedelta(days=1)
+
+
+def runs_expected() -> int:
+    """M26 : `24 / COLLECT_INTERVAL_H` passages attendus par jour."""
+    return int(24 // config.COLLECT_INTERVAL_H)
+
+
+def cron_slots(day: date, cron: str = config.COLLECT_CRON) -> list[datetime]:
+    """M22 : créneaux de `cron` (« m h * * * ») dans le jour UTC `day`, triés."""
+    fields = cron.split()
+    if len(fields) != 5 or fields[2:] != ["*", "*", "*"]:
+        raise ValueError(f"cron non pris en charge (attendu « m h * * * ») : {cron!r}")
+    start, _ = day_bounds(day)
+    return [
+        start.replace(hour=h, minute=m)
+        for h in _parse_cron_field(fields[1], 24)
+        for m in _parse_cron_field(fields[0], 60)
+    ]
+
+
+def missed_slots(
+    day: date, starts: Iterable[datetime], now: datetime, cron: str = config.COLLECT_CRON
+) -> int:
+    """M22 : créneaux du jour sans passage démarré dans `[slot, slot + COLLECT_SLOT_TOLERANCE_MIN]`.
+
+    `starts` : `started_at` de **tous** les passages (tout statut, tout déclencheur), y compris
+    ceux du lendemain : le créneau de 23 h 17 se rattrape jusqu'à 1 h 17. Un créneau dont la
+    fenêtre n'est pas encore close à `now` n'est pas compté (il peut encore être honoré).
+    """
+    tolerance = timedelta(minutes=config.COLLECT_SLOT_TOLERANCE_MIN)
+    times = sorted(starts)
+    missed = 0
+    for slot in cron_slots(day, cron):
+        if slot + tolerance > now:
+            continue
+        if not any(slot <= t <= slot + tolerance for t in times):
+            missed += 1
+    return missed
+
+
+def calendar_gaps(day: date, successes: Iterable[datetime], now: datetime) -> int:
+    """M22 : écarts de plus de `COLLECT_MAX_GAP_H` entre passages réussis qui touchent le jour.
+
+    `successes` : `started_at` des passages `ok` / `degraded`. Ils doivent contenir le dernier
+    succès antérieur au jour s'il existe (voir `compute_day`) et ceux jusqu'au lendemain
+    + `COLLECT_MAX_GAP_H`. Un écart est compté pour chaque jour qu'il recouvre (un écart de
+    20 h à 5 h compte pour les deux jours). Bords :
+    - sans succès antérieur (début de service), rien n'est compté avant le premier succès ;
+    - après le dernier succès, l'écart court jusqu'à `now` (écart en cours), borné au
+      lendemain + `COLLECT_MAX_GAP_H` : un collecteur arrêté rend ses jours invalides.
+    """
+    max_gap = timedelta(hours=config.COLLECT_MAX_GAP_H)
+    start, end = day_bounds(day)
+    horizon = min(now, end + max_gap)
+    if horizon <= start:
+        return 0
+    points = sorted(t for t in successes if t < horizon)
+    if not points:
+        return 0
+    points.append(horizon)
+    gaps = 0
+    for t1, t2 in zip(points, points[1:]):
+        if t2 - t1 > max_gap and t1 < end and t2 > start:
+            gaps += 1
+    return gaps
+
+
+def job_minutes(run: RunMetrics) -> int:
+    """M23, D20 : minutes facturables d'un passage = durée du job arrondie à la minute supérieure.
+
+    Durée = `job_finished_at − job_started_at`. Repli si `job_finished_at` manque : fin du
+    script (`finished_at`) ; si `job_started_at` manque : `started_at`. 0 si la fin est inconnue
+    (passage `abandoned` sans étape finale).
+    """
+    end = getattr(run, "job_finished_at", None) or run.finished_at
+    begin = run.job_started_at or run.started_at
+    if end is None or begin is None:
+        return 0
+    seconds = (end - begin).total_seconds()
+    return max(0, math.ceil(seconds / 60))
+
+
+def actions_minutes_projected(runs: Iterable[RunMetrics]) -> float:
+    """M23 : Σ minutes facturables sur `ROLLING_DAYS` jours glissants × 30/7."""
+    return sum(job_minutes(r) for r in runs) * DAYS_PER_MONTH / ROLLING_DAYS
+
+
+def daily_growth_bytes(points: Sequence[tuple[datetime, int]]) -> float | None:
+    """M25 : croissance quotidienne moyenne entre la première et la dernière mesure de la fenêtre."""
+    if len(points) < 2:
+        return None
+    (t0, s0), (t1, s1) = points[0], points[-1]
+    span_days = (t1 - t0).total_seconds() / 86400
+    if span_days <= 0:
+        return None
+    return (s1 - s0) / span_days
+
+
+def _successful(r: RunMetrics) -> bool:
+    return r.status in _SUCCESSFUL
+
+
+def aggregate_day(
+    day: date,
+    runs: Iterable[RunMetrics],
+    now: datetime,
+    battles_by_battle_day: int | None,
+    quasi_duplicates: int,
+) -> dict[str, object]:
+    """M26 : ligne `quality_daily` du jour UTC `day` (sans `day`), logique pure.
+
+    `runs` : passages lus sur `[lendemain − ROLLING_DAYS j, lendemain + max(COLLECT_MAX_GAP_H,
+    COLLECT_SLOT_TOLERANCE_MIN))`, plus le dernier succès antérieur (voir `compute_day`) ;
+    chaque indicateur filtre sa propre fenêtre :
+    - statuts, `battles_by_collect_day`, `merge_conflicts` : passages démarrés le jour ;
+    - couverture, trous, manqués : passages `ok` / `degraded` démarrés le jour ;
+    - créneaux manqués et trous de calendrier : débordent sur la veille et le lendemain (M22) ;
+    - minutes Actions (M23) et croissance de la base (M25) : `ROLLING_DAYS` jours jusqu'au jour inclus.
+    """
+    start, end = day_bounds(day)
+    window_start = end - timedelta(days=ROLLING_DAYS)
+    all_runs = sorted((r for r in runs if r.started_at is not None), key=lambda r: r.started_at)
+    of_day = [r for r in all_runs if start <= r.started_at < end]
+    exploited = [r for r in of_day if r.status in _EXPLOITED]
+    rolling = [r for r in all_runs if window_start <= r.started_at < end]
+
+    def count(status: RunStatus) -> int:
+        return sum(1 for r in of_day if r.status == status)
+
+    coverages = [coverage(r.players_ok, r.players_targeted) for r in exploited]
+    players_ok = sum(r.players_ok for r in exploited)
+    gap_players = sum(r.players_gap_probable for r in exploited)
+    missed_est = sum((r.missed_battles_est for r in exploited), 0.0)
+    new_exploited = sum(r.battles_new for r in exploited)
+
+    sizes = [(r.started_at, r.db_size_bytes) for r in rolling if r.db_size_bytes is not None]
+    size_today = next((s for t, s in reversed(sizes) if start <= t < end), None)
+    growth = daily_growth_bytes(sizes)
+
+    row: dict[str, object] = {
+        "runs_expected": runs_expected(),
+        "runs_ok": count(RunStatus.OK),
+        "runs_degraded": count(RunStatus.DEGRADED),
+        "runs_failed": count(RunStatus.FAILED),
+        "runs_abandoned": count(RunStatus.ABANDONED),
+        "slots_missed": missed_slots(day, (r.started_at for r in all_runs), now),
+        "calendar_gaps": calendar_gaps(day, (r.started_at for r in all_runs if _successful(r)), now),
+        "coverage_min": min(coverages) if coverages else None,
+        "coverage_avg": sum(coverages) / len(coverages) if coverages else None,
+        "gap_player_rate": gap_player_rate(gap_players, players_ok),
+        "missed_battles_est": missed_est,
+        "missed_battle_rate": missed_battle_rate(missed_est, new_exploited),
+        "battles_by_battle_day": battles_by_battle_day,
+        "battles_by_collect_day": sum(r.battles_new for r in of_day),
+        "quasi_duplicates": quasi_duplicates,
+        "merge_conflicts": sum(r.merge_conflicts for r in of_day),
+        "db_size_bytes": size_today,
+        "days_to_warn": None if size_today is None or growth is None else days_to_warn(size_today, growth),
+        "actions_minutes_projected": actions_minutes_projected(rolling),
+    }
+    reasons = day_reasons(row)
+    row["is_valid"] = not reasons
+    row["reasons"] = reasons
+    row["computed_at"] = now
+    return row
+
+
+def day_reasons(day_row: dict[str, object]) -> list[str]:
+    """M26, D11, D23 : critères de validité non remplis, au format `CLÉ: détail`.
+
+    Bornes (D23) : `runs_ok < COLLECT_RUNS_PER_DAY_MIN`, `calendar_gaps > 0`,
+    `coverage_min < COVERAGE_MIN` (ou aucun passage exploité), taux `> …_MAX`,
+    `quasi_duplicates > 0`.
+    """
+    reasons: list[str] = []
+    runs_ok = int(day_row.get("runs_ok") or 0)  # type: ignore[call-overload]
+    if runs_ok < config.COLLECT_RUNS_PER_DAY_MIN:
+        reasons.append(f"COLLECT_RUNS_PER_DAY_MIN: runs_ok={runs_ok} < {config.COLLECT_RUNS_PER_DAY_MIN}")
+    gaps = int(day_row.get("calendar_gaps") or 0)  # type: ignore[call-overload]
+    if gaps > 0:
+        reasons.append(f"COLLECT_MAX_GAP_H: calendar_gaps={gaps} (écart > {config.COLLECT_MAX_GAP_H} h)")
+    cov = day_row.get("coverage_min")
+    if cov is None:
+        reasons.append("COVERAGE_MIN: aucun passage ok/degraded (coverage_min inconnue)")
+    elif float(cov) < config.COVERAGE_MIN:  # type: ignore[arg-type]
+        reasons.append(f"COVERAGE_MIN: coverage_min={float(cov):.3f} < {config.COVERAGE_MIN}")  # type: ignore[arg-type]
+    gap = float(day_row.get("gap_player_rate") or 0.0)  # type: ignore[arg-type]
+    if gap > config.GAP_PLAYER_RATE_MAX:
+        reasons.append(f"GAP_PLAYER_RATE_MAX: gap_player_rate={gap:.3f} > {config.GAP_PLAYER_RATE_MAX}")
+    missed = float(day_row.get("missed_battle_rate") or 0.0)  # type: ignore[arg-type]
+    if missed > config.MISSED_BATTLE_RATE_MAX:
+        reasons.append(
+            f"MISSED_BATTLE_RATE_MAX: missed_battle_rate={missed:.3f} > {config.MISSED_BATTLE_RATE_MAX}"
+        )
+    quasi = int(day_row.get("quasi_duplicates") or 0)  # type: ignore[call-overload]
+    if quasi > 0:
+        reasons.append(f"QUASI_DUPLICATES: quasi_duplicates={quasi} > 0")
+    return reasons
+
+
 def day_is_valid(day_row: dict[str, object]) -> bool:
-    """M26 : critères de validité d'un jour UTC."""
-    raise NotImplementedError("T16")
+    """M26 : critères de validité d'un jour UTC (aucun critère de `day_reasons` non rempli)."""
+    return not day_reasons(day_row)
 
 
-def main(argv: list[str] | None = None) -> int:
+def quasi_duplicates_of_day(storage: Storage, day: date) -> int:
+    """M12 rapporté au jour de combat : paires dont le combat le plus récent tombe le jour `day`.
+
+    `count_quasi_duplicates(since)` compte les paires dont au moins une ligne a
+    `battle_time ≥ since` ; la différence entre `since = jour` et `since = lendemain`
+    isole les paires dont la ligne la plus récente est dans le jour.
+    """
+    start, end = day_bounds(day)
+    return storage.count_quasi_duplicates(start) - storage.count_quasi_duplicates(end)
+
+
+def compute_day(storage: Storage, day: date, now: datetime) -> dict[str, object]:
+    """Lit le stockage (méthodes du Protocol `Storage`) puis calcule la ligne M26 du jour."""
+    start, end = day_bounds(day)
+    lookahead = max(
+        timedelta(hours=config.COLLECT_MAX_GAP_H), timedelta(minutes=config.COLLECT_SLOT_TOLERANCE_MIN)
+    )
+    since = min(end - timedelta(days=ROLLING_DAYS), start - timedelta(hours=config.COLLECT_MAX_GAP_H))
+    runs = storage.list_runs(since, end + lookahead)
+    if not any(_successful(r) for r in runs if r.started_at is not None and r.started_at < start):
+        # M22 : l'écart ouvert par le dernier succès antérieur peut remonter avant la fenêtre.
+        earlier = [r for r in storage.list_runs(_EPOCH, since) if _successful(r)]
+        runs = earlier[-1:] + runs
+    return aggregate_day(
+        day,
+        runs,
+        now,
+        battles_by_battle_day=storage.battles_per_day(day),
+        quasi_duplicates=quasi_duplicates_of_day(storage, day),
+    )
+
+
+def _report(day: date, row: dict[str, object]) -> None:
+    """Résumé lisible + `::warning::` (jour invalide, M23, M25). N'affecte pas le code de sortie."""
+    status = "valide" if row["is_valid"] else "invalide"
+    print(
+        f"quality_daily {day.isoformat()} : {status} — ok={row['runs_ok']}/{row['runs_expected']} "
+        f"slots_missed={row['slots_missed']} calendar_gaps={row['calendar_gaps']}"
+    )
+    for reason in row["reasons"]:  # type: ignore[attr-defined]
+        cli.gh_warning(f"{day.isoformat()} {reason}")
+    days = row.get("days_to_warn")
+    if days is not None and float(days) < config.DB_DAYS_TO_WARN_MIN:  # type: ignore[arg-type]
+        cli.gh_warning(
+            f"{day.isoformat()} DB_DAYS_TO_WARN_MIN: days_to_warn={float(days):.1f} "  # type: ignore[arg-type]
+            f"< {config.DB_DAYS_TO_WARN_MIN}"
+        )
+    minutes = float(row.get("actions_minutes_projected") or 0.0)  # type: ignore[arg-type]
+    budget = config.ACTIONS_MINUTES_WARN_RATIO * config.ACTIONS_MINUTES_MONTHLY_BUDGET
+    if minutes > budget:
+        cli.gh_warning(
+            f"{day.isoformat()} ACTIONS_MINUTES_WARN_RATIO: actions_minutes_projected={minutes:.0f} > {budget:.0f}"
+        )
+
+
+def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     parser = cli.base_parser("tracker.quality", "Agrégat de qualité quotidien (M26).")
     parser.add_argument("--day", help="jour UTC AAAA-MM-JJ (défaut : hier et aujourd'hui)")
     parser.add_argument("--storage", choices=["files", "postgres"], default="postgres")
@@ -338,7 +618,31 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.check:
         return cli.run_check(parser.prog)
-    raise NotImplementedError("T16")
+    if args.storage == "files" and not args.data_dir:
+        parser.error("--storage files exige --data-dir")
+    if args.day:
+        try:
+            days = [date.fromisoformat(args.day)]
+        except ValueError:
+            parser.error(f"--day invalide (attendu AAAA-MM-JJ) : {args.day!r}")
+    now = now or datetime.now(timezone.utc)
+    if not args.day:
+        today = now.astimezone(timezone.utc).date()
+        days = [today - timedelta(days=1), today]
+    try:
+        storage = open_storage(args.storage, args.data_dir)
+        try:
+            for day in days:
+                row = compute_day(storage, day, now)
+                storage.upsert_quality_daily(day, row)
+                _report(day, row)
+        finally:
+            storage.close()
+    except Exception as exc:  # le calcul a échoué : seul cas de code non nul
+        traceback.print_exc(file=sys.stderr)
+        cli.gh_error(f"tracker.quality : échec du calcul ({type(exc).__name__})")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
