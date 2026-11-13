@@ -36,3 +36,4 @@ Projet Supabase (région UE), puis l'URL du pooler en mode session dans le secre
 ## Q9 — Fusion sur `main` avant J0 (action ou accord de ta part)
 Les cron GitHub ne tournent que sur la branche par défaut. Pour lancer la sonde J0, il faudra fusionner la branche de travail dans `main` (par une PR), puis créer la variable de dépôt `PROBE_ENABLED = true`.
 Hypothèse par défaut : je te propose la PR quand la sonde sera prête (après T9). Rien n'est fusionné sans ton accord.
+Réponse : fusion autorisée par l'humain (2026-11-13). PR #1 fusionnée sur `main` (commit `ed1bdf6`), CI verte. `PROBE_ENABLED` reste à créer après le premier passage manuel (T10).

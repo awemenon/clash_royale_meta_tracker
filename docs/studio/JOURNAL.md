@@ -29,3 +29,4 @@
 | 2026-11-13 | Tour du studio publiée (D28), base initialisée avec l'état courant. |
 | 2026-11-13 | L20 terminé (T9), 455 tests verts. D29. Délégations L21 (architect) et L22 (T11). Q9 posée à l'humain. |
 | 2026-11-13 | L21 terminé : probe.yml prêt pour T10. PR vers main en attente de l'accord de l'humain (Q9). |
+| 2026-11-13 | Q9 répondue : PR #1 fusionnée sur main (ed1bdf6), CI verte. D30. Prochaine étape : T10. |
