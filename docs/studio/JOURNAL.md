@@ -26,3 +26,4 @@
 | 2026-11-14 | Q5 répondue : secret `CR_API_TOKEN` ajouté par l'humain. Studio toujours en pause. |
 | 2026-11-14 | Q7 répondue : repo privé. Reprise du studio. Délégations en parallèle : L19 (correctif TokenBucket) et L20 (T9). |
 | 2026-11-14 | L19 terminé : correctif TokenBucket (heure du prochain départ), 443 tests verts. |
+| 2026-11-13 | Tour du studio publiée (D28), base initialisée avec l'état courant. |
