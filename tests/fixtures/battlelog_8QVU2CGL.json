@@ -1,0 +1,6609 @@
+[
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T182945.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 0,
+    "kingTowerHitPoints": 0,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q00L0VYG",
+    "name": "Opp0",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T181545.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 2,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q01L0VYC",
+    "name": "Opp1",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T180145.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 3,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": null,
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q02L0VYG",
+    "name": "Opp2",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T174745.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q03L0VYC",
+    "name": "Opp3",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T173345.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 0,
+    "kingTowerHitPoints": 0,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q04L0VYG",
+    "name": "Opp4",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "riverRacePvP",
+  "battleTime": "20261110T171945.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 3,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": null,
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q05L0VYC",
+    "name": "Opp5",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T170545.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q06L0VYG",
+    "name": "Opp6",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T165145.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 2,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q07L0VYC",
+    "name": "Opp7",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T163745.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 0,
+    "kingTowerHitPoints": 0,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q08L0VYG",
+    "name": "Opp8",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T162345.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q09L0VYC",
+    "name": "Opp9",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T160945.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 2,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q10L0VYG",
+    "name": "Opp10",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "riverRacePvP",
+  "battleTime": "20261110T155545.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 3,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": null,
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q11L0VYC",
+    "name": "Opp11",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T154145.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 0,
+    "kingTowerHitPoints": 0,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q12L0VYG",
+    "name": "Opp12",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T152745.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 2,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q13L0VYC",
+    "name": "Opp13",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T151345.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 3,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": null,
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q14L0VYG",
+    "name": "Opp14",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T145945.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q15L0VYC",
+    "name": "Opp15",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T144545.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 0,
+    "kingTowerHitPoints": 0,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q16L0VYG",
+    "name": "Opp16",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "riverRacePvP",
+  "battleTime": "20261110T143145.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 3,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": null,
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q17L0VYC",
+    "name": "Opp17",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T141745.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q18L0VYG",
+    "name": "Opp18",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T140345.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 2,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q19L0VYC",
+    "name": "Opp19",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T134945.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 0,
+    "kingTowerHitPoints": 0,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q20L0VYG",
+    "name": "Opp20",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T133545.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q21L0VYC",
+    "name": "Opp21",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T132145.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 2,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q22L0VYG",
+    "name": "Opp22",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "riverRacePvP",
+  "battleTime": "20261110T130745.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 3,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": null,
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q23L0VYC",
+    "name": "Opp23",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T125345.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 0,
+    "kingTowerHitPoints": 0,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#Q24L0VYG",
+    "name": "Opp24",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "X-Bow",
+      "id": 27000008,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000008.png"
+      }
+     },
+     {
+      "name": "Tesla",
+      "id": 27000006,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000006.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Archers",
+      "id": 26000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000001.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Knight",
+      "id": 26000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Electro Spirit",
+      "id": 26000084,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000084.png"
+      }
+     },
+     {
+      "name": "Rocket",
+      "id": 28000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000003.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": null,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ }
+]

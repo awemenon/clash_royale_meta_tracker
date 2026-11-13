@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+build/
+dist/
+
+# Sorties locales de la sonde et de la collecte (publiées par les workflows, jamais commitées sur main)
+out/
+data/raw/
+*.jsonl.gz
+
+# Secrets locaux
+.env
+.env.*

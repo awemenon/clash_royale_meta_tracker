@@ -1,0 +1,72 @@
+# Collecte MVP (M3). Toutes les 6 h à la minute 17, un seul passage à la fois.
+# Activation du cron : variable de dépôt COLLECT_ENABLED=true, une fois Supabase prêt (L7).
+name: Collect
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"  # = config.COLLECT_CRON (vérifié par tests/test_config.py)
+
+permissions:
+  contents: write  # releases archive-AAAA-MM (D9)
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.event_name == 'workflow_dispatch' || vars.COLLECT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40  # le script s'arrête lui-même à RUN_TIMEOUT_MIN = 30
+    env:
+      GH_RUN_ID: ${{ github.run_id }}
+      GH_RUN_ATTEMPT: ${{ github.run_attempt }}
+      GH_EVENT_SCHEDULE: ${{ github.event.schedule }}
+      TRIGGER: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: Début du job
+        run: echo "JOB_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Installer
+        run: pip install ".[postgres]"
+
+      - name: Passage de collecte
+        env:
+          CR_API_TOKEN: ${{ secrets.CR_API_TOKEN }}
+          CR_API_BASE_URL: ${{ vars.CR_API_BASE_URL }}
+        run: python -m tracker.collect --storage postgres --archive-dir out --trigger "$TRIGGER"
+
+      # tracker.collect écrit out/archive_ref.txt = "archive-AAAA-MM/<fichier>.jsonl.gz"
+      - name: Archive → release mensuelle
+        if: always() && hashFiles('out/archive_ref.txt') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          REF=$(cat out/archive_ref.txt); TAG=${REF%%/*}; FILE=${REF#*/}
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "$TAG" --notes "Archive brute M16 : un asset par passage de collecte."
+          gh release upload "$TAG" "out/$FILE" --clobber
+
+      - name: Qualité (M26)
+        if: always()
+        run: python -m tracker.quality --storage postgres
+
+      - name: Secours si l'upload a échoué
+        if: failure() && hashFiles('out/*.jsonl.gz') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-${{ github.run_id }}
+          path: out/*.jsonl.gz
+          retention-days: 14
+
+      # D20, M23 : doit rester la DERNIÈRE étape. Durée du job = job_finished_at − job_started_at
+      # (les post-étapes des actions, quelques secondes, ne sont pas comptées).
+      - name: Fin du job
+        if: always()
+        run: python -m tracker.collect --storage postgres --finalize-job --gh-run-id "$GH_RUN_ID" --gh-run-attempt "$GH_RUN_ATTEMPT"

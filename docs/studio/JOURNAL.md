@@ -1,0 +1,31 @@
+# Journal
+
+| Date heure | Événement |
+|------------|-----------|
+| 2026-11-12 | Cadrage : document source copié dans `docs/source/`, vision/roadmap proposées, D1–D4. En attente de Q1. |
+| 2026-11-12 | Réorientation de l'humain : Supabase + Vercel + GitHub Actions (hybride). Vision amendée (P4), D5–D7, Q6–Q8. |
+| 2026-11-12 | Délégation L2 → game-designer (spec J0 + MVP), en arrière-plan. |
+| 2026-11-12 | L2 terminé : spec v1 (M1–M26). Relue ; 6 écarts tranchés (D8–D13). |
+| 2026-11-12 | Délégation L3 → game-architect (architecture, tâches, squelette), en arrière-plan. |
+| 2026-11-13 | L3 terminé : architecture, 21 tâches, squelette, 26 tests verts. Écarts tranchés D14–D18. |
+| 2026-11-13 | Délégations en parallèle : L3b → game-designer (spec v1.1) ; L9 → gameplay-developer (T1, T3, T7) ; L10 → gameplay-developer (T8, T13). |
+| 2026-11-13 | L3b terminé : spec v1.1. D19–D20. Délégation L11 → game-architect. |
+| 2026-11-13 | L9 terminé (T1, T3, T7), tests verts. D21–D22. |
+| 2026-11-13 | L10 terminé (T8, T13), tests verts. D23. |
+| 2026-11-13 | L11 terminé, 210 tests verts. |
+| 2026-11-13 | Délégations en parallèle : L12 → game-designer ; L13, L14, L15 → gameplay-developer (vague 2). |
+| 2026-11-13 | L12 terminé : spec v1.2. D24 ; consigne 404/coupe-circuit envoyée au lot L13. |
+| 2026-11-13 | L14 terminé (T14), tests verts avec et sans Postgres. D25. |
+| 2026-11-13 | L15 terminé (T16), tests verts. D26. |
+| 2026-11-13 | Redémarrage du conteneur pendant L13. Travail retrouvé intact sur le disque, vérifié (suite verte, critères T2/T4/D22/D24 présents) et accepté sans rapport. |
+| 2026-11-13 | Délégations en parallèle : L16 → game-architect (maintenance) ; L17 → gameplay-developer (T5, T6). |
+| 2026-11-13 | L16 terminé (maintenance), tests verts dans les deux modes. |
+| 2026-11-13 | Délégation L18 → gameplay-developer (T16b). |
+| 2026-11-14 | L17 terminé (T5, T6), tests verts. D27. Pause demandée par l'humain : aucun nouveau lot lancé. |
+| 2026-11-14 | L18 terminé (T16b), 404 verts / 436 avec Postgres. Note : une base de test Postgres doit être créée en UTF8. **Studio mis en pause** ; reprise : L19 (correctif TokenBucket), puis T9, puis Q5/Q7/Q9 pour lancer la sonde. |
+| 2026-11-14 | Q5 répondue : secret `CR_API_TOKEN` ajouté par l'humain. Studio toujours en pause. |
+| 2026-11-14 | Q7 répondue : repo privé. Reprise du studio. Délégations en parallèle : L19 (correctif TokenBucket) et L20 (T9). |
+| 2026-11-14 | L19 terminé : correctif TokenBucket (heure du prochain départ), 443 tests verts. |
+| 2026-11-13 | Tour du studio publiée (D28), base initialisée avec l'état courant. |
+| 2026-11-13 | L20 terminé (T9), 455 tests verts. D29. Délégations L21 (architect) et L22 (T11). Q9 posée à l'humain. |
+| 2026-11-13 | L21 terminé : probe.yml prêt pour T10. PR vers main en attente de l'accord de l'humain (Q9). |

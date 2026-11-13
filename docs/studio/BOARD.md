@@ -1,0 +1,40 @@
+# Tableau de bord du studio
+
+- **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
+- **Jalon en cours :** J0 — Faisabilité (voir `ROADMAP.md`)
+- **Phase :** production (J0), reprise le 2026-11-14
+- **Version de la spec (`docs/GDD.md`) :** v1.2
+- **Écarts spec non tranchés :** 0
+- **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
+- **Dernière mise à jour :** 2026-11-14
+
+## Lots
+| Lot | Contenu | Agent | Statut | Résultat / preuve |
+|-----|---------|-------|--------|-------------------|
+| L1 | Vision, roadmap, orientation technique | director | fait (proposition) | `VISION.md`, `ROADMAP.md`, D1–D4 |
+| L2 | Spec J0 + MVP : définition d'un combat, clé de dédup, champs normalisés, métriques de qualité | game-designer | fait | `docs/GDD.md` v1, M1–M26, relue par le director ; écarts tranchés D8–D13 |
+| L3 | Architecture détaillée, `docs/TASKS.md`, squelette `tracker/`, workflows, schéma SQL | game-architect | fait | 26 tests verts (`pytest`), migration testée sur Postgres 16 local ; écarts tranchés D14–D18 |
+| L3b | Spec v1.1 (D14) | game-designer | fait | `docs/GDD.md` v1.1 relue ; questions tranchées D19–D20 |
+| L11 | Alignement config/migration/workflow (D19, D20) | game-architect | fait | 210 tests verts ; migration réappliquée sur Postgres 16 local |
+| L9 | Vague 1a : T1 normalisation, T3 politique API, T7 archive | gameplay-developer | fait | 106 tests (pytest vert) ; écarts tranchés D21–D22 (correction du plafond du backoff à faire avec T4) |
+| L10 | Vague 1b : T8 métriques de qualité, T13 FileStorage | gameplay-developer | fait | 68 tests verts (+23 Postgres sautés sans base) ; écarts tranchés D23 |
+| L12 | Spec v1.2 : D19–D23 (bornes, rejets M7, plafond M5, 404, collation, `job_finished_at`) | game-designer | fait | `docs/GDD.md` v1.2, §4.6 bornes de statut ; D24 |
+| L16 | Maintenance : ARCHITECTURE §4 (D22) et §5 (D23), en-têtes de version, migration `double precision` (D25), `ROLLING_DAYS`/`DAYS_PER_MONTH` dans config (D26), cocher T2/T4/T14/T16 dans TASKS | game-architect | fait | 378 tests verts sans base, 407 avec Postgres 16 ; T16b ajoutée à TASKS |
+| L13 | Vague 2a : T2 niveaux/variantes, T4 ApiClient + fake_api, correction D22 | gameplay-developer | fait | suite complète verte ; tests D22, D24 (404) et non-fuite du jeton présents. Rapport perdu au redémarrage du conteneur : pas d'écarts remontés |
+| L14 | Vague 2b : T14 PostgresStorage + Protocol D23 + job CI Postgres | gameplay-developer | fait | 343 tests verts avec Postgres 16 local, 0 sauté ; job CI pas encore exécuté sur GitHub ; D25 |
+| L15 | Vague 2c : T16 agrégat quotidien M26 | gameplay-developer | fait | 37 tests verts ; D26 |
+| L4 | Accès API depuis GitHub Actions (clé, proxy RoyaleAPI, secret `CR_API_TOKEN`) | humain (guidé par director) | fait (non vérifié) | Secret ajouté par l'humain le 2026-11-14 ; vérification au premier passage réel (T10) |
+| L5 | Script + workflow de faisabilité (`workflow_dispatch`), mesures | gameplay-developer | à faire (après L3, L4) | |
+| L6 | Rapport de faisabilité | qa-tester | à faire (après L5) | `docs/qa/FAISABILITE.md` |
+| L7 | Projet Supabase + schéma (MVP) | humain + game-architect | à faire (après L6) | |
+| L8 | Tâche planifiée Claude du rapport quotidien | director | à faire (v0.2) | |
+| L17 | Vague 3 : T5 classement, T6 battlelogs en parallèle (chemin critique J0) | gameplay-developer | fait | 22 tests `test_fetch` verts, suite verte ; D27 |
+| L19 | Correctif `TokenBucket` (D27 (4)) ; cocher T5/T6/T16b dans TASKS à la prochaine maintenance de l'architecte | gameplay-developer | fait | 443 tests verts ; plus de boucle à 1e6–1e9 req/s (tests de non-régression) |
+| L20 | T9 : un passage de sonde (`python -m tracker.probe run`) | gameplay-developer | fait | 455 tests verts ; 12 tests de sonde (dont non-fuite du jeton, 1 000 joueurs simulés) ; D29 |
+| L21 | `timeout-minutes: 40` sur les workflows (D29) ; cocher T5, T6, T9, T16b dans TASKS | game-architect | fait | 456 tests verts ; `probe.yml` relu et conforme ; test « timeout du job > RUN_TIMEOUT_MIN » |
+| L22 | T11 : analyse des passages J0 (`probe analyze`) | gameplay-developer | en cours | |
+| L18 | T16b : clés strictes dans `upsert_quality_daily` pour les deux stockages | gameplay-developer | fait | 404 tests verts sans base, 436 avec Postgres 16 ; liste de colonnes unique, vérifiée contre la migration |
+
+## En attente de l'humain
+Voir `QUESTIONS.md` : Q1 (vision amendée), Q3, Q4, Q6, Q8, Q9 (Q5 et Q7 répondues) avec hypothèses par défaut. Actions humaines à venir : clé API (Q5), comptes Supabase (Q8).
+

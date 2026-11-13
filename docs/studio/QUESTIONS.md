@@ -1,0 +1,38 @@
+# Questions pour l'humain
+
+Réponds en ajoutant `Réponse : …` sous une question. Le travail continue avec l'hypothèse par défaut.
+
+## Q1 — Valides-tu la vision (`VISION.md`) : intention, piliers P1–P4, anti-objectifs ? (bloquante)
+Hypothèse par défaut : oui, telle quelle.
+
+## Q2 — Qui fait les collectes toutes les 6 h ?
+- (a) Tout passe par des tâches planifiées Claude cloud : 4 sessions par jour, la dernière produit aussi le rapport. C'est ta demande, et c'est le plus simple à configurer.
+- (b) Hybride : un cron GitHub Actions fait les collectes (gratuit, aucun LLM nécessaire pour ce travail déterministe) et une seule tâche Claude par jour fait l'analyse et le rapport.
+Réponse : (b) hybride avec GitHub Actions, plus Supabase et Vercel (2026-11-12). → D5
+
+## Q3 — Quel classement suit-on ?
+Hypothèse par défaut : **Path of Legends global** (le classement du ladder compétitif actuel). On ne garde que les combats de ce mode, pour un méta homogène.
+
+## Q4 — « 10 combats les plus récents du jour par joueur » : on garde ce plafond ?
+Hypothèse par défaut : on collecte **tous** les combats du mode visé, puis on plafonne **au calcul** (paramètre de `src/config`). Les données brutes restent complètes (P1), et la règle peut changer sans recollecte.
+
+## Q5 — Clé API (action de ta part, pas avant J0)
+Il faudra créer une clé sur developer.clashroyale.com, autorisée pour l'IP du proxy RoyaleAPI, puis l'ajouter toi-même comme secret GitHub `CR_API_TOKEN` (Settings → Secrets and variables → Actions). Ne la colle jamais dans le chat.
+Hypothèse par défaut : proxy RoyaleAPI.
+Réponse : clé créée pour l'IP du proxy RoyaleAPI et ajoutée en secret GitHub `CR_API_TOKEN` (2026-11-14).
+
+## Q6 — Supabase : offre gratuite (500 Mo) ou Pro (25 $/mois, 8 Go) ?
+Avec le schéma compact (D6), la spec v1 estime ~3,2 Mo/jour, soit ~110 jours avant 70 % du quota (D8). **Devient bloquante avant le MVP si J0 mesure moins de 90 jours.** Il faudra ensuite purger les combats de plus de N jours (en gardant les agrégats) ou passer en Pro.
+Hypothèse par défaut : **gratuit**, alerte à 70 % du quota, et rétention des combats bruts en base décidée à l'approche du seuil.
+
+## Q7 — Le repo est-il public ou privé ?
+Cela change le quota de minutes GitHub Actions (illimité ou 2 000 min/mois) et la visibilité des snapshots et des rapports.
+Hypothèse par défaut : **privé**, avec mesure des minutes consommées en J0.
+Réponse : privé (2026-11-14). Budget `ACTIONS_MINUTES_MONTHLY_BUDGET = 2000` confirmé.
+
+## Q8 — Création des comptes (action de ta part, pas avant le MVP)
+Projet Supabase (région UE), puis l'URL du pooler en mode session dans le secret GitHub `SUPABASE_DB_URL` (D16). Vercel en v0.4 seulement.
+
+## Q9 — Fusion sur `main` avant J0 (action ou accord de ta part)
+Les cron GitHub ne tournent que sur la branche par défaut. Pour lancer la sonde J0, il faudra fusionner la branche de travail dans `main` (par une PR), puis créer la variable de dépôt `PROBE_ENABLED = true`.
+Hypothèse par défaut : je te propose la PR quand la sonde sera prête (après T9). Rien n'est fusionné sans ton accord.
