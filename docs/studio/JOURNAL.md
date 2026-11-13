@@ -45,3 +45,4 @@
 | 2026-11-13 | L31 terminé (T17), 564 tests verts. D35. Étape 6 (pipeline MVP) terminée, sauf les ajustements L32 avant mise en service. |
 | 2026-11-13 18:36 | T12 bloqué : le cron horaire ne s'est jamais déclenché. Hypothèse : auteur du commit du cron non rattaché à un compte GitHub. Correctif demandé à l'humain. |
 | 2026-11-13 19:35 | Toujours aucun run `schedule` au créneau de 19 h 17, malgré le commit de l'humain. Dernière vérification à 20 h 35 ; solution de secours proposée. |
+| 2026-11-13 20:20 | Diagnostic du cron (D36). L'humain a désactivé et réactivé les 3 workflows à 20 h 15 UTC. En attente du créneau de 20 h 17. |
