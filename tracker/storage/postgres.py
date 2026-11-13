@@ -2,31 +2,432 @@
 
 Connexion : `SUPABASE_DB_URL` = URL du **pooler Supavisor en mode session** (port 5432,
 IPv4 ; la connexion directe Supabase est IPv6 seulement, non joignable depuis les
-runners GitHub). Une seule connexion, une transaction par étape d'écriture.
+runners GitHub). Une seule connexion, ouverte à la première utilisation, en
+`autocommit` ; chaque étape d'écriture est une transaction (`conn.transaction()`).
+Fuseau de session forcé à UTC : les `timestamptz` relus sont en UTC.
 
 Upsert M10 : `INSERT … ON CONFLICT (battle_id) DO UPDATE SET
   seen_by_a = battles.seen_by_a OR excluded.seen_by_a,
   seen_by_b = battles.seen_by_b OR excluded.seen_by_b,
   rank_a = COALESCE(battles.rank_a, excluded.rank_a),
   rank_b = COALESCE(battles.rank_b, excluded.rank_b)
-RETURNING (xmax = 0) AS inserted, …` ; les conflits de contenu se comptent en
-comparant couronnes et decks dans la même requête.
+RETURNING (xmax = 0) AS inserted`. Les conflits de contenu (couronnes, decks) se
+comptent en comparant les lignes reçues à celles déjà en base, lues `FOR UPDATE`
+dans la même transaction : la première version est conservée.
 
-À implémenter : T14. Le schéma est dans `supabase/migrations/`.
+Secret : la chaîne de connexion n'apparaît jamais dans `repr` ni dans les messages
+d'exception (`StorageConnectionError` masque le mot de passe et la chaîne entière).
+
+Le schéma est dans `supabase/migrations/`. Sémantique vérifiée par
+`tests/test_storage_contract.py` (identique à FileStorage).
 """
 
 from __future__ import annotations
 
+import dataclasses
+from collections.abc import Iterable
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Any
+from urllib.parse import unquote, urlsplit
+
 from tracker import config
+from tracker.models import BattleRow, PlayerState, RankingEntry, RunMetrics, RunStatus, UpsertResult
+
+_MASK = "<masqué>"
+
+# Colonnes écrites / relues, dérivées des dataclasses (mêmes noms que le schéma, §5.1).
+_RUN_COLUMNS = tuple(f.name for f in dataclasses.fields(RunMetrics) if f.name != "run_id")
+_BATTLE_COLUMNS = tuple(f.name for f in dataclasses.fields(BattleRow))
+_PLAYER_COLUMNS = tuple(f.name for f in dataclasses.fields(PlayerState))
+
+# Champs comparés pour détecter un conflit de fusion (M10 : couronnes ou decks).
+_CONFLICT_FIELDS = ("crowns_a", "crowns_b", "deck_a", "deck_b")
+
+# Colonnes de `quality_daily` (migration MVP) hors `day` : liste blanche des clés acceptées.
+_QUALITY_COLUMNS = frozenset(
+    {
+        "runs_expected",
+        "runs_ok",
+        "runs_degraded",
+        "runs_failed",
+        "runs_abandoned",
+        "slots_missed",
+        "calendar_gaps",
+        "coverage_min",
+        "coverage_avg",
+        "gap_player_rate",
+        "missed_battles_est",
+        "missed_battle_rate",
+        "battles_by_battle_day",
+        "battles_by_collect_day",
+        "quasi_duplicates",
+        "merge_conflicts",
+        "db_size_bytes",
+        "days_to_warn",
+        "actions_minutes_projected",
+        "is_valid",
+        "reasons",
+        "computed_at",
+    }
+)
+_QUALITY_JSONB = frozenset({"reasons"})
+
+
+class StorageConnectionError(RuntimeError):
+    """Connexion impossible. Le message ne contient ni le mot de passe ni la chaîne de connexion."""
+
+
+# --------------------------------------------------------------------------- secrets
+
+
+def _password_of(dsn: str) -> str | None:
+    """Mot de passe contenu dans `dsn` (URL ou `clé=valeur`), `None` s'il est introuvable."""
+    try:
+        parts = urlsplit(dsn)
+        if parts.scheme and parts.password:
+            return unquote(parts.password)
+    except ValueError:
+        pass
+    try:
+        from psycopg.conninfo import conninfo_to_dict
+
+        value = conninfo_to_dict(dsn).get("password")
+        return str(value) if value else None
+    except Exception:  # noqa: BLE001 - chaîne illisible : pas de mot de passe exploitable
+        return None
+
+
+def _scrub(message: str, dsn: str) -> str:
+    """Retire de `message` la chaîne de connexion et le mot de passe (brut et encodé)."""
+    secrets = {dsn}
+    password = _password_of(dsn)
+    if password:
+        secrets.add(password)
+        try:
+            raw = urlsplit(dsn).password
+            if raw:
+                secrets.add(raw)
+        except ValueError:
+            pass
+    for secret in sorted(secrets, key=len, reverse=True):
+        if secret:
+            message = message.replace(secret, _MASK)
+    return message
+
+
+# --------------------------------------------------------------------------- conversions
+
+
+def _utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        raise ValueError("datetime naïf refusé : le stockage est en UTC")
+    return value.astimezone(timezone.utc)
+
+
+def _day_bounds(day: date) -> tuple[datetime, datetime]:
+    start = datetime.combine(day, time(0), tzinfo=timezone.utc)
+    return start, start + timedelta(days=1)
+
+
+def _json_value(value: Any) -> Any:
+    """Valeur relue de `quality_daily` au format JSON (même forme que FileStorage)."""
+    if isinstance(value, datetime):
+        return value.astimezone(timezone.utc).isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    return value
+
+
+def _battle_from_row(row: dict[str, Any]) -> BattleRow:
+    data = dict(row)
+    data["deck_a"] = tuple(data["deck_a"])
+    data["deck_b"] = tuple(data["deck_b"])
+    data["battle_time"] = _utc(data["battle_time"])
+    return BattleRow(**data)
+
+
+def _run_from_row(row: dict[str, Any]) -> RunMetrics:
+    data = dict(row)
+    data["status"] = RunStatus(data["status"])
+    for name in ("scheduled_at", "started_at", "finished_at", "job_started_at"):
+        data[name] = _utc(data[name])
+    return RunMetrics(**data)
 
 
 class PostgresStorage:
     def __init__(self, dsn: str | None = None) -> None:
         self._dsn = dsn or config.get_db_url()  # jamais journalisé
-        self._conn = None
+        self._conn: Any = None
 
     def __repr__(self) -> str:
-        return "PostgresStorage(<dsn masqué>)"
+        return f"PostgresStorage({_MASK})"
 
-    def __getattr__(self, name: str):
-        raise NotImplementedError(f"PostgresStorage.{name} : T14")
+    # ----------------------------------------------------------------- connexion
+
+    def _connection(self) -> Any:
+        if self._conn is not None and not self._conn.closed:
+            return self._conn
+        import psycopg
+        from psycopg.rows import dict_row
+
+        failure: str | None = None
+        try:
+            conn = psycopg.connect(self._dsn, autocommit=True, row_factory=dict_row)
+        except Exception as exc:  # noqa: BLE001 - toute erreur de connexion est réécrite
+            failure = f"{type(exc).__name__}: {exc}"
+        if failure is not None:
+            # Levée hors du bloc `except` : l'exception d'origine (qui peut citer la
+            # chaîne de connexion) n'est pas attachée comme contexte.
+            raise StorageConnectionError(f"connexion Postgres impossible ({_scrub(failure, self._dsn)})")
+        conn.execute("SET TIME ZONE 'UTC'")
+        self._conn = conn
+        return conn
+
+    # ----------------------------------------------------------------- M21
+
+    def begin_run(self, metrics: RunMetrics) -> int:
+        """Ligne `running` ; toute ligne restée `running` passe en `abandoned`.
+
+        Renseigne aussi `metrics.run_id` avec l'identifiant attribué.
+        """
+        from psycopg.types.json import Jsonb
+
+        values = self._run_values(metrics, status=RunStatus.RUNNING, jsonb=Jsonb)
+        conn = self._connection()
+        with conn.transaction():
+            conn.execute(
+                "UPDATE collection_runs SET status = %s WHERE status = %s",
+                (RunStatus.ABANDONED.value, RunStatus.RUNNING.value),
+            )
+            cols = ", ".join(_RUN_COLUMNS)
+            marks = ", ".join(["%s"] * len(_RUN_COLUMNS))
+            row = conn.execute(
+                f"INSERT INTO collection_runs ({cols}) VALUES ({marks}) RETURNING run_id", values
+            ).fetchone()
+        metrics.run_id = int(row["run_id"])
+        metrics.status = RunStatus.RUNNING
+        return metrics.run_id
+
+    def finish_run(self, metrics: RunMetrics) -> None:
+        from psycopg.types.json import Jsonb
+
+        values = self._run_values(metrics, status=metrics.status, jsonb=Jsonb)
+        assignments = ", ".join(f"{c} = %s" for c in _RUN_COLUMNS)
+        conn = self._connection()
+        with conn.transaction():
+            cur = conn.execute(
+                f"UPDATE collection_runs SET {assignments} WHERE run_id = %s", (*values, metrics.run_id)
+            )
+            if cur.rowcount != 1:
+                raise KeyError(f"passage inconnu : run_id={metrics.run_id!r}")
+
+    @staticmethod
+    def _run_values(metrics: RunMetrics, *, status: RunStatus, jsonb: Any) -> tuple[Any, ...]:
+        values: list[Any] = []
+        for name in _RUN_COLUMNS:
+            value = getattr(metrics, name)
+            if name == "status":
+                value = RunStatus(status).value
+            elif name == "notes":
+                value = jsonb(value or {})
+            elif isinstance(value, datetime):
+                value = _utc(value)
+            values.append(value)
+        return tuple(values)
+
+    def list_runs(self, since: datetime, until: datetime) -> list[RunMetrics]:
+        cols = ", ".join(("run_id", *_RUN_COLUMNS))
+        rows = self._connection().execute(
+            f"SELECT {cols} FROM collection_runs WHERE started_at >= %s AND started_at < %s "
+            "ORDER BY started_at, run_id",
+            (_utc(since), _utc(until)),
+        ).fetchall()
+        return [_run_from_row(r) for r in rows]
+
+    # ----------------------------------------------------------------- M1, M15, M24
+
+    def save_rankings(self, run_id: int, entries: Iterable[RankingEntry]) -> None:
+        """Clé `(run_id, rank)` : réenregistrer un rang le remplace (idempotent)."""
+        params = [(run_id, e.rank, e.tag, e.rating) for e in entries]
+        if not params:
+            return
+        conn = self._connection()
+        with conn.transaction(), conn.cursor() as cur:
+            cur.executemany(
+                "INSERT INTO player_rankings (run_id, rank, tag, rating) VALUES (%s, %s, %s, %s) "
+                "ON CONFLICT (run_id, rank) DO UPDATE SET tag = excluded.tag, rating = excluded.rating",
+                params,
+            )
+
+    def previous_ranking_tags(self, run_id: int) -> set[str]:
+        rows = self._connection().execute(
+            "SELECT tag FROM player_rankings WHERE run_id = "
+            "(SELECT max(run_id) FROM player_rankings WHERE run_id < %s)",
+            (run_id,),
+        ).fetchall()
+        return {r["tag"] for r in rows}
+
+    # ----------------------------------------------------------------- M20
+
+    def get_players(self, tags: Iterable[str]) -> dict[str, PlayerState]:
+        wanted = list(dict.fromkeys(tags))
+        if not wanted:
+            return {}
+        cols = ", ".join(_PLAYER_COLUMNS)
+        rows = self._connection().execute(
+            f"SELECT {cols} FROM players WHERE tag = ANY(%s)", (wanted,)
+        ).fetchall()
+        out = {}
+        for r in rows:
+            r["last_battle_time_seen"] = _utc(r["last_battle_time_seen"])
+            out[r["tag"]] = PlayerState(**r)
+        return out
+
+    def save_players(self, states: Iterable[PlayerState]) -> None:
+        """Remplace la ligne de chaque joueur par l'état fourni (clé `tag`)."""
+        params = [
+            (s.tag, _utc(s.last_battle_time_seen), s.last_fetch_run_id, s.first_seen_run_id) for s in states
+        ]
+        if not params:
+            return
+        cols = ", ".join(_PLAYER_COLUMNS)
+        updates = ", ".join(f"{c} = excluded.{c}" for c in _PLAYER_COLUMNS if c != "tag")
+        conn = self._connection()
+        with conn.transaction(), conn.cursor() as cur:
+            cur.executemany(
+                f"INSERT INTO players ({cols}) VALUES (%s, %s, %s, %s) "
+                f"ON CONFLICT (tag) DO UPDATE SET {updates}",
+                params,
+            )
+
+    # ----------------------------------------------------------------- M10, M12
+
+    def upsert_battles(self, rows: Iterable[BattleRow]) -> UpsertResult:
+        batch = list(rows)
+        result = UpsertResult()
+        if not batch:
+            return result
+        params = []
+        for row in batch:
+            values = dataclasses.asdict(row)
+            values["battle_time"] = _utc(row.battle_time)
+            values["deck_a"] = list(row.deck_a)
+            values["deck_b"] = list(row.deck_b)
+            params.append(tuple(values[c] for c in _BATTLE_COLUMNS))
+        cols = ", ".join(_BATTLE_COLUMNS)
+        marks = ", ".join(["%s"] * len(_BATTLE_COLUMNS))
+        conn = self._connection()
+        with conn.transaction(), conn.cursor() as cur:
+            ids = list({row.battle_id for row in batch})
+            known: dict[int, tuple[Any, ...]] = {
+                r["battle_id"]: (r["crowns_a"], r["crowns_b"], tuple(r["deck_a"]), tuple(r["deck_b"]))
+                for r in cur.execute(
+                    "SELECT battle_id, crowns_a, crowns_b, deck_a, deck_b FROM battles "
+                    "WHERE battle_id = ANY(%s) FOR UPDATE",
+                    (ids,),
+                ).fetchall()
+            }
+            cur.executemany(
+                f"INSERT INTO battles ({cols}) VALUES ({marks}) "
+                "ON CONFLICT (battle_id) DO UPDATE SET "
+                "seen_by_a = battles.seen_by_a OR excluded.seen_by_a, "
+                "seen_by_b = battles.seen_by_b OR excluded.seen_by_b, "
+                "rank_a = COALESCE(battles.rank_a, excluded.rank_a), "
+                "rank_b = COALESCE(battles.rank_b, excluded.rank_b) "
+                "RETURNING (xmax = 0) AS inserted",
+                params,
+                returning=True,
+            )
+            flags: list[bool] = []
+            while True:
+                flags.append(bool(cur.fetchone()["inserted"]))
+                if not cur.nextset():
+                    break
+        for row, inserted in zip(batch, flags, strict=True):
+            signature = tuple(getattr(row, f) for f in _CONFLICT_FIELDS)
+            if inserted:
+                result.inserted += 1
+                known[row.battle_id] = signature
+                continue
+            result.already_present += 1
+            first = known.setdefault(row.battle_id, signature)
+            if first != signature:
+                result.merge_conflicts += 1  # première version conservée
+        return result
+
+    def get_battles(self, ids: Iterable[int]) -> dict[int, BattleRow]:
+        wanted = list(dict.fromkeys(ids))
+        if not wanted:
+            return {}
+        cols = ", ".join(_BATTLE_COLUMNS)
+        rows = self._connection().execute(
+            f"SELECT {cols} FROM battles WHERE battle_id = ANY(%s)", (wanted,)
+        ).fetchall()
+        return {r["battle_id"]: _battle_from_row(r) for r in rows}
+
+    def count_quasi_duplicates(self, since: datetime) -> int:
+        """Paires non ordonnées (`x.battle_id < y.battle_id`). Les deux lignes d'une paire
+        comptée ont `battle_time ≥ since − fenêtre` : borne qui sert l'index `battle_time`."""
+        window = timedelta(seconds=config.QUASI_DUP_WINDOW_S)
+        since = _utc(since)
+        row = self._connection().execute(
+            "SELECT count(*) AS n FROM battles x JOIN battles y "
+            "ON x.tag_a = y.tag_a AND x.tag_b = y.tag_b AND x.battle_type = y.battle_type "
+            "AND x.deck_a = y.deck_a AND x.deck_b = y.deck_b AND x.battle_id < y.battle_id "
+            "WHERE x.battle_time >= %(low)s AND y.battle_time >= %(low)s "
+            "AND abs(extract(epoch FROM x.battle_time - y.battle_time)) <= %(window_s)s "
+            "AND (x.battle_time >= %(since)s OR y.battle_time >= %(since)s)",
+            {"low": since - window, "since": since, "window_s": config.QUASI_DUP_WINDOW_S},
+        ).fetchone()
+        return int(row["n"])
+
+    def battles_per_day(self, day: date) -> int:
+        start, end = _day_bounds(day)
+        row = self._connection().execute(
+            "SELECT count(*) AS n FROM battles WHERE battle_time >= %s AND battle_time < %s", (start, end)
+        ).fetchone()
+        return int(row["n"])
+
+    # ----------------------------------------------------------------- M25, M26
+
+    def db_size_bytes(self) -> int | None:
+        row = self._connection().execute("SELECT pg_database_size(current_database()) AS n").fetchone()
+        return int(row["n"])
+
+    def upsert_quality_daily(self, day: date, row: dict[str, object]) -> None:
+        """Remplace la ligne du jour (DELETE + INSERT dans une transaction) : les colonnes
+        non fournies reprennent leur valeur par défaut du schéma."""
+        from psycopg.types.json import Jsonb
+
+        data = {k: v for k, v in row.items() if k != "day"}
+        unknown = sorted(set(data) - _QUALITY_COLUMNS)
+        if unknown:
+            raise ValueError(f"colonnes quality_daily inconnues : {unknown}")
+        names = sorted(data)
+        values: list[Any] = [day]
+        for name in names:
+            value = data[name]
+            if name in _QUALITY_JSONB:
+                value = Jsonb(value)
+            elif isinstance(value, datetime):
+                value = _utc(value)
+            values.append(value)
+        cols = ", ".join(("day", *names))
+        marks = ", ".join(["%s"] * len(values))
+        conn = self._connection()
+        with conn.transaction():
+            conn.execute("DELETE FROM quality_daily WHERE day = %s", (day,))
+            conn.execute(f"INSERT INTO quality_daily ({cols}) VALUES ({marks})", values)
+
+    def get_quality_daily(self, day: date) -> dict[str, Any] | None:
+        row = self._connection().execute("SELECT * FROM quality_daily WHERE day = %s", (day,)).fetchone()
+        if row is None:
+            return None
+        return {k: _json_value(v) for k, v in row.items()}
+
+    def close(self) -> None:
+        if self._conn is not None:
+            self._conn.close()
+            self._conn = None

@@ -6,13 +6,17 @@ de `STORAGE_FACTORIES`. Les tests n'utilisent que les méthodes du Protocol
 (`first_run_id` et `run_id` issus de `begin_run`, `tag_a < tag_b`, winner cohérent,
 8 cartes), pour tourner tels quels sur PostgresStorage.
 
-T14 : compléter `_postgres_storage` (base vide à chaque test : TRUNCATE … RESTART
-IDENTITY CASCADE, ou schéma jetable). La variante est sautée sans `TEST_DATABASE_URL`.
+T14 : la variante Postgres tourne sur la base `TEST_DATABASE_URL` (migration MVP
+appliquée), vidée avant chaque test (TRUNCATE … RESTART IDENTITY CASCADE). Elle est
+sautée seulement si la variable est absente ; si elle est fournie, rien n'est sauté
+(psycopg manquant = erreur, pas saut). Le contenu fusionné (M10) se lit par
+`Storage.get_battles` et `Storage.get_quality_daily` (D23), sans test de type.
 """
 
 from __future__ import annotations
 
 import os
+import traceback
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
@@ -44,9 +48,15 @@ def _postgres_storage(tmp_path: Path) -> Storage:
     url = os.environ.get("TEST_DATABASE_URL")
     if not url:
         pytest.skip("TEST_DATABASE_URL absent : contrat Postgres non exécuté")
+    import psycopg
+
     from tracker.storage.postgres import PostgresStorage
 
-    # T14 : remettre la base à vide ici avant de rendre l'instance.
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute(
+            "TRUNCATE collection_runs, players, player_rankings, battles, quality_daily "
+            "RESTART IDENTITY CASCADE"
+        )
     return PostgresStorage(url)
 
 
@@ -69,7 +79,7 @@ def storage(request, tmp_path) -> Iterator[Storage]:
 
 
 def run_metrics(started_at: datetime = T0, **kw) -> RunMetrics:
-    return RunMetrics(trigger="manual", started_at=started_at, **kw)
+    return RunMetrics(started_at=started_at, **{"trigger": "manual", **kw})
 
 
 def battle(
@@ -240,20 +250,18 @@ def test_upsert_merges_seen_by_and_fills_empty_ranks(storage):
     r2 = storage.begin_run(run_metrics(T0 + timedelta(hours=6)))
     result = storage.upsert_battles([battle(r2, seen=(False, True), ranks=(7, 2))])
     assert (result.inserted, result.already_present, result.merge_conflicts) == (0, 1, 0)
-    if isinstance(storage, FileStorage):
-        got = storage.get_battle(battle(r1).battle_id)
-        assert (got.seen_by_a, got.seen_by_b) == (True, True)  # OR, jamais remis à faux
-        assert (got.rank_a, got.rank_b) == (1, 2)  # rang existant conservé, rang vide rempli
-        assert got.first_run_id == r1
+    got = storage.get_battles([battle(r1).battle_id])[battle(r1).battle_id]
+    assert (got.seen_by_a, got.seen_by_b) == (True, True)  # OR, jamais remis à faux
+    assert (got.rank_a, got.rank_b) == (1, 2)  # rang existant conservé, rang vide rempli
+    assert got.first_run_id == r1
 
 
 def test_upsert_never_unsets_seen_by(storage):
     r1 = storage.begin_run(run_metrics(T0))
     storage.upsert_battles([battle(r1, seen=(True, True), ranks=(1, 2))])
     storage.upsert_battles([battle(r1, seen=(False, False), ranks=(None, None))])
-    if isinstance(storage, FileStorage):
-        got = storage.get_battle(battle(r1).battle_id)
-        assert (got.seen_by_a, got.seen_by_b, got.rank_a, got.rank_b) == (True, True, 1, 2)
+    got = storage.get_battles([battle(r1).battle_id])[battle(r1).battle_id]
+    assert (got.seen_by_a, got.seen_by_b, got.rank_a, got.rank_b) == (True, True, 1, 2)
 
 
 @pytest.mark.parametrize(
@@ -267,11 +275,43 @@ def test_upsert_conflict_counts_and_keeps_first_version(storage, changes):
     storage.upsert_battles([first])
     result = storage.upsert_battles([battle(run_id, seen=(False, True), **changes)])
     assert (result.inserted, result.already_present, result.merge_conflicts) == (0, 1, 1)
-    if isinstance(storage, FileStorage):
-        got = storage.get_battle(first.battle_id)
-        assert (got.crowns_a, got.crowns_b, got.winner) == (3, 1, 1)
-        assert (got.deck_a, got.deck_b) == (DECK_1, DECK_2)
-        assert got.seen_by_b is True
+    got = storage.get_battles([first.battle_id])[first.battle_id]
+    assert (got.crowns_a, got.crowns_b, got.winner) == (3, 1, 1)
+    assert (got.deck_a, got.deck_b) == (DECK_1, DECK_2)
+    assert got.seen_by_b is True
+
+
+def test_upsert_duplicate_inside_batch_counts_like_two_calls(storage):
+    """Robustesse : un id répété dans le même lot est traité comme deux appels successifs."""
+    run_id = storage.begin_run(run_metrics())
+    first = battle(run_id)
+    result = storage.upsert_battles([first, battle(run_id, crowns=(1, 3), seen=(False, True))])
+    assert (result.inserted, result.already_present, result.merge_conflicts) == (1, 1, 1)
+    got = storage.get_battles([first.battle_id])[first.battle_id]
+    assert (got.crowns_a, got.crowns_b, got.seen_by_a, got.seen_by_b) == (3, 1, True, True)
+
+
+# --------------------------------------------------------------------------- D23 : lectures
+
+
+def test_get_battles_roundtrip_and_missing_ids(storage):
+    run_id = storage.begin_run(run_metrics())
+    full = replace(
+        battle(run_id, at=T0 + timedelta(minutes=1), ranks=(3, 4)),
+        levels_a=(1 << 40) - 1,
+        levels_b=0,
+        variants_a=0xFFFF,
+        variants_b=1,
+        tower_a=159000000,
+        tower_b=159000001,
+    )
+    bare = battle(run_id)
+    assert storage.get_battles([]) == {}
+    storage.upsert_battles([full, bare])
+    got = storage.get_battles([full.battle_id, bare.battle_id, 12345])
+    assert got == {full.battle_id: full, bare.battle_id: bare}
+    assert got[full.battle_id].battle_time.utcoffset() == timedelta(0)
+    assert isinstance(got[full.battle_id].deck_a, tuple)
 
 
 # --------------------------------------------------------------------------- M12 : quasi-doublons
@@ -336,17 +376,84 @@ def test_db_size_bytes_type(storage):
         assert isinstance(size, int) and size > 0
 
 
+def quality_row(**kw) -> dict[str, object]:
+    """Ligne `quality_daily` minimale valide pour le schéma (colonnes NOT NULL sans défaut)."""
+    row: dict[str, object] = {
+        "runs_expected": 4,
+        "runs_ok": 3,
+        "runs_degraded": 1,
+        "runs_failed": 0,
+        "runs_abandoned": 0,
+        "slots_missed": 0,
+        "calendar_gaps": 0,
+        "is_valid": False,
+    }
+    row.update(kw)
+    return row
+
+
 def test_upsert_quality_daily_replaces_row(storage):
     day = date(2026, 11, 10)
-    storage.upsert_quality_daily(day, {"runs_expected": 4, "runs_ok": 3, "is_valid": False})
-    storage.upsert_quality_daily(day, {"runs_expected": 4, "runs_ok": 4, "is_valid": True})
-    if isinstance(storage, FileStorage):
-        assert storage.get_quality_daily(day) == {
-            "day": "2026-11-10",
-            "runs_expected": 4,
-            "runs_ok": 4,
-            "is_valid": True,
-        }
+    assert storage.get_quality_daily(day) is None
+    storage.upsert_quality_daily(day, quality_row(coverage_min=0.5, reasons=["coverage_min"]))
+    second = quality_row(runs_ok=4, runs_degraded=0, is_valid=True, coverage_avg=0.75, db_size_bytes=10**9)
+    storage.upsert_quality_daily(day, second)
+    got = storage.get_quality_daily(day)
+    assert got is not None and got["day"] == "2026-11-10"
+    assert {k: got[k] for k in second} == second
+    # Remplacement complet : rien ne reste de la première ligne.
+    assert got.get("coverage_min") is None
+    assert got.get("reasons", []) == []
+    assert storage.get_quality_daily(date(2026, 11, 11)) is None
+
+
+def test_quality_daily_json_values(storage):
+    day = date(2026, 11, 10)
+    row = quality_row(reasons=["slots_missed: 1", "calendar_gaps: 1"], missed_battle_rate=0.25)
+    storage.upsert_quality_daily(day, {"day": day, **row})  # clé `day` ignorée
+    got = storage.get_quality_daily(day)
+    assert got["reasons"] == ["slots_missed: 1", "calendar_gaps: 1"]
+    assert got["missed_battle_rate"] == pytest.approx(0.25)
+
+
+# --------------------------------------------------------------------------- UTC
+
+
+def test_rejects_naive_datetime(storage):
+    with pytest.raises(ValueError):
+        storage.begin_run(RunMetrics(started_at=datetime(2026, 11, 10, 18, 0)))
+
+
+def test_run_metrics_roundtrip(storage):
+    m = run_metrics(T0, trigger="schedule", scheduled_at=T0 - timedelta(minutes=2))
+    run_id = storage.begin_run(m)
+    final = replace(
+        m,
+        run_id=run_id,
+        status=RunStatus.OK,
+        finished_at=T0 + timedelta(minutes=5),
+        git_sha="0123abcd",
+        config_hash="0123456789abcdef",
+        season_id="2026-11",
+        ranking_size=1000,
+        cron_delay_s=120,
+        duration_s=12.5,
+        db_size_bytes=123456789,
+        db_size_pct=0.5,
+        archive_ref="runs/2026-11-10.jsonl.gz",
+        archive_bytes=4096,
+        gh_run_id=9876543210,
+        gh_run_attempt=2,
+        job_started_at=T0 - timedelta(seconds=30),
+        notes={"k": [1, 2]},
+    )
+    storage.finish_run(final)
+    assert runs_by_id(storage)[run_id] == final
+
+
+def test_finish_run_unknown_run_raises(storage):
+    with pytest.raises(KeyError):
+        storage.finish_run(run_metrics(run_id=999))
 
 
 # --------------------------------------------------------------------------- spécifique fichiers
@@ -377,7 +484,31 @@ def test_file_storage_creates_directory_lazily(tmp_path):
     assert (root / "collection_runs.json").exists()
 
 
-def test_file_storage_rejects_naive_datetime(tmp_path):
-    store = FileStorage(tmp_path / "db")
-    with pytest.raises(ValueError):
-        store.begin_run(RunMetrics(started_at=datetime(2026, 11, 10, 18, 0)))
+# --------------------------------------------------------------------------- spécifique Postgres (T14)
+
+SECRET = "s3cr3t-Pa55w0rd"
+
+
+@pytest.mark.parametrize(
+    "dsn",
+    [
+        f"postgresql://tracker:{SECRET}@127.0.0.1:1/tracker",  # serveur injoignable
+        f"postgresql://tracker:{SECRET}@127.0.0.1:notaport/tracker",  # URL invalide
+        f"host=127.0.0.1 port=1 user=tracker password={SECRET} dbname=tracker",  # clé=valeur
+        f"host=127.0.0.1 port=1 password={SECRET} dbname",  # clé=valeur illisible
+        f"postgresql://tracker:{SECRET}@127.0.0.1:1/tracker?sslmode={SECRET}",  # libpq cite la valeur
+    ],
+    ids=["injoignable", "url-invalide", "conninfo", "conninfo-illisible", "message-masque"],
+)
+def test_postgres_errors_never_contain_password(dsn):
+    pytest.importorskip("psycopg")
+    from tracker.storage.postgres import PostgresStorage, StorageConnectionError
+
+    store = PostgresStorage(dsn)
+    assert SECRET not in repr(store)
+    with pytest.raises(StorageConnectionError) as info:
+        store.db_size_bytes()
+    text = "".join(traceback.format_exception(info.value))
+    assert SECRET not in text
+    assert SECRET not in str(info.value) and SECRET not in repr(info.value)
+    assert info.value.__cause__ is None and info.value.__context__ is None

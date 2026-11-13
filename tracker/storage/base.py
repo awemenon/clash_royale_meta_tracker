@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import date, datetime
-from typing import Protocol
+from typing import Any, Protocol
 
 from tracker.models import BattleRow, PlayerState, RankingEntry, RunMetrics, UpsertResult
 
@@ -45,6 +45,11 @@ class Storage(Protocol):
         Les lignes reçues sont déjà dédupliquées dans le passage."""
         ...
 
+    def get_battles(self, ids: Iterable[int]) -> dict[int, BattleRow]:
+        """Lignes `battles` des `battle_id` demandés, telles que stockées (après fusion M10).
+        Ids absents : simplement omis. `battle_time` en UTC, decks en tuples."""
+        ...
+
     def count_quasi_duplicates(self, since: datetime) -> int:
         """M12 : paires d'ids distincts, même paire, type et decks, |Δt| ≤ QUASI_DUP_WINDOW_S,
         dont au moins une ligne a `battle_time ≥ since`."""
@@ -60,6 +65,16 @@ class Storage(Protocol):
         ...
 
     # --- agrégat quotidien (M26) -----------------------------------------
-    def upsert_quality_daily(self, day: date, row: dict[str, object]) -> None: ...
+    def upsert_quality_daily(self, day: date, row: dict[str, object]) -> None:
+        """Remplace la ligne `quality_daily` du jour `day` (clé `day` de `row` ignorée)."""
+        ...
+
+    def get_quality_daily(self, day: date) -> dict[str, Any] | None:
+        """Ligne `quality_daily` du jour, `None` si absente. Valeurs au format JSON :
+        `day` et horodatages en ISO 8601, `reasons` en liste. Contient au moins les clés
+        écrites par `upsert_quality_daily` ; Postgres y ajoute les autres colonnes du
+        schéma avec leur valeur par défaut (`computed_at`, `reasons`…). Les colonnes
+        `real` relues de Postgres sont en simple précision."""
+        ...
 
     def close(self) -> None: ...

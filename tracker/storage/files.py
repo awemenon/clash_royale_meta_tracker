@@ -208,10 +208,14 @@ class FileStorage:
         self._flush(_BATTLES)
         return result
 
+    def get_battles(self, ids: Iterable[int]) -> dict[int, BattleRow]:
+        battles: dict[str, dict[str, Any]] = self._table(_BATTLES)
+        found = (battles.get(str(battle_id)) for battle_id in ids)
+        return {data["battle_id"]: _load(BattleRow, data) for data in found if data is not None}
+
     def get_battle(self, battle_id: int) -> BattleRow | None:
-        """Lecture de test / rejeu (hors interface)."""
-        data = self._table(_BATTLES).get(str(battle_id))
-        return None if data is None else _load(BattleRow, data)
+        """Raccourci (hors interface) pour un seul combat."""
+        return self.get_battles([battle_id]).get(battle_id)
 
     def all_battles(self) -> list[BattleRow]:
         """Lecture de test / rejeu (hors interface), triée par (battle_time, battle_id)."""
@@ -253,7 +257,7 @@ class FileStorage:
         self._flush(_QUALITY)
 
     def get_quality_daily(self, day: date) -> dict[str, Any] | None:
-        """Lecture de test (hors interface) : ligne `quality_daily` d'un jour, valeurs JSON."""
+        """Ligne `quality_daily` d'un jour, valeurs JSON (seules les clés écrites)."""
         return self._table(_QUALITY).get(day.isoformat())
 
     def close(self) -> None:
