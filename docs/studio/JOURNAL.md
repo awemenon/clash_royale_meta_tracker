@@ -47,3 +47,4 @@
 | 2026-11-13 19:35 | Toujours aucun run `schedule` au créneau de 19 h 17, malgré le commit de l'humain. Dernière vérification à 20 h 35 ; solution de secours proposée. |
 | 2026-11-13 20:20 | Diagnostic du cron (D36). L'humain a désactivé et réactivé les 3 workflows à 20 h 15 UTC. En attente du créneau de 20 h 17. |
 | 2026-11-13 20:35 | Toujours aucun run `schedule` après la réactivation des workflows. Test isolé proposé à l'humain (cron-test.yml toutes les 5 min, commité par lui). |
+| 2026-11-13 21:36 | Aucun run `schedule` dans le dépôt, y compris Cron-test.yml (toutes les 5 min, commité par l'humain à 21 h 05). Paramètres Actions du dépôt vérifiés, normaux. Restent : facturation du compte, statut GitHub, puis support GitHub. |
