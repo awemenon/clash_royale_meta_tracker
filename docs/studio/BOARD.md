@@ -37,7 +37,9 @@
 | L18 | T16b : clés strictes dans `upsert_quality_daily` pour les deux stockages | gameplay-developer | fait | 404 tests verts sans base, 436 avec Postgres 16 ; liste de colonnes unique, vérifiée contre la migration |
 | L23 | PR #1 vers `main` (Q9) | director | fait | fusionnée (`ed1bdf6`), CI verte (test + postgres) |
 | L26 | PR #2 vers `main` (T11, L25) | director | fait | fusionnée (`63d1268`), CI verte sur la tête |
-| L24 | T10 : premier passage réel (`probe.yml` lancé à la main) | director + humain | bloqué | run 43452787448 : `failed` / `missing_token`, le secret `CR_API_TOKEN` arrive vide dans le workflow. Le chemin d'échec a fonctionné (summary publié sur `j0-results`, code 1). En attente de l'humain |
+| L24 | T10 : premier passage réel (`probe.yml` lancé à la main) | director + humain | fait | 2e essai (run 43464546779) `ok` : 1 000/1 000 logs, 18 946 combats distincts, 112 s ; D33. 1er essai : run 43452787448 : `failed` / `missing_token`, le secret `CR_API_TOKEN` arrive vide dans le workflow. Le chemin d'échec a fonctionné (summary publié sur `j0-results`, code 1). En attente de l'humain |
+| L27 | `BATTLELOG_CAPACITY = 30` (D33) | gameplay-developer | à faire | |
+| L28 | T12 : sonde horaire 48 h | humain (`PROBE_ENABLED = true`) | à faire | |
 
 ## En attente de l'humain
 Voir `QUESTIONS.md` : Q1 (vision amendée), Q3, Q4 (Q5–Q9 répondues ; Q8 : secret et migration à faire) avec hypothèses par défaut. Actions humaines à venir : clé API (Q5), comptes Supabase (Q8).
