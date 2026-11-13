@@ -34,3 +34,4 @@
 | 2026-11-13 | L22 terminé (T11), 479 tests verts. D32. Délégation L25 (performance de normalize_battle) avant T10. |
 | 2026-11-13 | L25 terminé : CPU d'un passage divisé par ~2,2. Prêt pour T10 après fusion sur main (accord de l'humain demandé). |
 | 2026-11-13 | Feu vert de l'humain : PR #2 fusionnée (63d1268), workflow de sonde lancé à la main sur main (T10). |
+| 2026-11-13 | T10, premier passage : échec propre `missing_token` (secret CR_API_TOKEN vide côté workflow). Branche j0-results créée avec le summary. Vérification du secret demandée à l'humain. |
