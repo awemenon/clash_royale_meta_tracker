@@ -14,12 +14,15 @@ avec les fixtures de `tests/fixtures/`, sans réseau.
 Sécurité : l'en-tête `Authorization` n'est jamais journalisé ; les messages d'erreur
 ne contiennent que le code HTTP et le chemin.
 
-À implémenter : T3 (TokenBucket, backoff_delay, CircuitBreaker), T4 (ApiClient).
+Implémenté : T3 (TokenBucket, backoff_delay, CircuitBreaker). À implémenter : T4 (ApiClient).
 """
 
 from __future__ import annotations
 
+import asyncio
+import inspect
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -54,7 +57,16 @@ class ApiStats:
 
 
 class TokenBucket:
-    """Seau à jetons asynchrone partagé (M4). `clock` / `sleep` injectables pour les tests."""
+    """Seau à jetons asynchrone partagé (M4). `clock` / `sleep` injectables pour les tests.
+
+    - `rate_per_s` jetons sont produits par seconde, jusqu'à `capacity` jetons stockés.
+      Par défaut `capacity = 1` : aucune rafale, les requêtes sont espacées d'au moins
+      `1 / rate_per_s` seconde, ce qui garantit le plafond sur toute fenêtre de temps.
+    - Le seau démarre plein.
+    - Les appelants sont servis un par un, dans l'ordre d'arrivée (verrou asyncio).
+    - `clock()` renvoie des secondes monotones (`time.monotonic` par défaut) ;
+      `sleep(s)` est une coroutine (`asyncio.sleep` par défaut) ou une fonction synchrone.
+    """
 
     def __init__(
         self,
@@ -63,34 +75,104 @@ class TokenBucket:
         clock: Callable[[], float] | None = None,
         sleep: Callable[[float], object] | None = None,
     ) -> None:
-        raise NotImplementedError("T3")
+        if rate_per_s <= 0:
+            raise ValueError("rate_per_s doit être > 0")
+        self.rate_per_s = float(rate_per_s)
+        self.capacity = 1.0 if capacity is None else float(capacity)
+        if self.capacity < 1:
+            raise ValueError("capacity doit être ≥ 1")
+        self._clock = clock or time.monotonic
+        self._sleep = sleep or asyncio.sleep
+        self._tokens = self.capacity
+        self._last = self._clock()
+        self._paused_until = float("-inf")
+        self._lock = asyncio.Lock()
+
+    @property
+    def paused_until(self) -> float:
+        """Instant (horloge du seau) de fin de la pause 429 en cours ; `-inf` si aucune."""
+        return self._paused_until
+
+    def _refill(self, now: float) -> None:
+        elapsed = max(0.0, now - self._last)
+        self._tokens = min(self.capacity, self._tokens + elapsed * self.rate_per_s)
+        self._last = now
+
+    async def _wait(self, seconds: float) -> None:
+        result = self._sleep(seconds)
+        if inspect.isawaitable(result):
+            await result
 
     async def acquire(self) -> None:
         """Attend qu'un jeton soit disponible (et que la pause 429 éventuelle soit finie)."""
-        raise NotImplementedError("T3")
+        async with self._lock:
+            while True:
+                now = self._clock()
+                if now < self._paused_until:
+                    await self._wait(self._paused_until - now)
+                    continue
+                self._refill(now)
+                if self._tokens >= 1:
+                    self._tokens -= 1
+                    return
+                await self._wait((1 - self._tokens) / self.rate_per_s)
 
     def pause(self, seconds: float) -> None:
-        """Suspend toutes les acquisitions pendant `seconds` (après un 429)."""
-        raise NotImplementedError("T3")
+        """Suspend toutes les acquisitions pendant `seconds` (après un 429).
+
+        Une pause plus courte que celle en cours ne la raccourcit pas.
+        """
+        if seconds <= 0:
+            return
+        self._paused_until = max(self._paused_until, self._clock() + seconds)
 
 
 def backoff_delay(attempt: int, rand: Callable[[], float]) -> float:
     """M5 : `min(RETRY_BACKOFF_BASE_S × 2^(attempt−1), RETRY_BACKOFF_MAX_S)` × (1 ± RETRY_JITTER).
 
     `attempt` commence à 1 (premier retry). `rand()` renvoie un flottant dans [0, 1).
+    Le jitter est uniforme : `rand() = 0` → −RETRY_JITTER, `0.5` → 0, `→ 1` → +RETRY_JITTER.
     """
-    raise NotImplementedError("T3")
+    if attempt < 1:
+        raise ValueError("attempt commence à 1")
+    delay = float(config.RETRY_BACKOFF_BASE_S)
+    for _ in range(attempt - 1):  # doublement borné : pas de dépassement pour un grand `attempt`
+        if delay >= config.RETRY_BACKOFF_MAX_S:
+            break
+        delay *= 2
+    delay = min(delay, float(config.RETRY_BACKOFF_MAX_S))
+    return delay * (1 + config.RETRY_JITTER * (2 * rand() - 1))
 
 
 class CircuitBreaker:
-    """M5 : évalue le taux d'échec sur les `ABORT_MIN_CALLS` premières requêtes logiques."""
+    """M5 : évalue le taux d'échec sur les `ABORT_MIN_CALLS` premières requêtes logiques.
+
+    Seules les `min_calls` premières requêtes comptent. Le coupe-circuit ne peut s'ouvrir
+    qu'une fois ces `min_calls` requêtes enregistrées ; le verdict est ensuite figé.
+    """
+
+    def __init__(
+        self,
+        min_calls: int = config.ABORT_MIN_CALLS,
+        error_rate: float = config.ABORT_ERROR_RATE,
+    ) -> None:
+        if min_calls < 1:
+            raise ValueError("min_calls doit être ≥ 1")
+        self.min_calls = min_calls
+        self.error_rate = error_rate
+        self.calls = 0
+        self.failures = 0
 
     def record(self, failed: bool) -> None:
-        raise NotImplementedError("T3")
+        if self.calls >= self.min_calls:
+            return
+        self.calls += 1
+        if failed:
+            self.failures += 1
 
     @property
     def open(self) -> bool:
-        raise NotImplementedError("T3")
+        return self.calls >= self.min_calls and self.failures / self.calls >= self.error_rate
 
 
 class ApiClient:
