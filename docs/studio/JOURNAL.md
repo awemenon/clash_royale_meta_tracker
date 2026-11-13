@@ -27,3 +27,4 @@
 | 2026-11-14 | Q7 répondue : repo privé. Reprise du studio. Délégations en parallèle : L19 (correctif TokenBucket) et L20 (T9). |
 | 2026-11-14 | L19 terminé : correctif TokenBucket (heure du prochain départ), 443 tests verts. |
 | 2026-11-13 | Tour du studio publiée (D28), base initialisée avec l'état courant. |
+| 2026-11-13 | L20 terminé (T9), 455 tests verts. D29. Délégations L21 (architect) et L22 (T11). Q9 posée à l'humain. |
