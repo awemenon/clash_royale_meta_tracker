@@ -20,7 +20,15 @@ précédent (M24), passages des `ROLLING_DAYS` derniers jours (M22 : créneaux m
 le passage précédent, écart depuis le dernier passage réussi), combats déjà en base (M19, M16).
 
 Options : `--storage files --data-dir DIR` pour les essais locaux, `--offline FIXTURES` pour un
-transport simulé (aucun réseau). `--replay ARCHIVE` : T17.
+transport simulé (aucun réseau).
+
+`--replay ARCHIVE|DOSSIER …` (T17) : reconstruit `battles`, `player_rankings`, `players` et les
+compteurs de `collection_runs` depuis des archives M16, sans appel API, dans l'ordre
+chronologique. Mêmes étapes que le passage normal (`_run_pass`) : seule l'étape 3 lit
+l'archive (pages de classement relues par `fetch_ranking`, statuts des manifestes) et les
+étapes 4–5 partent des manifestes (`process_archive`). Chaque archive donne une ligne
+`trigger = manual` avec `notes.replay_of` ; pas de nouvelle archive. Compteurs HTTP à 0
+(aucune requête) ; conflits de fusion non rejouables (seule la 1re version est archivée).
 
 `--finalize-job` (D20, M23) : appelé par l'étape finale `if: always()` du workflow, n'appelle pas
 l'API. Écrit `collection_runs.job_finished_at` sur la ligne du passage identifiée par
@@ -30,7 +38,7 @@ l'API. Écrit `collection_runs.job_finished_at` sur la ligne du passage identifi
 Secrets : `CR_API_TOKEN`, `SUPABASE_DB_URL` et son mot de passe sont retirés de tout texte
 affiché ou écrit dans `notes` (`_scrub`). Aucune trace d'exception n'est imprimée.
 
-Implémenté : T15. À implémenter : T17 (rejeu).
+Implémenté : T15, T17 (rejeu).
 """
 
 from __future__ import annotations
@@ -39,8 +47,8 @@ import asyncio
 import os
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Awaitable, Callable, Iterable, Mapping
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -48,9 +56,17 @@ from urllib.parse import unquote, urlsplit
 
 from tracker import cli, config
 from tracker.api import ApiClient
-from tracker.archive import ArchiveWriter, release_tag_for
-from tracker.fetch import FATAL_RUN_TIMEOUT, FetchResult, run_fetch
-from tracker.models import BattleRow, CallOutcome, PlayerState, RunMetrics, RunStatus
+from tracker.archive import ArchiveWriter, read_archive, release_tag_for
+from tracker.fetch import FATAL_RUN_TIMEOUT, FetchResult, RankingResult, fetch_ranking, run_fetch
+from tracker.models import (
+    ApiResult,
+    BattleRow,
+    CallOutcome,
+    PlayerState,
+    Rejection,
+    RunMetrics,
+    RunStatus,
+)
 from tracker.normalize import classify_entry, normalize_battle, normalize_ranks, parse_battle_time
 from tracker.quality import (
     cron_delay_s,
@@ -189,6 +205,7 @@ class Processed:
     players_log_full: int = 0
     battlelogs_not_list: int = 0
     other_mode_types: Counter[str] = field(default_factory=Counter)
+    unresolved: set[int] = field(default_factory=set)  # rejeu : battle_id sans JSON ni ligne en base
 
 
 def _merge(kept: BattleRow, row: BattleRow) -> bool:
@@ -206,12 +223,46 @@ def _merge(kept: BattleRow, row: BattleRow) -> bool:
     return conflict
 
 
-def process_fetch(fetch: FetchResult, run_id: int | None) -> Processed:
-    """Réponses du passage → lignes `battles` dédupliquées, manifestes et compteurs (pur)."""
+def _run_ranks(fetch: FetchResult) -> tuple[dict[str, int], dict[str, int]]:
+    """Rangs du passage (premier rang gardé) et leur version normalisée pour `normalize_battle`."""
     ranks: dict[str, int] = {}
     for item in fetch.ranking.entries:
         ranks.setdefault(item.tag, item.rank)
-    battle_ranks = normalize_ranks(ranks)  # une seule fois par passage (D32 (6))
+    return ranks, normalize_ranks(ranks)  # une seule fois par passage (D32 (6))
+
+
+def _record_retained(
+    out: Processed, read: PlayerRead, battle_id: int, row: BattleRow | None,
+    raw: tuple[str, Any] | None,
+) -> None:
+    """Une entrée retenue du log de `read` : compteurs M19 et dédup intra-passage (M10).
+
+    `row` vaut `None` seulement au rejeu, pour un combat dont l'archive ne donne pas le JSON
+    (vu à un passage antérieur non rejoué et absent de la base) : il est compté, pas écrit.
+    """
+    out.retained_seen += 1
+    read.battle_ids.append(battle_id)
+    kept = out.rows.get(battle_id)
+    if kept is None and battle_id not in out.unresolved:
+        if row is None:
+            out.unresolved.add(battle_id)
+            return
+        out.rows[battle_id] = row
+        if raw is not None:
+            out.raw[battle_id] = raw
+        return
+    out.battles_dup_intra_run += 1
+    if kept is not None and row is not None and _merge(kept, row):
+        out.merge_conflicts += 1
+
+
+def _count_cross_seen(out: Processed) -> None:
+    out.cross_seen = sum(1 for row in out.rows.values() if row.seen_by_a and row.seen_by_b)
+
+
+def process_fetch(fetch: FetchResult, run_id: int | None) -> Processed:
+    """Réponses du passage → lignes `battles` dédupliquées, manifestes et compteurs (pur)."""
+    ranks, battle_ranks = _run_ranks(fetch)
     out = Processed()
     for tag in fetch.ranking.tags:
         response = fetch.battlelogs.get(tag)
@@ -246,17 +297,8 @@ def process_fetch(fetch: FetchResult, run_id: int | None) -> Processed:
                     out.other_mode_types[kind] += 1
                 continue
             row = normalize_battle(entry, tag, battle_ranks, run_id, ranks_normalized=True)
-            out.retained_seen += 1
-            read.battle_ids.append(row.battle_id)
-            kept = out.rows.get(row.battle_id)
-            if kept is None:
-                out.rows[row.battle_id] = row
-                out.raw[row.battle_id] = (tag, entry)
-            else:
-                out.battles_dup_intra_run += 1
-                if _merge(kept, row):
-                    out.merge_conflicts += 1
-    out.cross_seen = sum(1 for row in out.rows.values() if row.seen_by_a and row.seen_by_b)
+            _record_retained(out, read, row.battle_id, row, (tag, entry))
+    _count_cross_seen(out)
     return out
 
 
@@ -459,6 +501,10 @@ def _apply_fetch(m: RunMetrics, fetch: FetchResult, processed: Processed) -> Non
     )
 
 
+Reader = Callable[[RunMetrics, float], Awaitable[FetchResult]]
+Processor = Callable[[FetchResult, int], Processed]
+
+
 async def run_collect(
     api: ApiClient | None,
     storage: Storage,
@@ -479,15 +525,59 @@ async def run_collect(
     `running` ne peut pas être écrite ou finalisée (stockage injoignable) ; toute autre erreur
     donne un passage `failed` (`internal_error`).
     """
-    env = os.environ if env is None else env
     archive_dir = Path(archive_dir)
+
+    async def read(m: RunMetrics, deadline: float) -> FetchResult:
+        if api is None:
+            raise RuntimeError("client API absent")
+        # 3. lecture, bornée par l'échéance (réponses partielles rendues, D27 (3))
+        fetch = await run_fetch(api, deadline=deadline)
+        stats = api.stats
+        m.requests_total = stats.requests_total
+        m.http_attempts = stats.http_attempts
+        m.http_429 = stats.http_429
+        m.http_5xx = stats.http_5xx
+        m.http_timeout = stats.http_timeout
+        m.retries_total = stats.retries_total
+        m.notes["requests_failed"] = stats.requests_failed
+        return fetch
+
+    return await _run_pass(
+        storage, read, process_fetch, archive_dir, trigger=trigger, now=now, monotonic=monotonic,
+        env=env, secrets=secrets, pre_fatal=pre_fatal,
+    )
+
+
+async def _run_pass(
+    storage: Storage,
+    read: Reader,
+    process: Processor,
+    archive_dir: Path | None,
+    *,
+    trigger: str,
+    now: Callable[[], datetime],
+    monotonic: Callable[[], float],
+    env: Mapping[str, str] | None,
+    secrets: tuple[str, ...],
+    pre_fatal: tuple[str, str] | None = None,
+    notes: Mapping[str, Any] | None = None,
+) -> CollectOutcome:
+    """Étapes 1 à 10, communes au passage normal et au rejeu (T17).
+
+    `read` remplace l'étape 3 (API, ou archive au rejeu) ; `process` les étapes 4–5
+    (`process_fetch`, ou `process_archive`). `archive_dir` à `None` : pas d'archive ni de
+    fichier de référence (rejeu). `notes` : entrées ajoutées aux `notes` dès la ligne `running`.
+    """
+    env = os.environ if env is None else env
     t0 = monotonic()
     deadline = t0 + config.RUN_TIMEOUT_MIN * 60
     started_at = now()
-    ref_file = archive_dir / ARCHIVE_REF_FILE
-    if ref_file.exists():
+    ref_file = archive_dir / ARCHIVE_REF_FILE if archive_dir is not None else None
+    if ref_file is not None and ref_file.exists():
         ref_file.unlink()  # jamais l'archive d'un passage précédent
     m = base_metrics(trigger, started_at, env)
+    if notes:
+        m.notes.update(notes)
 
     # 1. ligne `running`, avant tout appel
     run_id = storage.begin_run(m)
@@ -521,25 +611,17 @@ async def run_collect(
             m.notes["db_size_guard"] = guarded
         fetch: FetchResult | None = None
         if pre_fatal is None and not guarded:
-            if api is None:
-                raise RuntimeError("client API absent")
-            # 3. lecture, bornée par l'échéance (réponses partielles rendues, D27 (3))
-            fetch = await run_fetch(api, deadline=deadline)
+            # 3. lecture (API ou archive)
+            fetch = await read(m, deadline)
             fatal, fatal_detail = fetch.fatal, fetch.fatal_detail
-            stats = api.stats
-            m.requests_total = stats.requests_total
-            m.http_attempts = stats.http_attempts
-            m.http_429 = stats.http_429
-            m.http_5xx = stats.http_5xx
-            m.http_timeout = stats.http_timeout
-            m.retries_total = stats.retries_total
-            m.notes["requests_failed"] = stats.requests_failed
             check_deadline("lecture")
 
         if fetch is not None:
             # 4–5. classement des entrées, normalisation, dédup intra-passage
-            processed = process_fetch(fetch, run_id)
+            processed = process(fetch, run_id)
             _apply_fetch(m, fetch, processed)
+            if processed.unresolved:
+                m.notes["battles_unresolved"] = len(processed.unresolved)
             # 6. écritures (M10, M15, M20, M24)
             rows = sorted(processed.rows.values(), key=lambda r: (r.battle_time, r.battle_id))
             already = set(storage.get_battles(processed.rows)) if rows else set()
@@ -569,15 +651,16 @@ async def run_collect(
                 m.quasi_duplicates = storage.count_quasi_duplicates(since)
             check_deadline("écriture")
             # 8. archive M16 + référence pour le workflow, taille de la base après l'upsert
-            name = ARCHIVE_NAME.format(run_id=run_id, stamp=started_at.astimezone(timezone.utc).strftime(_STAMP_FORMAT))
-            meta = {
-                "run_id": run_id, "started_at": started_at, "trigger": trigger,
-                "git_sha": m.git_sha, "config_hash": m.config_hash, "gh_run_id": m.gh_run_id,
-                "gh_run_attempt": m.gh_run_attempt, "fatal": fatal,
-            }
-            m.archive_bytes = _write_archive(archive_dir / name, meta, fetch, processed, new_ids)
-            m.archive_ref = f"{release_tag_for(started_at)}/{name}"
-            ref_file.write_text(m.archive_ref + "\n", encoding="utf-8")
+            if archive_dir is not None and ref_file is not None:
+                name = ARCHIVE_NAME.format(run_id=run_id, stamp=started_at.astimezone(timezone.utc).strftime(_STAMP_FORMAT))
+                meta = {
+                    "run_id": run_id, "started_at": started_at, "trigger": trigger,
+                    "git_sha": m.git_sha, "config_hash": m.config_hash, "gh_run_id": m.gh_run_id,
+                    "gh_run_attempt": m.gh_run_attempt, "fatal": fatal,
+                }
+                m.archive_bytes = _write_archive(archive_dir / name, meta, fetch, processed, new_ids)
+                m.archive_ref = f"{release_tag_for(started_at)}/{name}"
+                ref_file.write_text(m.archive_ref + "\n", encoding="utf-8")
             m.db_size_bytes = storage.db_size_bytes()
             m.db_size_pct = db_size_pct(m.db_size_bytes)
             check_deadline("archive")
@@ -641,6 +724,276 @@ def finalize_job(
     if job_finished_at.tzinfo is None:
         raise ValueError("job_finished_at doit être timezone-aware (UTC)")
     return bool(storage.finish_job(gh_run_id, gh_run_attempt, job_finished_at.astimezone(timezone.utc)))
+
+
+# ---------------------------------------------------------------------------
+# Rejeu depuis l'archive (T17, M10, M16, §9.2)
+# ---------------------------------------------------------------------------
+
+REPLAY_GLOB = "run-*.jsonl.gz"  # archives d'un dossier (ARCHIVE_NAME)
+_REPLAY_PAGE_MISSING = "rejeu : page de classement absente de l'archive"
+
+
+@dataclass
+class ArchivedRun:
+    """Contenu d'une archive M16, prêt à rejouer."""
+
+    path: Path
+    meta: dict[str, Any]
+    started_at: datetime
+    pages: list[Any]  # pages brutes du classement, dans l'ordre de lecture
+    battles: dict[int, tuple[str, Any]]  # battle_id → (observateur, JSON brut)
+    manifests: dict[str, dict[str, Any]]  # tag → manifeste `player`
+
+    @property
+    def run_id(self) -> Any:
+        return self.meta.get("run_id")
+
+
+def _parse_utc(value: Any) -> datetime:
+    if not isinstance(value, str):
+        raise ValueError(f"horodatage illisible : {value!r}")
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        raise ValueError(f"horodatage sans fuseau : {value!r}")
+    return parsed.astimezone(timezone.utc)
+
+
+def load_archive(path: str | Path) -> ArchivedRun:
+    """Lit une archive de passage (M16). Lève `ValueError` si elle n'est pas rejouable."""
+    path = Path(path)
+    records = iter(read_archive(path))
+    meta = next(records, None)
+    if meta is None or meta.get("kind") != "meta":
+        raise ValueError(f"{path.name} : premier enregistrement `meta` attendu")
+    meta = {k: v for k, v in meta.items() if k != "kind"}
+    if "run_id" not in meta:
+        raise ValueError(f"{path.name} : `meta.run_id` absent")
+    run = ArchivedRun(path, meta, _parse_utc(meta.get("started_at")), [], {}, {})
+    pages: list[tuple[int, Any]] = []
+    for record in records:
+        kind = record["kind"]
+        if kind == "ranking_page":
+            pages.append((int(record["page"]), record["body"]))
+        elif kind == "battle":
+            run.battles.setdefault(int(record["battle_id"]), (str(record["observer"]), record["body"]))
+        elif kind == "player":
+            for name in ("tag", "outcome", "battle_ids"):
+                if name not in record:
+                    raise ValueError(f"{path.name} : manifeste sans `{name}`")
+            run.manifests.setdefault(record["tag"], record)
+        elif kind == "battlelog":
+            raise ValueError(f"{path.name} : archive J0 (logs complets), non rejouable ici")
+        else:
+            raise ValueError(f"{path.name} : enregistrement `{kind}` inattendu")
+    run.pages = [body for _, body in sorted(pages, key=lambda item: item[0])]
+    return run
+
+
+def find_archives(paths: Iterable[str | Path]) -> list[ArchivedRun]:
+    """Archives à rejouer (fichiers, ou dossiers → `REPLAY_GLOB`), dans l'ordre chronologique
+    (`meta.started_at`, puis `run_id` d'origine)."""
+    files: list[Path] = []
+    for item in paths:
+        path = Path(item)
+        if path.is_dir():
+            files.extend(sorted(path.glob(REPLAY_GLOB)))
+        elif path.is_file():
+            files.append(path)
+        else:
+            raise FileNotFoundError(f"archive introuvable : {path}")
+    runs = [load_archive(f) for f in dict.fromkeys(files)]
+    return sorted(runs, key=lambda r: (r.started_at, str(r.run_id)))
+
+
+class _ArchivedRankingApi:
+    """Sert les pages archivées à `fetch.fetch_ranking` (même lecture qu'au passage d'origine).
+
+    Une page demandée au-delà de l'archive est une page que le passage d'origine n'a pas pu
+    lire (classement illisible) : réponse en échec, donc `readable = False` comme à l'origine.
+    """
+
+    def __init__(self, pages: list[Any]) -> None:
+        self._pages = list(pages)
+        self._next = 0
+
+    async def get_ranking_page(self, limit: int, after: str | None = None) -> ApiResult:
+        if self._next >= len(self._pages):
+            return ApiResult(CallOutcome.ERROR, None, error=_REPLAY_PAGE_MISSING)
+        page = self._pages[self._next]
+        self._next += 1
+        return ApiResult(CallOutcome.OK, 200, payload=page)
+
+
+async def replay_fetch(run: ArchivedRun) -> FetchResult:
+    """Étape 3 du rejeu : classement relu depuis les pages, réponses des battlelogs depuis les
+    manifestes (statut seulement : le MVP n'archive pas les logs complets, M16)."""
+    ranking = RankingResult(entries=[], raw_pages=[], readable=True)
+    await fetch_ranking(_ArchivedRankingApi(run.pages), ranking)  # type: ignore[arg-type]
+    result = FetchResult(ranking)
+    for tag in ranking.tags:
+        manifest = run.manifests.get(tag)
+        if manifest is None or manifest["outcome"] == NOT_FETCHED:
+            continue
+        result.battlelogs[tag] = ApiResult(CallOutcome(manifest["outcome"]), manifest.get("status"))
+    fatal = run.meta.get("fatal")
+    if fatal:
+        result.fatal = str(fatal)
+        result.fatal_detail = f"rejeu : cause d'origine du passage {run.run_id}"
+    return result
+
+
+def _manifest_times(manifest: Mapping[str, Any]) -> list[datetime]:
+    """`battleTime` équivalents pour M20 : `times_n` valeurs de `t_old` à `t_new` (la règle et
+    l'estimation ne dépendent que de n, du minimum et du maximum)."""
+    count = int(manifest.get("times_n") or 0)
+    if count <= 0 or manifest.get("t_old") is None or manifest.get("t_new") is None:
+        return []
+    t_old, t_new = _parse_utc(manifest["t_old"]), _parse_utc(manifest["t_new"])
+    return [t_old] + [t_new] * (count - 1)
+
+
+def _observed(stored: BattleRow, tag: str, battle_ranks: Mapping[str, int], run_id: int) -> BattleRow:
+    """Combat déjà en base sans JSON dans les archives rejouées : ligne d'observation telle que
+    `normalize_battle` la donnerait (seen_by_* de l'observateur, rangs du passage)."""
+    return replace(
+        stored,
+        seen_by_a=tag == stored.tag_a,
+        seen_by_b=tag == stored.tag_b,
+        rank_a=battle_ranks.get(stored.tag_a),
+        rank_b=battle_ranks.get(stored.tag_b),
+        first_run_id=run_id,
+    )
+
+
+def process_archive(
+    fetch: FetchResult,
+    manifests: Mapping[str, Mapping[str, Any]],
+    raw: Mapping[int, tuple[str, Any]],
+    stored: Mapping[int, BattleRow],
+    run_id: int,
+) -> Processed:
+    """Étapes 4–5 du rejeu (pur) : mêmes lignes et compteurs que `process_fetch` au passage
+    d'origine, à partir des manifestes. Chaque `battle_id` d'un manifeste est renormalisé depuis
+    son JSON archivé (`raw`, toutes archives rejouées), avec le joueur du manifeste pour
+    observateur ; à défaut depuis la ligne en base (`stored`), sinon compté sans être écrit."""
+    ranks, battle_ranks = _run_ranks(fetch)
+    out = Processed()
+    valid_rejections = {str(r) for r in Rejection}
+    for tag in fetch.ranking.tags:
+        response = fetch.battlelogs.get(tag)
+        if response is None:
+            out.players.append(PlayerRead(tag, ranks.get(tag), NOT_FETCHED))
+            continue
+        read = PlayerRead(tag, ranks.get(tag), str(response.outcome), response.status_code)
+        out.players.append(read)
+        if response.outcome != CallOutcome.OK:
+            continue
+        manifest = manifests[tag]
+        read.n = int(manifest.get("entries") or 0)
+        out.entries_seen += read.n
+        if log_is_full(read.n):
+            out.players_log_full += 1
+        read.times = _manifest_times(manifest)
+        for reason, count in (manifest.get("rejected") or {}).items():
+            if reason not in valid_rejections:
+                raise ValueError(f"manifeste {tag} : motif de rejet inconnu {reason!r}")
+            read.rejected[reason] += int(count)
+            setattr(out, reason, getattr(out, reason) + int(count))
+        for kind, count in (manifest.get("ignored_types") or {}).items():
+            read.ignored_types[kind] += int(count)
+            out.other_mode_types[kind] += int(count)
+        for battle_id in manifest["battle_ids"]:
+            source = raw.get(battle_id)
+            row: BattleRow | None = None
+            if source is not None:
+                row = normalize_battle(source[1], tag, battle_ranks, run_id, ranks_normalized=True)
+                if row.battle_id != battle_id:
+                    raise ValueError(f"archive : battle_id {battle_id} ne correspond pas à son JSON")
+            elif battle_id in stored:
+                row = _observed(stored[battle_id], tag, battle_ranks, run_id)
+            _record_retained(out, read, battle_id, row, source)
+    _count_cross_seen(out)
+    return out
+
+
+async def run_replay(
+    storage: Storage,
+    run: ArchivedRun,
+    raw_cache: dict[int, tuple[str, Any]] | None = None,
+    *,
+    now: Callable[[], datetime] = _utcnow,
+    monotonic: Callable[[], float] = time.monotonic,
+    env: Mapping[str, str] | None = None,
+    secrets: tuple[str, ...] = (),
+) -> CollectOutcome:
+    """Rejoue une archive comme un passage `manual` (aucun appel API, pas de nouvelle archive).
+
+    `raw_cache` : JSON des combats des archives déjà rejouées dans la même session, complété
+    par celle-ci (un combat n'est archivé qu'à sa première observation, M16). La ligne de
+    passage porte `notes.replay_of` (run_id, horodatage, déclencheur et archive d'origine).
+    """
+    cache = {} if raw_cache is None else raw_cache
+    for battle_id, source in run.battles.items():
+        cache.setdefault(battle_id, source)
+
+    async def read(m: RunMetrics, deadline: float) -> FetchResult:
+        return await replay_fetch(run)
+
+    def process(fetch: FetchResult, run_id: int) -> Processed:
+        wanted = {
+            bid for manifest in run.manifests.values() for bid in manifest["battle_ids"]
+            if bid not in cache
+        }
+        stored = storage.get_battles(wanted) if wanted else {}
+        return process_archive(fetch, run.manifests, cache, stored, run_id)
+
+    replay_of = {
+        "run_id": run.run_id,
+        "started_at": _iso(run.started_at),
+        "trigger": run.meta.get("trigger"),
+        "archive": run.path.name,
+        "git_sha": run.meta.get("git_sha"),
+        "config_hash": run.meta.get("config_hash"),
+        "config_hash_matches": run.meta.get("config_hash") == config.config_hash(),
+    }
+    return await _run_pass(
+        storage, read, process, None, trigger="manual", now=now, monotonic=monotonic,
+        env=env, secrets=secrets, notes={"replay_of": replay_of},
+    )
+
+
+def _replay_main(args: Any, env: Mapping[str, str], secrets: tuple[str, ...]) -> int:
+    try:
+        runs = find_archives(args.replay)
+    except Exception as exc:  # noqa: BLE001 — archive illisible : rien n'est écrit
+        cli.gh_error(_scrub(f"tracker.collect --replay : archive illisible ({type(exc).__name__}: {exc})", secrets))
+        return 1
+    if not runs:
+        cli.gh_error("tracker.collect --replay : aucune archive à rejouer")
+        return 1
+    try:
+        storage = _open(args.storage, args.data_dir)
+    except Exception as exc:  # noqa: BLE001
+        cli.gh_error(_scrub(f"tracker.collect : stockage impossible à ouvrir ({type(exc).__name__}: {exc})", secrets))
+        return 1
+    codes: list[int] = []
+    try:
+        cache: dict[int, tuple[str, Any]] = {}
+        for run in runs:
+            outcome = asyncio.run(run_replay(storage, run, cache, env=env, secrets=secrets))
+            print(f"tracker.collect --replay: {run.path.name} (run_id d'origine {run.run_id})"
+                  f" → run_id={outcome.metrics.run_id}")
+            codes.append(report(outcome, secrets))
+    except Exception as exc:  # noqa: BLE001
+        cli.gh_error(_scrub(f"tracker.collect --replay : rejeu impossible ({type(exc).__name__}: {exc})", secrets))
+        return 1
+    finally:
+        try:
+            storage.close()
+        except Exception:  # noqa: BLE001
+            pass
+    return max(codes)
 
 
 # ---------------------------------------------------------------------------
@@ -720,7 +1073,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--archive-dir", default="out", help="où écrire l'archive du passage")
     parser.add_argument("--offline", help="répertoire de fixtures (transport simulé, aucun réseau)")
     parser.add_argument("--trigger", choices=["schedule", "manual"], default="manual")
-    parser.add_argument("--replay", help="archive jsonl.gz à rejouer (aucun appel API) — T17")
+    parser.add_argument(
+        "--replay", nargs="+", metavar="ARCHIVE",
+        help="archive(s) jsonl.gz ou dossier(s) à rejouer dans l'ordre chronologique (aucun appel API, T17)",
+    )
     parser.add_argument(
         "--finalize-job",
         action="store_true",
@@ -739,13 +1095,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.gh_run_id is None or args.gh_run_attempt is None:
             parser.error("--finalize-job exige --gh-run-id et --gh-run-attempt (ou GH_RUN_ID / GH_RUN_ATTEMPT)")
         return _finalize_main(args, secrets)
-    if args.replay:
-        cli.gh_error("tracker.collect --replay : non implémenté (T17)")
-        return 2
     if args.gh_run_id is not None:
         env[_ENV_GH_RUN_ID] = str(args.gh_run_id)
     if args.gh_run_attempt is not None:
         env[_ENV_GH_RUN_ATTEMPT] = str(args.gh_run_attempt)
+    if args.replay:
+        return _replay_main(args, env, secrets)
     return _run_main(args, env, secrets)
 
 

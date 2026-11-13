@@ -42,3 +42,4 @@
 | 2026-11-13 | Accord de l'humain : étape 6 (MVP) lancée pendant la sonde de 48 h. Délégations parallèles L29 et L30 (contrat d'interface fixé). |
 | 2026-11-13 | L29 terminé : finish_job, job_finished_at, deadline de run_fetch. 555 tests verts avec Postgres. |
 | 2026-11-13 | L30 terminé (T15), 545 tests verts. D34. Délégation L31 (T17, rejeu). |
+| 2026-11-13 | L31 terminé (T17), 564 tests verts. D35. Étape 6 (pipeline MVP) terminée, sauf les ajustements L32 avant mise en service. |
