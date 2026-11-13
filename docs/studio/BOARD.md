@@ -26,7 +26,7 @@
 | L4 | Accès API depuis GitHub Actions (clé, proxy RoyaleAPI, secret `CR_API_TOKEN`) | humain (guidé par director) | fait (non vérifié) | Secret ajouté par l'humain le 2026-11-14 ; vérification au premier passage réel (T10) |
 | L5 | Script + workflow de faisabilité (`workflow_dispatch`), mesures | gameplay-developer | à faire (après L3, L4) | |
 | L6 | Rapport de faisabilité | qa-tester | à faire (après L5) | `docs/qa/FAISABILITE.md` |
-| L7 | Projet Supabase + schéma (MVP) | humain + game-architect | à faire (après L6) | |
+| L7 | Projet Supabase + schéma (MVP) | humain + game-architect | en cours | projet créé par l'humain ; restent le secret `SUPABASE_DB_URL` et la migration |
 | L8 | Tâche planifiée Claude du rapport quotidien | director | à faire (v0.2) | |
 | L17 | Vague 3 : T5 classement, T6 battlelogs en parallèle (chemin critique J0) | gameplay-developer | fait | 22 tests `test_fetch` verts, suite verte ; D27 |
 | L19 | Correctif `TokenBucket` (D27 (4)) ; cocher T5/T6/T16b dans TASKS à la prochaine maintenance de l'architecte | gameplay-developer | fait | 443 tests verts ; plus de boucle à 1e6–1e9 req/s (tests de non-régression) |
@@ -38,5 +38,5 @@
 | L24 | T10 : premier passage réel (`probe.yml` lancé à la main) | director + humain | à faire | |
 
 ## En attente de l'humain
-Voir `QUESTIONS.md` : Q1 (vision amendée), Q3, Q4, Q6, Q8 (Q5, Q7, Q9 répondues) avec hypothèses par défaut. Actions humaines à venir : clé API (Q5), comptes Supabase (Q8).
+Voir `QUESTIONS.md` : Q1 (vision amendée), Q3, Q4 (Q5–Q9 répondues ; Q8 : secret et migration à faire) avec hypothèses par défaut. Actions humaines à venir : clé API (Q5), comptes Supabase (Q8).
 
