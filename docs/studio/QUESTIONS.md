@@ -19,6 +19,7 @@ Hypothèse par défaut : on collecte **tous** les combats du mode visé, puis on
 ## Q5 — Clé API (action de ta part, pas avant J0)
 Il faudra créer une clé sur developer.clashroyale.com, autorisée pour l'IP du proxy RoyaleAPI, puis l'ajouter toi-même comme secret GitHub `CR_API_TOKEN` (Settings → Secrets and variables → Actions). Ne la colle jamais dans le chat.
 Hypothèse par défaut : proxy RoyaleAPI.
+Réponse : clé créée pour l'IP du proxy RoyaleAPI et ajoutée en secret GitHub `CR_API_TOKEN` (2026-11-14).
 
 ## Q6 — Supabase : offre gratuite (500 Mo) ou Pro (25 $/mois, 8 Go) ?
 Avec le schéma compact (D6), la spec v1 estime ~3,2 Mo/jour, soit ~110 jours avant 70 % du quota (D8). **Devient bloquante avant le MVP si J0 mesure moins de 90 jours.** Il faudra ensuite purger les combats de plus de N jours (en gardant les agrégats) ou passer en Pro.
