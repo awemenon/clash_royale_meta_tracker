@@ -14,3 +14,4 @@
 | 2026-11-13 | L10 terminé (T8, T13), tests verts. D23. |
 | 2026-11-13 | L11 terminé, 210 tests verts. |
 | 2026-11-13 | Délégations en parallèle : L12 → game-designer ; L13, L14, L15 → gameplay-developer (vague 2). |
+| 2026-11-13 | L12 terminé : spec v1.2. D24 ; consigne 404/coupe-circuit envoyée au lot L13. |

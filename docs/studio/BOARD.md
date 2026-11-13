@@ -3,7 +3,7 @@
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** J0 — Faisabilité (voir `ROADMAP.md`)
 - **Phase :** production (J0)
-- **Version de la spec (`docs/GDD.md`) :** v1.1 (§5.1 à compléter avec `job_finished_at`, D20)
+- **Version de la spec (`docs/GDD.md`) :** v1.2
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check`
 - **Dernière mise à jour :** 2026-11-12
@@ -18,7 +18,8 @@
 | L11 | Alignement config/migration/workflow (D19, D20) | game-architect | fait | 210 tests verts ; migration réappliquée sur Postgres 16 local |
 | L9 | Vague 1a : T1 normalisation, T3 politique API, T7 archive | gameplay-developer | fait | 106 tests (pytest vert) ; écarts tranchés D21–D22 (correction du plafond du backoff à faire avec T4) |
 | L10 | Vague 1b : T8 métriques de qualité, T13 FileStorage | gameplay-developer | fait | 68 tests verts (+23 Postgres sautés sans base) ; écarts tranchés D23 |
-| L12 | Spec v1.2 : D19–D23 (bornes, rejets M7, plafond M5, 404, collation, `job_finished_at`) | game-designer | en cours | |
+| L12 | Spec v1.2 : D19–D23 (bornes, rejets M7, plafond M5, 404, collation, `job_finished_at`) | game-designer | fait | `docs/GDD.md` v1.2, §4.6 bornes de statut ; D24 |
+| L16 | Maintenance doc : ARCHITECTURE §4 (D22), en-têtes de version | game-architect | à faire (après vague 2) | |
 | L13 | Vague 2a : T2 niveaux/variantes, T4 ApiClient + fake_api, correction D22 | gameplay-developer | en cours | |
 | L14 | Vague 2b : T14 PostgresStorage + Protocol D23 + job CI Postgres | gameplay-developer | en cours | |
 | L15 | Vague 2c : T16 agrégat quotidien M26 | gameplay-developer | en cours | |
