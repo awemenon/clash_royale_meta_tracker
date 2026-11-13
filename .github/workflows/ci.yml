@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Installer
+        run: pip install -e ".[dev]"
+      - name: Tests (hors réseau, aucun secret)
+        run: python -m pytest
+      - name: Points d'entrée
+        run: |
+          python -m tracker.collect --check
+          python -m tracker.quality --check
+          python -m tracker.probe --check

@@ -7,3 +7,5 @@
 | 2026-11-12 | Délégation L2 → game-designer (spec J0 + MVP), en arrière-plan. |
 | 2026-11-12 | L2 terminé : spec v1 (M1–M26). Relue ; 6 écarts tranchés (D8–D13). |
 | 2026-11-12 | Délégation L3 → game-architect (architecture, tâches, squelette), en arrière-plan. |
+| 2026-11-13 | L3 terminé : architecture, 21 tâches, squelette, 26 tests verts. Écarts tranchés D14–D18. |
+| 2026-11-13 | Délégations en parallèle : L3b → game-designer (spec v1.1) ; L9 → gameplay-developer (T1, T3, T7) ; L10 → gameplay-developer (T8, T13). |

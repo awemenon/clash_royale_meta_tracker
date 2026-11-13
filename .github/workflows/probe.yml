@@ -1,0 +1,81 @@
+# Sonde J0 (D10). Lancement manuel, plus un cron horaire temporaire de 48 h.
+# Activation du cron : variable de dépôt PROBE_ENABLED=true (Settings → Variables).
+# Fin de J0 : PROBE_ENABLED=false, puis suppression de ce fichier (tâche T21).
+# Les cron GitHub ne tournent que sur la branche par défaut.
+name: J0 probe
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"  # = config.PROBE_CRON (vérifié par tests/test_config.py)
+
+permissions:
+  contents: write  # release j0-probe + branche j0-results
+
+concurrency:
+  group: j0-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: github.event_name == 'workflow_dispatch' || vars.PROBE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30  # = RUN_TIMEOUT_MIN
+    env:
+      GH_RUN_ID: ${{ github.run_id }}
+      GH_RUN_ATTEMPT: ${{ github.run_attempt }}
+      GH_EVENT_SCHEDULE: ${{ github.event.schedule }}
+      TRIGGER: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
+    steps:
+      - name: Début du job
+        run: |
+          echo "JOB_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          echo "RUN_KEY=$(date -u +%Y%m%dT%H%M%SZ)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Installer
+        run: pip install .
+      - name: Passage de sonde
+        env:
+          CR_API_TOKEN: ${{ secrets.CR_API_TOKEN }}
+          CR_API_BASE_URL: ${{ vars.CR_API_BASE_URL }}
+        run: python -m tracker.probe run --out "out/$RUN_KEY" --trigger "$TRIGGER"
+
+      - name: Archive brute → release j0-probe
+        if: always() && hashFiles('out/**/raw.jsonl.gz') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view j0-probe >/dev/null 2>&1 || \
+            gh release create j0-probe --prerelease --title "J0 probe — archive brute" \
+              --notes "Un asset raw-<horodatage>.jsonl.gz par passage de sonde (D9, D10)."
+          cp "out/$RUN_KEY/raw.jsonl.gz" "raw-$RUN_KEY.jsonl.gz"
+          gh release upload j0-probe "raw-$RUN_KEY.jsonl.gz" --clobber
+
+      - name: Mesures → branche j0-results
+        if: always() && hashFiles('out/**/summary.json') != ''
+        run: |
+          printf '{"gh_run_id": %s, "gh_run_attempt": %s, "event": "%s", "schedule": "%s", "job_started_at": "%s", "job_finished_at": "%s"}\n' \
+            "$GH_RUN_ID" "$GH_RUN_ATTEMPT" "$TRIGGER" "$GH_EVENT_SCHEDULE" "$JOB_STARTED_AT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            > "out/$RUN_KEY/job.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth=1 origin j0-results:refs/remotes/origin/j0-results 2>/dev/null; then
+            git worktree add -B j0-results ../results origin/j0-results
+          else
+            git worktree add --orphan -b j0-results ../results
+          fi
+          mkdir -p "../results/runs/$RUN_KEY"
+          cp out/$RUN_KEY/summary.json out/$RUN_KEY/job.json "../results/runs/$RUN_KEY/"
+          [ -f "out/$RUN_KEY/observations.jsonl.gz" ] && cp "out/$RUN_KEY/observations.jsonl.gz" "../results/runs/$RUN_KEY/"
+          cd ../results
+          git add -f runs
+          git commit -q -m "j0: passage $RUN_KEY (run $GH_RUN_ID)"
+          for i in 1 2 3; do
+            git push -q origin j0-results && exit 0
+            git pull -q --rebase origin j0-results
+          done
+          exit 1

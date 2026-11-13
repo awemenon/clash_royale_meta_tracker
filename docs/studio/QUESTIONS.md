@@ -29,4 +29,8 @@ Cela change le quota de minutes GitHub Actions (illimité ou 2 000 min/mois) et 
 Hypothèse par défaut : **privé**, avec mesure des minutes consommées en J0.
 
 ## Q8 — Création des comptes (action de ta part, pas avant le MVP)
-Projet Supabase (région UE), puis `SUPABASE_URL` et `SUPABASE_SERVICE_KEY` en secrets GitHub. Vercel en v0.4 seulement.
+Projet Supabase (région UE), puis l'URL du pooler en mode session dans le secret GitHub `SUPABASE_DB_URL` (D16). Vercel en v0.4 seulement.
+
+## Q9 — Fusion sur `main` avant J0 (action ou accord de ta part)
+Les cron GitHub ne tournent que sur la branche par défaut. Pour lancer la sonde J0, il faudra fusionner la branche de travail dans `main` (par une PR), puis créer la variable de dépôt `PROBE_ENABLED = true`.
+Hypothèse par défaut : je te propose la PR quand la sonde sera prête (après T9). Rien n'est fusionné sans ton accord.
