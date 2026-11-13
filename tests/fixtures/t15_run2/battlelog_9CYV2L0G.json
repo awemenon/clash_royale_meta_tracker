@@ -1,0 +1,800 @@
+[
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T183657.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#9CYV2L0G",
+    "name": "Bravo",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Golem",
+      "id": 26000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 8,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000009.png"
+      }
+     },
+     {
+      "name": "Night Witch",
+      "id": 26000048,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000048.png"
+      }
+     },
+     {
+      "name": "Baby Dragon",
+      "id": 26000015,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000015.png",
+       "evolutionMedium": "https://api-assets.clashroyale.com/cards/300/26000015_evo.png"
+      },
+      "maxEvolutionLevel": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Lumberjack",
+      "id": 26000035,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000035.png"
+      }
+     },
+     {
+      "name": "Tornado",
+      "id": 28000012,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000012.png"
+      }
+     },
+     {
+      "name": "Lightning",
+      "id": 28000007,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000007.png"
+      }
+     },
+     {
+      "name": "Mega Minion",
+      "id": 26000039,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000039.png"
+      }
+     },
+     {
+      "name": "Barbarian Barrel",
+      "id": 28000015,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000015.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Cannoneer",
+      "id": 159000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000001.png"
+      }
+     }
+    ],
+    "globalRank": 2,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#20RQJ8PY",
+    "name": "Alpha",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Hog Rider",
+      "id": 26000021,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000021.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Musketeer",
+      "id": 26000014,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000014.png",
+       "evolutionMedium": "https://api-assets.clashroyale.com/cards/300/26000014_evo.png"
+      },
+      "maxEvolutionLevel": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Ice Golem",
+      "id": 26000038,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000038.png"
+      }
+     },
+     {
+      "name": "Ice Spirit",
+      "id": 26000030,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000030.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Cannon",
+      "id": 27000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000000.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 1,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T183245.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#9CYV2L0G",
+    "name": "Bravo",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Golem",
+      "id": 26000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 8,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000009.png"
+      }
+     },
+     {
+      "name": "Night Witch",
+      "id": 26000048,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000048.png"
+      }
+     },
+     {
+      "name": "Baby Dragon",
+      "id": 26000015,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000015.png",
+       "evolutionMedium": "https://api-assets.clashroyale.com/cards/300/26000015_evo.png"
+      },
+      "maxEvolutionLevel": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Lumberjack",
+      "id": 26000035,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000035.png"
+      }
+     },
+     {
+      "name": "Tornado",
+      "id": 28000012,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000012.png"
+      }
+     },
+     {
+      "name": "Lightning",
+      "id": 28000007,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000007.png"
+      }
+     },
+     {
+      "name": "Mega Minion",
+      "id": 26000039,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000039.png"
+      }
+     },
+     {
+      "name": "Barbarian Barrel",
+      "id": 28000015,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000015.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Cannoneer",
+      "id": 159000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000001.png"
+      }
+     }
+    ],
+    "globalRank": 2,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#20RQJ8PY",
+    "name": "Alpha",
+    "crowns": 2,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Hog Rider",
+      "id": 26000021,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000021.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Musketeer",
+      "id": 26000014,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000014.png",
+       "evolutionMedium": "https://api-assets.clashroyale.com/cards/300/26000014_evo.png"
+      },
+      "maxEvolutionLevel": 1,
+      "evolutionLevel": 1
+     },
+     {
+      "name": "Ice Golem",
+      "id": 26000038,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000038.png"
+      }
+     },
+     {
+      "name": "Ice Spirit",
+      "id": 26000030,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000030.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Skeletons",
+      "id": 26000010,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 1,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000010.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Cannon",
+      "id": 27000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000000.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Fireball",
+      "id": 28000000,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000000.png"
+      }
+     },
+     {
+      "name": "The Log",
+      "id": 28000011,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000011.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000000.png"
+      }
+     }
+    ],
+    "globalRank": 1,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ },
+ {
+  "type": "pathOfLegend",
+  "battleTime": "20261110T170545.000Z",
+  "isLadderTournament": false,
+  "arena": {
+   "id": 54000031,
+   "name": "Legendary Arena"
+  },
+  "gameMode": {
+   "id": 72000464,
+   "name": "Ranked1v1_NewArena2"
+  },
+  "deckSelection": "collection",
+  "team": [
+   {
+    "tag": "#9CYV2L0G",
+    "name": "Bravo",
+    "crowns": 0,
+    "kingTowerHitPoints": 0,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Golem",
+      "id": 26000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 8,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000009.png"
+      }
+     },
+     {
+      "name": "Night Witch",
+      "id": 26000048,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000048.png"
+      }
+     },
+     {
+      "name": "Baby Dragon",
+      "id": 26000015,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000015.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Lumberjack",
+      "id": 26000035,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000035.png"
+      }
+     },
+     {
+      "name": "Tornado",
+      "id": 28000012,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000012.png"
+      }
+     },
+     {
+      "name": "Lightning",
+      "id": 28000007,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 6,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000007.png"
+      }
+     },
+     {
+      "name": "Mega Minion",
+      "id": 26000039,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000039.png"
+      }
+     },
+     {
+      "name": "Barbarian Barrel",
+      "id": 28000015,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000015.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Cannoneer",
+      "id": 159000001,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000001.png"
+      }
+     }
+    ],
+    "globalRank": 2,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "opponent": [
+   {
+    "tag": "#8QVU2CGL",
+    "name": "Delta",
+    "crowns": 1,
+    "kingTowerHitPoints": 6408,
+    "princessTowersHitPoints": [
+     4424,
+     1203
+    ],
+    "clan": {
+     "tag": "#L2YQ0P8",
+     "name": "Top Clan",
+     "badgeId": 16000137
+    },
+    "cards": [
+     {
+      "name": "Miner",
+      "id": 26000032,
+      "level": 8,
+      "maxLevel": 8,
+      "rarity": "legendary",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000032.png"
+      }
+     },
+     {
+      "name": "Poison",
+      "id": 28000009,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/28000009.png"
+      }
+     },
+     {
+      "name": "Valkyrie",
+      "id": 26000011,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 4,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000011.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Bats",
+      "id": 26000049,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000049.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Goblin Gang",
+      "id": 26000041,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000041.png"
+      }
+     },
+     {
+      "name": "Inferno Tower",
+      "id": 27000003,
+      "level": 14,
+      "maxLevel": 14,
+      "rarity": "rare",
+      "elixirCost": 5,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/27000003.png"
+      }
+     },
+     {
+      "name": "Wall Breakers",
+      "id": 26000058,
+      "level": 11,
+      "maxLevel": 11,
+      "rarity": "epic",
+      "elixirCost": 2,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000058.png"
+      },
+      "maxEvolutionLevel": 1
+     },
+     {
+      "name": "Little Prince",
+      "id": 26000093,
+      "level": 6,
+      "maxLevel": 6,
+      "rarity": "champion",
+      "elixirCost": 3,
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/26000093.png"
+      }
+     }
+    ],
+    "supportCards": [
+     {
+      "name": "Dagger Duchess",
+      "id": 159000002,
+      "level": 16,
+      "maxLevel": 16,
+      "rarity": "common",
+      "iconUrls": {
+       "medium": "https://api-assets.clashroyale.com/cards/300/159000002.png"
+      }
+     }
+    ],
+    "globalRank": 4,
+    "elixirLeaked": 1.23
+   }
+  ],
+  "isHostedMatch": false,
+  "leagueNumber": 10
+ }
+]
