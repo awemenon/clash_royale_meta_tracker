@@ -51,3 +51,4 @@
 | 2026-11-13 22:00 | Facturation vérifiée : 0 $ dû, 0,59 $ sur 12 $ inclus. 5 budgets à 0 $ en état « Usage blocked », aucun moyen de paiement ; budgets non modifiables ni supprimables par l'humain. Hypothèse : ces budgets bloquent la création des passages planifiés. Suite : support GitHub, contournement gratuit au choix de l'humain. |
 | 2026-11-13 22:10 | L'humain a rendu le dépôt public (contournement temporaire pour J0). Vérification des crons dans 15 min. |
 | 2026-11-13 22:46 | Dépôt public depuis environ 22 h 25 : toujours aucun run `schedule` après 20 min. La visibilité seule ne suffit pas (ou il faut réenregistrer les crons). |
+| 2026-11-13 23:26 | Aucun run `schedule` même en public avec Cron-test.yml modifié à 22 h 47. D37 : passage au déclencheur externe proposé à l'humain. |
