@@ -1,6 +1,7 @@
 """M4 (seau à jetons) et M5 (backoff, coupe-circuit) — T3. Horloge simulée, aucun vrai sleep."""
 
 import asyncio
+import math
 
 import pytest
 
@@ -154,6 +155,105 @@ def test_sync_sleep_is_accepted():
 
     asyncio.run(main())
     assert clock.now - 1000.0 >= 1.0 - 1e-9
+
+
+# D27 (4) — débits très élevés : l'attente `(1 − jetons) / débit` passait sous l'ULP de
+# l'horloge simulée, qui n'avançait plus (boucle infinie). Chaque test est borné par un
+# timeout interne : un retour de la boucle infinie fait échouer le test au lieu de le figer.
+HIGH_RATE_TIMEOUT_S = 1.0  # secondes réelles
+HIGH_RATE_N = 1000
+RELATIVE_TOLERANCE = 1e-9
+
+
+def run_bounded(coro):
+    return asyncio.run(asyncio.wait_for(coro, timeout=HIGH_RATE_TIMEOUT_S))
+
+
+@pytest.mark.parametrize("start", [1000.0, 1e6])
+@pytest.mark.parametrize("rate", [1e6, 1e9])
+def test_high_rate_sequential_acquires_terminate(rate, start):
+    clock = FakeClock(start)
+    bucket = make_bucket(clock, rate_per_s=rate)
+    times: list[float] = []
+
+    async def main():
+        for _ in range(HIGH_RATE_N):
+            await bucket.acquire()
+            times.append(clock.now)
+
+    run_bounded(main())
+    assert len(times) == HIGH_RATE_N
+    # Le plafond est respecté et le seau ne prend pas de retard notable : au pire un ULP
+    # de l'horloge par départ quand 1/débit n'est pas représentable exactement.
+    elapsed = clock.now - start
+    assert elapsed >= (HIGH_RATE_N - 1) / rate * (1 - RELATIVE_TOLERANCE)
+    assert elapsed <= (HIGH_RATE_N - 1) * (1 / rate + math.ulp(clock.now))
+
+
+@pytest.mark.parametrize("start", [1000.0, 1e6])
+@pytest.mark.parametrize("rate", [1e6, 1e9])
+def test_high_rate_concurrent_acquires_terminate(rate, start):
+    clock = FakeClock(start)
+    bucket = make_bucket(clock, rate_per_s=rate)
+    times: list[float] = []
+
+    async def worker():
+        await bucket.acquire()
+        times.append(clock.now)
+
+    async def main():
+        await asyncio.gather(*(worker() for _ in range(HIGH_RATE_N)))
+
+    run_bounded(main())
+    assert len(times) == HIGH_RATE_N
+
+
+@pytest.mark.parametrize("start", [0.0, 1000.0, 1e6])
+@pytest.mark.parametrize("rate", [10, 1000, 1e5, 1e6, 1e9])
+@pytest.mark.parametrize("concurrent", [False, True])
+def test_no_window_of_one_interval_sees_two_departures(rate, start, concurrent):
+    """Propriété : seau d'un jeton → départs consécutifs espacés d'au moins 1/débit
+    (à 1e-9 près en relatif), donc au plus un départ par fenêtre de 1/débit seconde."""
+    clock = FakeClock(start)
+    bucket = make_bucket(clock, rate_per_s=rate)
+    times: list[float] = []
+    n = 200
+
+    async def worker():
+        await bucket.acquire()
+        times.append(clock.now)
+
+    async def main():
+        if concurrent:
+            await asyncio.gather(*(worker() for _ in range(n)))
+        else:
+            for _ in range(n):
+                await worker()
+
+    run_bounded(main())
+    times.sort()
+    interval = 1 / rate
+    for earlier, later in zip(times, times[1:]):
+        assert later - earlier >= interval * (1 - RELATIVE_TOLERANCE)
+
+
+def test_late_wakeup_and_pause_refill_without_exceeding_capacity():
+    """Réveil tardif : le jeton attendu plus ce qui a coulé depuis, plafonné à la capacité."""
+    clock = FakeClock()
+    bucket = make_bucket(clock, rate_per_s=10, capacity=2)
+
+    async def main():
+        await bucket.acquire()
+        await bucket.acquire()  # seau vide
+        bucket.pause(100)  # bien plus que le temps de remplissage
+        await bucket.acquire()
+        await bucket.acquire()  # 2e jeton disponible sans attente (capacité 2)
+        sleeps_before = len(clock.sleeps)
+        await bucket.acquire()  # 3e : il faut attendre, la capacité plafonne
+        return sleeps_before
+
+    sleeps_before = run_bounded(main())
+    assert len(clock.sleeps) > sleeps_before
 
 
 @pytest.mark.parametrize("kwargs", [{"rate_per_s": 0}, {"rate_per_s": -1}, {"capacity": 0.5}])

@@ -29,7 +29,7 @@
 | L7 | Projet Supabase + schéma (MVP) | humain + game-architect | à faire (après L6) | |
 | L8 | Tâche planifiée Claude du rapport quotidien | director | à faire (v0.2) | |
 | L17 | Vague 3 : T5 classement, T6 battlelogs en parallèle (chemin critique J0) | gameplay-developer | fait | 22 tests `test_fetch` verts, suite verte ; D27 |
-| L19 | Correctif `TokenBucket` (D27 (4)) ; cocher T5/T6/T16b dans TASKS à la prochaine maintenance de l'architecte | gameplay-developer | en cours | |
+| L19 | Correctif `TokenBucket` (D27 (4)) ; cocher T5/T6/T16b dans TASKS à la prochaine maintenance de l'architecte | gameplay-developer | fait | 443 tests verts ; plus de boucle à 1e6–1e9 req/s (tests de non-régression) |
 | L20 | T9 : un passage de sonde (`python -m tracker.probe run`) | gameplay-developer | en cours | |
 | L18 | T16b : clés strictes dans `upsert_quality_daily` pour les deux stockages | gameplay-developer | fait | 404 tests verts sans base, 436 avec Postgres 16 ; liste de colonnes unique, vérifiée contre la migration |
 

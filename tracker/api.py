@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
+import math
 import random
 import time
 from collections.abc import Callable
@@ -42,8 +43,19 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 # Borne technique de l'exposant de `backoff_delay` (2^64 × base dépasse tout plafond réaliste).
 _BACKOFF_MAX_EXPONENT = 64
-# Tolérance technique du seau à jetons (arrondis flottants), pas une valeur de spec.
-_TOKEN_EPSILON = 1e-9
+
+
+def _instant_after(start: float, delay: float) -> float:
+    """Plus petit flottant `t` tel que `t - start >= delay` (addition arrondie vers le haut).
+
+    Sert au seau à jetons : l'heure du prochain départ n'est jamais arrondie *avant*
+    `start + delay`, même quand `delay` est inférieur à l'ULP de l'horloge (débits très
+    élevés) ; elle est alors repoussée d'un ULP, donc toujours strictement atteignable.
+    """
+    t = start + delay
+    while t - start < delay:
+        t = math.nextafter(t, math.inf)
+    return t
 
 
 class ForbiddenError(RuntimeError):
@@ -115,20 +127,34 @@ class TokenBucket:
             await result
 
     async def acquire(self) -> None:
-        """Attend qu'un jeton soit disponible (et que la pause 429 éventuelle soit finie)."""
+        """Attend qu'un jeton soit disponible (et que la pause 429 éventuelle soit finie).
+
+        Robuste aux arrondis (D27) : s'il manque un jeton, on calcule **une fois** l'instant
+        absolu `target` où il sera disponible, puis on attend que l'horloge l'atteigne ; le
+        jeton est alors acquis par construction, sans recalculer le manque à partir de
+        l'horloge (ce qui bouclait quand `(1 − jetons) / débit` passait sous l'ULP).
+        """
         async with self._lock:
+            target: float | None = None
             while True:
                 now = self._clock()
                 if now < self._paused_until:
                     await self._wait(self._paused_until - now)
                     continue
-                self._refill(now)
-                # Tolérance flottante : un manque de ~1e-13 jeton donnerait une attente trop
-                # courte pour faire avancer l'horloge (boucle infinie, constatée en T4).
-                if self._tokens >= 1 - _TOKEN_EPSILON:
-                    self._tokens = max(0.0, self._tokens - 1)
-                    return
-                await self._wait((1 - self._tokens) / self.rate_per_s)
+                if target is None:
+                    self._refill(now)
+                    if self._tokens >= 1:
+                        break
+                    target = _instant_after(now, (1 - self._tokens) / self.rate_per_s)
+                elif now >= target:
+                    # Un jeton exactement à `target`, plus ce qui a coulé depuis (réveil tardif,
+                    # pause 429), dans la limite de la capacité.
+                    self._tokens = 1.0
+                    self._last = target
+                    self._refill(now)
+                    break
+                await self._wait(target - now)
+            self._tokens = max(0.0, self._tokens - 1)
 
     def pause(self, seconds: float) -> None:
         """Suspend toutes les acquisitions pendant `seconds` (après un 429).

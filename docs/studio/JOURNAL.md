@@ -25,3 +25,4 @@
 | 2026-11-14 | L18 terminé (T16b), 404 verts / 436 avec Postgres. Note : une base de test Postgres doit être créée en UTF8. **Studio mis en pause** ; reprise : L19 (correctif TokenBucket), puis T9, puis Q5/Q7/Q9 pour lancer la sonde. |
 | 2026-11-14 | Q5 répondue : secret `CR_API_TOKEN` ajouté par l'humain. Studio toujours en pause. |
 | 2026-11-14 | Q7 répondue : repo privé. Reprise du studio. Délégations en parallèle : L19 (correctif TokenBucket) et L20 (T9). |
+| 2026-11-14 | L19 terminé : correctif TokenBucket (heure du prochain départ), 443 tests verts. |
