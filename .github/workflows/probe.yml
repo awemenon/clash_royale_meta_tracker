@@ -7,7 +7,7 @@ name: J0 probe
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 * * * *"  # = config.PROBE_CRON (vérifié par tests/test_config.py)
+    - cron: "17 * * * *"  # cron horaire J0 (vérifié par tests/test_config.py)
 
 permissions:
   contents: write  # release j0-probe + branche j0-results
