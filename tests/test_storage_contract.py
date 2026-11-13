@@ -349,6 +349,19 @@ def test_quasi_duplicates_since_bound(storage):
     assert storage.count_quasi_duplicates(T0 + timedelta(seconds=91)) == 0
 
 
+def test_quasi_duplicates_until_bound(storage):
+    """D26 (1, 4) : paire rattachée à sa ligne la plus récente, comptée si celle-ci ∈ [since, until)."""
+    run_id = storage.begin_run(run_metrics())
+    later = T0 + timedelta(seconds=90)
+    storage.upsert_battles([battle(run_id), battle(run_id, at=later)])
+    since = T0 - timedelta(days=1)
+    assert storage.count_quasi_duplicates(since, None) == storage.count_quasi_duplicates(since) == 1
+    assert storage.count_quasi_duplicates(since, later + timedelta(seconds=1)) == 1
+    assert storage.count_quasi_duplicates(since, later) == 0  # borne haute exclue
+    assert storage.count_quasi_duplicates(T0, T0 + timedelta(seconds=1)) == 0  # seule la plus ancienne
+    assert storage.count_quasi_duplicates(later, later + timedelta(days=1)) == 1
+
+
 def test_quasi_duplicates_counts_pairs(storage):
     run_id = storage.begin_run(run_metrics())
     rows = [battle(run_id, at=T0 + timedelta(seconds=s)) for s in (0, 40, 80)]
@@ -523,10 +536,79 @@ def test_run_metrics_roundtrip(storage):
         gh_run_id=9876543210,
         gh_run_attempt=2,
         job_started_at=T0 - timedelta(seconds=30),
+        job_finished_at=T0 + timedelta(minutes=6),
         notes={"k": [1, 2]},
     )
     storage.finish_run(final)
     assert runs_by_id(storage)[run_id] == final
+
+
+def test_begin_run_writes_job_finished_at(storage):
+    """D26 (1) : `job_finished_at` est écrit dès `begin_run` s'il est fourni, et relu en UTC."""
+    paris = timezone(timedelta(hours=1))
+    run_id = storage.begin_run(run_metrics(job_finished_at=(T0 + timedelta(minutes=7)).astimezone(paris)))
+    stored = runs_by_id(storage)[run_id].job_finished_at
+    assert stored == T0 + timedelta(minutes=7)
+    assert stored.utcoffset() == timedelta(0)
+    bare = storage.begin_run(run_metrics())
+    assert runs_by_id(storage)[bare].job_finished_at is None
+
+
+# --------------------------------------------------------------------------- D20 : finish_job
+
+
+def test_finish_job_writes_matching_row_only(storage):
+    run_id = storage.begin_run(run_metrics(gh_run_id=111, gh_run_attempt=1))
+    other = storage.begin_run(run_metrics(T0 + timedelta(hours=6), gh_run_id=222, gh_run_attempt=1))
+    before = runs_by_id(storage)
+    end = T0 + timedelta(minutes=4, seconds=1)
+    assert storage.finish_job(111, 1, end) is True
+    after = runs_by_id(storage)
+    assert after[run_id] == replace(before[run_id], job_finished_at=end)  # rien d'autre ne bouge
+    assert after[other] == before[other]
+
+
+def test_finish_job_without_matching_row(storage):
+    run_id = storage.begin_run(run_metrics(gh_run_id=111, gh_run_attempt=1))
+    before = runs_by_id(storage)
+    assert storage.finish_job(999, 1, T0) is False
+    assert storage.finish_job(111, 2, T0) is False
+    assert runs_by_id(storage) == before
+    assert before[run_id].job_finished_at is None
+
+
+def test_finish_job_on_empty_storage(storage):
+    assert storage.finish_job(111, 1, T0) is False
+
+
+def test_finish_job_touches_only_the_right_attempt(storage):
+    first = storage.begin_run(run_metrics(gh_run_id=111, gh_run_attempt=1))
+    second = storage.begin_run(run_metrics(T0 + timedelta(minutes=30), gh_run_id=111, gh_run_attempt=2))
+    end = T0 + timedelta(minutes=45)
+    assert storage.finish_job(111, 2, end) is True
+    runs = runs_by_id(storage)
+    assert runs[first].job_finished_at is None
+    assert runs[second].job_finished_at == end
+    assert runs[first].status == RunStatus.ABANDONED  # statut laissé à begin_run
+
+
+def test_finish_job_survives_finish_run(storage):
+    """`finish_run` écrit toutes les colonnes : il doit être appelé avant `finish_job` (le
+    workflow l'exécute en dernier) ; ce test fixe l'ordre attendu."""
+    m = run_metrics(gh_run_id=111, gh_run_attempt=1)
+    run_id = storage.begin_run(m)
+    storage.finish_run(replace(m, run_id=run_id, status=RunStatus.OK, finished_at=T0 + timedelta(minutes=3)))
+    end = T0 + timedelta(minutes=4)
+    assert storage.finish_job(111, 1, end) is True
+    run = runs_by_id(storage)[run_id]
+    assert (run.status, run.finished_at, run.job_finished_at) == (RunStatus.OK, T0 + timedelta(minutes=3), end)
+
+
+def test_finish_job_rejects_naive_datetime(storage):
+    run_id = storage.begin_run(run_metrics(gh_run_id=111, gh_run_attempt=1))
+    with pytest.raises(ValueError):
+        storage.finish_job(111, 1, datetime(2026, 11, 10, 18, 40))
+    assert runs_by_id(storage)[run_id].job_finished_at is None
 
 
 def test_finish_run_unknown_run_raises(storage):

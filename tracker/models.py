@@ -154,4 +154,5 @@ class RunMetrics:
     gh_run_id: int | None = None
     gh_run_attempt: int | None = None
     job_started_at: datetime | None = None
+    job_finished_at: datetime | None = None  # D20 : écrit par `Storage.finish_job` (étape finale du job)
     notes: dict[str, Any] = field(default_factory=dict)

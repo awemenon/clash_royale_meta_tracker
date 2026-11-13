@@ -40,3 +40,4 @@
 | 2026-11-13 | L27 terminé : BATTLELOG_CAPACITY = 30, 497 tests verts. |
 | 2026-11-13 | Q8 terminée : tables Supabase créées par l'humain. |
 | 2026-11-13 | Accord de l'humain : étape 6 (MVP) lancée pendant la sonde de 48 h. Délégations parallèles L29 et L30 (contrat d'interface fixé). |
+| 2026-11-13 | L29 terminé : finish_job, job_finished_at, deadline de run_fetch. 555 tests verts avec Postgres. |

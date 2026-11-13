@@ -66,6 +66,12 @@ class Storage(Protocol):
         """Passages dont `started_at` ∈ [since, until) (M22, M26)."""
         ...
 
+    def finish_job(self, gh_run_id: int, gh_run_attempt: int, job_finished_at: datetime) -> bool:
+        """D20, M23 : écrit `job_finished_at` sur la ou les lignes de `collection_runs` dont le
+        couple (`gh_run_id`, `gh_run_attempt`) correspond ; aucune autre colonne n'est touchée.
+        Renvoie `False` si aucune ligne ne correspond. `ValueError` si le datetime est naïf."""
+        ...
+
     # --- classement (M1, M15, M24) ---------------------------------------
     def save_rankings(self, run_id: int, entries: Iterable[RankingEntry]) -> None: ...
 
@@ -90,9 +96,10 @@ class Storage(Protocol):
         Ids absents : simplement omis. `battle_time` en UTC, decks en tuples."""
         ...
 
-    def count_quasi_duplicates(self, since: datetime) -> int:
+    def count_quasi_duplicates(self, since: datetime, until: datetime | None = None) -> int:
         """M12 : paires d'ids distincts, même paire, type et decks, |Δt| ≤ QUASI_DUP_WINDOW_S,
-        dont au moins une ligne a `battle_time ≥ since`."""
+        dont la ligne la plus récente a `battle_time` ∈ [since, until) (D26 (4)). Sans `until`,
+        pas de borne haute : paires dont au moins une ligne a `battle_time ≥ since`."""
         ...
 
     def battles_per_day(self, day: date) -> int:

@@ -140,6 +140,18 @@ class FileStorage:
         selected = [r for r in runs if r.started_at is not None and since <= r.started_at < until]
         return sorted(selected, key=lambda r: (r.started_at, r.run_id))
 
+    def finish_job(self, gh_run_id: int, gh_run_attempt: int, job_finished_at: datetime) -> bool:
+        value = _to_json(job_finished_at)  # datetime naïf refusé avant toute écriture
+        runs: list[dict[str, Any]] = self._table(_RUNS)
+        matched = False
+        for row in runs:
+            if row.get("gh_run_id") == gh_run_id and row.get("gh_run_attempt") == gh_run_attempt:
+                row["job_finished_at"] = value
+                matched = True
+        if matched:
+            self._flush(_RUNS)
+        return matched
+
     # ----------------------------------------------------------------- M1, M15, M24
 
     def save_rankings(self, run_id: int, entries: Iterable[RankingEntry]) -> None:
@@ -223,7 +235,8 @@ class FileStorage:
         rows = [_load(BattleRow, d) for d in self._table(_BATTLES).values()]
         return sorted(rows, key=lambda b: (b.battle_time, b.battle_id))
 
-    def count_quasi_duplicates(self, since: datetime) -> int:
+    def count_quasi_duplicates(self, since: datetime, until: datetime | None = None) -> int:
+        """Paire comptée si sa ligne la plus récente (`t_j`) est dans [since, until)."""
         window = timedelta(seconds=config.QUASI_DUP_WINDOW_S)
         groups: dict[tuple[Any, ...], list[tuple[datetime, int]]] = defaultdict(list)
         for row in self.all_battles():
@@ -236,7 +249,7 @@ class FileStorage:
                 for t_j, id_j in items[i + 1 :]:
                     if t_j - t_i > window:
                         break
-                    if id_i != id_j and (t_i >= since or t_j >= since):
+                    if id_i != id_j and t_j >= since and (until is None or t_j < until):
                         count += 1
         return count
 

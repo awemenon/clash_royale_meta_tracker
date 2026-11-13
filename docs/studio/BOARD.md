@@ -40,7 +40,7 @@
 | L24 | T10 : premier passage réel (`probe.yml` lancé à la main) | director + humain | fait | 2e essai (run 43464546779) `ok` : 1 000/1 000 logs, 18 946 combats distincts, 112 s ; D33. 1er essai : run 43452787448 : `failed` / `missing_token`, le secret `CR_API_TOKEN` arrive vide dans le workflow. Le chemin d'échec a fonctionné (summary publié sur `j0-results`, code 1). En attente de l'humain |
 | L27 | `BATTLELOG_CAPACITY = 30` (D33) | gameplay-developer | fait | 497 tests verts ; logs de 30 à 40 entrées comptés pleins |
 | L28 | T12 : sonde horaire 48 h | humain (`PROBE_ENABLED = true`) | en cours | variable créée par l'humain le 2026-11-13 vers 17 h UTC ; fin prévue vers le 15/11 17 h UTC |
-| L29 | Prérequis T15 : `job_finished_at` dans les stockages, `finish_job`, `deadline` de `run_fetch` | gameplay-developer | en cours | |
+| L29 | Prérequis T15 : `job_finished_at` dans les stockages, `finish_job`, `deadline` de `run_fetch` | gameplay-developer | fait | 515 tests verts sans base, 555 avec Postgres 16 ; contrat d'interface respecté |
 | L30 | T15 : pipeline de collecte MVP (`tracker.collect`) | gameplay-developer | en cours | |
 | L31 | T17 : rejeu depuis l'archive | gameplay-developer | à faire (après L30) | |
 

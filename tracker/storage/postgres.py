@@ -126,7 +126,7 @@ def _battle_from_row(row: dict[str, Any]) -> BattleRow:
 def _run_from_row(row: dict[str, Any]) -> RunMetrics:
     data = dict(row)
     data["status"] = RunStatus(data["status"])
-    for name in ("scheduled_at", "started_at", "finished_at", "job_started_at"):
+    for name in ("scheduled_at", "started_at", "finished_at", "job_started_at", "job_finished_at"):
         data[name] = _utc(data[name])
     return RunMetrics(**data)
 
@@ -220,6 +220,17 @@ class PostgresStorage:
             (_utc(since), _utc(until)),
         ).fetchall()
         return [_run_from_row(r) for r in rows]
+
+    def finish_job(self, gh_run_id: int, gh_run_attempt: int, job_finished_at: datetime) -> bool:
+        value = _utc(job_finished_at)  # datetime naïf refusé avant toute écriture
+        conn = self._connection()
+        with conn.transaction():
+            cur = conn.execute(
+                "UPDATE collection_runs SET job_finished_at = %s "
+                "WHERE gh_run_id = %s AND gh_run_attempt = %s",
+                (value, gh_run_id, gh_run_attempt),
+            )
+            return cur.rowcount > 0
 
     # ----------------------------------------------------------------- M1, M15, M24
 
@@ -342,19 +353,22 @@ class PostgresStorage:
         ).fetchall()
         return {r["battle_id"]: _battle_from_row(r) for r in rows}
 
-    def count_quasi_duplicates(self, since: datetime) -> int:
-        """Paires non ordonnées (`x.battle_id < y.battle_id`). Les deux lignes d'une paire
-        comptée ont `battle_time ≥ since − fenêtre` : borne qui sert l'index `battle_time`."""
+    def count_quasi_duplicates(self, since: datetime, until: datetime | None = None) -> int:
+        """Paires non ordonnées (`x.battle_id < y.battle_id`), comptées si la ligne la plus
+        récente est dans [since, until). Les deux lignes d'une paire comptée ont
+        `battle_time ≥ since − fenêtre` : borne qui sert l'index `battle_time`."""
         window = timedelta(seconds=config.QUASI_DUP_WINDOW_S)
         since = _utc(since)
+        until = _utc(until)
+        upper = "" if until is None else "AND greatest(x.battle_time, y.battle_time) < %(until)s "
         row = self._connection().execute(
             "SELECT count(*) AS n FROM battles x JOIN battles y "
             "ON x.tag_a = y.tag_a AND x.tag_b = y.tag_b AND x.battle_type = y.battle_type "
             "AND x.deck_a = y.deck_a AND x.deck_b = y.deck_b AND x.battle_id < y.battle_id "
             "WHERE x.battle_time >= %(low)s AND y.battle_time >= %(low)s "
             "AND abs(extract(epoch FROM x.battle_time - y.battle_time)) <= %(window_s)s "
-            "AND (x.battle_time >= %(since)s OR y.battle_time >= %(since)s)",
-            {"low": since - window, "since": since, "window_s": config.QUASI_DUP_WINDOW_S},
+            "AND (x.battle_time >= %(since)s OR y.battle_time >= %(since)s) " + upper,
+            {"low": since - window, "since": since, "until": until, "window_s": config.QUASI_DUP_WINDOW_S},
         ).fetchone()
         return int(row["n"])
 

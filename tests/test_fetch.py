@@ -7,6 +7,7 @@ partagée par le seau et les backoffs. Les gros volumes (1 000 joueurs) sont gé
 
 import asyncio
 import json
+import time
 
 import pytest
 
@@ -18,6 +19,8 @@ from tracker.fetch import (
     FATAL_CIRCUIT_OPEN,
     FATAL_FORBIDDEN,
     FATAL_RANKING_UNREADABLE,
+    FATAL_RUN_TIMEOUT,
+    RunTimeoutError,
     fetch_battlelogs,
     fetch_ranking,
     run_fetch,
@@ -362,3 +365,189 @@ def test_run_fetch_raises_nothing_and_counts_errors(tmp_path):
     assert result.fatal is None
     assert result.players_error == 1
     assert result.players_ok == 99
+
+
+# ---------------------------------------------------------------------------
+# T15 — échéance de `run_fetch` (D27 (3), M21 (4)), en temps simulé
+# ---------------------------------------------------------------------------
+
+
+async def poll(_seconds: float) -> None:
+    """Garde de l'échéance en temps simulé : revérifie l'horloge à chaque tour de boucle,
+    sans avancer le temps (seuls le seau et les backoffs l'avancent)."""
+    await asyncio.sleep(0)
+
+
+HANG_STEP_S = INTERVAL / 10
+
+
+class HangingTransport(TimedTransport):
+    """Les requêtes pour lesquelles `hangs(url)` est vrai ne répondent jamais : elles laissent
+    couler le temps simulé par pas de `HANG_STEP_S` (petit devant l'intervalle du seau, pour ne
+    pas fausser le débit des autres), ou (`simulated=False`) attendent un événement jamais
+    levé, en temps réel."""
+
+    def __init__(self, fixtures_dir, clock, hangs, simulated: bool = True) -> None:
+        super().__init__(fixtures_dir, clock)
+        self.hangs = hangs
+        self.simulated = simulated
+
+    async def handle_async_request(self, request):
+        if self.hangs(str(request.url)):
+            self.times.append((self.clock(), request.url.path))
+            if not self.simulated:
+                await asyncio.Event().wait()
+            while True:
+                await self.clock.sleep(HANG_STEP_S)
+        return await super().handle_async_request(request)
+
+
+def run_deadline(client, clock, deadline, **kw):
+    """`run_fetch` avec échéance, sous un garde-fou en temps réel (un blocage fait échouer)."""
+    return run_with(
+        client,
+        lambda api: asyncio.wait_for(
+            run_fetch(api, deadline=deadline, monotonic=kw.pop("monotonic", clock), sleep=kw.pop("sleep", poll)),
+            timeout=30,
+        ),
+    )
+
+
+def test_deadline_mid_battlelogs_returns_partial_responses(tmp_path):
+    n = 300
+    tags = write_world(tmp_path, n, config.RANKING_PAGE_SIZE)
+    clock = FakeClock()
+    transport = TimedTransport(tmp_path, clock)
+    client = make_client(transport, clock)
+    deadline = clock.start + n / config.MAX_REQUESTS_PER_SECOND / 3  # au premier tiers
+    result = run_deadline(client, clock, deadline)
+    assert result.fatal == FATAL_RUN_TIMEOUT
+    assert "battlelogs" in result.fatal_detail
+    assert result.ranking.readable and result.players_targeted == n
+    fetched = len(result.battlelogs)
+    assert 0 < fetched < n
+    assert all(r.outcome == CallOutcome.OK for r in result.battlelogs.values())
+    assert set(result.battlelogs) <= set(tags)
+    assert result.players_ok == fetched
+    assert result.players_not_fetched == n - fetched
+    # Aucune requête lancée à ou après l'échéance, et le passage s'arrête là.
+    assert max(t for t, _ in transport.times) < deadline
+    assert clock.now <= deadline + INTERVAL + 1e-6
+    # Chaque requête lancée a eu sa réponse, sauf au plus celles annulées en vol.
+    assert len(transport.times) - 1 - fetched <= config.MAX_CONCURRENCY
+
+
+def test_deadline_cancels_hanging_request(tmp_path):
+    tags = write_world(tmp_path, 50, config.RANKING_PAGE_SIZE)
+    victim = tags[3]
+    clock = FakeClock()
+    transport = HangingTransport(tmp_path, clock, hangs=lambda url: victim[1:] in url)
+    deadline = clock.start + 50 / config.MAX_REQUESTS_PER_SECOND * 2  # bien après les 49 autres
+    result = run_deadline(make_client(transport, clock), clock, deadline)
+    assert result.fatal == FATAL_RUN_TIMEOUT
+    assert victim not in result.battlelogs
+    assert len(result.battlelogs) == 49  # les autres lectures ont abouti avant l'échéance
+    assert result.players_not_fetched == 1
+    assert clock.now <= deadline + HANG_STEP_S + 1e-6  # requête bloquée annulée à l'échéance
+
+
+def test_deadline_during_ranking_is_unreadable(tmp_path):
+    write_world(tmp_path, 50, config.RANKING_PAGE_SIZE)
+    clock = FakeClock()
+    transport = HangingTransport(tmp_path, clock, hangs=lambda url: config.RANKING_PATH in url)
+    deadline = clock.start + 5
+    result = run_deadline(make_client(transport, clock), clock, deadline)
+    assert result.fatal == FATAL_RUN_TIMEOUT
+    assert "classement" in result.fatal_detail
+    assert not result.ranking.readable
+    assert result.battlelogs == {}
+    assert len(transport.times) == 1  # aucune lecture de battlelog
+
+
+def test_deadline_on_second_ranking_page_keeps_first_page(tmp_path):
+    tags = write_world(tmp_path, 4, 2)
+    clock = FakeClock()
+    transport = HangingTransport(tmp_path, clock, hangs=lambda url: config.RANKING_PATH in url and "after=" in url)
+    result = run_deadline(make_client(transport, clock), clock, clock.start + 5)
+    assert result.fatal == FATAL_RUN_TIMEOUT
+    assert not result.ranking.readable  # classement partiel = illisible (D27 (1))
+    assert len(result.ranking.raw_pages) == 1  # la page reçue reste disponible pour l'archive
+    assert result.ranking.tags == tags[:2]
+    assert result.battlelogs == {}
+
+
+def test_deadline_already_passed_sends_nothing(tmp_path):
+    write_world(tmp_path, 10, config.RANKING_PAGE_SIZE)
+    clock = FakeClock()
+    transport = TimedTransport(tmp_path, clock)
+    result = run_deadline(make_client(transport, clock), clock, clock.now)
+    assert result.fatal == FATAL_RUN_TIMEOUT
+    assert transport.times == []
+
+
+def test_far_deadline_changes_nothing():
+    clock = FakeClock()
+    transport = fixture_transport(FIXTURES)
+    result = run_deadline(make_client(transport, clock), clock, clock.start + 3600)
+    assert result.fatal is None
+    assert set(result.battlelogs) == set(FIXTURE_TAGS)
+    assert (result.players_ok, result.players_404, result.players_not_fetched) == (3, 2, 0)
+
+
+def test_far_deadline_guard_does_not_keep_running():
+    """Garde en temps réel (défauts `time.monotonic` / `asyncio.sleep`) : elle s'arrête quand
+    les lectures sont finies, sans attendre l'échéance lointaine."""
+    clock = FakeClock()
+    transport = fixture_transport(FIXTURES)
+    started = time.monotonic()
+    result = run_with(
+        make_client(transport, clock),
+        lambda api: asyncio.wait_for(run_fetch(api, deadline=time.monotonic() + 3600), timeout=10),
+    )
+    assert result.fatal is None
+    assert time.monotonic() - started < 5
+
+
+def test_deadline_real_clock_cancels_blocked_request(tmp_path):
+    """Horloge réelle (défauts) : une requête qui ne répond jamais est annulée à l'échéance."""
+    tags = write_world(tmp_path, 3, config.RANKING_PAGE_SIZE)
+    clock = FakeClock()
+    transport = HangingTransport(tmp_path, clock, hangs=lambda url: tags[0][1:] in url, simulated=False)
+    result = run_with(
+        make_client(transport, clock, rate=FAST_RATE),
+        lambda api: asyncio.wait_for(run_fetch(api, deadline=time.monotonic() + 0.2), timeout=10),
+    )
+    assert result.fatal == FATAL_RUN_TIMEOUT
+    assert set(result.battlelogs) == set(tags[1:])
+    assert result.players_not_fetched == 1
+
+
+def test_fetch_battlelogs_deadline_raises_with_partial_results(tmp_path):
+    tags = write_world(tmp_path, 100, config.RANKING_PAGE_SIZE)
+    clock = FakeClock()
+    partial: dict = {}
+    deadline = clock.start + 3
+    with pytest.raises(RunTimeoutError):
+        run_with(
+            make_client(TimedTransport(tmp_path, clock), clock),
+            lambda api: fetch_battlelogs(api, tags, partial, deadline=deadline, monotonic=clock, sleep=poll),
+        )
+    assert 0 < len(partial) < 100
+
+
+def test_no_deadline_no_guard(tmp_path, monkeypatch):
+    """Sans `deadline`, ni horloge ni `sleep` de garde ne sont consultés."""
+    write_world(tmp_path, 20, config.RANKING_PAGE_SIZE)
+
+    def forbidden_clock() -> float:
+        raise AssertionError("horloge consultée sans échéance")
+
+    async def forbidden_sleep(_s: float) -> None:
+        raise AssertionError("garde lancée sans échéance")
+
+    result = run_with(
+        make_client(fixture_transport(tmp_path), FakeClock()),
+        lambda api: run_fetch(api, monotonic=forbidden_clock, sleep=forbidden_sleep),
+    )
+    assert result.fatal is None
+    assert result.players_ok == 20
