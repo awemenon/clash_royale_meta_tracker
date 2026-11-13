@@ -3,7 +3,7 @@
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** J0 — Faisabilité (voir `ROADMAP.md`)
 - **Phase :** production (J0)
-- **Version de la spec (`docs/GDD.md`) :** v1
+- **Version de la spec (`docs/GDD.md`) :** v1.1 (§5.1 à compléter avec `job_finished_at`, D20)
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check`
 - **Dernière mise à jour :** 2026-11-12
@@ -14,7 +14,8 @@
 | L1 | Vision, roadmap, orientation technique | director | fait (proposition) | `VISION.md`, `ROADMAP.md`, D1–D4 |
 | L2 | Spec J0 + MVP : définition d'un combat, clé de dédup, champs normalisés, métriques de qualité | game-designer | fait | `docs/GDD.md` v1, M1–M26, relue par le director ; écarts tranchés D8–D13 |
 | L3 | Architecture détaillée, `docs/TASKS.md`, squelette `tracker/`, workflows, schéma SQL | game-architect | fait | 26 tests verts (`pytest`), migration testée sur Postgres 16 local ; écarts tranchés D14–D18 |
-| L3b | Spec v1.1 (D14) | game-designer | en cours | |
+| L3b | Spec v1.1 (D14) | game-designer | fait | `docs/GDD.md` v1.1 relue ; questions tranchées D19–D20 |
+| L11 | Alignement config/migration/workflow (D19, D20) | game-architect | en cours | |
 | L9 | Vague 1a : T1 normalisation, T3 politique API, T7 archive | gameplay-developer | en cours | |
 | L10 | Vague 1b : T8 métriques de qualité, T13 FileStorage | gameplay-developer | en cours | |
 | L4 | Accès API depuis GitHub Actions (clé, proxy RoyaleAPI, secret `CR_API_TOKEN`) | humain (guidé par director) | à faire | |

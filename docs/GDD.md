@@ -4,10 +4,10 @@
 > Garant de son application : **director**.
 > Découle de `docs/studio/VISION.md` (piliers P1–P4, anti-objectifs) et couvre en détail les jalons **J0 — Faisabilité** et **MVP — Collecte fiable** de `docs/studio/ROADMAP.md`.
 > Adaptation D1 : ce fichier tient lieu de GDD. Les « mécaniques » `M…` sont des **règles et métriques chiffrées**.
-> Version : **1** — 2026-11-12
+> Version : **1.1** — 2026-11-13
 
 **Conventions**
-- Les clés de configuration sont en `SCREAMING_SNAKE_CASE`. Leur emplacement (`tracker/config.py` ou `src/config`) est tranché par le game-architect. Toutes les valeurs ci-dessous sont des **valeurs de départ**.
+- Les clés de configuration sont en `SCREAMING_SNAKE_CASE` et vivent dans `tracker/config.py` (D12). Toutes les valeurs ci-dessous sont des **valeurs de départ**.
 - **[J0]** signale un point d'API ou un chiffre que l'on ne peut pas vérifier sans appel réel. Il est **à confirmer en J0** et doit être tranché dans `docs/qa/FAISABILITE.md`.
 - Toutes les dates et heures sont en **UTC**. Le « jour » d'un combat est la date UTC de son `battleTime` (`DAY_BOUNDARY_TZ = "UTC"`).
 
@@ -23,7 +23,7 @@ Un collecteur déterministe relève toutes les 6 h les combats Path of Legends d
 ## 2. Cycle de traitement (remplace la « boucle de gameplay »)
 - **À chaque appel API :** requête limitée en débit, avec retries et backoff. Le résultat (succès, 404, erreur) est compté.
 - **À chaque passage (toutes les 6 h) :** classement → battlelogs des joueurs classés → filtre Path of Legends 1v1 → normalisation → identifiant de combat → upsert idempotent → archive brute → métriques de qualité dans `collection_runs`.
-- **Chaque jour :** agrégat de qualité quotidien (passages attendus et réalisés, couverture, trous probables, taille de la base, projection du quota).
+- **Chaque jour :** agrégat de qualité quotidien dans la table `quality_daily` (passages attendus et réalisés, couverture, trous probables, taille de la base, projection du quota).
 - **Sur le jalon :** J0 mesure et tranche les points [J0]. Le MVP accumule 7 jours consécutifs vérifiés par le QA.
 
 ---
@@ -57,14 +57,14 @@ Aucun autre endpoint n'est utilisé en J0 ni dans le MVP. L'API n'est jamais app
 
 | ID | Règle | Pilier(s) | Jalon | Définition précise | Valeurs de départ (clé) |
 |----|-------|-----------|-------|--------------------|-------------------------|
-| M7 | Combat retenu | P1, P3 | J0, MVP | Une entrée de battlelog est **retenue** si toutes les conditions suivantes sont vraies : (a) `type` ∈ `RETAINED_BATTLE_TYPES` ; (b) exactement 1 joueur dans `team` et 1 dans `opponent` ; (c) chaque joueur a un tag et exactement 8 cartes, chacune avec un `id` entier ; (d) `battleTime` est lisible. Les autres entrées sont **ignorées mais comptées** dans `collection_runs` : `rejected_other_mode` (échec de (a), avec répartition par `type` dans `notes`), `rejected_not_1v1` (échec de (b)), `rejected_malformed` (échec de (c) ou (d)). | `RETAINED_BATTLE_TYPES = ["pathOfLegend"]` [J0] ; `DECK_SIZE = 8` |
-| M8 | Normalisation | P1, P2 | J0, MVP | **Tag** : en majuscules, sans espaces, préfixé par `#`. **Temps** : `battleTime` converti en `timestamptz` UTC, tronqué à la seconde. **Orientation canonique** : le joueur `a` est celui dont le tag est le plus petit (ordre lexicographique), `b` l'autre. Toutes les colonnes `_a` / `_b` suivent cette orientation, quel que soit le log d'origine. **Vainqueur** : `1` si `crowns_a > crowns_b`, `2` si `crowns_b > crowns_a`, `0` en cas d'égalité. **Deck** : les 8 `id` de cartes triés par ordre croissant. Niveaux et variantes sont alignés sur cet ordre trié. | `TAG_PREFIX = "#"` |
+| M7 | Combat retenu | P1, P3 | J0, MVP | Une entrée de battlelog est **retenue** si toutes les conditions suivantes sont vraies : (a) `type` ∈ `RETAINED_BATTLE_TYPES` ; (b) exactement 1 joueur dans `team` et 1 dans `opponent` ; (c) chaque joueur a un tag et exactement 8 cartes, chacune avec un `id` entier ; (d) `battleTime` est lisible. Les conditions sont testées **dans l'ordre (a) → (b) → (c) → (d)**, et une entrée rejetée n'est comptée qu'une fois, au premier test qui échoue. Les autres entrées sont **ignorées mais comptées** dans `collection_runs` : `rejected_other_mode` (échec de (a), avec répartition par `type` dans `notes`), `rejected_not_1v1` (échec de (b)), `rejected_malformed` (échec de (c) ou (d)). Comme (a) passe en premier, les **vrais combats 2v2** (leur `type` n'est pas dans `RETAINED_BATTLE_TYPES`) tombent en `rejected_other_mode`. `rejected_not_1v1` est un **garde-fou** : il ne compte qu'une entrée de type retenu sans exactement un joueur de chaque côté, et sa valeur attendue est **≈ 0** (D18, à confirmer en J0-3). Une valeur non nulle signale un changement de format de l'API et doit être remontée dans le rapport J0 ou dans un écart. | `RETAINED_BATTLE_TYPES = ["pathOfLegend"]` [J0] ; `DECK_SIZE = 8` |
+| M8 | Normalisation | P1, P2 | J0, MVP | **Tag** : en majuscules, sans espaces, préfixé par `#`. **Temps** : `battleTime` converti en `timestamptz` UTC, tronqué à la seconde. **Orientation canonique** : le joueur `a` est celui dont le tag normalisé est le plus petit (ordre lexicographique des octets ASCII, c'est-à-dire le tri natif des chaînes Python, équivalent à `COLLATE "C"` en Postgres), `b` l'autre. Toutes les colonnes `_a` / `_b` suivent cette orientation, quel que soit le log d'origine. **Vainqueur** : `1` si `crowns_a > crowns_b`, `2` si `crowns_b > crowns_a`, `0` en cas d'égalité. **Deck** : les 8 `id` de cartes triés par ordre croissant. Niveaux et variantes sont alignés sur cet ordre trié. | `TAG_PREFIX = "#"` |
 
 ### 4.3 Identifiant et déduplication
 
 | ID | Règle | Pilier(s) | Jalon | Définition précise | Valeurs de départ (clé) |
 |----|-------|-----------|-------|--------------------|-------------------------|
-| M9 | Identifiant de combat | P1 | J0, MVP | `battle_id` = les 8 premiers octets, lus en entier signé big-endian (`bigint`), de `SHA-256("v{BATTLE_ID_VERSION}\|{battle_time ISO-8601 UTC à la seconde}\|{type}\|{tag_a}\|{tag_b}")`, avec `tag_a < tag_b` (M8). L'identifiant est **symétrique** : le même combat vu dans le log de A ou dans celui de B donne le même `battle_id`. Risque de collision sur 10 millions de combats ≈ n²/2⁶⁵ ≈ 3·10⁻⁶ : acceptable. | `BATTLE_ID_VERSION = 1` ; `BATTLE_ID_BYTES = 8` |
+| M9 | Identifiant de combat | P1 | J0, MVP | `battle_id` = les `BATTLE_ID_BYTES` premiers octets, lus en entier signé big-endian (`bigint`), du SHA-256 de la chaîne UTF-8 `v{BATTLE_ID_VERSION}\|{battle_time}\|{type}\|{tag_a}\|{tag_b}`, avec `tag_a < tag_b` (M8). **Format exact des champs** (implémenté par `tracker/ids.py`) : `battle_time` est le temps normalisé M8 écrit `AAAA-MM-JJTHH:MM:SSZ` (UTC, à la seconde, sans fraction, suffixe `Z` ; format `strftime` `%Y-%m-%dT%H:%M:%SZ`), et non la chaîne `battleTime` brute de l'API ; `type` est la valeur **brute** du champ `type` de l'API, sans changement de casse ; `tag_a` et `tag_b` sont les tags **normalisés** M8, avec le préfixe `#` ; séparateur `\|`, aucun espace. **Exemple** : combat du 10/11/2026 à 18:32:45 UTC entre `#9CQ2U8LG` et `#20RJ8YQ` → chaîne hachée `v1\|2026-11-10T18:32:45Z\|pathOfLegend\|#20RJ8YQ\|#9CQ2U8LG`. L'identifiant est **symétrique** : le même combat vu dans le log de A ou dans celui de B donne le même `battle_id`. Risque de collision sur 10 millions de combats ≈ n²/2⁶⁵ ≈ 3·10⁻⁶ : acceptable. | `BATTLE_ID_VERSION = 1` ; `BATTLE_ID_BYTES = 8` |
 | M10 | Upsert, fusion et idempotence | P1, P2 | MVP | Insertion `ON CONFLICT (battle_id)` : on n'écrase **jamais** les données du combat. On ne fait que : passer `seen_by_a` / `seen_by_b` à vrai selon le log d'origine, et remplir `rank_a` / `rank_b` s'ils étaient vides. Chaque joueur reçoit le rang qu'il a dans le classement du passage où il est observé pour la première fois (vide s'il est hors classement). Rejouer un passage sur les mêmes réponses produit **0 nouvelle ligne**. Si les deux côtés diffèrent sur les couronnes ou les decks, on garde la première version et on incrémente `merge_conflicts` (attendu : 0). | — |
 | M11 | Cas limites de la déduplication | P1 | J0 (mesure), MVP | **Décalage d'horodatage entre les deux logs** : on suppose que `battleTime` est identique des deux côtés [J0]. J0 mesure la distribution de Δt sur les combats vus des deux côtés. Si Δt = 0 dans au moins 99,9 % des cas, M9 reste tel quel (`DEDUP_TIME_TOLERANCE_S = 0`). Sinon, on règle `DEDUP_TIME_TOLERANCE_S` au p99,9 de Δt, et un combat entrant est fusionné avec un combat existant qui a la même paire, le même `type`, les mêmes deux decks triés et un écart \|Δt\| inférieur ou égal à la tolérance. L'id du premier vu est conservé. On évite volontairement l'arrondi par tranches de temps, qui casse aux bornes. **Adversaire hors du Top 1000** : le combat n'est vu que d'un côté (`seen_by_b = false`, `rank_b` vide). Ce n'est ni une erreur ni un doublon. S'il entre plus tard dans le Top 1000, son log redonne le même `battle_id` et la fusion se fait par M10. **Même joueur sur deux passages** : la partie commune des logs redonne les mêmes ids, comptés en `battles_dup_prev_runs`. **Revanche immédiate de la même paire** : `battleTime` diffère d'au moins la durée d'un combat, donc les ids sont distincts. **Changement de saison** : aucun effet sur l'id. | `DEDUP_TIME_TOLERANCE_S = 0` [J0] |
 | M12 | Contrôle des quasi-doublons | P1 | MVP | À chaque passage et dans l'agrégat quotidien, on compte les paires de lignes ayant des `battle_id` différents mais la même paire de tags, le même `type`, les mêmes deux decks et un écart \|Δt\| ≤ `QUASI_DUP_WINDOW_S`. Ce compteur `quasi_duplicates` doit valoir **0**. Toute valeur supérieure à 0 rend le passage `degraded` et déclenche un écart pour le director. | `QUASI_DUP_WINDOW_S = 120` |
@@ -73,10 +73,10 @@ Aucun autre endpoint n'est utilisé en J0 ni dans le MVP. L'API n'est jamais app
 
 | ID | Règle | Pilier(s) | Jalon | Définition précise | Valeurs de départ (clé) |
 |----|-------|-----------|-------|--------------------|-------------------------|
-| M13 | Hash de deck canonique | P2, P3 | MVP (stocké), exploité en v0.3 | `deck_hash` = 8 premiers octets, en `bigint` signé, de `SHA-256("{id1}-{id2}-…-{id8}")`, avec les ids triés par ordre croissant et écrits en décimal. Par défaut, les variantes (évolution, héros) **n'entrent pas** dans le hash : elles caractérisent une variante d'un même deck. | `DECK_HASH_INCLUDES_VARIANTS = false` |
+| M13 | Hash de deck canonique | P2, P3 | MVP (stocké), exploité en v0.3 | `deck_hash` = les `DECK_HASH_BYTES` premiers octets, lus en entier signé big-endian (`bigint`), du SHA-256 de la chaîne UTF-8 `{id1}-{id2}-…-{id8}`, avec les ids triés par ordre croissant, écrits en décimal sans zéro initial et séparés par `-`. Exemple de chaîne : `26000000-26000001-26000010-26000014-26000021-26000030-28000000-28000008`. Par défaut, les variantes (évolution, héros) **n'entrent pas** dans le hash : elles caractérisent une variante d'un même deck. | `DECK_HASH_BYTES = 8` ; `DECK_HASH_INCLUDES_VARIANTS = false` |
 | M14 | Niveaux et variantes | P2 | MVP | **Niveaux** : un niveau normalisé sur l'échelle maximale [J0 : `level` brut ou `level + (MAX_CARD_LEVEL − maxLevel)`], codé sur 5 bits par carte dans l'ordre trié, et donc stocké dans un `bigint` de 40 bits utiles. **Variantes** : 2 bits par carte dans l'ordre trié (0 = normale, 1 = évolution, 2 = héros, 3 = réservé), stockés dans un `int4`. Si l'API ne fournit pas l'information, la colonne est vide (pas de 0 inventé). | `MAX_CARD_LEVEL = 16` [J0] ; `LEVEL_BITS = 5` ; `VARIANT_BITS = 2` |
 | M15 | Rang au moment de la collecte | P3 | MVP | Le rang de chaque passage est historisé dans `player_rankings` (une ligne par passage et par rang). Dans `battles`, `rank_a` / `rank_b` reprennent le rang du joueur dans le classement du passage où il est observé pour la première fois (M10). Le rang **au moment du combat** est inconnu. On utilise le rang du passage, qui a au plus `COLLECT_INTERVAL_H` heures d'écart. Ce choix est documenté dans le snapshot. | — |
-| M16 | Archive brute hors base (D6) | P1, P2, P4 | J0 (mesure), MVP | Par passage, un fichier compressé contient : les pages brutes du classement ; le JSON brut **de chaque combat retenu nouveau** (première observation) ; un manifeste par joueur (statut de l'appel, nombre d'entrées, `battle_id` vus, `type` des entrées ignorées). Ce contenu suffit à reconstruire `battles`, `player_rankings` et les compteurs de `collection_runs` sans rappeler l'API. Les logs complets ne sont pas archivés, à cause du volume (§5.3). La destination (branche `data`, Supabase Storage ou autre) est tranchée par l'architecte. | `ARCHIVE_FORMAT = "jsonl.gz"` ; `ARCHIVE_DAILY_WARN_MB = 10` |
+| M16 | Archive brute hors base (D6) | P1, P2, P4 | J0 (mesure), MVP | Par passage, un fichier compressé contient : les pages brutes du classement ; le JSON brut **de chaque combat retenu nouveau** (première observation) ; un manifeste par joueur (statut de l'appel, nombre d'entrées, `battle_id` vus, `type` des entrées ignorées). Ce contenu suffit à reconstruire `battles`, `player_rankings` et les compteurs de `collection_runs` sans rappeler l'API. **MVP** : les logs complets ne sont pas archivés, à cause du volume (§5.3). L'archive va dans les assets de la release mensuelle `archive-AAAA-MM` (mois UTC de `started_at`), un fichier par passage (D9) ; `archive_ref` et `archive_bytes` la référencent dans `collection_runs`. **Exception J0 (D17)** : la sonde archive les pages de classement et les battlelogs **complets** bruts dans la release `j0-probe`, pour permettre le rejeu et la vérification du déterminisme. J0-11 mesure la taille de l'archive M16 en recompressant les seuls combats nouveaux. | `ARCHIVE_FORMAT = "jsonl.gz"` ; `ARCHIVE_DAILY_WARN_MB = 10` |
 
 ### 4.5 Métriques de qualité (calculées à chaque passage, stockées dans `collection_runs`)
 
@@ -91,73 +91,78 @@ Aucun autre endpoint n'est utilisé en J0 ni dans le MVP. L'API n'est jamais app
 | M23 | Durée, minutes Actions, distribution par joueur | P4, P1 | J0, MVP | `duration_s = finished_at − started_at` (temps du script), plus la durée du job si elle est disponible. Minutes facturables projetées sur un mois = Σ des durées de job arrondies à la minute supérieure sur 7 jours glissants × 30/7. On mesure aussi la distribution des combats retenus par joueur et par jour UTC (p50, p90, p99, max), en entrée de M6. | `RUN_DURATION_WARN_MIN = 15` ; `ACTIONS_MINUTES_MONTHLY_BUDGET = 2000` ; `ACTIONS_MINUTES_WARN_RATIO = 0.75` |
 | M24 | Rotation du classement | P1, P3 | J0, MVP | `players_entered` / `players_left` = tags présents dans le classement de ce passage et absents du précédent, ou l'inverse. Les combats joués par un sortant depuis sa dernière lecture sont perdus : on les compte comme limite d'échantillonnage, pas comme trou. | Pas de seuil ; mesuré en J0 |
 | M25 | Taille de la base et quota | P4 | J0, MVP | Après l'upsert : `db_size_bytes = pg_database_size(current_database())`, `db_size_pct = db_size_bytes / DB_QUOTA_BYTES`. Croissance moyenne sur 7 jours glissants. `days_to_warn = (DB_SIZE_WARN_RATIO × quota − taille) / croissance quotidienne`. Au-dessus de `DB_SIZE_WARN_RATIO`, chaque passage est `degraded` jusqu'à décision de l'humain (Q6). Au-dessus de `DB_SIZE_FAIL_RATIO`, le passage est `failed` **avant** l'écriture. | `DB_QUOTA_BYTES = 500 000 000` ; `DB_SIZE_WARN_RATIO = 0.70` ; `DB_SIZE_FAIL_RATIO = 0.90` ; `DB_DAYS_TO_WARN_MIN = 30` (sinon avertissement) |
-| M26 | Agrégat de qualité quotidien | P1 | MVP | Par jour UTC : passages attendus (`24 / COLLECT_INTERVAL_H`), puis passages `ok`, `degraded`, `failed`, `abandoned` et créneaux manqués ; couverture min et moyenne ; taux de joueurs en trou ; `missed_battles_est` et taux de combats manqués ; combats nouveaux par **jour de combat** et par **jour de collecte** ; `quasi_duplicates` ; `merge_conflicts` ; taille de la base et `days_to_warn` ; minutes Actions projetées. Le jour est **valide** si : au moins `COLLECT_RUNS_PER_DAY_MIN` passages `ok`, aucun trou de calendrier, couverture ≥ `COVERAGE_MIN` à chaque passage, taux de trous ≤ `GAP_PLAYER_RATE_MAX`, taux de manqués ≤ `MISSED_BATTLE_RATE_MAX`, `quasi_duplicates = 0`. | Clés ci-dessus ; produit par `python -m tracker.quality` |
+| M26 | Agrégat de qualité quotidien | P1 | MVP | Par jour UTC : passages attendus (`24 / COLLECT_INTERVAL_H`), puis passages `ok`, `degraded`, `failed`, `abandoned` et créneaux manqués ; couverture min et moyenne ; taux de joueurs en trou ; `missed_battles_est` et taux de combats manqués ; combats nouveaux par **jour de combat** et par **jour de collecte** ; `quasi_duplicates` ; `merge_conflicts` ; taille de la base et `days_to_warn` ; minutes Actions projetées. Le jour est **valide** si : au moins `COLLECT_RUNS_PER_DAY_MIN` passages `ok`, aucun trou de calendrier, couverture ≥ `COVERAGE_MIN` à chaque passage, taux de trous ≤ `GAP_PLAYER_RATE_MAX`, taux de manqués ≤ `MISSED_BATTLE_RATE_MAX`, `quasi_duplicates = 0`. Le résultat est écrit, une ligne par jour, dans la table **`quality_daily`** (§5.1), avec `is_valid` et la liste des critères non remplis (`reasons`). | Clés ci-dessus ; produit par `python -m tracker.quality` |
 
 ---
 
 ## 5. Modèle de données logique (D6)
 
-Le schéma physique (types exacts, index, RLS) revient au game-architect. Ce modèle fixe le **contenu**.
+Le schéma physique (types exacts, index, RLS) revient au game-architect. Ce modèle fixe le **contenu**. Depuis la v1.1, il est aligné sur la migration `supabase/migrations/20261112000000_mvp_schema.sql`. Chaque colonne est donnée avec le type retenu par la migration.
 
 ### 5.1 Tables
 
 **`battles`**, une ligne par combat retenu et dédupliqué :
 
-| Colonne | Type logique | Règle |
+| Colonne | Type (migration) | Règle |
 |---|---|---|
 | `battle_id` | `bigint`, clé primaire | M9 |
-| `battle_time` | `timestamptz` | M8 |
-| `battle_type` | `smallint` (code) ou `text` court | M7 |
-| `tag_a`, `tag_b` | `text` (≈ 9–10 caractères) | M8, `tag_a < tag_b` |
-| `crowns_a`, `crowns_b` | `smallint` | |
-| `winner` | `smallint` : 0 = égalité, 1 = a, 2 = b | M8 |
-| `deck_a`, `deck_b` | `int4[8]`, triés par ordre croissant | M8 |
-| `deck_hash_a`, `deck_hash_b` | `bigint` | M13 |
+| `battle_time` | `timestamptz`, non nul, indexé | M8 |
+| `battle_type` | `text`, non nul : valeur **brute** du champ `type` de l'API, sans code ni changement de casse (D14) | M7, M9 |
+| `tag_a`, `tag_b` | `text`, non nul (≈ 9–10 caractères) ; contrainte `tag_a < tag_b` | M8 |
+| `crowns_a`, `crowns_b` | `smallint`, non nul | |
+| `winner` | `smallint`, non nul : 0 = égalité, 1 = a, 2 = b ; contrainte de cohérence avec les couronnes | M8 |
+| `deck_a`, `deck_b` | `integer[]`, non nul, contrainte `cardinality = 8`, triés par ordre croissant | M8 |
+| `deck_hash_a`, `deck_hash_b` | `bigint`, non nul | M13 |
 | `levels_a`, `levels_b` | `bigint` (5 bits × 8), vide si inconnu | M14 |
-| `variants_a`, `variants_b` | `int4` (2 bits × 8), vide si inconnu | M14 |
-| `tower_a`, `tower_b` | `int4`, vide si absent [J0] | |
+| `variants_a`, `variants_b` | `integer` (2 bits × 8), vide si inconnu | M14 |
+| `tower_a`, `tower_b` | `integer`, vide si absent [J0] | |
 | `rank_a`, `rank_b` | `smallint`, vide si hors classement | M10, M15 |
-| `seen_by_a`, `seen_by_b` | `boolean` | M10 |
-| `first_run_id` | `int4` → `collection_runs` | |
+| `seen_by_a`, `seen_by_b` | `boolean`, non nul, défaut `false` | M10 |
+| `first_run_id` | `integer`, non nul → `collection_runs` | |
 
-**`players`** (table technique, aucune donnée de profil, cf. anti-objectif « pas de suivi de joueurs pour eux-mêmes ») : `tag` (clé primaire), `last_battle_time_seen` (M20), `last_fetch_run_id`, `first_seen_run_id`. **Pas de nom**, ni de clan, ni de trophées.
+Index : la clé primaire et un index sur `battle_time` (lectures par jour, fenêtre de M12). Pas d'index sur `(tag_a, tag_b)` : M12 restreint d'abord la recherche par `battle_time`.
 
-**`player_rankings`** : `run_id`, `rank`, `tag`, `rating` (score Path of Legends [J0]) ; clé primaire `(run_id, rank)`.
+**`players`** (table technique, aucune donnée de profil, cf. anti-objectif « pas de suivi de joueurs pour eux-mêmes ») : `tag` (clé primaire), `last_battle_time_seen` (M20, tout mode), `last_fetch_run_id`, `first_seen_run_id` (→ `collection_runs`). **Pas de nom**, ni de clan, ni de trophées.
 
-**`collection_runs`**, une ligne par passage : `run_id`, `trigger` (schedule/manual), `scheduled_at`, `started_at`, `finished_at`, `status` (M21), `git_sha`, `config_hash` (hash des valeurs de config, pour P2), `season_id` [J0], `ranking_size`, `players_targeted`, `players_ok`, `players_404`, `players_error`, `players_new`, `players_entered`, `players_left`, `players_log_full`, `players_gap_probable`, `requests_total`, `http_attempts`, `http_429`, `http_5xx`, `http_timeout`, `retries_total`, `entries_seen` (tous modes), `rejected_other_mode`, `rejected_not_1v1`, `rejected_malformed`, `retained_seen`, `battles_new`, `battles_dup_intra_run`, `battles_dup_prev_runs`, `cross_seen`, `merge_conflicts`, `quasi_duplicates`, `missed_battles_est`, `cron_delay_s`, `duration_s`, `db_size_bytes`, `db_size_pct`, `archive_ref`, `archive_bytes`, `notes` (`jsonb` : répartition des `type` ignorés, distribution M23, messages d'erreur résumés).
+**`player_rankings`** : `run_id` (→ `collection_runs`), `rank` (`smallint`), `tag`, `rating` (`integer`, score Path of Legends [J0]) ; clé primaire `(run_id, rank)`.
 
-**Agrégat de qualité quotidien (M26)** : vue ou table, au choix de l'architecte.
+**`collection_runs`**, une ligne par passage : `run_id` (identité), `trigger` (`schedule` ou `manual`), `scheduled_at`, `started_at`, `finished_at`, `status` (M21, défaut `running`), `git_sha`, `config_hash` (hash des valeurs de config, pour P2), `season_id` [J0], `ranking_size`, `players_targeted`, `players_ok`, `players_404`, `players_error`, `players_new`, `players_entered`, `players_left`, `players_log_full`, `players_gap_probable`, `requests_total`, `http_attempts`, `http_429`, `http_5xx`, `http_timeout`, `retries_total`, `entries_seen` (tous modes), `rejected_other_mode`, `rejected_not_1v1`, `rejected_malformed`, `retained_seen`, `battles_new`, `battles_dup_intra_run`, `battles_dup_prev_runs`, `cross_seen`, `merge_conflicts`, `quasi_duplicates`, `missed_battles_est` (réel), `cron_delay_s`, `duration_s` (réel), `db_size_bytes`, `db_size_pct`, `archive_ref`, `archive_bytes`, puis trois colonnes de rapprochement avec GitHub Actions (D14), exigées par le critère « aucun trou non signalé » du §9.2 :
+- `gh_run_id` (`bigint`) : identifiant de l'exécution du workflow (`GITHUB_RUN_ID`) ;
+- `gh_run_attempt` (`smallint`) : numéro de la tentative (`GITHUB_RUN_ATTEMPT`), pour distinguer une relance ;
+- `job_started_at` (`timestamptz`) : début du job, relevé à sa première étape. Il sépare le retard du cron (`job_started_at − scheduled_at`) du temps d'installation (`started_at − job_started_at`), pour M22 et M23.
 
-### 5.2 Estimation de taille (à remesurer en J0, puis au premier jour du MVP)
+et enfin `notes` (`jsonb`, non nul, défaut `{}` : répartition des `type` ignorés, distribution M23, messages d'erreur résumés). Les taux de M17 et M18 (`coverage`, `api_error_rate`, `http_429_rate`…) ne sont pas stockés : ils se recalculent à partir des compteurs.
 
-Par combat, dans `battles` :
+**`quality_daily`** (M26, D14), une ligne par jour UTC, écrite par `python -m tracker.quality`. C'est une table et non une vue, car les créneaux manqués et `days_to_warn` se calculent en Python. Colonnes : `day` (`date`, clé primaire), `runs_expected`, `runs_ok`, `runs_degraded`, `runs_failed`, `runs_abandoned`, `slots_missed`, `calendar_gaps` (écarts > `COLLECT_MAX_GAP_H`), `coverage_min`, `coverage_avg`, `gap_player_rate`, `missed_battles_est`, `missed_battle_rate`, `battles_by_battle_day`, `battles_by_collect_day`, `quasi_duplicates`, `merge_conflicts`, `db_size_bytes`, `days_to_warn`, `actions_minutes_projected`, `is_valid`, `reasons` (`jsonb` : critères M26 non remplis), `computed_at`.
 
-| Élément | Octets |
+**Accès** : RLS activée sur les 5 tables. Le futur rôle de lecture du site (v0.4) lit seulement `battles`, `player_rankings`, `collection_runs` et `quality_daily` ; `players` reste fermée. Les écritures passent par le seul secret `SUPABASE_DB_URL` (D16).
+
+### 5.2 Taille par combat (mesurée sur un Postgres local ; à remesurer en J0-10, puis au premier jour du MVP)
+
+Mesure de l'architecte (D14) : 20 000 lignes synthétiques dans `battles`, avec le schéma de la migration, des `battle_id` **aléatoires** (comme un hash), la clé primaire et l'index sur `battle_time`.
+
+| Élément | Octets par combat |
 |---|---|
-| En-tête de tuple et pointeur | ≈ 28 |
-| `battle_id`, `battle_time` | 16 |
-| `battle_type`, couronnes, `winner`, rangs | ≈ 12 |
-| Tags (2 × ≈ 11) | ≈ 22 |
-| Decks `int4[8]` (2 × ≈ 56, en-tête de tableau compris) | ≈ 112 |
-| Hashes, niveaux (bigint) | 32 |
-| Variantes, tours, `first_run_id` | 20 |
-| Booléens et alignement | ≈ 10 |
-| **Ligne** | **≈ 250** |
-| Index : clé primaire et `battle_time` (≈ 2 × 20–25) | ≈ 50 |
-| **Total par combat** | **≈ 300** |
+| Tas (ligne, en-têtes, alignement, remplissage des pages) | ≈ 260 |
+| Index : clé primaire `battle_id` et index `battle_time` | ≈ 83 |
+| **Total mesuré** | **≈ 343** |
 
-Volume journalier. Hypothèse : 1 000 joueurs × *b* combats Path of Legends par jour, dont une part *f* avec les deux joueurs dans le Top 1000. Combats uniques ≈ 1 000 × *b* × (1 − *f*/2).
+La v1 estimait ≈ 300 o (250 de ligne + 50 d'index). L'écart vient surtout des index : une clé primaire aléatoire remplit moins bien les pages du B-tree. Le chiffre réel dépend aussi de la longueur réelle des tags et du nombre de colonnes vides : J0-10 le remesure sur le volume J0-5.
 
-| Scénario | *b* | *f* | Combats uniques/jour | `battles`/jour | + `player_rankings` (4 000 lignes × ≈ 80 o) | Total/jour | Jours avant 70 % (350 Mo) |
+Volume journalier. Hypothèse : 1 000 joueurs × *b* combats Path of Legends par jour, dont une part *f* avec les deux joueurs dans le Top 1000. Combats uniques ≈ 1 000 × *b* × (1 − *f*/2). Autres tables : `player_rankings` = 4 000 lignes/jour × ≈ 80 o (estimation, index compris) ≈ 0,3 Mo ; `collection_runs`, `players` et `quality_daily` < 0,05 Mo/jour.
+
+| Scénario | *b* | *f* | Combats uniques/jour | `battles`/jour (× 343 o) | + autres tables | Total/jour | Jours avant 70 % (350 Mo) |
 |---|---|---|---|---|---|---|---|
-| Bas | 6 | 0,3 | ≈ 5 100 | ≈ 1,5 Mo | ≈ 0,3 Mo | ≈ 1,8 Mo | ≈ 190 |
-| Central | 12 | 0,4 | ≈ 9 600 | ≈ 2,9 Mo | ≈ 0,3 Mo | ≈ 3,2 Mo | ≈ 110 |
-| Haut | 25 | 0,4 | ≈ 20 000 | ≈ 6,0 Mo | ≈ 0,3 Mo | ≈ 6,3 Mo | ≈ 55 |
+| Bas | 6 | 0,3 | ≈ 5 100 | ≈ 1,75 Mo | ≈ 0,35 Mo | ≈ 2,1 Mo | ≈ 170 |
+| **Central** | 12 | 0,4 | ≈ 9 600 | ≈ 3,3 Mo | ≈ 0,35 Mo | **≈ 3,65 Mo** | **≈ 95** |
+| Haut | 25 | 0,4 | ≈ 20 000 | ≈ 6,9 Mo | ≈ 0,35 Mo | ≈ 7,2 Mo | ≈ 50 |
 
-`collection_runs` et `players` sont négligeables (< 0,05 Mo/jour). La part du quota déjà occupée par les schémas système de Supabase est [J0].
+**Fourchette : ≈ 50 à 170 jours avant 70 %, scénario central ≈ 95 jours (D15).** Le scénario central est juste au-dessus du seuil go de J0-10 (≥ 90 jours, D8) : Q6 (rétention ou passage en Pro) devient bloquante avant le MVP si la mesure J0 donne moins de 90 jours. La part du quota déjà occupée par les schémas système de Supabase est [J0] et réduit d'autant la marge.
 
 ### 5.3 Archive brute (M16)
-Un combat brut fait environ 3 à 5 Ko de JSON (les URL d'icônes, répétitives, se compressent bien). Après gzip, on compte environ 0,3 à 0,5 Ko par combat. Pour le scénario central, cela donne **≈ 3 à 5 Mo/jour**, soit ≈ 100 à 150 Mo/mois [J0]. Archiver les logs complets de 1 000 joueurs coûterait environ 8 Mo compressés par passage (≈ 1 Go/mois) : c'est écarté.
+**MVP.** Un combat brut fait environ 3 à 5 Ko de JSON (les URL d'icônes, répétitives, se compressent bien). Après gzip, on compte environ 0,3 à 0,5 Ko par combat. Pour le scénario central, cela donne **≈ 3 à 5 Mo/jour**, soit ≈ 100 à 150 Mo/mois [J0], publiés dans les releases mensuelles `archive-AAAA-MM` (D9). Archiver les logs complets de 1 000 joueurs coûterait environ 8 Mo compressés par passage (≈ 1 Go/mois) : c'est écarté pour le MVP.
+
+**J0 (D17).** La sonde archive au contraire les **logs complets** : pages de classement et battlelogs bruts de chaque passage, ≈ 8 Mo par passage, soit ≈ 400 Mo pour les 48 passages, dans les assets de la release `j0-probe`. Ce coût ponctuel permet le rejeu, l'inventaire des champs (J0-3), la mesure de l'archive M16 par recompression des seuls combats nouveaux (J0-11) et la vérification du déterminisme (§9.1). La release est supprimable après J0.
 
 ---
 
@@ -173,13 +178,13 @@ J0 tranche les points [J0] et fixe `COLLECT_INTERVAL_H`, `BATTLELOG_CAPACITY`, `
 
 ## 8. J0 — Mesures exigées (rapport `docs/qa/FAISABILITE.md`)
 
-**Protocole.** Workflow de sonde (`workflow_dispatch`, puis cron temporaire) sur le Top 1000 complet, **toutes les heures pendant 48 h**, soit 48 passages et ≈ 48 000 appels. Les résultats sont stockés en artefacts ou en fichiers, car Supabase n'est pas requis en J0. Les cadences de 2, 3, 4 et 6 h sont **simulées** en ne gardant qu'un sous-ensemble des passages horaires (par exemple 0 h, 6 h, 12 h, 18 h). On mesure ainsi ce qu'une cadence donnée aurait manqué. Coût estimé : 48 × ≈ 3 min ≈ 150 min Actions.
+**Protocole.** Workflow de sonde (`workflow_dispatch`, puis cron temporaire) sur le Top 1000 complet, **toutes les heures pendant 48 h**, soit 48 passages et ≈ 48 000 appels. Supabase n'est pas requis en J0. **Destinations (D17)** : les **mesures** de chaque passage (résumé aux noms de colonnes de `collection_runs`, informations du job, observations par joueur) sont commitées sur la branche orpheline **`j0-results`**, lisible sans jeton par le QA. L'**archive brute complète** (pages de classement et battlelogs complets, ≈ 8 Mo par passage, §5.3) va dans les assets de la release **`j0-probe`**. Les indicateurs inter-passages (M19 `battles_dup_prev_runs`, M20, M22, M24, cadences simulées) sont calculés après coup sur l'ensemble des passages publiés. Les cadences de 2, 3, 4 et 6 h sont **simulées** en ne gardant qu'un sous-ensemble des passages horaires (par exemple 0 h, 6 h, 12 h, 18 h). On mesure ainsi ce qu'une cadence donnée aurait manqué. Coût estimé : 48 × ≈ 3 min ≈ 150 min Actions.
 
 | # | Question à trancher | Mesure | Go | Go sous condition | No-go |
 |---|---|---|---|---|---|
 | J0-1 | Accès API depuis un runner GitHub via le proxy | Taux de réponses 2xx sur toutes les tentatives | ≥ 99 % et 0 réponse 403 | 95–99 % (ajuster M4/M5) | < 95 % ou 403 persistant → escalade au director (P4 en jeu) |
 | J0-2 | Classement Path of Legends lisible jusqu'à 1 000 | Taille obtenue, nombre de pages, champs, durée | 1 000 joueurs en ≤ 10 appels | 900–999 joueurs (`RANKING_MIN_SIZE`) | Endpoint indisponible |
-| J0-3 | Contenu du battlelog | `BATTLELOG_CAPACITY` observée, valeur de `type` Path of Legends, part des combats retenus, champs des cartes (niveau, évolution, héros, tour) | Tous les champs de M7, M8, M14 identifiés | Niveaux ou variantes absents (colonnes laissées vides) | Pas de cartes ou pas de tags |
+| J0-3 | Contenu du battlelog | `BATTLELOG_CAPACITY` observée, valeur de `type` Path of Legends, part des combats retenus, valeur de `rejected_not_1v1` (attendue ≈ 0, D18) et répartition des `type` en `rejected_other_mode`, champs des cartes (niveau, évolution, héros, tour) | Tous les champs de M7, M8, M14 identifiés | Niveaux ou variantes absents (colonnes laissées vides) | Pas de cartes ou pas de tags |
 | J0-4 | **Fréquence suffisante ?** | Taux de joueurs en trou et taux de combats manqués (M20) par cadence simulée | À 6 h : taux de trous ≤ 5 % **et** taux de manqués ≤ 3 % | Seuils atteints seulement à 3 ou 4 h, avec des minutes Actions dans le budget (J0-8) → `COLLECT_INTERVAL_H` réduit | Seuils non atteints même à 2 h → décision du director (perte documentée ou autre source) |
 | J0-5 | **Volume réel** | Combats Path of Legends uniques par jour ; distribution par joueur et par jour (p50/p90/p99/max) | Mesuré sur 2 jours complets | — | — |
 | J0-6 | **Recouvrement entre joueurs et déduplication** | `cross_seen_rate` ; distribution de Δt de `battleTime` entre les deux côtés ; couronnes en miroir ; `merge_conflicts` | Δt = 0 dans ≥ 99,9 % des cas et 0 conflit → M9 tel quel | Δt non nul mais borné (p99,9 ≤ 60 s) → `DEDUP_TIME_TOLERANCE_S` | Δt non borné ou decks incohérents → refonte de M9 |
@@ -187,7 +192,7 @@ J0 tranche les points [J0] et fixe `COLLECT_INTERVAL_H`, `BATTLELOG_CAPACITY`, `
 | J0-8 | **Minutes Actions** (repo privé, Q7) | Projection mensuelle à la cadence retenue | ≤ 1 500 min/mois (75 % de 2 000) | 1 500–2 000 → repo public ou cadence revue (décision de l'humain) | > 2 000 sans alternative |
 | J0-9 | **Retard réel du cron** | p50, p95 et max de `cron_delay_s` ; créneaux manqués sur 48 h | p95 ≤ 30 min, 0 créneau manqué | p95 ≤ 60 min ou 1 créneau manqué | Créneaux manqués > 5 % |
 | J0-10 | **Taille de la base** | Octets par combat mesurés (`pg_column_size` et taille des index sur un Postgres de test, ou sur Supabase si le projet existe ; sinon calcul §5.2 sur le volume J0-5) ; jours avant 70 % | ≥ 90 jours avant 70 % | 30–90 jours → la question Q6 (rétention ou Pro) devient bloquante avant le MVP | < 30 jours |
-| J0-11 | Archive brute | Mo compressés par jour (M16) | ≤ 5 Mo/jour | 5–10 Mo/jour | > 10 Mo/jour → revoir le contenu de l'archive |
+| J0-11 | Archive brute | Mo compressés par jour de l'archive M16 du MVP, obtenus en recompressant les seuls combats nouveaux, le classement et le manifeste extraits de l'archive complète `j0-probe` | ≤ 5 Mo/jour | 5–10 Mo/jour | > 10 Mo/jour → revoir le contenu de l'archive |
 | J0-12 | Rotation du classement | `players_entered` et `players_left` par tranche de 6 h (M24) | Mesuré | — | — |
 
 Le rapport donne pour chaque question le chiffre, la taille d'échantillon, la période mesurée et la conclusion go / go sous condition / no-go. Il propose les valeurs de config à reprendre en version 2 de la spec.
@@ -204,15 +209,18 @@ Périmètre : M1, M4, M5, M7, M8, M9, M11 (mesure), M16 (mesure), M17–M20, M22
 - [ ] `docs/qa/FAISABILITE.md` répond aux questions J0-1 à J0-12 avec des chiffres **mesurés**, la taille d'échantillon et une conclusion go / go sous condition / no-go pour chacune.
 - [ ] Tous les points marqués [J0] dans cette spec sont tranchés ou explicitement reportés.
 - [ ] Les valeurs proposées pour `COLLECT_INTERVAL_H`, `BATTLELOG_CAPACITY`, `RETAINED_BATTLE_TYPES`, `MAX_REQUESTS_PER_SECOND`, `DEDUP_TIME_TOLERANCE_S` et `MAX_CARD_LEVEL` figurent dans le rapport.
-- [ ] Sur les données J0, recalculer `battle_id` deux fois à partir des réponses archivées donne exactement les mêmes ids (déterminisme, P2).
+- [ ] Les mesures des passages sont lisibles sur la branche `j0-results` et l'archive complète de chaque passage figure dans la release `j0-probe` (D17), ou l'écart est documenté.
+- [ ] Sur les données J0, recalculer `battle_id` deux fois à partir des réponses archivées dans `j0-probe` donne exactement les mêmes ids que ceux publiés sur `j0-results` (déterminisme, P2).
+- [ ] Un test unitaire vérifie que la chaîne hachée par M9 pour l'exemple de la spec vaut exactement `v1|2026-11-10T18:32:45Z|pathOfLegend|#20RJ8YQ|#9CQ2U8LG`, quel que soit l'ordre des deux tags en entrée.
+- [ ] `rejected_not_1v1` est reporté sur les 48 passages. S'il n'est pas ≈ 0, les entrées concernées sont décrites dans le rapport (D18).
 
 ### 9.2 MVP — Collecte fiable
-Périmètre : toutes les règles M1–M26 (M6 en clé seulement), tables `battles`, `players`, `player_rankings`, `collection_runs`, agrégat quotidien, archive brute.
+Périmètre : toutes les règles M1–M26 (M6 en clé seulement), tables `battles`, `players`, `player_rankings`, `collection_runs`, `quality_daily`, archive brute (releases `archive-AAAA-MM`).
 
 - [ ] **7 jours UTC consécutifs valides** au sens de M26 : chacun compte ≥ 4 passages `ok` et aucun écart de plus de 8 h entre deux passages réussis.
 - [ ] **0 doublon** : `quasi_duplicates = 0` et `merge_conflicts = 0` sur l'ensemble des 7 jours. Une requête du QA indépendante du code (même paire, même type, mêmes decks, \|Δt\| ≤ 120 s) renvoie 0 ligne.
 - [ ] **Couverture ≥ 90 %** à chaque passage des 7 jours. La couverture moyenne et la couverture minimale sont reportées.
-- [ ] **Aucun trou non signalé** : chaque créneau manqué, chaque passage `degraded`, `failed` ou `abandoned` et chaque joueur en trou probable apparaît dans `collection_runs` ou dans l'agrégat quotidien. Le QA confronte la liste des exécutions du workflow GitHub aux lignes de `collection_runs` : aucune exécution sans ligne, aucune ligne sans exécution.
+- [ ] **Aucun trou non signalé** : chaque créneau manqué, chaque passage `degraded`, `failed` ou `abandoned` et chaque joueur en trou probable apparaît dans `collection_runs` ou dans l'agrégat quotidien. Le QA confronte la liste des exécutions du workflow GitHub aux lignes de `collection_runs`, par `(gh_run_id, gh_run_attempt)` : aucune exécution sans ligne, aucune ligne sans exécution.
 - [ ] Taux de joueurs en trou ≤ 5 % et taux de combats manqués estimé ≤ 3 % chaque jour.
 - [ ] **Idempotence** : relancer manuellement un passage juste après un autre insère seulement les combats réellement nouveaux, et une réinjection des mêmes réponses archivées insère 0 ligne.
 - [ ] **Reproductibilité (P1, P2)** : la reconstruction de `battles` depuis l'archive brute d'au moins un jour donne exactement le même ensemble de `battle_id` et les mêmes valeurs de colonnes.
@@ -231,7 +239,7 @@ Périmètre : toutes les règles M1–M26 (M6 en clé seulement), tables `battle
 ---
 
 ## 10. Questions ouvertes
-1. **Destination de l'archive brute** (M16, D6) : branche `data` du repo (≈ 100–150 Mo/mois, lourd pour git sur un an), Supabase Storage (1 Go gratuit, plein en ≈ 7–10 mois) ou autre. À trancher par l'architecte et le director après J0-11.
+1. ~~**Destination de l'archive brute** (M16, D6)~~ — **fermée en v1.1** : releases mensuelles `archive-AAAA-MM` au MVP (D9), archive complète dans la release `j0-probe` en J0 (D17).
 2. **Joueurs sortants** (M24) : faut-il relire une dernière fois les joueurs sortis du Top 1000 depuis le passage précédent, pour récupérer leurs derniers combats ? C'est un coût de quelques dizaines d'appels. Par défaut : non, on mesure seulement en J0.
 3. **Début de saison** : si le classement compte moins de 900 joueurs pendant plusieurs jours, ces jours comptent-ils pour les 7 jours du MVP ? Par défaut : non (passages `degraded`).
 4. **Niveaux en Path of Legends** : les niveaux sont-ils plafonnés ou normalisés dans ce mode ? S'ils le sont, M14 n'apporte rien et peut être retiré. [J0]
@@ -241,3 +249,4 @@ Périmètre : toutes les règles M1–M26 (M6 en clé seulement), tables `battle
 | Version | Date | Changement | Raison | Décision liée |
 |---------|------|------------|--------|---------------|
 | 1 | 2026-11-12 | Création : sources, combat retenu, identifiant et déduplication, modèle compact, règles de collecte, métriques de qualité M1–M26, mesures J0 avec seuils go/no-go, critères d'acceptation J0 et MVP | Lot L2, cadrage J0 et MVP | D1, D3, D4, D5, D6, Q3, Q4, Q6 |
+| 1.1 | 2026-11-13 | M9 : format exact de la chaîne hachée (`battle_time` `AAAA-MM-JJTHH:MM:SSZ`, `type` brut, tags normalisés avec `#`) et exemple. M8 : ordre des tags = octets ASCII. M7 : ordre des tests, vrais 2v2 en `rejected_other_mode`, `rejected_not_1v1` garde-fou ≈ 0. M13 : clé `DECK_HASH_BYTES = 8` et exemple. M16, §5.3, §8 : archive mensuelle `archive-AAAA-MM` au MVP, logs complets dans la release `j0-probe` et mesures sur la branche `j0-results` en J0. §5.1 aligné sur la migration SQL : `battle_type` en `text` brut, `gh_run_id`, `gh_run_attempt` et `job_started_at` dans `collection_runs`, table `quality_daily` (M26), RLS. §5.2 : 343 o/combat mesurés, scénario central ≈ 95 jours avant 70 %, fourchette ≈ 50–170 jours. Critères §9.1 et §9.2 complétés. Question ouverte 1 fermée. | Lot L3b : intégrer les précisions de l'architecte (écarts du lot L3) | D9, D14, D15, D16, D17, D18 |
