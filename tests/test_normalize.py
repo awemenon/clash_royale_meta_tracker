@@ -15,6 +15,7 @@ from tracker.normalize import (
     card_variant,
     classify_entry,
     normalize_battle,
+    normalize_ranks,
     normalized_level,
     pack_levels,
     pack_variants,
@@ -232,6 +233,31 @@ def test_normalize_does_not_mutate_entry(log_a):
     before = copy.deepcopy(entry)
     normalize_battle(entry, TAG_A, RANKS, None)
     assert entry == before
+
+
+def test_normalize_ranks_matches_per_call_normalization():
+    raw = {"20rq j8py": 1, TAG_B: 2, "8qvu2cgl": 4, "#8QVU2CGL": 9}  # collision : la dernière gagne
+    assert normalize_ranks(raw) == {TAG_A: 1, TAG_B: 2, TAG_D: 9}
+
+
+@pytest.mark.parametrize("ranks", [RANKS, {}, {"20rqj8py": 1, " 9cyv2l0g ": 2, "8QVU2CGL": 4}])
+def test_prenormalized_ranks_give_identical_rows(fixture, ranks):
+    """D32 (6) : rangs normalisés une fois ⇒ mêmes `BattleRow` (donc mêmes `battle_id`)."""
+    once = normalize_ranks(ranks)
+    rows = 0
+    for name, observer in (("battlelog_20RQJ8PY.json", TAG_A), ("battlelog_9CYV2L0G.json", TAG_B),
+                           ("battlelog_8QVU2CGL.json", TAG_D)):
+        for entry in _retained(fixture(name)):
+            expected = normalize_battle(entry, observer, ranks, run_id=5)
+            assert normalize_battle(entry, observer, once, run_id=5, ranks_normalized=True) == expected
+            rows += 1
+    assert rows == 3 + 3 + 21
+
+
+def test_normalized_ranks_are_used_as_is(log_a):
+    """`ranks_normalized=True` : aucune renormalisation, une clé brute n'est pas retrouvée."""
+    row = normalize_battle(log_a[0], TAG_A, {"20rqj8py": 1}, None, ranks_normalized=True)
+    assert row.rank_a is None
 
 
 def test_rematch_has_distinct_id(log_a):

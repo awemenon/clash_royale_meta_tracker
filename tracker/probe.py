@@ -10,9 +10,10 @@
   - `raw.jsonl.gz`          : pages de classement et logs complets bruts → release `j0-probe`
 `run --offline FIXTURES_DIR` : même chose avec un transport simulé sur des fixtures.
 
-`analyze --input DIR --out FILE` : agrège tous les passages publiés (M11 Δt, M19,
-M20 par cadence simulée 1/2/3/4/6 h, M22, M23, M24, estimation M16 et M25) en un JSON
-que le qa-tester reprend dans `docs/qa/FAISABILITE.md`. Déterministe (P2).
+`analyze DIR [--out FILE] [--verify-ids] [--raw-dir DIR]` : agrège tous les passages publiés
+(M11 Δt, M19, M20 par cadence simulée 1/2/3/4/6 h, M22, M23, M24, estimation M16 et M25) en un
+JSON par mesure J0-x que le qa-tester reprend dans `docs/qa/FAISABILITE.md`. Déterministe (P2).
+Implémentation : `tracker/probe_analyze.py`.
 
 Passage (T9) : la sonde n'a **aucun état** entre deux passages (ARCHITECTURE §5). Elle ne
 calcule que ce qu'un passage peut mesurer seul : M1 (taille du classement), M7 (compteurs
@@ -30,7 +31,7 @@ sortie 1 si le passage est `failed` (403, coupe-circuit, classement illisible, d
 Le jeton n'est écrit nulle part : les textes libres du résumé et de la sortie standard sont en
 plus filtrés (`_scrub`).
 
-Implémenté : T9 (run). À implémenter : T11 (analyze).
+Implémenté : T9 (run), T11 (analyze, dans `tracker.probe_analyze`).
 """
 
 from __future__ import annotations
@@ -51,7 +52,13 @@ from tracker.archive import ArchiveWriter
 from tracker.fake_api import fixture_transport
 from tracker.fetch import FetchResult, run_fetch
 from tracker.models import ApiResult, BattleRow, CallOutcome, RunMetrics, RunStatus
-from tracker.normalize import classify_entry, normalize_battle, normalize_tag, parse_battle_time
+from tracker.normalize import (
+    classify_entry,
+    normalize_battle,
+    normalize_ranks,
+    normalize_tag,
+    parse_battle_time,
+)
 from tracker.quality import log_is_full, run_status
 
 SUMMARY_FILE = "summary.json"
@@ -176,9 +183,12 @@ def _entry_time(entry: dict[str, Any]) -> str | None:
 
 
 def observe_entry(
-    entry: Any, observer: str, ranks: dict[str, int]
+    entry: Any, observer: str, ranks: dict[str, int], *, ranks_normalized: bool = False
 ) -> tuple[dict[str, Any], BattleRow | None]:
     """Une entrée de battlelog → (ligne d'observation, `BattleRow` si retenue).
+
+    `ranks_normalized` : voir `normalize_battle` (passer `normalize_ranks(ranks)` une fois par
+    passage plutôt que de renormaliser tout le classement à chaque entrée, D32 (6)).
 
     Les champs sont donnés du point de vue de l'observateur (`team` = lui) ; `battle_id` et
     `deck_hash` ne sont remplis que pour une entrée retenue (M7).
@@ -201,7 +211,7 @@ def observe_entry(
     }
     if rejection is not None:
         return obs, None
-    row = normalize_battle(entry, observer, ranks, run_id=None)
+    row = normalize_battle(entry, observer, ranks, run_id=None, ranks_normalized=ranks_normalized)
     obs["battle_id"] = row.battle_id
     mine_is_a = row.tag_a == normalize_tag(team[0]["tag"])
     obs["deck_hash"] = (
@@ -220,6 +230,7 @@ def build_observations(fetch: FetchResult) -> tuple[list[dict[str, Any]], RunCou
     ranks: dict[str, int] = {}
     for item in fetch.ranking.entries:
         ranks.setdefault(item.tag, item.rank)
+    battle_ranks = normalize_ranks(ranks)  # une fois par passage (D32 (6))
     counts = RunCounts()
     first_row: dict[int, BattleRow] = {}
     seen_a: set[int] = set()
@@ -244,7 +255,7 @@ def build_observations(fetch: FetchResult) -> tuple[list[dict[str, Any]], RunCou
             if log_is_full(len(log)):
                 counts.players_log_full += 1
             for entry in log:
-                obs, row = observe_entry(entry, tag, ranks)
+                obs, row = observe_entry(entry, tag, battle_ranks, ranks_normalized=True)
                 line["entries"].append(obs)
                 rejection = obs["rejection"]
                 if rejection is not None:
@@ -513,9 +524,13 @@ def main(argv: list[str] | None = None) -> int:
     run_parser.add_argument("--out", required=True, help="répertoire de sortie du passage")
     run_parser.add_argument("--offline", help="répertoire de fixtures (aucun appel réseau)")
     run_parser.add_argument("--trigger", choices=["schedule", "manual"], default="manual")
-    analyze = sub.add_parser("analyze", help="analyse des passages publiés")
-    analyze.add_argument("--input", required=True, help="racine des passages (branche j0-results)")
-    analyze.add_argument("--out", required=True, help="fichier JSON de résultats")
+    analyze = sub.add_parser("analyze", help="analyse des passages publiés (T11)")
+    analyze.add_argument("input", nargs="?", help="dossier contenant les passages (branche j0-results)")
+    analyze.add_argument("--input", dest="input_opt", help="idem, forme nommée (ARCHITECTURE §1)")
+    analyze.add_argument("--out", help="fichier JSON de résultats (sinon : résumé seul sur stdout)")
+    analyze.add_argument("--verify-ids", action="store_true",
+                         help="recalcule les battle_id depuis les archives brutes et les compare (§9.1)")
+    analyze.add_argument("--raw-dir", help="dossier des assets raw-<clé>.jsonl.gz de la release j0-probe")
     args = parser.parse_args(argv)
     if args.check:
         return cli.run_check(parser.prog)
@@ -524,7 +539,12 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.command == "run":
         return run(args.out, offline=args.offline, trigger=args.trigger)
-    raise NotImplementedError("T11")
+    input_dir = args.input or args.input_opt
+    if not input_dir:
+        parser.error("analyze : dossier des passages manquant")
+    from tracker.probe_analyze import main_analyze  # import tardif : `run` n'en dépend pas
+
+    return main_analyze(input_dir, args.out, verify_ids=args.verify_ids, raw_dir=args.raw_dir)
 
 
 if __name__ == "__main__":

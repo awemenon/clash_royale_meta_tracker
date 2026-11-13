@@ -1,0 +1,539 @@
+"""T11 — analyse des passages J0 (`python -m tracker.probe analyze`).
+
+Les passages sont produits par la vraie sonde (`tracker.probe.run_probe`) sur un faux monde
+(`tracker.fake_api`), avec une horloge simulée : chaque passage voit les logs tels qu'ils
+étaient à son heure de départ. Aucun réseau. Tout est écrit dans `tmp_path`.
+"""
+
+import asyncio
+import gzip
+import json
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from tracker import config, probe, probe_analyze as pa
+from tracker.api import ApiClient, TokenBucket
+from tracker.archive import read_archive
+from tracker.fake_api import fixture_transport
+
+BASE_URL = "https://api.example.test/v1"
+POL = config.RETAINED_BATTLE_TYPES[0]
+DAY = datetime(2026, 11, 13, tzinfo=timezone.utc)
+P1, P2, P3, P4 = "#P000001", "#P000002", "#P000003", "#P000004"
+Q = "#Q000001"  # adversaire hors classement
+JOB_SECONDS = 180  # durée de job écrite dans job.json (3 min facturables)
+
+
+def at(hour: int, minute: int = 0, second: int = 0) -> datetime:
+    return DAY + timedelta(hours=hour, minutes=minute, seconds=second)
+
+
+def api_time(when: datetime) -> str:
+    return when.strftime("%Y%m%dT%H%M%S.000Z")
+
+
+def iso(when: datetime) -> str:
+    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# ---------------------------------------------------------------------------
+# Faux monde : une chronologie de combats, des logs reconstitués à l'heure du passage
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Battle:
+    time: datetime
+    a: str
+    b: str
+    crowns: tuple[int, int]  # (a, b)
+    decks: tuple[int, int]  # base des ids de cartes (a, b)
+    type: str = POL
+    mutate: Callable[[dict, str], None] | None = None  # (entrée, observateur) → modifie l'entrée
+
+
+def _player(tag: str, crowns: int, deck: int) -> dict:
+    cards = [{"id": 26000000 + deck * 10 + k, "level": 11, "maxLevel": 11} for k in range(config.DECK_SIZE)]
+    cards[0]["evolutionLevel"] = 1
+    return {"tag": tag, "crowns": crowns, "cards": cards, "supportCards": [{"id": 159000000}]}
+
+
+def entry_for(battle: Battle, observer: str) -> dict:
+    mine = observer == battle.a
+    me, other = (battle.a, battle.b) if mine else (battle.b, battle.a)
+    c_me, c_other = battle.crowns if mine else battle.crowns[::-1]
+    d_me, d_other = battle.decks if mine else battle.decks[::-1]
+    entry = {"type": battle.type, "battleTime": api_time(battle.time),
+             "team": [_player(me, c_me, d_me)], "opponent": [_player(other, c_other, d_other)]}
+    if battle.mutate is not None:
+        battle.mutate(entry, observer)
+    return entry
+
+
+def log_at(battles: list[Battle], tag: str, when: datetime) -> list[dict]:
+    mine = sorted((b for b in battles if tag in (b.a, b.b) and b.time <= when), key=lambda b: b.time, reverse=True)
+    return [entry_for(b, tag) for b in mine[: config.BATTLELOG_CAPACITY]]
+
+
+def write_world(directory: Path, ranking: list[str], battles: list[Battle], when: datetime) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    page = {"items": [{"tag": t, "eloRating": 3000 - i, "rank": i} for i, t in enumerate(ranking, start=1)],
+            "paging": {"cursors": {}}}
+    (directory / "ranking_page_1.json").write_text(json.dumps(page))
+    for tag in ranking:
+        (directory / f"battlelog_{tag[1:]}.json").write_text(json.dumps(log_at(battles, tag, when)))
+
+
+class FakeClock:
+    def __init__(self, start: datetime) -> None:
+        self.start = start
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    def utc(self) -> datetime:
+        return self.start + timedelta(seconds=self.now)
+
+    async def sleep(self, seconds: float) -> None:
+        self.now += max(0.0, seconds)
+        await asyncio.sleep(0)
+
+
+def probe_at(root: Path, started_at: datetime, ranking: list[str], battles: list[Battle],
+             trigger: str = "schedule", job_seconds: int | None = JOB_SECONDS) -> Path:
+    """Un passage de la vraie sonde à `started_at`, + `job.json` comme l'écrit probe.yml."""
+    key = started_at.strftime("%Y%m%dT%H%M%SZ")
+    world = root / "worlds" / key
+    write_world(world, ranking, battles, started_at)
+    out = root / "runs" / key
+    clock = FakeClock(started_at)
+
+    async def main():
+        bucket = TokenBucket(config.MAX_REQUESTS_PER_SECOND, clock=clock, sleep=clock.sleep)
+        async with ApiClient("tok-T11-fake", base_url=BASE_URL, transport=fixture_transport(world),
+                             bucket=bucket, sleep=clock.sleep, rand=lambda: 0.5) as api:
+            return await probe.run_probe(api, out, trigger=trigger, now=clock.utc, env={})
+
+    asyncio.run(main())
+    if job_seconds is not None:
+        job = {"gh_run_id": 1, "gh_run_attempt": 1, "event": trigger, "schedule": "",
+               "job_started_at": iso(started_at - timedelta(seconds=30)),
+               "job_finished_at": iso(started_at - timedelta(seconds=30) + timedelta(seconds=job_seconds))}
+        (out / "job.json").write_text(json.dumps(job))
+    return out
+
+
+def rows_by_key(report: dict) -> dict[str, dict]:
+    return {row["key"]: row for row in report["runs"]}
+
+
+# ---------------------------------------------------------------------------
+# Scénario 1 : 3 passages, un trou, un combat vu des deux côtés à des passages différents,
+# une rotation, un créneau manqué, des entrées malformées (D21)
+# ---------------------------------------------------------------------------
+
+R1, R2, R3 = at(10, 20), at(11, 27), at(13, 18)  # créneaux 10:17, 11:17, (12:17 sauté), 13:17
+
+
+def _drop_opponent_crowns(entry: dict, _observer: str) -> None:
+    del entry["opponent"][0]["crowns"]
+
+
+def _self_battle(entry: dict, observer: str) -> None:
+    entry["opponent"][0]["tag"] = observer
+
+
+def _team_not_list(entry: dict, _observer: str) -> None:
+    entry["team"] = entry["team"][0]
+
+
+def scenario_1_battles() -> list[Battle]:
+    battles = [
+        Battle(at(8, 0), P1, Q, (3, 0), (1, 2), mutate=_drop_opponent_crowns),
+        Battle(at(8, 10), P1, Q, (3, 1), (1, 2), mutate=_self_battle),
+        Battle(at(8, 20), P1, Q, (3, 1), (1, 2), mutate=_team_not_list),
+        Battle(at(9, 30), P1, Q, (1, 1), (1, 2), type="riverRacePvP"),
+        Battle(at(10, 5), P1, P2, (1, 0), (10, 20)),  # B1 : vu des deux côtés en R1
+        Battle(at(10, 50), P1, P2, (2, 1), (10, 20)),  # B2 : P1 en R2, P2 en R3
+        Battle(at(11, 0), P4, Q, (3, 1), (40, 2)),
+    ]
+    # P3 : 5 combats tôt, puis 30 combats en 1 h (le log plein de R2 ne recouvre plus R1)
+    battles += [Battle(at(9, 0) + timedelta(minutes=2 * k), P3, Q, (2, 1), (30, 200 + k)) for k in range(5)]
+    battles += [Battle(at(10, 22) + timedelta(minutes=2 * k), P3, Q, (2, 1), (30, 300 + k)) for k in range(30)]
+    return battles
+
+
+@pytest.fixture
+def scenario_1(tmp_path) -> Path:
+    battles = scenario_1_battles()
+    probe_at(tmp_path, R1, [P1, P2, P3], battles)
+    probe_at(tmp_path, R2, [P1, P3, P4], battles)  # P2 sort, P4 entre
+    probe_at(tmp_path, R3, [P1, P2, P3, P4], battles)  # P2 revient
+    return tmp_path
+
+
+def key(when: datetime) -> str:
+    return when.strftime("%Y%m%dT%H%M%SZ")
+
+
+def test_scenario_1_inter_run_columns(scenario_1):
+    report = pa.analyze(scenario_1 / "runs")
+    assert report["input"]["runs_found"] == 3
+    assert report["input"]["runs_exploited"] == 3  # degraded (classement court) mais exploités
+    rows = rows_by_key(report)
+    r1, r2, r3 = rows[key(R1)], rows[key(R2)], rows[key(R3)]
+
+    # M19 : nouveaux / déjà vus entre passages
+    assert (r1["battles_new"], r1["battles_dup_prev_runs"], r1["battles_dup_intra_run"]) == (6, 0, 1)
+    assert (r2["battles_new"], r2["battles_dup_prev_runs"]) == (27, 1)
+    assert (r3["battles_new"], r3["battles_dup_prev_runs"], r3["battles_dup_intra_run"]) == (0, 28, 2)
+    assert r3["dup_rate"] == 1.0
+
+    # M20 : P3 a un log plein sans recouvrement en R2 → trou ; estimation de la formule M20
+    # L = 09:08, t_old = 10:32, t_new = 11:20 : (84 min) × 24 / (48 min) × part_pol 1 = 42
+    assert (r1["players_new"], r2["players_new"], r3["players_new"]) == (3, 1, 0)
+    assert (r1["players_gap_probable"], r2["players_gap_probable"], r3["players_gap_probable"]) == (0, 1, 0)
+    assert r2["missed_battles_est"] == pytest.approx(42.0)
+    assert r2["missed_battle_rate"] == pytest.approx(42 / (27 + 42))
+    assert r2["gap_player_rate"] == pytest.approx(1 / 3)
+
+    # M24 : rotation horaire
+    assert (r1["players_entered"], r1["players_left"]) == (0, 0)
+    assert (r2["players_entered"], r2["players_left"]) == (1, 1)
+    assert (r3["players_entered"], r3["players_left"]) == (1, 0)
+
+    # M22 : retard du cron (PROBE_CRON = 17 * * * *)
+    assert (r1["cron_delay_s"], r2["cron_delay_s"], r3["cron_delay_s"]) == (180, 600, 60)
+    assert r2["scheduled_at"] == iso(at(11, 17))
+    assert r2["job_duration_s"] == JOB_SECONDS
+
+    # cadence horaire = toute la série, hors premier passage
+    hourly = report["metrics"]["M20_cadences"]["1"]
+    assert hourly["runs_evaluated"] == 2
+    assert (hourly["players_ok"], hourly["players_gap_probable"]) == (7, 1)
+    assert hourly["missed_battle_rate"] == pytest.approx(42 / 69)
+    assert hourly["verdict"] == "fail"
+    assert hourly["missed_observed"] == 0  # cadence 1 = référence
+
+
+def test_scenario_1_battle_seen_from_both_sides_at_different_runs(scenario_1):
+    report = pa.analyze(scenario_1 / "runs")
+    dt = report["metrics"]["M11_delta_t"]
+    # B1 (vu par P1 et P2 en R1) et B2 (P1 en R2, P2 en R3), appariés sans battle_id
+    assert dt["pairs"] == 2
+    assert dt["zero"] == 2 and dt["zero_share"] == 1.0
+    assert dt["p999_s"] == 0 and dt["crowns_mirror_mismatch"] == 0
+    j06 = report["measures"]["J0-6"]
+    assert j06["value"]["battles_seen_both_sides"] == 2
+    assert j06["value"]["cross_seen_rate"] == pytest.approx(2 / 33)  # 2 + 5 + 25 + 1 combats uniques
+    assert j06["value"]["merge_conflicts"]["battle_ids_in_conflict"] == 0
+    assert j06["verdict"] == pa.VERDICT_GO
+    assert report["metrics"]["M12_quasi_duplicates"]["total"] == 0
+
+
+def test_scenario_1_missed_cron_slot(scenario_1):
+    report = pa.analyze(scenario_1 / "runs")
+    cron = report["metrics"]["M22_cron"]
+    assert cron["slots_expected"] == 4
+    assert cron["slots_missed"] == 1
+    assert cron["missed_slots"] == [iso(at(12, 17))]
+    assert cron["cron_delay_s"] == {"n": 3, "p50": 180, "p95": 600, "max": 600}
+    # 1 créneau sur 4 = 25 % > 5 % → no-go (J0-9)
+    assert report["measures"]["J0-9"]["verdict"] == pa.VERDICT_NO_GO
+
+
+def test_scenario_1_malformed_causes_from_raw(scenario_1):
+    report = pa.analyze(scenario_1 / "runs")
+    j03 = report["measures"]["J0-3"]["value"]
+    # 3 entrées malformées dans le log de P1, revues à chacun des 3 passages
+    assert j03["rejected_malformed"] == 9
+    assert j03["rejected_malformed_causes"] == {"crowns_absent": 3, "same_tag": 3, "team_or_opponent_not_list": 3}
+    assert j03["rejected_malformed_causes_distinct"] == {"crowns_absent": 1, "same_tag": 1,
+                                                         "team_or_opponent_not_list": 1}
+    assert j03["crowns_absent_by_side"] == {"opponent": 3}
+    assert j03["crowns_absent_other_side_positive"] == 3
+    # crowns = 0 explicite : P2 dans B1, vu par P1 (R1, R2, R3) et par P2 (R1, R3)
+    assert j03["crowns_zero_present"] == 5
+    assert j03["crowns_zero_present_distinct"] == 2
+    assert j03["rejected_other_mode_types"] == {"riverRacePvP": 3}
+    assert j03["battlelog_capacity_observed"] == config.BATTLELOG_CAPACITY
+    assert j03["cards_with_level_share"] == 1.0 and j03["cards_with_evolution"] > 0
+    assert report["measures"]["J0-3"]["verdict"] == pa.VERDICT_GO
+    assert report["metrics"]["D21_rejected_malformed_causes"] == j03["rejected_malformed_causes"]
+
+
+def test_scenario_1_verify_ids_and_cli(scenario_1, capsys):
+    out = scenario_1 / "report.json"
+    assert probe.main(["analyze", str(scenario_1 / "runs"), "--verify-ids", "--out", str(out)]) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    verify = report["metrics"]["verify_ids"]
+    assert verify["verdict"] == "identical"
+    assert verify["runs_checked"] == 3
+    # entrées retenues : R1 = 2 + 5, R2 = 2 + 25 + 1, R3 = 2 + 2 + 25 + 1
+    assert verify["battle_ids_checked"] == 7 + 28 + 30
+    assert verify["battle_ids_checked"] == sum(r["retained_seen"] for r in report["runs"])
+    assert verify["mismatch_with_published"] == verify["mismatch_between_recomputations"] == 0
+    stdout = capsys.readouterr().out
+    assert "J0-4" in stdout and "verify-ids : identical" in stdout
+    # forme nommée de ARCHITECTURE §1
+    assert probe.main(["analyze", "--input", str(scenario_1 / "runs")]) == 0
+
+
+def test_verify_ids_detects_a_tampered_observation(scenario_1):
+    path = scenario_1 / "runs" / key(R2) / probe.OBSERVATIONS_FILE
+    records = list(read_archive(path))
+    target = next(r for r in records if r["tag"] == P1)
+    entry = next(e for e in target["entries"] if e["retained"])
+    entry["battle_id"] += 1
+    with gzip.open(path, "wt", encoding="utf-8") as handle:
+        for record in records:
+            handle.write(json.dumps(record) + "\n")
+    assert probe.main(["analyze", str(scenario_1 / "runs"), "--verify-ids"]) == 1
+    report = pa.analyze(scenario_1 / "runs", verify_ids=True)
+    assert report["metrics"]["verify_ids"]["mismatch_with_published"] == 1
+    assert report["metrics"]["verify_ids"]["verdict"] == "failed"
+
+
+def test_raw_assets_found_in_raw_dir(scenario_1, tmp_path):
+    """Sur `j0-results`, l'archive brute n'est pas dans le dossier du passage (release j0-probe)."""
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    for run_dir in sorted((scenario_1 / "runs").iterdir()):
+        (run_dir / probe.RAW_FILE).rename(assets / f"raw-{run_dir.name}.jsonl.gz")
+    without = pa.analyze(scenario_1 / "runs", verify_ids=True)
+    assert without["input"]["runs_with_raw"] == 0
+    assert without["metrics"]["verify_ids"]["verdict"] == "failed"
+    assert without["measures"]["J0-3"]["verdict"] == pa.VERDICT_NOT_MEASURABLE
+    with_dir = pa.analyze(scenario_1 / "runs", verify_ids=True, raw_dir=assets)
+    assert with_dir["input"]["runs_with_raw"] == 3
+    assert with_dir["metrics"]["verify_ids"]["verdict"] == "identical"
+
+
+def test_report_is_byte_identical_across_executions(scenario_1, tmp_path):
+    first, second = tmp_path / "a.json", tmp_path / "b.json"
+    assert pa.main_analyze(scenario_1 / "runs", first, verify_ids=True) == 0
+    assert pa.main_analyze(scenario_1 / "runs", second, verify_ids=True) == 0
+    assert first.read_bytes() == second.read_bytes()
+    assert str(tmp_path) not in first.read_text(encoding="utf-8")  # aucun chemin absolu
+
+
+# ---------------------------------------------------------------------------
+# Scénario 2 : cadences simulées (D10, D11) et verdict J0-4
+# ---------------------------------------------------------------------------
+
+
+def regular_battles(interval_s: int, players: list[str], first_run: datetime, hours: int) -> list[Battle]:
+    """Chaque joueur joue un combat toutes les `interval_s` secondes (grille alignée sur minuit)."""
+    start = DAY - timedelta(hours=10)
+    end = first_run + timedelta(hours=hours)
+    battles = []
+    for p_index, tag in enumerate(players):
+        t = start
+        while t <= end:
+            battles.append(Battle(t, tag, Q, (1, 0) if p_index % 2 else (2, 1), (50 + p_index, 3)))
+            t += timedelta(seconds=interval_s)
+    return battles
+
+
+def run_hourly_campaign(root: Path, interval_s: int, n_runs: int = 7) -> Path:
+    players = [P1, P2, P3]
+    first = at(0, 17)
+    battles = regular_battles(interval_s, players, first, n_runs)
+    for h in range(n_runs):
+        probe_at(root, first + timedelta(hours=h), players, battles)
+    return root / "runs"
+
+
+@pytest.mark.parametrize(
+    ("interval_s", "passing", "verdict", "retained"),
+    [
+        # 4 combats/h : 24 combats en 6 h → le log de 25 recouvre toujours → go à 6 h
+        (900, {1, 2, 3, 4, 6}, pa.VERDICT_GO, 6),
+        # 8 combats/h : 24 en 3 h (recouvrement), 32 en 4 h (trou) → go sous condition à 3 h
+        (450, {1, 2, 3}, pa.VERDICT_CONDITIONAL, 3),
+        # 15 combats/h : 30 en 2 h → trou même à 2 h → no-go
+        (240, {1}, pa.VERDICT_NO_GO, 1),
+    ],
+)
+def test_simulated_cadences_verdict(tmp_path, interval_s, passing, verdict, retained):
+    runs = run_hourly_campaign(tmp_path, interval_s)
+    report = pa.analyze(runs)
+    cadences = report["metrics"]["M20_cadences"]
+    for cadence in pa.SIMULATED_CADENCES_H:
+        item = cadences[str(cadence)]
+        expected = "pass" if cadence in passing else "fail"
+        assert item["verdict"] == expected, (cadence, item)
+        if expected == "fail":
+            assert item["gap_player_rate"] == 1.0  # les 3 joueurs en trou à chaque passage évalué
+            assert item["missed_battle_rate"] > config.MISSED_BATTLE_RATE_MAX
+        else:
+            assert item["players_gap_probable"] == 0 and item["missed_battles_est"] == 0
+    # 6 h, décalage 0 : passages de 0:17 et 6:17 → 1 passage évalué ; 4 h : 3 séries de 2
+    assert cadences["6"]["runs_evaluated"] == 1
+    assert cadences["4"]["runs_evaluated"] == 3
+    assert cadences["3"]["runs_evaluated"] == 4
+    j04 = report["measures"]["J0-4"]
+    assert j04["verdict"] == verdict
+    assert report["retained_cadence_h"] == retained
+    # J0-8 : 3 min par passage × 24/c × 30
+    assert report["measures"]["J0-8"]["value"]["monthly_minutes"] == pytest.approx(3 * 24 / retained * 30)
+
+
+def test_cadence_observed_misses_and_m16_archive(tmp_path):
+    report = pa.analyze(run_hourly_campaign(tmp_path, 450))
+    six = report["metrics"]["M20_cadences"]["6"]
+    # 0:17 → 6:17 : 48 combats joués par joueur, dont 25 dans le log lu à 6:17
+    assert six["missed_observed"] == 3 * (48 - 25)
+    assert six["missed_observed_rate"] > config.MISSED_BATTLE_RATE_MAX
+    # M16 : cadence retenue 3 h, série 0:17 / 3:17 / 6:17, hors premier passage
+    m16 = report["metrics"]["M16_archive"]
+    assert m16["cadence_h"] == 3 and m16["runs_measured"] == 2
+    assert m16["bytes_per_run_mean"] > 0
+    assert report["measures"]["J0-11"]["verdict"] == pa.VERDICT_GO
+    # J0-7 : jobs de 3 min, aucun 429
+    assert report["measures"]["J0-7"]["verdict"] == pa.VERDICT_GO
+    assert report["measures"]["J0-7"]["value"]["job_duration_s"]["p95"] == JOB_SECONDS
+    # J0-10 : estimation §5.2 sur le volume de la fenêtre (aucun jour complet)
+    db = report["measures"]["J0-10"]["value"]
+    assert db["source"] == "window_estimate" and db["days_to_warn"] > 0
+    assert report["measures"]["J0-5"]["verdict"] == pa.VERDICT_ARBITRATE  # < 2 jours complets
+
+
+def test_rotation_per_6h_slice(tmp_path):
+    first = at(0, 17)
+    battles = regular_battles(900, [P1, P2, P3, P4], first, 7)
+    for h in range(7):
+        ranking = [P1, P2, P3] if h < 6 else [P1, P4]  # à 6:17, P2 et P3 sortent, P4 entre
+        probe_at(tmp_path, first + timedelta(hours=h), ranking, battles)
+    rotation = pa.analyze(tmp_path / "runs")["metrics"]["M24_rotation"]
+    assert rotation["per_6h"]["intervals"] == 1
+    assert rotation["per_6h"]["items"][0]["entered"] == 1
+    assert rotation["per_6h"]["items"][0]["left"] == 2
+    assert rotation["consecutive_runs"]["intervals"] == 6
+    assert rotation["consecutive_runs"]["left"]["max"] == 2
+
+
+# ---------------------------------------------------------------------------
+# Δt non nul (M11, M12) et cas limites
+# ---------------------------------------------------------------------------
+
+
+def _shift_for_p2(entry: dict, observer: str) -> None:
+    if observer == P2:
+        entry["battleTime"] = api_time(at(10, 0, 30))
+
+
+def test_nonzero_delta_t_is_paired_without_battle_id_and_is_a_quasi_duplicate(tmp_path):
+    battles = [Battle(at(10, 0), P1, P2, (1, 0), (10, 20), mutate=_shift_for_p2)]
+    probe_at(tmp_path, at(10, 20), [P1, P2], battles)
+    report = pa.analyze(tmp_path / "runs")
+    dt = report["metrics"]["M11_delta_t"]
+    assert dt["pairs"] == 1 and dt["zero"] == 0 and dt["p999_s"] == 30
+    assert dt["examples"][0]["delta_s"] == 30
+    # deux battle_id distincts pour un même combat → M12 le voit
+    assert report["metrics"]["M12_quasi_duplicates"]["total"] == 1
+    assert report["runs"][0]["quasi_duplicates"] == 1
+    j06 = report["measures"]["J0-6"]
+    assert j06["verdict"] == pa.VERDICT_CONDITIONAL  # Δt ≠ 0 mais p99,9 ≤ 60 s
+    assert j06["value"]["cross_seen_rate"] == 0  # aucun battle_id vu des deux côtés
+
+
+def test_failed_run_honours_slot_but_is_not_exploited(tmp_path):
+    battles = regular_battles(900, [P1, P2], at(0, 17), 3)
+    probe_at(tmp_path, at(0, 17), [P1, P2], battles)
+    failed = tmp_path / "runs" / key(at(1, 17))
+    failed.mkdir(parents=True)
+    (failed / probe.SUMMARY_FILE).write_text(json.dumps({
+        "started_at": iso(at(1, 17)), "status": "failed", "trigger": "schedule", "duration_s": 1.0,
+        "http_attempts": 1, "players_ok": 0, "notes": {"fatal": "forbidden"}}))
+    probe_at(tmp_path, at(2, 17), [P1, P2], battles)
+    report = pa.analyze(tmp_path / "runs")
+    assert report["input"]["runs_found"] == 3 and report["input"]["runs_exploited"] == 2
+    assert report["metrics"]["M22_cron"]["slots_missed"] == 0
+    assert report["measures"]["J0-1"]["value"]["runs_403"] == [key(at(1, 17))]
+    assert report["measures"]["J0-1"]["value"]["rate_2xx"] == pytest.approx(6 / 7)
+    assert report["measures"]["J0-1"]["verdict"] == pa.VERDICT_NO_GO  # < 95 % sur ce petit échantillon
+    assert report["runs"][1]["exploited"] is False and "battles_new" not in report["runs"][1]
+
+
+def _summary_only(root: Path, when: datetime, fatal: str | None) -> None:
+    run = root / key(when)
+    run.mkdir(parents=True)
+    ok = fatal is None
+    (run / probe.SUMMARY_FILE).write_text(json.dumps({
+        "started_at": iso(when), "status": "ok" if ok else "failed", "trigger": "schedule",
+        "http_attempts": 1000 if ok else 1, "players_ok": 999 if ok else 0,
+        "notes": {"ranking_pages": 1} if ok else {"fatal": fatal}}))
+
+
+@pytest.mark.parametrize(("fatal_hours", "verdict"), [
+    ((), pa.VERDICT_GO),
+    ((1,), pa.VERDICT_ARBITRATE),  # 403 isolé, taux ≥ 99 % : cas non prévu par §8
+    ((1, 2), pa.VERDICT_NO_GO),  # 403 sur deux passages consécutifs : persistant
+])
+def test_j0_1_forbidden_isolated_or_persistent(tmp_path, fatal_hours, verdict):
+    for h in range(4):
+        _summary_only(tmp_path, at(h, 17), "forbidden" if h in fatal_hours else None)
+    assert pa.analyze(tmp_path)["measures"]["J0-1"]["verdict"] == verdict
+
+
+def test_missed_slots_one_to_one():
+    slots = [at(h, 17) for h in range(4)]
+    # le passage de 3:18 couvre son créneau, pas celui de 2:17 (sauté)
+    assert pa.missed_slots_one_to_one(slots, [at(0, 20), at(1, 30), at(3, 18)]) == [at(2, 17)]
+    # un passage très en retard rattrape le créneau précédent resté libre
+    assert pa.missed_slots_one_to_one(slots[:2], [at(0, 20), at(2, 10)]) == []
+    assert pa.missed_slots_one_to_one(slots, []) == slots
+
+
+def test_malformed_cause_order():
+    good = entry_for(Battle(at(1), P1, P2, (1, 0), (1, 2)), P1)
+    assert pa.malformed_cause("x") == ("entry_not_object", None)
+    bad = json.loads(json.dumps(good))
+    bad["team"][0]["crowns"] = None
+    assert pa.malformed_cause(bad) == ("crowns_null", "team")
+    bad = json.loads(json.dumps(good))
+    bad["opponent"][0]["cards"] = bad["opponent"][0]["cards"][:3]
+    del bad["opponent"][0]["crowns"]
+    assert pa.malformed_cause(bad) == ("cards_not_deck_size", "opponent")  # premier test qui échoue
+    bad = json.loads(json.dumps(good))
+    bad["battleTime"] = "hier"
+    assert pa.malformed_cause(bad) == ("battle_time_unreadable", None)
+
+
+def test_percentile_nearest_rank():
+    assert pa.percentile([], 50) is None
+    assert pa.percentile([3, 1, 2], 50) == 2
+    assert pa.percentile(range(1, 1001), 99.9) == 999
+    assert pa.percentile([0] * 999 + [90], 99.9) == 0
+
+
+def test_no_runs_exit_code(tmp_path, capsys):
+    assert probe.main(["analyze", str(tmp_path)]) == 2
+    assert "0 passages" in capsys.readouterr().out
+
+
+def test_volume_on_two_complete_days(tmp_path):
+    """J0-5 : 3 joueurs à 1 combat/h ; passages à 00:17 de J, J+1, J+2 → J et J+1 complets."""
+    players = [P1, P2, P3]
+    battles = regular_battles(3600, players, at(0, 17), 49)
+    for day in range(3):
+        probe_at(tmp_path, at(24 * day, 17), players, battles)
+    report = pa.analyze(tmp_path / "runs")
+    volume = report["metrics"]["M23_volume"]
+    assert volume["complete_days"] == ["2026-11-13", "2026-11-14"]
+    assert volume["unique_battles_per_complete_day_mean"] == 3 * 24
+    assert volume["per_player_per_day"]["pooled"] == {"p50": 24, "p90": 24, "p99": 24, "max": 24}
+    assert volume["per_player_per_day"]["player_days"] == 2 * 3
+    assert report["measures"]["J0-5"]["verdict"] == pa.VERDICT_GO
+    db = report["metrics"]["M25_db_estimate"]
+    assert db["source"] == "complete_days"
+    expected = (3 * 24 * pa.BATTLE_ROW_BYTES + 3 * 24 / db["cadence_h"] * pa.RANKING_ROW_BYTES
+                + pa.OTHER_TABLES_BYTES_PER_DAY)
+    assert db["bytes_per_day"] == pytest.approx(expected)
+    assert db["days_to_warn"] == pytest.approx(config.DB_SIZE_WARN_RATIO * config.DB_QUOTA_BYTES / expected)

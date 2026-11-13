@@ -24,6 +24,7 @@ Réponse : clé créée pour l'IP du proxy RoyaleAPI et ajoutée en secret GitHu
 ## Q6 — Supabase : offre gratuite (500 Mo) ou Pro (25 $/mois, 8 Go) ?
 Avec le schéma compact (D6), la spec v1 estime ~3,2 Mo/jour, soit ~110 jours avant 70 % du quota (D8). **Devient bloquante avant le MVP si J0 mesure moins de 90 jours.** Il faudra ensuite purger les combats de plus de N jours (en gardant les agrégats) ou passer en Pro.
 Hypothèse par défaut : **gratuit**, alerte à 70 % du quota, et rétention des combats bruts en base décidée à l'approche du seuil.
+Réponse : gratuit, quitte à ne garder qu'une période limitée de données (2026-11-13). → D31
 
 ## Q7 — Le repo est-il public ou privé ?
 Cela change le quota de minutes GitHub Actions (illimité ou 2 000 min/mois) et la visibilité des snapshots et des rapports.
@@ -31,8 +32,10 @@ Hypothèse par défaut : **privé**, avec mesure des minutes consommées en J0.
 Réponse : privé (2026-11-14). Budget `ACTIONS_MINUTES_MONTHLY_BUDGET = 2000` confirmé.
 
 ## Q8 — Création des comptes (action de ta part, pas avant le MVP)
-Projet Supabase (région UE), puis l'URL du pooler en mode session dans le secret GitHub `SUPABASE_DB_URL` (D16). Vercel en v0.4 seulement.
+Projet Supabase (région UE), puis l'URL du pooler en mode session dans le secret GitHub `SUPABASE_DB_URL` (D16).
+Réponse : projet créé (2026-11-13). Restent : secret `SUPABASE_DB_URL` et application de la migration. Vercel en v0.4 seulement.
 
 ## Q9 — Fusion sur `main` avant J0 (action ou accord de ta part)
 Les cron GitHub ne tournent que sur la branche par défaut. Pour lancer la sonde J0, il faudra fusionner la branche de travail dans `main` (par une PR), puis créer la variable de dépôt `PROBE_ENABLED = true`.
 Hypothèse par défaut : je te propose la PR quand la sonde sera prête (après T9). Rien n'est fusionné sans ton accord.
+Réponse : fusion autorisée par l'humain (2026-11-13). PR #1 fusionnée sur `main` (commit `ed1bdf6`), CI verte. `PROBE_ENABLED` reste à créer après le premier passage manuel (T10).
