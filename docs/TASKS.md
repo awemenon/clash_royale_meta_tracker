@@ -152,11 +152,15 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
 - [ ] **T15 — Pipeline de collecte** · M1–M5, M7–M12, M15, M17–M21, M24, M25 (garde)
   - Fichiers : `tracker/collect.py`, `tests/test_collect.py`
   - Dépend de : T2, T6, T7, T8, T13
-  - Détail : étapes 1–10 d'ARCHITECTURE §3. `out/archive_ref.txt` écrit pour le workflow.
+  - Détail : étapes 1–10 d'ARCHITECTURE §3. `out/archive_ref.txt` écrit pour le workflow. `begin_run` enregistre
+    `gh_run_id`, `gh_run_attempt`, `job_started_at` (`JOB_STARTED_AT`). Implémenter `finalize_job` et le mode
+    `--finalize-job` (signature et CLI déjà en place, D20) : écrit `job_finished_at` sur la ligne
+    (`gh_run_id`, `gh_run_attempt`) ; aucune ligne → `::warning::` et code 0.
   - Fin : sur FileStorage + transport simulé : 1er passage → `battles_new` = nombre de combats retenus
     uniques des fixtures, `battles_dup_intra_run` = 2 (A–B vus des deux côtés), `cross_seen` = 2 ;
     2e passage identique → `battles_new` = 0 ; tailles DB simulées 71 % / 91 % → `degraded` / `failed`
-    avant écriture ; 403 simulé → code de sortie 1 et ligne `failed`.
+    avant écriture ; 403 simulé → code de sortie 1 et ligne `failed` ; `--finalize-job` après un passage →
+    `job_finished_at` renseigné sur cette ligne seulement ; sans ligne correspondante → code 0 et `::warning::`.
 
 - [ ] **T16 — Agrégat de qualité quotidien** · M22 (créneaux manqués, trous de calendrier), M23, M25 (`days_to_warn`), M26
   - Fichiers : `tracker/quality.py` (`day_is_valid`, `main`), `tests/test_quality_daily.py`

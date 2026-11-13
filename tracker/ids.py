@@ -8,9 +8,6 @@ from datetime import datetime, timezone
 
 from tracker import config
 
-# M13 fixe 8 octets sans clé de config dédiée (voir écarts spec).
-_DECK_HASH_BYTES = 8
-
 
 def _signed_prefix(text: str, n_bytes: int) -> int:
     digest = hashlib.sha256(text.encode("utf-8")).digest()
@@ -48,4 +45,4 @@ def deck_hash(card_ids: Iterable[int]) -> int:
     ids = sorted(int(c) for c in card_ids)
     if len(ids) != config.DECK_SIZE:
         raise ValueError(f"un deck compte {config.DECK_SIZE} cartes, reçu {len(ids)}")
-    return _signed_prefix("-".join(str(c) for c in ids), _DECK_HASH_BYTES)
+    return _signed_prefix("-".join(str(c) for c in ids), config.DECK_HASH_BYTES)

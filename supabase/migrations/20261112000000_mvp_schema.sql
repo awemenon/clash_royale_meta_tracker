@@ -2,6 +2,8 @@
 -- À appliquer sur le projet Supabase (L7) : SQL Editor, ou `supabase db push`.
 -- Les écritures passent par SUPABASE_DB_URL (rôle propriétaire : RLS non appliquée).
 -- La future clé anon (Vercel, v0.4) n'a que la lecture, via les politiques RLS ci-dessous.
+-- D19 : toutes les colonnes de tag joueur sont en COLLATE "C" (ordre des octets = tri natif
+-- des chaînes Python, M8), quelle que soit la collation par défaut de la base.
 
 begin;
 
@@ -56,7 +58,8 @@ create table if not exists public.collection_runs (
     -- ajouts d'architecture : rapprochement exécutions GitHub ↔ lignes (critère MVP « aucun trou non signalé »)
     gh_run_id              bigint,
     gh_run_attempt         smallint,
-    job_started_at         timestamptz,
+    job_started_at         timestamptz,                                 -- 1re étape du job (M22, M23)
+    job_finished_at        timestamptz,                                 -- D20 : étape finale if: always() (M23)
     notes                  jsonb       not null default '{}'::jsonb
 );
 create index if not exists collection_runs_started_at_idx on public.collection_runs (started_at);
@@ -65,7 +68,7 @@ create index if not exists collection_runs_started_at_idx on public.collection_r
 -- players : table technique, AUCUNE donnée de profil (pas de nom, clan, trophées)
 -- ---------------------------------------------------------------------------
 create table if not exists public.players (
-    tag                    text primary key,
+    tag                    text collate "C" primary key,
     last_battle_time_seen  timestamptz,                                  -- M20, tout mode
     last_fetch_run_id      integer references public.collection_runs (run_id),
     first_seen_run_id      integer references public.collection_runs (run_id)
@@ -77,7 +80,7 @@ create table if not exists public.players (
 create table if not exists public.player_rankings (
     run_id   integer  not null references public.collection_runs (run_id),
     rank     smallint not null,
-    tag      text     not null,
+    tag      text     collate "C" not null,
     rating   integer,                                                   -- eloRating [J0]
     primary key (run_id, rank)
 );
@@ -89,8 +92,8 @@ create table if not exists public.battles (
     battle_id     bigint      primary key,                              -- M9
     battle_time   timestamptz not null,                                 -- M8, UTC à la seconde
     battle_type   text        not null,                                 -- valeur brute de `type` (M7)
-    tag_a         text        not null,
-    tag_b         text        not null,
+    tag_a         text        collate "C" not null,                    -- D19 : tag_a < tag_b en octets (M8)
+    tag_b         text        collate "C" not null,
     crowns_a      smallint    not null,
     crowns_b      smallint    not null,
     winner        smallint    not null check (winner in (0, 1, 2)),

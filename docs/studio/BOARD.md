@@ -15,10 +15,13 @@
 | L2 | Spec J0 + MVP : définition d'un combat, clé de dédup, champs normalisés, métriques de qualité | game-designer | fait | `docs/GDD.md` v1, M1–M26, relue par le director ; écarts tranchés D8–D13 |
 | L3 | Architecture détaillée, `docs/TASKS.md`, squelette `tracker/`, workflows, schéma SQL | game-architect | fait | 26 tests verts (`pytest`), migration testée sur Postgres 16 local ; écarts tranchés D14–D18 |
 | L3b | Spec v1.1 (D14) | game-designer | fait | `docs/GDD.md` v1.1 relue ; questions tranchées D19–D20 |
-| L11 | Alignement config/migration/workflow (D19, D20) | game-architect | en cours | |
+| L11 | Alignement config/migration/workflow (D19, D20) | game-architect | fait | 210 tests verts ; migration réappliquée sur Postgres 16 local |
 | L9 | Vague 1a : T1 normalisation, T3 politique API, T7 archive | gameplay-developer | fait | 106 tests (pytest vert) ; écarts tranchés D21–D22 (correction du plafond du backoff à faire avec T4) |
 | L10 | Vague 1b : T8 métriques de qualité, T13 FileStorage | gameplay-developer | fait | 68 tests verts (+23 Postgres sautés sans base) ; écarts tranchés D23 |
-| L12 | Spec v1.2 : D20–D23 (bornes, rejets M7, plafond M5, 404, `job_finished_at`) | game-designer | à faire (après L11) | |
+| L12 | Spec v1.2 : D19–D23 (bornes, rejets M7, plafond M5, 404, collation, `job_finished_at`) | game-designer | en cours | |
+| L13 | Vague 2a : T2 niveaux/variantes, T4 ApiClient + fake_api, correction D22 | gameplay-developer | en cours | |
+| L14 | Vague 2b : T14 PostgresStorage + Protocol D23 + job CI Postgres | gameplay-developer | en cours | |
+| L15 | Vague 2c : T16 agrégat quotidien M26 | gameplay-developer | en cours | |
 | L4 | Accès API depuis GitHub Actions (clé, proxy RoyaleAPI, secret `CR_API_TOKEN`) | humain (guidé par director) | à faire | |
 | L5 | Script + workflow de faisabilité (`workflow_dispatch`), mesures | gameplay-developer | à faire (après L3, L4) | |
 | L6 | Rapport de faisabilité | qa-tester | à faire (après L5) | `docs/qa/FAISABILITE.md` |

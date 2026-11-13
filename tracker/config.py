@@ -1,6 +1,6 @@
 """Configuration unique du tracker (D12).
 
-Toutes les valeurs chiffrées de la spécification (`docs/GDD.md`, v1) sont ici,
+Toutes les valeurs chiffrées de la spécification (`docs/GDD.md`, v1.1) sont ici,
 sous le nom de clé exact de la spec. Les valeurs marquées [J0] sont des valeurs
 de départ, à confirmer par la sonde puis reprises en spec v2.
 
@@ -74,6 +74,7 @@ DEDUP_TIME_TOLERANCE_S = 0  # [J0]
 QUASI_DUP_WINDOW_S = 120
 
 # M13 — Hash de deck
+DECK_HASH_BYTES = 8  # D20 : entre dans config_hash()
 DECK_HASH_INCLUDES_VARIANTS = False
 
 # M14 — Niveaux et variantes

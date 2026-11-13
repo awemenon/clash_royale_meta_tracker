@@ -1,6 +1,6 @@
 # Architecture — Clash Royale Meta Tracker (J0 et MVP)
 
-> Propriétaire : **game-architect**. Découle de `docs/GDD.md` v1 (spec fonctionnelle, M1–M26)
+> Propriétaire : **game-architect**. Découle de `docs/GDD.md` v1.1 (spec fonctionnelle, M1–M26)
 > et des décisions D5–D13. Périmètre : J0 (Faisabilité) et MVP (Collecte fiable).
 > Les jalons v0.2+ ne sont qu'anticipés (§10), pas construits.
 
@@ -149,12 +149,21 @@ création, contraintes, RLS, droits de `anon`).
 
 | Table | Clé | Index en plus | Remarques |
 |---|---|---|---|
-| `collection_runs` | `run_id` identity | `started_at` | Toutes les colonnes de §5.1, + `gh_run_id`, `gh_run_attempt`, `job_started_at` (rapprochement exécutions GitHub ↔ lignes exigé au §9.2). `notes jsonb`. |
-| `players` | `tag` | — | Technique : `last_battle_time_seen`, `last_fetch_run_id`, `first_seen_run_id`. Aucun profil. |
-| `player_rankings` | `(run_id, rank)` | — | `rating` = `eloRating` [J0]. |
-| `battles` | `battle_id` bigint | `battle_time` | Decks `integer[]` avec `CHECK cardinality = 8` ; `CHECK tag_a < tag_b` ; `CHECK` winner ↔ couronnes ; `battle_type text` (valeur brute de l'API). |
+| `collection_runs` | `run_id` identity | `started_at` | Toutes les colonnes de §5.1, + `gh_run_id`, `gh_run_attempt`, `job_started_at`, `job_finished_at` (rapprochement exécutions GitHub ↔ lignes exigé au §9.2 ; durée du job M23, D20). `notes jsonb`. |
+| `players` | `tag` (`COLLATE "C"`) | — | Technique : `last_battle_time_seen`, `last_fetch_run_id`, `first_seen_run_id`. Aucun profil. |
+| `player_rankings` | `(run_id, rank)` | — | `tag` en `COLLATE "C"`. `rating` = `eloRating` [J0]. |
+| `battles` | `battle_id` bigint | `battle_time` | `tag_a`, `tag_b` en `COLLATE "C"` ; decks `integer[]` avec `CHECK cardinality = 8` ; `CHECK tag_a < tag_b` ; `CHECK` winner ↔ couronnes ; `battle_type text` (valeur brute de l'API). |
 | `quality_daily` | `day` | — | Agrégat M26, **table** écrite par `tracker.quality` (créneaux manqués et `days_to_warn` se calculent en Python). |
 
+- **Ordre des tags (D19, M8)** : toutes les colonnes de tag joueur (`battles.tag_a`, `battles.tag_b`,
+  `players.tag`, `player_rankings.tag`) sont déclarées `COLLATE "C"`. Avec `"C"`, Postgres compare les octets
+  (`memcmp`, puis la longueur), ce qui est exactement l'ordre de `sorted()` sur des `str` ASCII utilisé par
+  `tracker/ids.py` pour orienter `tag_a < tag_b`. Les tags normalisés (M8) étant ASCII, l'équivalence est
+  stricte ; elle ne dépend plus de la collation par défaut de la base (une collation linguistique, ICU ou
+  `en_US`, peut classer autrement, par ex. `'#a' < '#B'` est vrai en `und-x-icu`, faux en `"C"`).
+  `tests/test_tag_order.py` vérifie l'ordre Python = ordre des octets sur ≈ 500 tags et que la migration
+  déclare `COLLATE "C"` sur les 4 colonnes. Vérifié sur PostgreSQL 16 local : `('#9CQ2U8LG','#P0LYUQ8R')`
+  accepté, l'ordre inverse rejeté par `battles_tag_order`.
 - **Pas d'index sur `(tag_a, tag_b)`** : M12 borne la recherche par `battle_time ≥ since` (index existant), puis
   joint sur les tags dans cette fenêtre de quelques jours. Chaque index coûte ≈ 50 o/combat sur le quota.
 - **Mesure locale** : 20 000 lignes synthétiques `battles` = **≈ 343 o/combat** (tas 260 o/ligne + 2 index),
@@ -180,6 +189,13 @@ création, contraintes, RLS, droits de `anon`).
   sauté ne consomme aucune minute.
 - `cron_delay_s` (M22) : `scheduled_at` est recalculé depuis le cron ; `JOB_STARTED_AT` (première étape du job)
   est transmis pour distinguer le retard du cron du temps d'installation.
+- Durée du job (M23, D20) : la **dernière** étape de `collect.yml`, `Fin du job` (`if: always()`), lance
+  `python -m tracker.collect --finalize-job --gh-run-id … --gh-run-attempt …`, qui écrit
+  `collection_runs.job_finished_at` sur la ligne (`gh_run_id`, `gh_run_attempt`) sans appeler l'API.
+  Durée du job = `job_finished_at − job_started_at` ; les minutes facturables de M23 en sont l'arrondi à la
+  minute supérieure (les post-étapes des actions, quelques secondes, ne sont pas comptées). Sans ligne
+  (job tombé avant `begin_run`) : `::warning::`, code 0. En J0, `job.json` porte `job_started_at` et
+  `job_finished_at`, écrit par la dernière étape de `probe.yml`. `tests/test_config.py` vérifie les deux.
 - Le workflow `collect` passe `--trigger schedule|manual` (M3), `GH_RUN_ID`, `GH_RUN_ATTEMPT`.
 
 ## 8. Destinations des résultats
@@ -228,7 +244,7 @@ Si le qa-tester ne peut pas lire la release, la vérification de déterminisme (
 - Aucun secret dans le code ni les fixtures. Les secrets ne sont exposés qu'à l'étape qui en a besoin (`env:`
   par étape). `tests/test_config.py` vérifie que `config_values()` ne contient aucune valeur d'environnement.
 - Config : `tracker/config.py` est l'emplacement unique (D12). Les noms de clé sont ceux de la spec ;
-  `tests/test_config.py` fige les valeurs v1. Les clés hors spec sont regroupées sous « Clés d'architecture ».
+  `tests/test_config.py` fige les valeurs v1.1. Les clés hors spec sont regroupées sous « Clés d'architecture ».
   `config_hash()` (16 hex) est stocké dans chaque passage (P2).
 
 ## 10. Ce que lira la future tâche Claude (v0.2, anticipation seulement)

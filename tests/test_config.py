@@ -1,10 +1,10 @@
-"""Les valeurs de départ de la spec v1 sont présentes sous leur nom exact (D12)."""
+"""Les valeurs de départ de la spec v1.1 sont présentes sous leur nom exact (D12)."""
 
 from pathlib import Path
 
 from tracker import config
 
-SPEC_V1 = {
+SPEC_V1_1 = {
     "DAY_BOUNDARY_TZ": "UTC",
     "RANKING_TARGET_SIZE": 1000, "RANKING_PAGE_SIZE": 1000, "RANKING_MIN_SIZE": 900,
     "SEGMENT_BOUNDS": (100, 500, 1000),
@@ -16,7 +16,7 @@ SPEC_V1 = {
     "RETAINED_BATTLE_TYPES": ("pathOfLegend",), "DECK_SIZE": 8, "TAG_PREFIX": "#",
     "BATTLE_ID_VERSION": 1, "BATTLE_ID_BYTES": 8,
     "DEDUP_TIME_TOLERANCE_S": 0, "QUASI_DUP_WINDOW_S": 120,
-    "DECK_HASH_INCLUDES_VARIANTS": False,
+    "DECK_HASH_BYTES": 8, "DECK_HASH_INCLUDES_VARIANTS": False,
     "MAX_CARD_LEVEL": 16, "LEVEL_BITS": 5, "VARIANT_BITS": 2,
     "ARCHIVE_FORMAT": "jsonl.gz", "ARCHIVE_DAILY_WARN_MB": 10,
     "COVERAGE_MIN": 0.90, "COVERAGE_TARGET": 0.98,
@@ -34,13 +34,21 @@ WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
 
 def test_spec_values():
     values = config.config_values()
-    for key, expected in SPEC_V1.items():
+    for key, expected in SPEC_V1_1.items():
         assert values.get(key) == expected, key
 
 
 def test_config_hash_is_stable():
     assert config.config_hash() == config.config_hash()
     assert len(config.config_hash()) == 16
+
+
+def test_spec_keys_enter_config_hash(monkeypatch):
+    """D20 : une clé de spec (ici DECK_HASH_BYTES) fait partie du hash stocké par passage (P2)."""
+    before = config.config_hash()
+    monkeypatch.setattr(config, "DECK_HASH_BYTES", 4)
+    assert "DECK_HASH_BYTES" in config.config_values()
+    assert config.config_hash() != before
 
 
 def test_no_secret_in_config(monkeypatch):
@@ -61,3 +69,23 @@ def test_workflow_crons_match_config():
     """Le YAML ne peut pas lire la config Python : on vérifie la cohérence ici (M3, D10)."""
     assert f'cron: "{config.COLLECT_CRON}"' in (WORKFLOWS / "collect.yml").read_text()
     assert f'cron: "{config.PROBE_CRON}"' in (WORKFLOWS / "probe.yml").read_text()
+
+
+def _last_step(workflow: str) -> str:
+    text = (WORKFLOWS / workflow).read_text()
+    return text[text.rindex("      - name:"):]
+
+
+def test_collect_last_step_finalizes_job():
+    """D20 : l'étape finale `if: always()` remplit `collection_runs.job_finished_at`."""
+    last = _last_step("collect.yml")
+    assert "if: always()" in last
+    assert "python -m tracker.collect" in last and "--finalize-job" in last
+
+
+def test_probe_job_json_has_job_start_and_end():
+    """D20, M23 (J0) : job.json est écrit à la dernière étape, avec le début et la fin du job."""
+    last = _last_step("probe.yml")
+    assert "job.json" in last and "if: always()" in last
+    assert '"job_started_at"' in last and '"job_finished_at"' in last
+    assert "$JOB_STARTED_AT" in last and "$(date -u" in last

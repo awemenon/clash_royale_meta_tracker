@@ -55,6 +55,7 @@ jobs:
           cp "out/$RUN_KEY/raw.jsonl.gz" "raw-$RUN_KEY.jsonl.gz"
           gh release upload j0-probe "raw-$RUN_KEY.jsonl.gz" --clobber
 
+      # D20, M23 : dernière étape du job ; job.json porte le début (1re étape) et la fin du job.
       - name: Mesures → branche j0-results
         if: always() && hashFiles('out/**/summary.json') != ''
         run: |

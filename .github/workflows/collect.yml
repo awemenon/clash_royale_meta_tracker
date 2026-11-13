@@ -64,3 +64,9 @@ jobs:
           name: archive-${{ github.run_id }}
           path: out/*.jsonl.gz
           retention-days: 14
+
+      # D20, M23 : doit rester la DERNIÈRE étape. Durée du job = job_finished_at − job_started_at
+      # (les post-étapes des actions, quelques secondes, ne sont pas comptées).
+      - name: Fin du job
+        if: always()
+        run: python -m tracker.collect --storage postgres --finalize-job --gh-run-id "$GH_RUN_ID" --gh-run-attempt "$GH_RUN_ATTEMPT"
