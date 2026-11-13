@@ -36,7 +36,8 @@
 | L25 | Performance : normaliser `ranks` une seule fois (avant T10) | gameplay-developer | fait | 486 tests verts ; passage de 1 000 joueurs à logs pleins : 11,9 s → 5,3 s CPU, 25 M → 376 k appels |
 | L18 | T16b : clés strictes dans `upsert_quality_daily` pour les deux stockages | gameplay-developer | fait | 404 tests verts sans base, 436 avec Postgres 16 ; liste de colonnes unique, vérifiée contre la migration |
 | L23 | PR #1 vers `main` (Q9) | director | fait | fusionnée (`ed1bdf6`), CI verte (test + postgres) |
-| L24 | T10 : premier passage réel (`probe.yml` lancé à la main) | director + humain | à faire | |
+| L26 | PR #2 vers `main` (T11, L25) | director | fait | fusionnée (`63d1268`), CI verte sur la tête |
+| L24 | T10 : premier passage réel (`probe.yml` lancé à la main) | director + humain | en cours | lancé sur `main` le 2026-11-13 à l'accord de l'humain |
 
 ## En attente de l'humain
 Voir `QUESTIONS.md` : Q1 (vision amendée), Q3, Q4 (Q5–Q9 répondues ; Q8 : secret et migration à faire) avec hypothèses par défaut. Actions humaines à venir : clé API (Q5), comptes Supabase (Q8).

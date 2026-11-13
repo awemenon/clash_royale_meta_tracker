@@ -33,3 +33,4 @@
 | 2026-11-13 | Q6 : Supabase gratuit avec rétention limitée (D31). Q8 : projet créé ; secret SUPABASE_DB_URL et migration demandés à l'humain. |
 | 2026-11-13 | L22 terminé (T11), 479 tests verts. D32. Délégation L25 (performance de normalize_battle) avant T10. |
 | 2026-11-13 | L25 terminé : CPU d'un passage divisé par ~2,2. Prêt pour T10 après fusion sur main (accord de l'humain demandé). |
+| 2026-11-13 | Feu vert de l'humain : PR #2 fusionnée (63d1268), workflow de sonde lancé à la main sur main (T10). |
