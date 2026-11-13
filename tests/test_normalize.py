@@ -11,7 +11,16 @@ from conftest import TAG_A, TAG_B, TAG_D
 from tracker import config
 from tracker.ids import battle_id, deck_hash
 from tracker.models import Rejection
-from tracker.normalize import classify_entry, normalize_battle
+from tracker.normalize import (
+    card_variant,
+    classify_entry,
+    normalize_battle,
+    normalized_level,
+    pack_levels,
+    pack_variants,
+    unpack_levels,
+    unpack_variants,
+)
 
 RANKS = {TAG_A: 1, TAG_B: 2, TAG_D: 4}
 
@@ -161,7 +170,13 @@ def test_canonical_orientation_and_fields(log_a, log_b):
     assert row.tower_b == log_b[1]["team"][0]["supportCards"][0]["id"]
     assert (row.rank_a, row.rank_b) == (1, 2)
     assert row.first_run_id == 3
-    assert (row.levels_a, row.levels_b, row.variants_a, row.variants_b) == (None,) * 4
+    # M14 : renseignés depuis les cartes triées de chaque côté (voir tests T2 ci-dessous).
+    cards_a = sorted(log_b[1]["opponent"][0]["cards"], key=lambda c: c["id"])
+    cards_b = sorted(log_b[1]["team"][0]["cards"], key=lambda c: c["id"])
+    assert row.levels_a == pack_levels(cards_a) is not None
+    assert row.levels_b == pack_levels(cards_b) is not None
+    assert row.variants_a == pack_variants(cards_a) is not None
+    assert row.variants_b == pack_variants(cards_b) is not None
 
 
 def test_draw_and_winner_b(log_a):
@@ -223,3 +238,181 @@ def test_rematch_has_distinct_id(log_a):
     first = normalize_battle(log_a[0], TAG_A, RANKS, None)
     second = normalize_battle(log_a[1], TAG_A, RANKS, None)
     assert first.battle_id != second.battle_id
+
+
+# ---------------------------------------------------------------------------
+# M14 — niveaux et variantes compactés (T2)
+# ---------------------------------------------------------------------------
+
+
+def _card(card_id, level=None, max_level=None, evolution=None):
+    card = {"id": card_id}
+    if level is not None:
+        card["level"] = level
+    if max_level is not None:
+        card["maxLevel"] = max_level
+    if evolution is not None:
+        card["evolutionLevel"] = evolution
+    return card
+
+
+def _sorted_cards(player):
+    return sorted(player["cards"], key=lambda c: c["id"])
+
+
+USEFUL_LEVEL_BITS = config.LEVEL_BITS * config.DECK_SIZE
+USEFUL_VARIANT_BITS = config.VARIANT_BITS * config.DECK_SIZE
+
+
+def test_level_bits_budget_is_40():
+    assert USEFUL_LEVEL_BITS == 40
+    assert USEFUL_VARIANT_BITS == 16
+
+
+@pytest.mark.parametrize(
+    "level,max_level,expected",
+    [(14, 14, 16), (16, 16, 16), (11, 14, 13), (9, 11, 14), (1, 16, 1), (6, 9, 13)],
+)
+def test_normalized_level_scale(level, max_level, expected):
+    assert normalized_level(_card(1, level, max_level)) == expected
+
+
+def test_normalized_level_follows_config(monkeypatch):
+    monkeypatch.setattr(config, "MAX_CARD_LEVEL", 15)
+    assert normalized_level(_card(1, 14, 14)) == 15
+
+
+@pytest.mark.parametrize(
+    "card",
+    [
+        _card(1, max_level=14),  # pas de level
+        _card(1, level=14),  # pas de maxLevel
+        {"id": 1, "level": "14", "maxLevel": 14},
+        {"id": 1, "level": 14.0, "maxLevel": 14},
+        {"id": 1, "level": True, "maxLevel": 14},
+        _card(1, 40, 14),  # hors des LEVEL_BITS : pas de troncature silencieuse
+        _card(1, 0, 40),  # négatif
+    ],
+    ids=["no-level", "no-max", "str-level", "float-level", "bool-level", "too-high", "negative"],
+)
+def test_normalized_level_missing_or_unusable_is_none(card):
+    assert normalized_level(card) is None
+
+
+def test_pack_levels_none_when_one_card_has_no_level(log_a):
+    cards = copy.deepcopy(_sorted_cards(log_a[0]["team"][0]))
+    assert pack_levels(cards) is not None
+    del cards[5]["level"]
+    assert pack_levels(cards) is None
+
+
+@pytest.mark.parametrize(
+    "levels",
+    [
+        (16,) * 8,
+        (0,) * 8,
+        (31,) * 8,
+        (1, 2, 3, 4, 5, 6, 7, 8),
+        (31, 0, 31, 0, 16, 15, 14, 13),
+    ],
+)
+def test_pack_unpack_levels_round_trip(levels):
+    cards = [_card(26_000_000 + i, lvl, config.MAX_CARD_LEVEL) for i, lvl in enumerate(levels)]
+    packed = pack_levels(cards)
+    assert packed is not None
+    assert 0 <= packed < 1 << USEFUL_LEVEL_BITS
+    assert packed.bit_length() <= 40
+    assert unpack_levels(packed) == levels
+
+
+def test_pack_levels_max_uses_exactly_40_bits():
+    cards = [_card(i, (1 << config.LEVEL_BITS) - 1, config.MAX_CARD_LEVEL) for i in range(config.DECK_SIZE)]
+    assert pack_levels(cards) == (1 << USEFUL_LEVEL_BITS) - 1
+
+
+def test_pack_levels_order_card_zero_in_low_bits():
+    cards = [_card(i, 16 if i == 0 else 0, 16) for i in range(config.DECK_SIZE)]
+    assert pack_levels(cards) == 16
+    cards = [_card(i, 1 if i == config.DECK_SIZE - 1 else 0, 16) for i in range(config.DECK_SIZE)]
+    assert pack_levels(cards) == 1 << (config.LEVEL_BITS * (config.DECK_SIZE - 1))
+
+
+@pytest.mark.parametrize("bad", [-1, 1 << 40])
+def test_unpack_levels_rejects_out_of_range(bad):
+    with pytest.raises(ValueError):
+        unpack_levels(bad)
+
+
+@pytest.mark.parametrize(
+    "card,expected",
+    [
+        (_card(1), 0),
+        (_card(1, evolution=0), 0),
+        (_card(1, evolution=1), 1),
+        (_card(1, evolution=2), 1),
+        ({"id": 1, "maxEvolutionLevel": 1}, 0),  # évolution possible mais non jouée
+        ({"id": 1, "evolutionLevel": "1"}, None),
+        ({"id": 1, "evolutionLevel": True}, None),
+        ({"id": 1, "evolutionLevel": -1}, None),
+    ],
+    ids=["absent", "zero", "one", "two", "max-only", "str", "bool", "negative"],
+)
+def test_card_variant(card, expected):
+    assert card_variant(card) == expected
+
+
+@pytest.mark.parametrize(
+    "variants",
+    [(0,) * 8, (1,) * 8, (3,) * 8, (0, 1, 0, 1, 2, 0, 0, 3), (2, 2, 1, 1, 0, 0, 3, 3)],
+)
+def test_pack_unpack_variants_round_trip(variants):
+    packed = 0
+    for i, v in enumerate(variants):
+        packed |= v << (i * config.VARIANT_BITS)
+    assert 0 <= packed < 1 << USEFUL_VARIANT_BITS
+    assert unpack_variants(packed) == variants
+    # Valeurs produisibles depuis l'API aujourd'hui : 0 et 1 (héros inconnu, 3 réservé).
+    if set(variants) <= {0, 1}:
+        cards = [_card(i, evolution=v) for i, v in enumerate(variants)]
+        assert pack_variants(cards) == packed
+
+
+def test_pack_variants_none_when_unreadable():
+    cards = [_card(i) for i in range(config.DECK_SIZE)]
+    assert pack_variants(cards) == 0
+    cards[3]["evolutionLevel"] = "oui"
+    assert pack_variants(cards) is None
+
+
+def test_fixture_levels_and_variants(log_a):
+    # log_a[0], côté A : Hog Rider (rare 14/14), Musketeer évoluée, Ice Spirit (commune 16/16)…
+    cards = _sorted_cards(log_a[0]["team"][0])
+    levels = unpack_levels(pack_levels(cards))
+    assert levels == tuple(normalized_level(c) for c in cards)
+    assert all(lvl == config.MAX_CARD_LEVEL for lvl in levels)
+    variants = unpack_variants(pack_variants(cards))
+    evolved = {c["id"] for c in cards if c.get("evolutionLevel", 0) >= 1}
+    assert 26000014 in evolved
+    assert variants == tuple(1 if c["id"] in evolved else 0 for c in cards)
+
+
+def test_normalize_battle_levels_follow_sorted_deck(log_a):
+    entry = _base(log_a)
+    entry["team"][0]["cards"].reverse()  # l'ordre de l'API ne change rien
+    row = normalize_battle(entry, TAG_A, RANKS, None)
+    ref = normalize_battle(log_a[0], TAG_A, RANKS, None)
+    assert (row.levels_a, row.variants_a) == (ref.levels_a, ref.variants_a)
+    me = next(p for p in (entry["team"][0], entry["opponent"][0]) if p["tag"] == row.tag_a)
+    by_id = {c["id"]: c for c in me["cards"]}
+    assert unpack_levels(row.levels_a) == tuple(normalized_level(by_id[i]) for i in row.deck_a)
+
+
+def test_normalize_battle_missing_level_gives_none_one_side(log_a):
+    entry = _base(log_a)
+    del entry["team"][0]["cards"][2]["level"]
+    row = normalize_battle(entry, TAG_A, RANKS, None)
+    side_a_is_team = row.tag_a == TAG_A
+    levels_team, levels_opp = (row.levels_a, row.levels_b) if side_a_is_team else (row.levels_b, row.levels_a)
+    assert levels_team is None
+    assert levels_opp is not None
+    assert row.variants_a is not None and row.variants_b is not None

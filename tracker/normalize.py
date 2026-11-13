@@ -1,7 +1,10 @@
 """Filtre et normalisation des entrées de battlelog (M7, M8, M14). Logique pure.
 
 Implémenté : `normalize_tag`, `parse_battle_time` (squelette), `classify_entry`,
-`normalize_battle` (T1). À implémenter (TASKS.md T2) : `pack_levels`, `pack_variants`.
+`normalize_battle` (T1), `pack_levels`, `pack_variants` et leurs inverses (T2).
+
+Codage M14 : la carte d'indice `i` (ordre trié par `id`, comme `deck_*`) occupe les bits
+`[i × BITS, (i + 1) × BITS)` ; la carte 0 est dans les bits de poids faible.
 """
 
 from __future__ import annotations
@@ -104,7 +107,8 @@ def _tower_id(player: dict[str, Any]) -> int | None:
 
 
 def _side(player: dict[str, Any], rank: int | None) -> dict[str, Any]:
-    deck = tuple(sorted(card["id"] for card in player["cards"]))
+    cards_sorted = sorted(player["cards"], key=lambda card: card["id"])
+    deck = tuple(card["id"] for card in cards_sorted)
     return {
         "tag": normalize_tag(player["tag"]),
         "crowns": player["crowns"],
@@ -112,6 +116,8 @@ def _side(player: dict[str, Any], rank: int | None) -> dict[str, Any]:
         "deck_hash": deck_hash(deck),
         "tower": _tower_id(player),
         "rank": rank,
+        "levels": pack_levels(cards_sorted),
+        "variants": pack_variants(cards_sorted),
     }
 
 
@@ -158,10 +164,10 @@ def normalize_battle(
         deck_b=b["deck"],
         deck_hash_a=a["deck_hash"],
         deck_hash_b=b["deck_hash"],
-        levels_a=None,  # T2 (M14)
-        levels_b=None,
-        variants_a=None,
-        variants_b=None,
+        levels_a=a["levels"],
+        levels_b=b["levels"],
+        variants_a=a["variants"],
+        variants_b=b["variants"],
         tower_a=a["tower"],
         tower_b=b["tower"],
         rank_a=a["rank"],
@@ -172,11 +178,77 @@ def normalize_battle(
     )
 
 
+# ---------------------------------------------------------------------------
+# M14 — niveaux et variantes compactés (T2)
+# ---------------------------------------------------------------------------
+
+VARIANT_NORMAL = 0
+VARIANT_EVOLUTION = 1
+VARIANT_HERO = 2  # M14 : marqueur héros inconnu de l'API à ce jour [J0]
+
+
+def normalized_level(card: dict[str, Any]) -> int | None:
+    """M14 [J0] : `level + (MAX_CARD_LEVEL − maxLevel)` ; `None` si l'information manque.
+
+    Fonction isolée : si J0 montre que `level` est déjà sur l'échelle maximale, seule
+    cette fonction change. Un niveau hors de `[0, 2^LEVEL_BITS)` est traité comme
+    une information inexploitable (`None`), jamais tronqué.
+    """
+    level, max_level = card.get("level"), card.get("maxLevel")
+    if not (_is_int(level) and _is_int(max_level)):
+        return None
+    value = level + (config.MAX_CARD_LEVEL - max_level)
+    if not 0 <= value < 1 << config.LEVEL_BITS:
+        return None
+    return value
+
+
+def card_variant(card: dict[str, Any]) -> int | None:
+    """M14 : 0 normale, 1 évolution (`evolutionLevel` ≥ 1), 2 héros (champ inconnu [J0]).
+
+    `evolutionLevel` absent = carte normale (l'API ne l'envoie que pour une carte évoluée [J0]).
+    Une valeur présente mais illisible (non entière, négative) → `None`.
+    """
+    evolution = card.get("evolutionLevel")
+    if evolution is None:
+        return VARIANT_NORMAL
+    if not _is_int(evolution) or evolution < 0:
+        return None
+    return VARIANT_EVOLUTION if evolution >= 1 else VARIANT_NORMAL
+
+
+def _pack(values: list[int | None], bits: int) -> int | None:
+    if any(value is None for value in values):
+        return None
+    packed = 0
+    for index, value in enumerate(values):
+        packed |= value << (index * bits)
+    return packed
+
+
+def _unpack(packed: int, bits: int, count: int | None) -> tuple[int, ...]:
+    count = config.DECK_SIZE if count is None else count
+    if packed < 0 or packed >> (bits * count):
+        raise ValueError(f"valeur compactée hors des {bits * count} bits utiles")
+    mask = (1 << bits) - 1
+    return tuple((packed >> (index * bits)) & mask for index in range(count))
+
+
 def pack_levels(cards_sorted: list[dict[str, Any]]) -> int | None:
-    """M14 : 5 bits par carte dans l'ordre trié ; `None` si un niveau manque."""
-    raise NotImplementedError("T2")
+    """M14 : `LEVEL_BITS` par carte dans l'ordre trié ; `None` si un niveau manque."""
+    return _pack([normalized_level(card) for card in cards_sorted], config.LEVEL_BITS)
+
+
+def unpack_levels(packed: int, count: int | None = None) -> tuple[int, ...]:
+    """Inverse de `pack_levels` : niveaux normalisés dans l'ordre trié."""
+    return _unpack(packed, config.LEVEL_BITS, count)
 
 
 def pack_variants(cards_sorted: list[dict[str, Any]]) -> int | None:
-    """M14 : 2 bits par carte (0 normale, 1 évolution, 2 héros) ; `None` si inconnu."""
-    raise NotImplementedError("T2")
+    """M14 : `VARIANT_BITS` par carte (0 normale, 1 évolution, 2 héros) ; `None` si inconnu."""
+    return _pack([card_variant(card) for card in cards_sorted], config.VARIANT_BITS)
+
+
+def unpack_variants(packed: int, count: int | None = None) -> tuple[int, ...]:
+    """Inverse de `pack_variants` : variantes dans l'ordre trié."""
+    return _unpack(packed, config.VARIANT_BITS, count)

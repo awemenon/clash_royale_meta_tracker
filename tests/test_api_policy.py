@@ -186,9 +186,10 @@ def test_backoff_follows_config(monkeypatch):
     assert [backoff_delay(n, no_jitter) for n in range(1, 6)] == [1, 2, 4, 5, 5]
 
 
-@pytest.mark.parametrize("attempt", [1, 2, 3, 4, 5, 8])
+@pytest.mark.parametrize("attempt", [1, 2, 3, 4])
 @pytest.mark.parametrize("r", [0.0, 0.1, 0.25, 0.5, 0.75, 0.999999])
 def test_backoff_jitter_within_20_percent(attempt, r):
+    # Sous le plafond, le jitter reste dans ±RETRY_JITTER du délai nominal.
     nominal = backoff_delay(attempt, no_jitter)
     delay = backoff_delay(attempt, lambda: r)
     assert nominal * (1 - config.RETRY_JITTER) - 1e-9 <= delay <= nominal * (1 + config.RETRY_JITTER) + 1e-9
@@ -197,6 +198,24 @@ def test_backoff_jitter_within_20_percent(attempt, r):
 def test_backoff_jitter_bounds_reached():
     assert backoff_delay(1, lambda: 0.0) == pytest.approx(2 * 0.8)
     assert backoff_delay(1, lambda: 1.0) == pytest.approx(2 * 1.2)
+    assert backoff_delay(4, lambda: 1.0) == pytest.approx(16 * 1.2)  # 19,2 s < 30 s
+
+
+@pytest.mark.parametrize("attempt", [1, 2, 3, 4, 5, 6, 8, 100, 10_000])
+@pytest.mark.parametrize("r", [0.0, 0.1, 0.25, 0.5, 0.75, 0.999999, 1.0])
+def test_backoff_cap_is_absolute(attempt, r):
+    # D22 : jitter appliqué, puis plafond. Jamais au-delà de RETRY_BACKOFF_MAX_S.
+    assert 0 < backoff_delay(attempt, lambda: r) <= config.RETRY_BACKOFF_MAX_S
+
+
+def test_backoff_jitter_then_cap():
+    # attempt 5 : 2 × 2^4 = 32 s ; jitter −20 % → 25,6 s (sous le plafond) ; +20 % → plafonné à 30.
+    assert backoff_delay(5, lambda: 0.0) == pytest.approx(32 * 0.8)
+    assert backoff_delay(5, lambda: 0.999999) == config.RETRY_BACKOFF_MAX_S
+    # attempt 6 : 64 s × 0,8 = 51,2 s → plafonné quel que soit le jitter.
+    assert backoff_delay(6, lambda: 0.0) == config.RETRY_BACKOFF_MAX_S
+    # Ancienne sémantique (plafond avant jitter) : 30 × 1,2 = 36 s, désormais impossible.
+    assert backoff_delay(10, lambda: 1.0) == config.RETRY_BACKOFF_MAX_S
 
 
 def test_backoff_rejects_attempt_zero():
@@ -262,3 +281,18 @@ def test_breaker_interleaved_failures():
     for i in range(50):
         breaker.record(failed=i % 2 == 0)  # 25 échecs, répartis
     assert breaker.open
+
+
+def test_bucket_no_livelock_on_float_rounding():
+    # Régression T4 : à ~1028 s, un manque de 1e-13 jeton donnait une attente qui
+    # n'avançait pas l'horloge simulée (boucle infinie).
+    clock = FakeClock(start=1028.1)
+    bucket = make_bucket(clock, rate_per_s=10)
+
+    async def main():
+        for _ in range(200):
+            await asyncio.wait_for(bucket.acquire(), timeout=1)
+
+    asyncio.run(main())
+    assert len(clock.sleeps) < 400
+    assert clock.now - 1028.1 >= 19.9 - 1e-6

@@ -17,3 +17,4 @@
 | 2026-11-13 | L12 terminé : spec v1.2. D24 ; consigne 404/coupe-circuit envoyée au lot L13. |
 | 2026-11-13 | L14 terminé (T14), tests verts avec et sans Postgres. D25. |
 | 2026-11-13 | L15 terminé (T16), tests verts. D26. |
+| 2026-11-13 | Redémarrage du conteneur pendant L13. Travail retrouvé intact sur le disque, vérifié (suite verte, critères T2/T4/D22/D24 présents) et accepté sans rapport. |

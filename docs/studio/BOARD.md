@@ -20,7 +20,7 @@
 | L10 | Vague 1b : T8 métriques de qualité, T13 FileStorage | gameplay-developer | fait | 68 tests verts (+23 Postgres sautés sans base) ; écarts tranchés D23 |
 | L12 | Spec v1.2 : D19–D23 (bornes, rejets M7, plafond M5, 404, collation, `job_finished_at`) | game-designer | fait | `docs/GDD.md` v1.2, §4.6 bornes de statut ; D24 |
 | L16 | Maintenance : ARCHITECTURE §4 (D22) et §5 (D23), en-têtes de version, migration `double precision` (D25), `ROLLING_DAYS`/`DAYS_PER_MONTH` dans config (D26), cocher T2/T4/T14/T16 dans TASKS | game-architect | à faire (après vague 2) | |
-| L13 | Vague 2a : T2 niveaux/variantes, T4 ApiClient + fake_api, correction D22 | gameplay-developer | en cours | |
+| L13 | Vague 2a : T2 niveaux/variantes, T4 ApiClient + fake_api, correction D22 | gameplay-developer | fait | suite complète verte ; tests D22, D24 (404) et non-fuite du jeton présents. Rapport perdu au redémarrage du conteneur : pas d'écarts remontés |
 | L14 | Vague 2b : T14 PostgresStorage + Protocol D23 + job CI Postgres | gameplay-developer | fait | 343 tests verts avec Postgres 16 local, 0 sauté ; job CI pas encore exécuté sur GitHub ; D25 |
 | L15 | Vague 2c : T16 agrégat quotidien M26 | gameplay-developer | fait | 37 tests verts ; D26 |
 | L4 | Accès API depuis GitHub Actions (clé, proxy RoyaleAPI, secret `CR_API_TOKEN`) | humain (guidé par director) | à faire | |
