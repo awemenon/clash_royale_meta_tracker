@@ -183,7 +183,7 @@ def test_fixture_run_produces_three_files_and_counters(tmp_path):
     assert s["cross_seen"] == 2
     assert s["merge_conflicts"] == 0
     assert s["notes"]["battles_unique"] == 27 - 2
-    assert s["players_log_full"] == 1  # D : 25 entrées
+    assert s["players_log_full"] == 0  # D : 25 entrées < BATTLELOG_CAPACITY (30, D33)
     # M18 : 2 pages + 5 battlelogs, sans retry ; 404 non comptés en échec
     assert (s["requests_total"], s["http_attempts"], s["retries_total"]) == (7, 7, 0)
     assert s["notes"]["requests_failed"] == 0
@@ -510,3 +510,29 @@ def test_build_observations_identical_to_per_entry_normalization():
     entries = {line["tag"]: line["entries"] for line in lines}
     for tag, pairs in reference:
         assert entries[tag] == [obs for obs, _ in pairs]
+
+
+@pytest.mark.parametrize("n_entries", [29, 30, 40])
+def test_players_log_full_counts_logs_at_or_above_capacity(tmp_path, n_entries):
+    """D33 : `players_log_full` compte les logs de `n ≥ BATTLELOG_CAPACITY` (30) ; 40 reste plein."""
+    import shutil
+
+    src = tmp_path / "fixtures"
+    shutil.copytree(FIXTURES, src)
+    base = json.loads((FIXTURES / "t27_full30.json").read_text(encoding="utf-8"))
+    oldest = min(normalize.parse_battle_time(e["battleTime"]) for e in base)
+    log = list(base)
+    for k in range(1, n_entries - len(base) + 1):  # entrées plus anciennes, même cadence
+        extra = json.loads(json.dumps(base[-1]))
+        extra["battleTime"] = (oldest - timedelta(minutes=14 * k)).strftime("%Y%m%dT%H%M%S.000Z")
+        log.append(extra)
+    log = log[:n_entries]
+    (src / f"battlelog_{TAG_D[1:]}.json").write_text(json.dumps(log), encoding="utf-8")
+
+    out = tmp_path / "out"
+    assert probe.main(["run", "--offline", str(src), "--out", str(out)]) == 0
+    s = load_summary(out)
+    assert s["players_ok"] == 3
+    assert s["entries_seen"] == 8 + 3 + n_entries
+    assert s["players_log_full"] == (1 if n_entries >= config.BATTLELOG_CAPACITY else 0)
+    assert load_observations(out)[TAG_D]["n"] == n_entries

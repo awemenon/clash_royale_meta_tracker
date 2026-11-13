@@ -57,7 +57,7 @@ def test_dup_and_cross_seen_rates():
 
 @pytest.fixture
 def log_d(fixture):
-    log = fixture("battlelog_8QVU2CGL.json")
+    log = fixture("t27_full30.json")  # D33 : log plein de 30 entrées espacées de 14 min
     times = [parse_battle_time(e["battleTime"]) for e in log]
     retained = sum(e["type"] in config.RETAINED_BATTLE_TYPES for e in log)
     return times, retained
@@ -67,7 +67,27 @@ def test_fixture_log_is_full(log_d):
     times, retained = log_d
     assert len(times) == config.BATTLELOG_CAPACITY
     assert log_is_full(len(times))
-    assert retained == 21
+    assert retained == 26
+
+
+@pytest.mark.parametrize("n, full", [(0, False), (29, False), (30, True), (38, True), (40, True), (41, True)])
+def test_log_is_full_threshold(n, full):
+    """D33 : plein = `n ≥ BATTLELOG_CAPACITY` (30) ; 38 et 40 entrées observées restent pleines."""
+    assert log_is_full(n) is full
+
+
+def test_gap_estimate_with_log_longer_than_capacity(log_d):
+    """D33 : un log de 40 entrées (au-delà de la capacité) est plein et l'estimation garde son sens."""
+    times, retained = log_d
+    step = timedelta(minutes=14)
+    longer = times + [min(times) - step * k for k in range(1, 11)]  # 40 entrées, même cadence
+    assert len(longer) == 40
+    last_seen = min(longer) - timedelta(minutes=70)
+    gap, missed = missed_battles_for_player(last_seen, longer, 40)
+    assert gap is True
+    assert missed == pytest.approx(5.0)  # 70 min / 14 min, part_pol = 1
+    inside = min(longer) + step
+    assert missed_battles_for_player(inside, longer, 40) == (False, 0.0)
 
 
 def test_gap_when_last_seen_older_than_oldest_entry(log_d):
@@ -76,10 +96,10 @@ def test_gap_when_last_seen_older_than_oldest_entry(log_d):
     last_seen = t_old - timedelta(minutes=70)
     gap, missed = missed_battles_for_player(last_seen, times, retained)
     assert gap is True
-    # (t_old − L) × (n − 1) / (t_new − t_old) × part_pol = 70 × 24 / 336 × 21/25 = 4,2
+    # (t_old − L) × (n − 1) / (t_new − t_old) × part_pol = 70 × 29 / 406 × 26/30 = 13/3
     expected = (70 * 60) * (len(times) - 1) / (t_new - t_old).total_seconds() * retained / len(times)
     assert missed == pytest.approx(expected)
-    assert missed == pytest.approx(4.2)
+    assert missed == pytest.approx(13 / 3)
 
 
 def test_no_gap_when_last_seen_inside_log(log_d):
@@ -100,7 +120,7 @@ def test_no_gap_for_new_player(log_d):
 
 def test_no_gap_when_log_not_full(log_d):
     times, retained = log_d
-    partial = sorted(times)[1:]  # 24 entrées
+    partial = sorted(times)[1:]  # 29 entrées
     last_seen = min(times) - timedelta(days=1)
     assert missed_battles_for_player(last_seen, partial, retained) == (False, 0.0)
 

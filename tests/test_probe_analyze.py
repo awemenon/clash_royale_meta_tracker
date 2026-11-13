@@ -8,6 +8,7 @@ Les passages sont produits par la vraie sonde (`tracker.probe.run_probe`) sur un
 import asyncio
 import gzip
 import json
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -162,9 +163,10 @@ def scenario_1_battles() -> list[Battle]:
         Battle(at(10, 50), P1, P2, (2, 1), (10, 20)),  # B2 : P1 en R2, P2 en R3
         Battle(at(11, 0), P4, Q, (3, 1), (40, 2)),
     ]
-    # P3 : 5 combats tôt, puis 30 combats en 1 h (le log plein de R2 ne recouvre plus R1)
+    # P3 : 5 combats tôt, puis BATTLELOG_CAPACITY (30, D33) combats en 1 h : le log de R2 en contient
+    # exactement 30 (plein, n ≥ capacité) et ne recouvre plus R1
     battles += [Battle(at(9, 0) + timedelta(minutes=2 * k), P3, Q, (2, 1), (30, 200 + k)) for k in range(5)]
-    battles += [Battle(at(10, 22) + timedelta(minutes=2 * k), P3, Q, (2, 1), (30, 300 + k)) for k in range(30)]
+    battles += [Battle(at(10, 22) + timedelta(minutes=2 * k), P3, Q, (2, 1), (30, 300 + k)) for k in range(config.BATTLELOG_CAPACITY)]
     return battles
 
 
@@ -190,16 +192,16 @@ def test_scenario_1_inter_run_columns(scenario_1):
 
     # M19 : nouveaux / déjà vus entre passages
     assert (r1["battles_new"], r1["battles_dup_prev_runs"], r1["battles_dup_intra_run"]) == (6, 0, 1)
-    assert (r2["battles_new"], r2["battles_dup_prev_runs"]) == (27, 1)
-    assert (r3["battles_new"], r3["battles_dup_prev_runs"], r3["battles_dup_intra_run"]) == (0, 28, 2)
+    assert (r2["battles_new"], r2["battles_dup_prev_runs"]) == (32, 1)
+    assert (r3["battles_new"], r3["battles_dup_prev_runs"], r3["battles_dup_intra_run"]) == (0, 33, 2)
     assert r3["dup_rate"] == 1.0
 
     # M20 : P3 a un log plein sans recouvrement en R2 → trou ; estimation de la formule M20
-    # L = 09:08, t_old = 10:32, t_new = 11:20 : (84 min) × 24 / (48 min) × part_pol 1 = 42
+    # L = 09:08, t_old = 10:22, t_new = 11:20 : (74 min) × 29 / (58 min) × part_pol 1 = 37
     assert (r1["players_new"], r2["players_new"], r3["players_new"]) == (3, 1, 0)
     assert (r1["players_gap_probable"], r2["players_gap_probable"], r3["players_gap_probable"]) == (0, 1, 0)
-    assert r2["missed_battles_est"] == pytest.approx(42.0)
-    assert r2["missed_battle_rate"] == pytest.approx(42 / (27 + 42))
+    assert r2["missed_battles_est"] == pytest.approx(37.0)
+    assert r2["missed_battle_rate"] == pytest.approx(37 / (32 + 37))
     assert r2["gap_player_rate"] == pytest.approx(1 / 3)
 
     # M24 : rotation horaire
@@ -216,7 +218,7 @@ def test_scenario_1_inter_run_columns(scenario_1):
     hourly = report["metrics"]["M20_cadences"]["1"]
     assert hourly["runs_evaluated"] == 2
     assert (hourly["players_ok"], hourly["players_gap_probable"]) == (7, 1)
-    assert hourly["missed_battle_rate"] == pytest.approx(42 / 69)
+    assert hourly["missed_battle_rate"] == pytest.approx(37 / 69)
     assert hourly["verdict"] == "fail"
     assert hourly["missed_observed"] == 0  # cadence 1 = référence
 
@@ -230,7 +232,7 @@ def test_scenario_1_battle_seen_from_both_sides_at_different_runs(scenario_1):
     assert dt["p999_s"] == 0 and dt["crowns_mirror_mismatch"] == 0
     j06 = report["measures"]["J0-6"]
     assert j06["value"]["battles_seen_both_sides"] == 2
-    assert j06["value"]["cross_seen_rate"] == pytest.approx(2 / 33)  # 2 + 5 + 25 + 1 combats uniques
+    assert j06["value"]["cross_seen_rate"] == pytest.approx(2 / 38)  # 2 + 5 + 30 + 1 combats uniques
     assert j06["value"]["merge_conflicts"]["battle_ids_in_conflict"] == 0
     assert j06["verdict"] == pa.VERDICT_GO
     assert report["metrics"]["M12_quasi_duplicates"]["total"] == 0
@@ -274,8 +276,8 @@ def test_scenario_1_verify_ids_and_cli(scenario_1, capsys):
     verify = report["metrics"]["verify_ids"]
     assert verify["verdict"] == "identical"
     assert verify["runs_checked"] == 3
-    # entrées retenues : R1 = 2 + 5, R2 = 2 + 25 + 1, R3 = 2 + 2 + 25 + 1
-    assert verify["battle_ids_checked"] == 7 + 28 + 30
+    # entrées retenues : R1 = 2 + 5, R2 = 2 + 30 + 1, R3 = 2 + 2 + 30 + 1
+    assert verify["battle_ids_checked"] == 7 + 33 + 35
     assert verify["battle_ids_checked"] == sum(r["retained_seen"] for r in report["runs"])
     assert verify["mismatch_with_published"] == verify["mismatch_between_recomputations"] == 0
     stdout = capsys.readouterr().out
@@ -352,7 +354,7 @@ def run_hourly_campaign(root: Path, interval_s: int, n_runs: int = 7) -> Path:
 @pytest.mark.parametrize(
     ("interval_s", "passing", "verdict", "retained"),
     [
-        # 4 combats/h : 24 combats en 6 h → le log de 25 recouvre toujours → go à 6 h
+        # 4 combats/h : 24 combats en 6 h → le log de 30 recouvre toujours → go à 6 h
         (900, {1, 2, 3, 4, 6}, pa.VERDICT_GO, 6),
         # 8 combats/h : 24 en 3 h (recouvrement), 32 en 4 h (trou) → go sous condition à 3 h
         (450, {1, 2, 3}, pa.VERDICT_CONDITIONAL, 3),
@@ -387,8 +389,8 @@ def test_simulated_cadences_verdict(tmp_path, interval_s, passing, verdict, reta
 def test_cadence_observed_misses_and_m16_archive(tmp_path):
     report = pa.analyze(run_hourly_campaign(tmp_path, 450))
     six = report["metrics"]["M20_cadences"]["6"]
-    # 0:17 → 6:17 : 48 combats joués par joueur, dont 25 dans le log lu à 6:17
-    assert six["missed_observed"] == 3 * (48 - 25)
+    # 0:17 → 6:17 : 48 combats joués par joueur, dont 30 (BATTLELOG_CAPACITY) dans le log lu à 6:17
+    assert six["missed_observed"] == 3 * (48 - config.BATTLELOG_CAPACITY)
     assert six["missed_observed_rate"] > config.MISSED_BATTLE_RATE_MAX
     # M16 : cadence retenue 3 h, série 0:17 / 3:17 / 6:17, hors premier passage
     m16 = report["metrics"]["M16_archive"]
@@ -537,3 +539,39 @@ def test_volume_on_two_complete_days(tmp_path):
                 + pa.OTHER_TABLES_BYTES_PER_DAY)
     assert db["bytes_per_day"] == pytest.approx(expected)
     assert db["days_to_warn"] == pytest.approx(config.DB_SIZE_WARN_RATIO * config.DB_QUOTA_BYTES / expected)
+
+
+# ---------------------------------------------------------------------------
+# D33 : logs plus longs que BATTLELOG_CAPACITY (38 et 40 entrées observées)
+# ---------------------------------------------------------------------------
+
+
+def test_logs_longer_than_capacity_count_as_full(tmp_path, monkeypatch):
+    """Un log de 40 entrées est plein (n ≥ 30) : capacité observée, trou et estimation restent cohérents."""
+    long_log = 40
+    monkeypatch.setattr(
+        sys.modules[__name__], "log_at",
+        lambda battles, tag, when: [entry_for(b, tag) for b in sorted(
+            (b for b in battles if tag in (b.a, b.b) and b.time <= when),
+            key=lambda b: b.time, reverse=True)[:long_log]],
+        raising=True,
+    )
+    r1, r2 = at(10, 20), at(11, 20)
+    # P1 : 40 combats avant R1, puis 40 combats entre R1 et R2 (1 par minute) → pas de recouvrement
+    battles = [Battle(at(9, 0) + timedelta(minutes=k), P1, Q, (2, 1), (1, 100 + k)) for k in range(long_log)]
+    battles += [Battle(at(10, 30) + timedelta(minutes=k), P1, Q, (2, 1), (1, 200 + k)) for k in range(long_log)]
+    # P2 : 29 combats seulement (pas plein)
+    battles += [Battle(at(8, 0) + timedelta(minutes=k), P2, Q, (2, 1), (2, 300 + k))
+                for k in range(config.BATTLELOG_CAPACITY - 1)]
+    probe_at(tmp_path, r1, [P1, P2], battles)
+    probe_at(tmp_path, r2, [P1, P2], battles)
+    report = pa.analyze(tmp_path / "runs")
+
+    j03 = report["measures"]["J0-3"]["value"]
+    assert j03["battlelog_capacity_observed"] == long_log
+    assert j03["logs_at_capacity"] == 2  # P1 en R1 et R2 ; P2 (29) jamais
+    assert j03["n_distribution"] == {"29": 2, "40": 2}
+    second = rows_by_key(report)[key(r2)]
+    assert second["players_gap_probable"] == 1
+    # L = 09:39, t_old = 10:30, t_new = 11:09 : 51 min × 39 / 39 min × part_pol 1 = 51
+    assert second["missed_battles_est"] == pytest.approx(51.0)
