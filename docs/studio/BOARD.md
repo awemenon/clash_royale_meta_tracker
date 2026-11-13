@@ -19,7 +19,7 @@
 | L9 | Vague 1a : T1 normalisation, T3 politique API, T7 archive | gameplay-developer | fait | 106 tests (pytest vert) ; écarts tranchés D21–D22 (correction du plafond du backoff à faire avec T4) |
 | L10 | Vague 1b : T8 métriques de qualité, T13 FileStorage | gameplay-developer | fait | 68 tests verts (+23 Postgres sautés sans base) ; écarts tranchés D23 |
 | L12 | Spec v1.2 : D19–D23 (bornes, rejets M7, plafond M5, 404, collation, `job_finished_at`) | game-designer | fait | `docs/GDD.md` v1.2, §4.6 bornes de statut ; D24 |
-| L16 | (en cours) Maintenance : ARCHITECTURE §4 (D22) et §5 (D23), en-têtes de version, migration `double precision` (D25), `ROLLING_DAYS`/`DAYS_PER_MONTH` dans config (D26), cocher T2/T4/T14/T16 dans TASKS | game-architect | en cours | |
+| L16 | Maintenance : ARCHITECTURE §4 (D22) et §5 (D23), en-têtes de version, migration `double precision` (D25), `ROLLING_DAYS`/`DAYS_PER_MONTH` dans config (D26), cocher T2/T4/T14/T16 dans TASKS | game-architect | fait | 378 tests verts sans base, 407 avec Postgres 16 ; T16b ajoutée à TASKS |
 | L13 | Vague 2a : T2 niveaux/variantes, T4 ApiClient + fake_api, correction D22 | gameplay-developer | fait | suite complète verte ; tests D22, D24 (404) et non-fuite du jeton présents. Rapport perdu au redémarrage du conteneur : pas d'écarts remontés |
 | L14 | Vague 2b : T14 PostgresStorage + Protocol D23 + job CI Postgres | gameplay-developer | fait | 343 tests verts avec Postgres 16 local, 0 sauté ; job CI pas encore exécuté sur GitHub ; D25 |
 | L15 | Vague 2c : T16 agrégat quotidien M26 | gameplay-developer | fait | 37 tests verts ; D26 |

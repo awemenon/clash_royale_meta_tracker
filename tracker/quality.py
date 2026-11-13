@@ -340,9 +340,6 @@ def run_status(m: RunMetrics, fatal: str | None = None) -> tuple[RunStatus, list
 _EXPLOITED = (RunStatus.OK, RunStatus.DEGRADED)
 # Statuts qui ferment un écart de calendrier (M22 : « passages `ok` ou `degraded` »).
 _SUCCESSFUL = _EXPLOITED
-# Fenêtre glissante de M23 (minutes Actions) et M25 (croissance de la base).
-ROLLING_DAYS = 7
-DAYS_PER_MONTH = 30
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
@@ -434,7 +431,7 @@ def job_minutes(run: RunMetrics) -> int:
 
 def actions_minutes_projected(runs: Iterable[RunMetrics]) -> float:
     """M23 : Σ minutes facturables sur `ROLLING_DAYS` jours glissants × 30/7."""
-    return sum(job_minutes(r) for r in runs) * DAYS_PER_MONTH / ROLLING_DAYS
+    return sum(job_minutes(r) for r in runs) * config.DAYS_PER_MONTH / config.ROLLING_DAYS
 
 
 def daily_growth_bytes(points: Sequence[tuple[datetime, int]]) -> float | None:
@@ -470,7 +467,7 @@ def aggregate_day(
     - minutes Actions (M23) et croissance de la base (M25) : `ROLLING_DAYS` jours jusqu'au jour inclus.
     """
     start, end = day_bounds(day)
-    window_start = end - timedelta(days=ROLLING_DAYS)
+    window_start = end - timedelta(days=config.ROLLING_DAYS)
     all_runs = sorted((r for r in runs if r.started_at is not None), key=lambda r: r.started_at)
     of_day = [r for r in all_runs if start <= r.started_at < end]
     exploited = [r for r in of_day if r.status in _EXPLOITED]
@@ -572,7 +569,7 @@ def compute_day(storage: Storage, day: date, now: datetime) -> dict[str, object]
     lookahead = max(
         timedelta(hours=config.COLLECT_MAX_GAP_H), timedelta(minutes=config.COLLECT_SLOT_TOLERANCE_MIN)
     )
-    since = min(end - timedelta(days=ROLLING_DAYS), start - timedelta(hours=config.COLLECT_MAX_GAP_H))
+    since = min(end - timedelta(days=config.ROLLING_DAYS), start - timedelta(hours=config.COLLECT_MAX_GAP_H))
     runs = storage.list_runs(since, end + lookahead)
     if not any(_successful(r) for r in runs if r.started_at is not None and r.started_at < start):
         # M22 : l'écart ouvert par le dernier succès antérieur peut remonter avant la fenêtre.

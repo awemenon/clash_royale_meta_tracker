@@ -1,6 +1,6 @@
 # Architecture — Clash Royale Meta Tracker (J0 et MVP)
 
-> Propriétaire : **game-architect**. Découle de `docs/GDD.md` v1.1 (spec fonctionnelle, M1–M26)
+> Propriétaire : **game-architect**. Découle de `docs/GDD.md` spec v1.2 (spec fonctionnelle, M1–M26)
 > et des décisions D5–D13. Périmètre : J0 (Faisabilité) et MVP (Collecte fiable).
 > Les jalons v0.2+ ne sont qu'anticipés (§10), pas construits.
 
@@ -114,10 +114,12 @@ supabase/migrations/20261112000000_mvp_schema.sql
 - Concurrence : `asyncio.Semaphore(MAX_CONCURRENCY)` + **un** `TokenBucket(MAX_REQUESTS_PER_SECOND)` partagé.
 - Retries (`RETRY_MAX_ATTEMPTS` tentatives au total) :
   - 429 → `bucket.pause(Retry-After ou RATE_LIMIT_COOLDOWN_S)` pour **toutes** les tâches, puis retry ;
-  - 5xx, timeout (`REQUEST_TIMEOUT_S`), erreur réseau → `backoff_delay(n)` = `min(BASE × 2^(n−1), MAX) × (1 ± JITTER)` ;
+  - 5xx, timeout (`REQUEST_TIMEOUT_S`), erreur réseau → `backoff_delay(n)` = `min(BASE × 2^(n−1) × (1 ± JITTER), MAX)` : jitter appliqué, puis plafond
+    **absolu** `RETRY_BACKOFF_MAX_S` (D22) ;
   - 404 → `CallOutcome.NOT_FOUND`, sans retry ; 403 → `ForbiddenError` (arrêt immédiat).
 - Coupe-circuit : `CircuitBreaker` sur les `ABORT_MIN_CALLS` premières requêtes logiques ; taux d'échec
-  ≥ `ABORT_ERROR_RATE` → `CircuitOpenError`.
+  ≥ `ABORT_ERROR_RATE` → `CircuitOpenError`. Les 404 (`NOT_FOUND`) ne comptent **pas** comme échecs,
+  ni pour le coupe-circuit (D24 (2)), ni pour `api_error_rate` (M18, D23 (3)).
 - `ApiStats` alimente `requests_total`, `http_attempts`, `http_429`, `http_5xx`, `http_timeout`, `retries_total`.
 - Tests : `httpx.MockTransport` + `tracker/fake_api.py` (sert les fixtures ; tag sans fichier → 404) ;
   horloge et `sleep` injectés dans `TokenBucket` pour des tests instantanés.
@@ -126,7 +128,8 @@ supabase/migrations/20261112000000_mvp_schema.sql
 
 Interface `tracker.storage.base.Storage` (Protocol) : `begin_run`, `finish_run`, `list_runs`,
 `save_rankings`, `previous_ranking_tags`, `get_players`, `save_players`, `upsert_battles`,
-`count_quasi_duplicates`, `battles_per_day`, `db_size_bytes`, `upsert_quality_daily`, `close`.
+`get_battles(ids)`, `count_quasi_duplicates`, `battles_per_day`, `db_size_bytes`, `upsert_quality_daily`,
+`get_quality_daily(day)`, `close` (`get_battles` et `get_quality_daily` : D23 (1)).
 
 | Implémentation | Usage | Détail |
 |---|---|---|
@@ -244,7 +247,7 @@ Si le qa-tester ne peut pas lire la release, la vérification de déterminisme (
 - Aucun secret dans le code ni les fixtures. Les secrets ne sont exposés qu'à l'étape qui en a besoin (`env:`
   par étape). `tests/test_config.py` vérifie que `config_values()` ne contient aucune valeur d'environnement.
 - Config : `tracker/config.py` est l'emplacement unique (D12). Les noms de clé sont ceux de la spec ;
-  `tests/test_config.py` fige les valeurs v1.1. Les clés hors spec sont regroupées sous « Clés d'architecture ».
+  `tests/test_config.py` fige les valeurs v1.2. Les clés hors spec sont regroupées sous « Clés d'architecture ».
   `config_hash()` (16 hex) est stocké dans chaque passage (P2).
 
 ## 10. Ce que lira la future tâche Claude (v0.2, anticipation seulement)

@@ -1,6 +1,6 @@
 """Configuration unique du tracker (D12).
 
-Toutes les valeurs chiffrées de la spécification (`docs/GDD.md`, v1.1) sont ici,
+Toutes les valeurs chiffrées de la spécification (`docs/GDD.md`, spec v1.2) sont ici,
 sous le nom de clé exact de la spec. Les valeurs marquées [J0] sont des valeurs
 de départ, à confirmer par la sonde puis reprises en spec v2.
 
@@ -114,6 +114,11 @@ DB_QUOTA_BYTES = 500_000_000
 DB_SIZE_WARN_RATIO = 0.70
 DB_SIZE_FAIL_RATIO = 0.90
 DB_DAYS_TO_WARN_MIN = 30
+
+# M23, M25 : fenêtre glissante (« 7 jours glissants × 30/7 »). D26 (5) : ici pour entrer
+# dans config_hash() ; noms d'architecture, la spec ne fixe que les valeurs.
+ROLLING_DAYS = 7
+DAYS_PER_MONTH = 30
 
 # ---------------------------------------------------------------------------
 # Clés d'architecture (hors spec, pas des valeurs d'équilibrage)

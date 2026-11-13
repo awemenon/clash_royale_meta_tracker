@@ -1,7 +1,7 @@
 # Tâches — J0 (Faisabilité) puis MVP (Collecte fiable)
 
 > Propriétaire : **game-architect**. Exécutant : **gameplay-developer** (sauf mention humain / director).
-> Références : `docs/GDD.md` v1 (règles M…), `docs/ARCHITECTURE.md`.
+> Références : `docs/GDD.md` spec v1.2 (règles M…), `docs/ARCHITECTURE.md`.
 > Chaque tâche fait au plus une demi-journée. « Fin » = commande ou test vérifiable.
 > Tous les tests sont hors réseau et sans secret, sauf T10, T12 et T20 (exécutions réelles).
 
@@ -30,7 +30,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
 
 ## J0 — Faisabilité
 
-- [ ] **T1 — Filtre et normalisation d'une entrée** · M7, M8, M9, M13, M15 (rang), M10 (`seen_by_*`)
+- [x] **T1 — Filtre et normalisation d'une entrée** · M7, M8, M9, M13, M15 (rang), M10 (`seen_by_*`)
   - Fichiers : `tracker/normalize.py` (`classify_entry`, `normalize_battle`), `tests/test_normalize.py`
   - Dépend de : —
   - Détail : ordre des tests (a) type ∈ `RETAINED_BATTLE_TYPES`, (b) 1v1, (c) tags + `DECK_SIZE` cartes à
@@ -41,7 +41,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     `rejected_other_mode` = 2 (`riverRacePvP`, `friendly`), `rejected_not_1v1` = 1, `rejected_malformed` = 2 ;
     le combat A–B normalisé depuis le log de A et depuis celui de B donne des `BattleRow` égales hors `seen_by_*`.
 
-- [ ] **T2 — Niveaux et variantes compactés** · M14
+- [x] **T2 — Niveaux et variantes compactés** · M14
   - Fichiers : `tracker/normalize.py` (`pack_levels`, `pack_variants`, branchement dans `normalize_battle`), `tests/test_normalize.py`
   - Dépend de : T1 (même fichier)
   - Détail : niveau normalisé `level + (MAX_CARD_LEVEL − maxLevel)` (hypothèse [J0], une fonction isolée
@@ -49,14 +49,14 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     `evolutionLevel` ≥ 1 ; héros = 2 quand le champ sera connu). `None` si l'information manque.
   - Fin : tests aller-retour (pack puis unpack) ; 40 bits utiles max ; `None` sur une carte sans `level`.
 
-- [ ] **T3 — Seau à jetons, backoff, coupe-circuit** · M4, M5
+- [x] **T3 — Seau à jetons, backoff, coupe-circuit** · M4, M5
   - Fichiers : `tracker/api.py` (`TokenBucket`, `backoff_delay`, `CircuitBreaker`), `tests/test_api_policy.py`
   - Dépend de : —
   - Fin : avec horloge simulée, 100 `acquire()` à 10/s prennent ≥ 9,9 s simulées ; `pause(10)` bloque tous
     les appelants ; `backoff_delay` = 2, 4, 8 puis plafonné à 30, jitter dans ±20 % ; le coupe-circuit
     s'ouvre à 25 échecs sur 50 et jamais avant 50 appels.
 
-- [ ] **T4 — Client API et transport simulé** · M5, M18
+- [x] **T4 — Client API et transport simulé** · M5, M18
   - Fichiers : `tracker/api.py` (`ApiClient`), `tracker/fake_api.py`, `tests/test_api_client.py`
   - Dépend de : T3
   - Détail : `fake_api.fixture_transport(dir, script=None)` sert `ranking_page_*.json` (curseur `after`),
@@ -78,13 +78,13 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Fin : sur les fixtures, 5 tags lus, 3 OK, 2 en 404 ; jamais plus de `MAX_CONCURRENCY` requêtes en vol
     (compteur dans le transport simulé) ; un 403 en cours de route interrompt tout.
 
-- [ ] **T7 — Archive jsonl.gz** · M16
+- [x] **T7 — Archive jsonl.gz** · M16
   - Fichiers : `tracker/archive.py`, `tests/test_archive.py`
   - Dépend de : —
   - Fin : écrire puis relire 1 000 enregistrements donne les mêmes dicts ; `bytes_written` = taille du
     fichier ; `release_tag_for(2026-11-30T23:59Z)` = `archive-2026-11`.
 
-- [ ] **T8 — Métriques de qualité pures** · M17, M18, M20, M21, M22, M25
+- [x] **T8 — Métriques de qualité pures** · M17, M18, M20, M21, M22, M25
   - Fichiers : `tracker/quality.py` (fonctions pures), `tests/test_quality.py`
   - Dépend de : —
   - Détail : `missed_battles_for_player` suit exactement la formule M20 (log plein = `n ≥ BATTLELOG_CAPACITY`,
@@ -133,7 +133,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
 
 ## MVP — Collecte fiable
 
-- [ ] **T13 — FileStorage et tests de contrat** · M10, M12, M19 (`dup_prev_runs`), M21 (abandoned), M24
+- [x] **T13 — FileStorage et tests de contrat** · M10, M12, M19 (`dup_prev_runs`), M21 (abandoned), M24
   - Fichiers : `tracker/storage/files.py`, `tests/test_storage_contract.py`
   - Dépend de : — (peut démarrer en vague 1)
   - Fin : tests de contrat verts sur FileStorage : upsert d'un combat déjà présent → 0 insertion,
@@ -141,7 +141,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     `merge_conflicts` = 1 sans écrasement ; deux combats même paire / type / decks à 90 s → 1 quasi-doublon,
     à 121 s → 0 ; `begin_run` passe l'ancienne ligne `running` en `abandoned`.
 
-- [ ] **T14 — PostgresStorage** · M10, M12, M25 (`pg_database_size`)
+- [x] **T14 — PostgresStorage** · M10, M12, M25 (`pg_database_size`)
   - Fichiers : `tracker/storage/postgres.py`, `tests/test_storage_contract.py` (paramétrage Postgres), `.github/workflows/ci.yml` (job Postgres)
   - Dépend de : T13
   - Détail : tests sautés sans `TEST_DATABASE_URL`. En CI : `sudo systemctl start postgresql` sur
@@ -161,13 +161,22 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     2e passage identique → `battles_new` = 0 ; tailles DB simulées 71 % / 91 % → `degraded` / `failed`
     avant écriture ; 403 simulé → code de sortie 1 et ligne `failed` ; `--finalize-job` après un passage →
     `job_finished_at` renseigné sur cette ligne seulement ; sans ligne correspondante → code 0 et `::warning::`.
+  - Ajout D26 (1) : `RunMetrics.job_finished_at` dans `tracker/models.py`, lu et écrit par les deux stockages
+    (`tracker/storage/files.py`, `tracker/storage/postgres.py`, test de contrat). En option :
+    `count_quasi_duplicates(since, until=None)` (borne haute facultative, même résultat qu'aujourd'hui sans `until`).
 
-- [ ] **T16 — Agrégat de qualité quotidien** · M22 (créneaux manqués, trous de calendrier), M23, M25 (`days_to_warn`), M26
+- [x] **T16 — Agrégat de qualité quotidien** · M22 (créneaux manqués, trous de calendrier), M23, M25 (`days_to_warn`), M26
   - Fichiers : `tracker/quality.py` (`day_is_valid`, `main`), `tests/test_quality_daily.py`
   - Dépend de : T8 (même fichier), T13
   - Fin : jour fabriqué avec 4 passages `ok` → valide ; avec un écart de 9 h → invalide (raison listée) ;
     un créneau sans passage dans les 120 min → `slots_missed` = 1 ; `python -m tracker.quality --storage files`
     écrit une ligne `quality_daily`.
+
+- [ ] **T16b — FileStorage refuse les clés inconnues de `quality_daily`** · M26 · D25 (2)
+  - Fichiers : `tracker/storage/files.py`, `tests/test_storage_contract.py`
+  - Dépend de : T16
+  - Fin : `upsert_quality_daily` avec une clé absente de la table `quality_daily` lève une erreur sur
+    FileStorage comme sur PostgresStorage (test de contrat, deux variantes) ; aucune ligne écrite.
 
 - [ ] **T17 — Rejeu et reconstruction depuis l'archive** · M10 (idempotence), M16, §9.2 (reproductibilité)
   - Fichiers : `tracker/collect.py` (`--replay`), `tests/test_replay.py`

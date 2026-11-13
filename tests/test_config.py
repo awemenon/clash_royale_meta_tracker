@@ -1,10 +1,10 @@
-"""Les valeurs de départ de la spec v1.1 sont présentes sous leur nom exact (D12)."""
+"""Les valeurs de départ de la spec v1.2 sont présentes sous leur nom exact (D12)."""
 
 from pathlib import Path
 
 from tracker import config
 
-SPEC_V1_1 = {
+SPEC_V1_2 = {
     "DAY_BOUNDARY_TZ": "UTC",
     "RANKING_TARGET_SIZE": 1000, "RANKING_PAGE_SIZE": 1000, "RANKING_MIN_SIZE": 900,
     "SEGMENT_BOUNDS": (100, 500, 1000),
@@ -27,6 +27,8 @@ SPEC_V1_1 = {
     "RUN_DURATION_WARN_MIN": 15, "ACTIONS_MINUTES_MONTHLY_BUDGET": 2000, "ACTIONS_MINUTES_WARN_RATIO": 0.75,
     "DB_QUOTA_BYTES": 500_000_000, "DB_SIZE_WARN_RATIO": 0.70, "DB_SIZE_FAIL_RATIO": 0.90,
     "DB_DAYS_TO_WARN_MIN": 30,
+    # M23, M25 : « 7 jours glissants × 30/7 » (D26 (5))
+    "ROLLING_DAYS": 7, "DAYS_PER_MONTH": 30,
 }
 
 WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
@@ -34,7 +36,7 @@ WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
 
 def test_spec_values():
     values = config.config_values()
-    for key, expected in SPEC_V1_1.items():
+    for key, expected in SPEC_V1_2.items():
         assert values.get(key) == expected, key
 
 
@@ -49,6 +51,23 @@ def test_spec_keys_enter_config_hash(monkeypatch):
     monkeypatch.setattr(config, "DECK_HASH_BYTES", 4)
     assert "DECK_HASH_BYTES" in config.config_values()
     assert config.config_hash() != before
+
+
+def test_rolling_window_enters_config_hash(monkeypatch):
+    """D26 (5) : la fenêtre glissante de M23/M25 fait partie du hash stocké par passage (P2)."""
+    for key, value in (("ROLLING_DAYS", 14), ("DAYS_PER_MONTH", 31)):
+        before = config.config_hash()
+        assert key in config.config_values()
+        monkeypatch.setattr(config, key, value)
+        assert config.config_hash() != before
+        monkeypatch.undo()
+
+
+def test_quality_reads_rolling_window_from_config():
+    """D26 (5) : quality.py ne garde pas de copie locale de la fenêtre glissante."""
+    from tracker import quality
+
+    assert not hasattr(quality, "ROLLING_DAYS") and not hasattr(quality, "DAYS_PER_MONTH")
 
 
 def test_no_secret_in_config(monkeypatch):

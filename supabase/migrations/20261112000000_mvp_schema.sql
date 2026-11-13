@@ -1,4 +1,4 @@
--- Schéma MVP — Clash Royale Meta Tracker (spec v1 §5, D6 schéma compact).
+-- Schéma MVP — Clash Royale Meta Tracker (spec v1.2 §5, D6 schéma compact).
 -- À appliquer sur le projet Supabase (L7) : SQL Editor, ou `supabase db push`.
 -- Les écritures passent par SUPABASE_DB_URL (rôle propriétaire : RLS non appliquée).
 -- La future clé anon (Vercel, v0.4) n'a que la lecture, via les politiques RLS ci-dessous.
@@ -48,11 +48,11 @@ create table if not exists public.collection_runs (
     cross_seen             integer,
     merge_conflicts        integer,
     quasi_duplicates       integer,
-    missed_battles_est     real,
+    missed_battles_est     double precision,
     cron_delay_s           integer,
-    duration_s             real,
+    duration_s             double precision,
     db_size_bytes          bigint,
-    db_size_pct            real,
+    db_size_pct            double precision,
     archive_ref            text,
     archive_bytes          bigint,
     -- ajouts d'architecture : rapprochement exécutions GitHub ↔ lignes (critère MVP « aucun trou non signalé »)
@@ -136,18 +136,18 @@ create table if not exists public.quality_daily (
     runs_abandoned           smallint not null,
     slots_missed             smallint not null,
     calendar_gaps            smallint not null,                         -- écarts > COLLECT_MAX_GAP_H
-    coverage_min             real,
-    coverage_avg             real,
-    gap_player_rate          real,
-    missed_battles_est       real,
-    missed_battle_rate       real,
+    coverage_min             double precision,
+    coverage_avg             double precision,
+    gap_player_rate          double precision,
+    missed_battles_est       double precision,
+    missed_battle_rate       double precision,
     battles_by_battle_day    integer,
     battles_by_collect_day   integer,
     quasi_duplicates         integer not null default 0,
     merge_conflicts          integer not null default 0,
     db_size_bytes            bigint,
-    days_to_warn             real,
-    actions_minutes_projected real,
+    days_to_warn             double precision,
+    actions_minutes_projected double precision,
     is_valid                 boolean not null,
     reasons                  jsonb   not null default '[]'::jsonb,      -- critères M26 non remplis
     computed_at              timestamptz not null default now()
