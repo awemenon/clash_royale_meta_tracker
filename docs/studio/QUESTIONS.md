@@ -33,7 +33,7 @@ Réponse : privé (2026-11-14). Budget `ACTIONS_MINUTES_MONTHLY_BUDGET = 2000` c
 
 ## Q8 — Création des comptes (action de ta part, pas avant le MVP)
 Projet Supabase (région UE), puis l'URL du pooler en mode session dans le secret GitHub `SUPABASE_DB_URL` (D16).
-Réponse : projet créé (2026-11-13). Secret `SUPABASE_DB_URL` créé (2026-11-13). Reste : application de la migration (SQL Editor). Vercel en v0.4 seulement.
+Réponse : projet créé (2026-11-13). Secret `SUPABASE_DB_URL` créé (2026-11-13). Migration appliquée dans le SQL Editor par l'humain (2026-11-13) : 5 tables créées. Vercel en v0.4 seulement.
 
 ## Q9 — Fusion sur `main` avant J0 (action ou accord de ta part)
 Les cron GitHub ne tournent que sur la branche par défaut. Pour lancer la sonde J0, il faudra fusionner la branche de travail dans `main` (par une PR), puis créer la variable de dépôt `PROBE_ENABLED = true`.

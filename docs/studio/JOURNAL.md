@@ -38,3 +38,4 @@
 | 2026-11-13 | T10 réussi au 2e essai (secret corrigé par l'humain). D33. Demande à l'humain : variable PROBE_ENABLED=true pour lancer T12. |
 | 2026-11-13 | PROBE_ENABLED=true créée par l'humain : début de la sonde horaire de 48 h (T12). Délégation L27 (capacité du battlelog = 30). Page de résultats du premier passage publiée. |
 | 2026-11-13 | L27 terminé : BATTLELOG_CAPACITY = 30, 497 tests verts. |
+| 2026-11-13 | Q8 terminée : tables Supabase créées par l'humain. |
