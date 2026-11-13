@@ -22,3 +22,4 @@
 | 2026-11-13 | L16 terminé (maintenance), tests verts dans les deux modes. |
 | 2026-11-13 | Délégation L18 → gameplay-developer (T16b). |
 | 2026-11-14 | L17 terminé (T5, T6), tests verts. D27. Pause demandée par l'humain : aucun nouveau lot lancé. |
+| 2026-11-14 | L18 terminé (T16b), 404 verts / 436 avec Postgres. Note : une base de test Postgres doit être créée en UTF8. **Studio mis en pause** ; reprise : L19 (correctif TokenBucket), puis T9, puis Q5/Q7/Q9 pour lancer la sonde. |

@@ -10,6 +10,46 @@ from typing import Any, Protocol
 
 from tracker.models import BattleRow, PlayerState, RankingEntry, RunMetrics, UpsertResult
 
+# Colonnes de `quality_daily` (migration MVP) hors `day` : liste blanche des clés acceptées
+# par `upsert_quality_daily`, source unique des deux stockages (D25 (2), T16b). Vérifiée
+# contre `supabase/migrations/` par `tests/test_storage_contract.py`.
+QUALITY_DAILY_COLUMNS: frozenset[str] = frozenset(
+    {
+        "runs_expected",
+        "runs_ok",
+        "runs_degraded",
+        "runs_failed",
+        "runs_abandoned",
+        "slots_missed",
+        "calendar_gaps",
+        "coverage_min",
+        "coverage_avg",
+        "gap_player_rate",
+        "missed_battles_est",
+        "missed_battle_rate",
+        "battles_by_battle_day",
+        "battles_by_collect_day",
+        "quasi_duplicates",
+        "merge_conflicts",
+        "db_size_bytes",
+        "days_to_warn",
+        "actions_minutes_projected",
+        "is_valid",
+        "reasons",
+        "computed_at",
+    }
+)
+
+
+def quality_daily_data(row: dict[str, object]) -> dict[str, object]:
+    """Ligne `quality_daily` sans la clé `day` ; `ValueError` si une clé n'est pas une
+    colonne de la table (même refus pour tous les stockages, rien n'est écrit)."""
+    data = {k: v for k, v in row.items() if k != "day"}
+    unknown = sorted(set(data) - QUALITY_DAILY_COLUMNS)
+    if unknown:
+        raise ValueError(f"colonnes quality_daily inconnues : {unknown}")
+    return data
+
 
 class Storage(Protocol):
     # --- cycle de vie d'un passage (M21) ---------------------------------
@@ -66,7 +106,8 @@ class Storage(Protocol):
 
     # --- agrégat quotidien (M26) -----------------------------------------
     def upsert_quality_daily(self, day: date, row: dict[str, object]) -> None:
-        """Remplace la ligne `quality_daily` du jour `day` (clé `day` de `row` ignorée)."""
+        """Remplace la ligne `quality_daily` du jour `day` (clé `day` de `row` ignorée).
+        `ValueError`, sans rien écrire, si une clé est absente de `QUALITY_DAILY_COLUMNS`."""
         ...
 
     def get_quality_daily(self, day: date) -> dict[str, Any] | None:

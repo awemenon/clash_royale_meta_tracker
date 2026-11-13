@@ -32,6 +32,7 @@ from urllib.parse import unquote, urlsplit
 
 from tracker import config
 from tracker.models import BattleRow, PlayerState, RankingEntry, RunMetrics, RunStatus, UpsertResult
+from tracker.storage.base import quality_daily_data
 
 _MASK = "<masqué>"
 
@@ -43,33 +44,7 @@ _PLAYER_COLUMNS = tuple(f.name for f in dataclasses.fields(PlayerState))
 # Champs comparés pour détecter un conflit de fusion (M10 : couronnes ou decks).
 _CONFLICT_FIELDS = ("crowns_a", "crowns_b", "deck_a", "deck_b")
 
-# Colonnes de `quality_daily` (migration MVP) hors `day` : liste blanche des clés acceptées.
-_QUALITY_COLUMNS = frozenset(
-    {
-        "runs_expected",
-        "runs_ok",
-        "runs_degraded",
-        "runs_failed",
-        "runs_abandoned",
-        "slots_missed",
-        "calendar_gaps",
-        "coverage_min",
-        "coverage_avg",
-        "gap_player_rate",
-        "missed_battles_est",
-        "missed_battle_rate",
-        "battles_by_battle_day",
-        "battles_by_collect_day",
-        "quasi_duplicates",
-        "merge_conflicts",
-        "db_size_bytes",
-        "days_to_warn",
-        "actions_minutes_projected",
-        "is_valid",
-        "reasons",
-        "computed_at",
-    }
-)
+# Colonnes `quality_daily` en jsonb (liste blanche des colonnes : `base.QUALITY_DAILY_COLUMNS`).
 _QUALITY_JSONB = frozenset({"reasons"})
 
 
@@ -401,10 +376,7 @@ class PostgresStorage:
         non fournies reprennent leur valeur par défaut du schéma."""
         from psycopg.types.json import Jsonb
 
-        data = {k: v for k, v in row.items() if k != "day"}
-        unknown = sorted(set(data) - _QUALITY_COLUMNS)
-        if unknown:
-            raise ValueError(f"colonnes quality_daily inconnues : {unknown}")
+        data = quality_daily_data(row)
         names = sorted(data)
         values: list[Any] = [day]
         for name in names:

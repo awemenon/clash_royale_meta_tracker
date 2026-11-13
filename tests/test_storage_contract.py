@@ -16,6 +16,7 @@ sautée seulement si la variable est absente ; si elle est fournie, rien n'est s
 from __future__ import annotations
 
 import os
+import re
 import traceback
 from collections.abc import Callable, Iterator
 from dataclasses import replace
@@ -25,10 +26,10 @@ from pathlib import Path
 import pytest
 
 from conftest import TAG_A, TAG_B, TAG_D
-from tracker import config
+from tracker import config, quality
 from tracker.ids import battle_id, deck_hash
 from tracker.models import BattleRow, PlayerState, RankingEntry, RunMetrics, RunStatus
-from tracker.storage.base import Storage
+from tracker.storage.base import QUALITY_DAILY_COLUMNS, Storage
 from tracker.storage.files import FileStorage
 
 T0 = datetime(2026, 11, 10, 18, 32, 45, tzinfo=timezone.utc)
@@ -414,6 +415,83 @@ def test_quality_daily_json_values(storage):
     got = storage.get_quality_daily(day)
     assert got["reasons"] == ["slots_missed: 1", "calendar_gaps: 1"]
     assert got["missed_battle_rate"] == pytest.approx(0.25)
+
+
+@pytest.mark.parametrize("bad", [{"coverage": 0.5}, {"runs_ok": 3, "unknown_col": 1}], ids=["seule", "melee"])
+def test_upsert_quality_daily_rejects_unknown_keys(storage, bad):
+    """T16b, D25 (2) : une clé hors schéma lève `ValueError` et n'écrit rien."""
+    day, other = date(2026, 11, 10), date(2026, 11, 11)
+    with pytest.raises(ValueError, match="quality_daily"):
+        storage.upsert_quality_daily(day, quality_row(**bad))
+    assert storage.get_quality_daily(day) is None
+    # Ligne existante : ni remplacée, ni effacée.
+    storage.upsert_quality_daily(other, quality_row(coverage_min=0.5))
+    before = storage.get_quality_daily(other)
+    with pytest.raises(ValueError, match="quality_daily"):
+        storage.upsert_quality_daily(other, quality_row(**{"runs_failed": 1, **bad}))
+    assert storage.get_quality_daily(other) == before
+    assert storage.get_quality_daily(day) is None
+
+
+def test_aggregate_day_row_fits_storage(storage):
+    """La ligne produite par `quality.aggregate_day` passe telle quelle dans le stockage."""
+    day = T0.date()
+    run_id = storage.begin_run(run_metrics(T0, trigger="schedule"))
+    finished = replace(
+        run_metrics(T0, trigger="schedule"),
+        run_id=run_id,
+        status=RunStatus.OK,
+        finished_at=T0 + timedelta(minutes=5),
+        players_targeted=10,
+        players_ok=9,
+        players_gap_probable=1,
+        battles_new=40,
+        missed_battles_est=2.0,
+        db_size_bytes=10**8,
+    )
+    storage.finish_run(finished)
+    runs = storage.list_runs(T0 - timedelta(days=config.ROLLING_DAYS), T0 + timedelta(days=1))
+    now = T0 + timedelta(days=1)
+    row = quality.aggregate_day(day, runs, now, battles_by_battle_day=40, quasi_duplicates=0)
+    assert set(row) <= QUALITY_DAILY_COLUMNS
+    storage.upsert_quality_daily(day, row)
+    got = storage.get_quality_daily(day)
+    assert got is not None and got["day"] == day.isoformat()
+    assert datetime.fromisoformat(got["computed_at"]) == now
+    assert got["reasons"] == row["reasons"]
+    for key, value in row.items():
+        if key in ("computed_at", "reasons"):
+            continue
+        assert got[key] == (pytest.approx(value) if isinstance(value, float) else value), key
+
+
+MIGRATIONS = Path(__file__).resolve().parents[1] / "supabase" / "migrations"
+_TABLE_RE = re.compile(
+    r"create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?quality_daily\s*\((.*?)\n\);", re.I | re.S
+)
+_CONSTRAINT_WORDS = {"primary", "unique", "check", "constraint", "foreign", "exclude"}
+
+
+def migration_quality_columns() -> set[str]:
+    """Colonnes de `quality_daily` déclarées dans les migrations (une colonne par ligne)."""
+    bodies = [m.group(1) for f in sorted(MIGRATIONS.glob("*.sql")) for m in _TABLE_RE.finditer(f.read_text())]
+    assert len(bodies) == 1, "quality_daily doit être créée par une seule migration"
+    columns: set[str] = set()
+    for line in bodies[0].splitlines():
+        line = line.split("--", 1)[0].strip()
+        if not line:
+            continue
+        name = line.split()[0].strip('",').lower()
+        if name not in _CONSTRAINT_WORDS:
+            columns.add(name)
+    return columns
+
+
+def test_quality_daily_columns_match_migration():
+    """T16b : la liste blanche partagée est exactement le schéma, hors clé `day`."""
+    columns = migration_quality_columns()
+    assert "day" in columns
+    assert QUALITY_DAILY_COLUMNS == columns - {"day"}
 
 
 # --------------------------------------------------------------------------- UTC

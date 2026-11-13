@@ -22,6 +22,7 @@ from typing import Any, TypeVar
 
 from tracker import config
 from tracker.models import BattleRow, PlayerState, RankingEntry, RunMetrics, RunStatus, UpsertResult
+from tracker.storage.base import quality_daily_data
 
 T = TypeVar("T")
 
@@ -252,8 +253,9 @@ class FileStorage:
         return None  # pas de quota pour un stockage fichiers
 
     def upsert_quality_daily(self, day: date, row: dict[str, object]) -> None:
+        data = quality_daily_data(row)  # refus des clés inconnues avant toute écriture (D25)
         table: dict[str, dict[str, Any]] = self._table(_QUALITY)
-        table[day.isoformat()] = {"day": day.isoformat(), **_to_json({k: v for k, v in row.items() if k != "day"})}
+        table[day.isoformat()] = {"day": day.isoformat(), **_to_json(data)}
         self._flush(_QUALITY)
 
     def get_quality_daily(self, day: date) -> dict[str, Any] | None:

@@ -2,11 +2,11 @@
 
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** J0 — Faisabilité (voir `ROADMAP.md`)
-- **Phase :** production (J0)
+- **Phase :** **EN PAUSE** à la demande de l'humain (production J0 ; reprise par L19 puis T9)
 - **Version de la spec (`docs/GDD.md`) :** v1.2
 - **Écarts spec non tranchés :** 0
-- **Lancer :** `python -m pytest` ; `python -m tracker.probe --check`
-- **Dernière mise à jour :** 2026-11-12
+- **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
+- **Dernière mise à jour :** 2026-11-14
 
 ## Lots
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
@@ -29,8 +29,8 @@
 | L7 | Projet Supabase + schéma (MVP) | humain + game-architect | à faire (après L6) | |
 | L8 | Tâche planifiée Claude du rapport quotidien | director | à faire (v0.2) | |
 | L17 | Vague 3 : T5 classement, T6 battlelogs en parallèle (chemin critique J0) | gameplay-developer | fait | 22 tests `test_fetch` verts, suite verte ; D27 |
-| L19 | Correctif `TokenBucket` (D27 (4)) + cocher T5/T6 dans TASKS | gameplay-developer + game-architect | à faire (avant T9) | |
-| L18 | T16b : clés strictes dans `upsert_quality_daily` pour les deux stockages | gameplay-developer | en cours | |
+| L19 | Correctif `TokenBucket` (D27 (4)) + cocher T5/T6/T16b dans TASKS | gameplay-developer + game-architect | à faire (avant T9) | |
+| L18 | T16b : clés strictes dans `upsert_quality_daily` pour les deux stockages | gameplay-developer | fait | 404 tests verts sans base, 436 avec Postgres 16 ; liste de colonnes unique, vérifiée contre la migration |
 
 ## En attente de l'humain
 Voir `QUESTIONS.md` : Q1 (vision amendée), Q3–Q9 avec hypothèses par défaut. Actions humaines à venir : clé API (Q5), comptes Supabase (Q8).
