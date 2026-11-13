@@ -17,7 +17,8 @@
 | L3b | Spec v1.1 (D14) | game-designer | fait | `docs/GDD.md` v1.1 relue ; questions tranchées D19–D20 |
 | L11 | Alignement config/migration/workflow (D19, D20) | game-architect | en cours | |
 | L9 | Vague 1a : T1 normalisation, T3 politique API, T7 archive | gameplay-developer | fait | 106 tests (pytest vert) ; écarts tranchés D21–D22 (correction du plafond du backoff à faire avec T4) |
-| L10 | Vague 1b : T8 métriques de qualité, T13 FileStorage | gameplay-developer | en cours | |
+| L10 | Vague 1b : T8 métriques de qualité, T13 FileStorage | gameplay-developer | fait | 68 tests verts (+23 Postgres sautés sans base) ; écarts tranchés D23 |
+| L12 | Spec v1.2 : D20–D23 (bornes, rejets M7, plafond M5, 404, `job_finished_at`) | game-designer | à faire (après L11) | |
 | L4 | Accès API depuis GitHub Actions (clé, proxy RoyaleAPI, secret `CR_API_TOKEN`) | humain (guidé par director) | à faire | |
 | L5 | Script + workflow de faisabilité (`workflow_dispatch`), mesures | gameplay-developer | à faire (après L3, L4) | |
 | L6 | Rapport de faisabilité | qa-tester | à faire (après L5) | `docs/qa/FAISABILITE.md` |

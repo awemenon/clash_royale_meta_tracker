@@ -1,0 +1,383 @@
+"""T13 : tests de contrat de l'interface `Storage` (M10, M12, M19, M21, M24).
+
+Chaque test reçoit la fixture `storage`, paramétrée sur toutes les implémentations
+de `STORAGE_FACTORIES`. Les tests n'utilisent que les méthodes du Protocol
+`tracker.storage.base.Storage`, et respectent les contraintes du schéma SQL
+(`first_run_id` et `run_id` issus de `begin_run`, `tag_a < tag_b`, winner cohérent,
+8 cartes), pour tourner tels quels sur PostgresStorage.
+
+T14 : compléter `_postgres_storage` (base vide à chaque test : TRUNCATE … RESTART
+IDENTITY CASCADE, ou schéma jetable). La variante est sautée sans `TEST_DATABASE_URL`.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Callable, Iterator
+from dataclasses import replace
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from conftest import TAG_A, TAG_B, TAG_D
+from tracker import config
+from tracker.ids import battle_id, deck_hash
+from tracker.models import BattleRow, PlayerState, RankingEntry, RunMetrics, RunStatus
+from tracker.storage.base import Storage
+from tracker.storage.files import FileStorage
+
+T0 = datetime(2026, 11, 10, 18, 32, 45, tzinfo=timezone.utc)
+TYPE = config.RETAINED_BATTLE_TYPES[0]
+DECK_1 = tuple(range(26000000, 26000000 + config.DECK_SIZE))
+DECK_2 = tuple(range(27000000, 27000000 + config.DECK_SIZE))
+
+
+# --------------------------------------------------------------------------- implémentations
+
+
+def _file_storage(tmp_path: Path) -> Storage:
+    return FileStorage(tmp_path / "db")
+
+
+def _postgres_storage(tmp_path: Path) -> Storage:
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL absent : contrat Postgres non exécuté")
+    from tracker.storage.postgres import PostgresStorage
+
+    # T14 : remettre la base à vide ici avant de rendre l'instance.
+    return PostgresStorage(url)
+
+
+STORAGE_FACTORIES: dict[str, Callable[[Path], Storage]] = {
+    "files": _file_storage,
+    "postgres": _postgres_storage,
+}
+
+
+@pytest.fixture(params=sorted(STORAGE_FACTORIES))
+def storage(request, tmp_path) -> Iterator[Storage]:
+    store = STORAGE_FACTORIES[request.param](tmp_path)
+    try:
+        yield store
+    finally:
+        store.close()
+
+
+# --------------------------------------------------------------------------- aides
+
+
+def run_metrics(started_at: datetime = T0, **kw) -> RunMetrics:
+    return RunMetrics(trigger="manual", started_at=started_at, **kw)
+
+
+def battle(
+    run_id: int,
+    *,
+    at: datetime = T0,
+    crowns: tuple[int, int] = (3, 1),
+    decks: tuple[tuple[int, ...], tuple[int, ...]] = (DECK_1, DECK_2),
+    tags: tuple[str, str] = (TAG_A, TAG_B),
+    seen: tuple[bool, bool] = (True, False),
+    ranks: tuple[int | None, int | None] = (1, None),
+) -> BattleRow:
+    tag_a, tag_b = sorted(tags)
+    assert (tag_a, tag_b) == tags, "les aides construisent des lignes déjà orientées (M8)"
+    crowns_a, crowns_b = crowns
+    winner = 0 if crowns_a == crowns_b else (1 if crowns_a > crowns_b else 2)
+    return BattleRow(
+        battle_id=battle_id(at, TYPE, tag_a, tag_b),
+        battle_time=at,
+        battle_type=TYPE,
+        tag_a=tag_a,
+        tag_b=tag_b,
+        crowns_a=crowns_a,
+        crowns_b=crowns_b,
+        winner=winner,
+        deck_a=decks[0],
+        deck_b=decks[1],
+        deck_hash_a=deck_hash(decks[0]),
+        deck_hash_b=deck_hash(decks[1]),
+        rank_a=ranks[0],
+        rank_b=ranks[1],
+        seen_by_a=seen[0],
+        seen_by_b=seen[1],
+        first_run_id=run_id,
+    )
+
+
+def runs_by_id(storage: Storage) -> dict[int, RunMetrics]:
+    window = timedelta(days=365)
+    return {r.run_id: r for r in storage.list_runs(T0 - window, T0 + window)}
+
+
+# --------------------------------------------------------------------------- M21 : cycle de vie
+
+
+def test_begin_run_writes_running_row(storage):
+    run_id = storage.begin_run(run_metrics())
+    runs = runs_by_id(storage)
+    assert list(runs) == [run_id]
+    assert runs[run_id].status == RunStatus.RUNNING
+    assert runs[run_id].started_at == T0
+
+
+def test_begin_run_abandons_previous_running(storage):
+    first = storage.begin_run(run_metrics(T0))
+    second = storage.begin_run(run_metrics(T0 + timedelta(hours=6)))
+    assert second != first
+    runs = runs_by_id(storage)
+    assert runs[first].status == RunStatus.ABANDONED
+    assert runs[second].status == RunStatus.RUNNING
+
+
+def test_begin_run_does_not_touch_finished_runs(storage):
+    m = run_metrics(T0)
+    first = storage.begin_run(m)
+    storage.finish_run(replace(m, run_id=first, status=RunStatus.OK, finished_at=T0 + timedelta(minutes=3)))
+    storage.begin_run(run_metrics(T0 + timedelta(hours=6)))
+    assert runs_by_id(storage)[first].status == RunStatus.OK
+
+
+def test_finish_run_writes_final_columns(storage):
+    m = run_metrics(T0)
+    run_id = storage.begin_run(m)
+    final = replace(
+        m,
+        run_id=run_id,
+        status=RunStatus.DEGRADED,
+        finished_at=T0 + timedelta(minutes=4),
+        players_targeted=5,
+        players_ok=3,
+        players_404=2,
+        battles_new=4,
+        merge_conflicts=1,
+        missed_battles_est=4.25,
+        db_size_pct=0.5,
+        notes={"thresholds": ["RANKING_MIN_SIZE: ranking_size=5 < 900"]},
+    )
+    storage.finish_run(final)
+    got = runs_by_id(storage)[run_id]
+    assert got.status == RunStatus.DEGRADED
+    assert got.finished_at == final.finished_at
+    assert (got.players_targeted, got.players_ok, got.players_404) == (5, 3, 2)
+    assert (got.battles_new, got.merge_conflicts) == (4, 1)
+    assert got.missed_battles_est == pytest.approx(4.25)
+    assert got.notes == final.notes
+
+
+def test_list_runs_half_open_interval(storage):
+    ids = [storage.begin_run(run_metrics(T0 + timedelta(hours=6 * i))) for i in range(3)]
+    got = storage.list_runs(T0, T0 + timedelta(hours=12))
+    assert [r.run_id for r in got] == ids[:2]
+
+
+# --------------------------------------------------------------------------- M1, M24 : classement
+
+
+def test_previous_ranking_tags(storage):
+    r1 = storage.begin_run(run_metrics(T0))
+    storage.save_rankings(r1, [RankingEntry(1, TAG_A, 2000), RankingEntry(2, TAG_B, 1990)])
+    r2 = storage.begin_run(run_metrics(T0 + timedelta(hours=6)))
+    storage.save_rankings(r2, [RankingEntry(1, TAG_B, 2010), RankingEntry(2, TAG_D, 2005)])
+    r3 = storage.begin_run(run_metrics(T0 + timedelta(hours=12)))  # classement illisible
+    r4 = storage.begin_run(run_metrics(T0 + timedelta(hours=18)))
+    assert storage.previous_ranking_tags(r1) == set()
+    assert storage.previous_ranking_tags(r2) == {TAG_A, TAG_B}
+    # r3 n'a pas de classement : le précédent lisible de r4 est r2.
+    assert storage.previous_ranking_tags(r4) == {TAG_B, TAG_D}
+    assert storage.previous_ranking_tags(r3) == {TAG_B, TAG_D}
+
+
+def test_save_rankings_is_idempotent(storage):
+    r1 = storage.begin_run(run_metrics(T0))
+    entries = [RankingEntry(1, TAG_A, 2000), RankingEntry(2, TAG_B, None)]
+    storage.save_rankings(r1, entries)
+    storage.save_rankings(r1, entries)
+    r2 = storage.begin_run(run_metrics(T0 + timedelta(hours=6)))
+    assert storage.previous_ranking_tags(r2) == {TAG_A, TAG_B}
+
+
+# --------------------------------------------------------------------------- M20 : joueurs
+
+
+def test_players_roundtrip(storage):
+    r1 = storage.begin_run(run_metrics(T0))
+    assert storage.get_players([TAG_A]) == {}
+    state = PlayerState(TAG_A, last_battle_time_seen=T0, last_fetch_run_id=r1, first_seen_run_id=r1)
+    storage.save_players([state])
+    assert storage.get_players([TAG_A, TAG_B]) == {TAG_A: state}
+    later = replace(state, last_battle_time_seen=T0 + timedelta(hours=1))
+    storage.save_players([later])
+    assert storage.get_players([TAG_A])[TAG_A].last_battle_time_seen == T0 + timedelta(hours=1)
+
+
+# --------------------------------------------------------------------------- M10 : upsert
+
+
+def test_upsert_inserts_new_battles(storage):
+    run_id = storage.begin_run(run_metrics())
+    rows = [battle(run_id), battle(run_id, at=T0 + timedelta(minutes=5), crowns=(1, 1))]
+    result = storage.upsert_battles(rows)
+    assert (result.inserted, result.already_present, result.merge_conflicts) == (2, 0, 0)
+    assert storage.battles_per_day(T0.date()) == 2
+
+
+def test_replay_inserts_nothing(storage):
+    """M10 : rejouer un passage sur les mêmes réponses produit 0 nouvelle ligne."""
+    run_id = storage.begin_run(run_metrics())
+    rows = [battle(run_id), battle(run_id, at=T0 + timedelta(minutes=5), crowns=(1, 1))]
+    storage.upsert_battles(rows)
+    replay = storage.upsert_battles(rows)
+    assert (replay.inserted, replay.already_present, replay.merge_conflicts) == (0, 2, 0)
+    assert storage.battles_per_day(T0.date()) == 2
+
+
+def test_upsert_merges_seen_by_and_fills_empty_ranks(storage):
+    r1 = storage.begin_run(run_metrics(T0))
+    storage.upsert_battles([battle(r1, seen=(True, False), ranks=(1, None))])
+    r2 = storage.begin_run(run_metrics(T0 + timedelta(hours=6)))
+    result = storage.upsert_battles([battle(r2, seen=(False, True), ranks=(7, 2))])
+    assert (result.inserted, result.already_present, result.merge_conflicts) == (0, 1, 0)
+    if isinstance(storage, FileStorage):
+        got = storage.get_battle(battle(r1).battle_id)
+        assert (got.seen_by_a, got.seen_by_b) == (True, True)  # OR, jamais remis à faux
+        assert (got.rank_a, got.rank_b) == (1, 2)  # rang existant conservé, rang vide rempli
+        assert got.first_run_id == r1
+
+
+def test_upsert_never_unsets_seen_by(storage):
+    r1 = storage.begin_run(run_metrics(T0))
+    storage.upsert_battles([battle(r1, seen=(True, True), ranks=(1, 2))])
+    storage.upsert_battles([battle(r1, seen=(False, False), ranks=(None, None))])
+    if isinstance(storage, FileStorage):
+        got = storage.get_battle(battle(r1).battle_id)
+        assert (got.seen_by_a, got.seen_by_b, got.rank_a, got.rank_b) == (True, True, 1, 2)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"crowns": (1, 3)}, {"decks": (DECK_2, DECK_1)}],
+    ids=["couronnes", "decks"],
+)
+def test_upsert_conflict_counts_and_keeps_first_version(storage, changes):
+    run_id = storage.begin_run(run_metrics())
+    first = battle(run_id)
+    storage.upsert_battles([first])
+    result = storage.upsert_battles([battle(run_id, seen=(False, True), **changes)])
+    assert (result.inserted, result.already_present, result.merge_conflicts) == (0, 1, 1)
+    if isinstance(storage, FileStorage):
+        got = storage.get_battle(first.battle_id)
+        assert (got.crowns_a, got.crowns_b, got.winner) == (3, 1, 1)
+        assert (got.deck_a, got.deck_b) == (DECK_1, DECK_2)
+        assert got.seen_by_b is True
+
+
+# --------------------------------------------------------------------------- M12 : quasi-doublons
+
+
+@pytest.mark.parametrize(
+    ("delta_s", "expected"),
+    [(90, 1), (config.QUASI_DUP_WINDOW_S, 1), (config.QUASI_DUP_WINDOW_S + 1, 0)],
+)
+def test_quasi_duplicates_window(storage, delta_s, expected):
+    run_id = storage.begin_run(run_metrics())
+    storage.upsert_battles([battle(run_id), battle(run_id, at=T0 + timedelta(seconds=delta_s))])
+    assert storage.count_quasi_duplicates(T0 - timedelta(days=1)) == expected
+
+
+def test_quasi_duplicates_require_same_pair_type_and_decks(storage):
+    run_id = storage.begin_run(run_metrics())
+    near = T0 + timedelta(seconds=30)
+    storage.upsert_battles(
+        [
+            battle(run_id),
+            battle(run_id, at=near, decks=(DECK_1, DECK_1)),  # autre deck b
+            battle(run_id, at=near + timedelta(seconds=1), tags=(TAG_A, TAG_D)),  # autre paire
+        ]
+    )
+    assert storage.count_quasi_duplicates(T0 - timedelta(days=1)) == 0
+
+
+def test_quasi_duplicates_since_bound(storage):
+    run_id = storage.begin_run(run_metrics())
+    storage.upsert_battles([battle(run_id), battle(run_id, at=T0 + timedelta(seconds=90))])
+    # Au moins une des deux lignes a battle_time ≥ since.
+    assert storage.count_quasi_duplicates(T0 + timedelta(seconds=90)) == 1
+    assert storage.count_quasi_duplicates(T0 + timedelta(seconds=91)) == 0
+
+
+def test_quasi_duplicates_counts_pairs(storage):
+    run_id = storage.begin_run(run_metrics())
+    rows = [battle(run_id, at=T0 + timedelta(seconds=s)) for s in (0, 40, 80)]
+    storage.upsert_battles(rows)
+    assert storage.count_quasi_duplicates(T0 - timedelta(days=1)) == 3
+
+
+# --------------------------------------------------------------------------- M26, M25
+
+
+def test_battles_per_day_uses_utc_date(storage):
+    run_id = storage.begin_run(run_metrics())
+    late = datetime(2026, 11, 10, 23, 59, 59, tzinfo=timezone.utc)
+    early = datetime(2026, 11, 11, 0, 0, 0, tzinfo=timezone.utc)
+    storage.upsert_battles([battle(run_id, at=late), battle(run_id, at=early)])
+    assert storage.battles_per_day(date(2026, 11, 10)) == 1
+    assert storage.battles_per_day(date(2026, 11, 11)) == 1
+    assert storage.battles_per_day(date(2026, 11, 12)) == 0
+
+
+def test_db_size_bytes_type(storage):
+    size = storage.db_size_bytes()
+    if isinstance(storage, FileStorage):
+        assert size is None
+    else:
+        assert isinstance(size, int) and size > 0
+
+
+def test_upsert_quality_daily_replaces_row(storage):
+    day = date(2026, 11, 10)
+    storage.upsert_quality_daily(day, {"runs_expected": 4, "runs_ok": 3, "is_valid": False})
+    storage.upsert_quality_daily(day, {"runs_expected": 4, "runs_ok": 4, "is_valid": True})
+    if isinstance(storage, FileStorage):
+        assert storage.get_quality_daily(day) == {
+            "day": "2026-11-10",
+            "runs_expected": 4,
+            "runs_ok": 4,
+            "is_valid": True,
+        }
+
+
+# --------------------------------------------------------------------------- spécifique fichiers
+
+
+def test_file_storage_persists_across_instances(tmp_path):
+    root = tmp_path / "db"
+    first = FileStorage(root)
+    run_id = first.begin_run(run_metrics())
+    row = battle(run_id)
+    first.upsert_battles([row])
+    first.save_players([PlayerState(TAG_A, last_battle_time_seen=T0, first_seen_run_id=run_id)])
+    first.close()
+
+    second = FileStorage(root)
+    assert second.get_battle(row.battle_id) == row
+    assert second.get_players([TAG_A])[TAG_A].last_battle_time_seen == T0
+    assert second.upsert_battles([row]).inserted == 0
+    assert runs_by_id(second)[run_id].status == RunStatus.RUNNING
+
+
+def test_file_storage_creates_directory_lazily(tmp_path):
+    root = tmp_path / "absent"
+    store = FileStorage(root)
+    assert store.get_players([TAG_A]) == {}
+    assert not root.exists()
+    store.begin_run(run_metrics())
+    assert (root / "collection_runs.json").exists()
+
+
+def test_file_storage_rejects_naive_datetime(tmp_path):
+    store = FileStorage(tmp_path / "db")
+    with pytest.raises(ValueError):
+        store.begin_run(RunMetrics(started_at=datetime(2026, 11, 10, 18, 0)))

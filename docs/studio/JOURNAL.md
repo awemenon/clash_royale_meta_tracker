@@ -11,3 +11,4 @@
 | 2026-11-13 | Délégations en parallèle : L3b → game-designer (spec v1.1) ; L9 → gameplay-developer (T1, T3, T7) ; L10 → gameplay-developer (T8, T13). |
 | 2026-11-13 | L3b terminé : spec v1.1. D19–D20. Délégation L11 → game-architect. |
 | 2026-11-13 | L9 terminé (T1, T3, T7), tests verts. D21–D22. |
+| 2026-11-13 | L10 terminé (T8, T13), tests verts. D23. |
