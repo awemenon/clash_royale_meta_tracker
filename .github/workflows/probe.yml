@@ -20,7 +20,9 @@ jobs:
   probe:
     if: github.event_name == 'workflow_dispatch' || vars.PROBE_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30  # = RUN_TIMEOUT_MIN
+    timeout-minutes: 40  # le script s'arrête lui-même à RUN_TIMEOUT_MIN = 30 et laisse un summary.json (D29 (1))
+    # GITHUB_SHA (→ summary.json.git_sha) est fourni par Actions à chaque étape ; JOB_STARTED_AT est
+    # posé par la première étape via GITHUB_ENV. CR_API_TOKEN n'est exposé qu'à l'étape « Passage de sonde ».
     env:
       GH_RUN_ID: ${{ github.run_id }}
       GH_RUN_ATTEMPT: ${{ github.run_attempt }}

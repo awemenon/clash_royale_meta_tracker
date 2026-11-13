@@ -66,13 +66,13 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     `retries_total` = 3 ; 503 ×4 → `ERROR` ; 404 → 1 seule tentative ; 403 → `ForbiddenError` ;
     le jeton n'apparaît ni dans `repr`, ni dans les messages d'erreur, ni dans les logs capturés (`caplog`).
 
-- [ ] **T5 — Lecture du classement** · M1
+- [x] **T5 — Lecture du classement** · M1
   - Fichiers : `tracker/fetch.py` (`fetch_ranking`), `tests/test_fetch.py`
   - Dépend de : T4
   - Fin : sur les fixtures, 5 joueurs en 2 pages, rangs 1–5, `rating` = `eloRating`, pages brutes conservées ;
     arrêt à `RANKING_TARGET_SIZE` ; classement illisible après retries → `readable = False`.
 
-- [ ] **T6 — Lecture parallèle des battlelogs** · M4, M17
+- [x] **T6 — Lecture parallèle des battlelogs** · M4, M17
   - Fichiers : `tracker/fetch.py` (`fetch_battlelogs`, `run_fetch`), `tests/test_fetch.py`
   - Dépend de : T5 (même fichier)
   - Fin : sur les fixtures, 5 tags lus, 3 OK, 2 en 404 ; jamais plus de `MAX_CONCURRENCY` requêtes en vol
@@ -94,7 +94,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     à la plus ancienne → trou probable et estimation non nulle ; avec `L` dans le log → pas de trou ;
     `last_cron_slot("17 */6 * * *", 07:05Z)` = 06:17Z ; `db_size_pct` 0,71 → `degraded`, 0,91 → `failed`.
 
-- [ ] **T9 — Sonde : un passage** · M1, M4, M5, M7–M9, M17, M18, M23 (durée)
+- [x] **T9 — Sonde : un passage** · M1, M4, M5, M7–M9, M17, M18, M23 (durée)
   - Fichiers : `tracker/probe.py` (`run`), `tests/test_probe.py`
   - Dépend de : T1, T6, T7
   - Détail : écrit `summary.json`, `observations.jsonl.gz`, `raw.jsonl.gz` (formats : ARCHITECTURE §8.1).
@@ -164,6 +164,10 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Ajout D26 (1) : `RunMetrics.job_finished_at` dans `tracker/models.py`, lu et écrit par les deux stockages
     (`tracker/storage/files.py`, `tracker/storage/postgres.py`, test de contrat). En option :
     `count_quasi_duplicates(since, until=None)` (borne haute facultative, même résultat qu'aujourd'hui sans `until`).
+  - Ajout D27 (3) : `run_fetch` reçoit un `deadline` dérivé de `RUN_TIMEOUT_MIN` ; à l'échéance, les lectures
+    en cours s'arrêtent et `run_fetch` rend les réponses **partielles** déjà reçues (le passage est `failed`,
+    `run_timeout`, mais ce qui a été lu est archivé et compté). Fin : test sur horloge simulée, deadline
+    atteinte au milieu des battlelogs → réponses partielles rendues, aucune requête lancée après l'échéance.
 
 - [x] **T16 — Agrégat de qualité quotidien** · M22 (créneaux manqués, trous de calendrier), M23, M25 (`days_to_warn`), M26
   - Fichiers : `tracker/quality.py` (`day_is_valid`, `main`), `tests/test_quality_daily.py`
@@ -172,7 +176,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     un créneau sans passage dans les 120 min → `slots_missed` = 1 ; `python -m tracker.quality --storage files`
     écrit une ligne `quality_daily`.
 
-- [ ] **T16b — FileStorage refuse les clés inconnues de `quality_daily`** · M26 · D25 (2)
+- [x] **T16b — FileStorage refuse les clés inconnues de `quality_daily`** · M26 · D25 (2)
   - Fichiers : `tracker/storage/files.py`, `tests/test_storage_contract.py`
   - Dépend de : T16
   - Fin : `upsert_quality_daily` avec une clé absente de la table `quality_daily` lève une erreur sur
@@ -187,6 +191,17 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
 - [ ] **T18 — Reprise de la spec v2** · points [J0]
   - Fichiers : `tracker/config.py`, `tests/test_config.py`, `tests/fixtures/` (extraits réels anonymisés)
   - Dépend de : `docs/qa/FAISABILITE.md`, spec v2 du game-designer
+  - À reporter dans la spec v2 (arbitrages du directeur, à faire valider par le game-designer) :
+    - D26 : (1) `job_finished_at` dans `collection_runs` ; (2) M26 : couverture « à chaque passage » sur les seuls
+      passages `ok`/`degraded` ; (3) M22 : écart ouvert jusqu'à `now` compté, pas d'écart avant le premier passage
+      du premier jour ; (4) un passage `failed` ou manuel honore un créneau sans fermer un écart, quasi-doublons
+      rattachés au jour de la ligne la plus récente ; (5) `ROLLING_DAYS`, `DAYS_PER_MONTH` en config.
+    - D27 : (1) classement partiel = illisible = `failed` ; (2) tags en double : battlelog lu une fois,
+      `players_targeted` sur les tags distincts, doublons et lignes sans tag dans `notes` ; (3) `deadline` de
+      `run_fetch` dérivé de `RUN_TIMEOUT_MIN`, réponses partielles.
+    - D29 : (1) `timeout-minutes` des jobs > `RUN_TIMEOUT_MIN` (40 contre 30) ; (2) métriques inter-passages à
+      `null` en J0, listées dans `notes.deferred_to_analyze` ; (3) `merge_conflicts` intra-passage accepté ;
+      (4) causes `fatal` `missing_token` et `internal_error`.
   - Fin : `tests/test_config.py` fige les valeurs v2 ; tous les tests verts sur les nouvelles fixtures.
 
 - [ ] **T19 — Projet Supabase** · §5 · *humain + architecte*

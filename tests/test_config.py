@@ -108,3 +108,29 @@ def test_probe_job_json_has_job_start_and_end():
     assert "job.json" in last and "if: always()" in last
     assert '"job_started_at"' in last and '"job_finished_at"' in last
     assert "$JOB_STARTED_AT" in last and "$(date -u" in last
+
+
+def _job_timeouts(workflow: str) -> dict[str, int]:
+    """`timeout-minutes` de chaque job (lecture texte : pas de dépendance YAML)."""
+    import re
+
+    text = (WORKFLOWS / workflow).read_text()
+    jobs = text[text.index("\njobs:\n"):]
+    timeouts: dict[str, int] = {}
+    job = None
+    for line in jobs.splitlines():
+        if m := re.match(r"^  ([A-Za-z0-9_-]+):\s*$", line):
+            job = m.group(1)
+        elif m := re.match(r"^    timeout-minutes:\s*(\d+)", line):
+            timeouts[job] = int(m.group(1))
+    return timeouts
+
+
+def test_job_timeouts_exceed_run_timeout():
+    """D29 (1) : le délai du script (RUN_TIMEOUT_MIN) se déclenche avant celui de GitHub,
+    pour que le passage laisse une trace (summary.json en J0, ligne collection_runs au MVP)."""
+    for workflow, expected_jobs in (("probe.yml", {"probe"}), ("collect.yml", {"collect"})):
+        timeouts = _job_timeouts(workflow)
+        assert set(timeouts) == expected_jobs, (workflow, timeouts)
+        for job, minutes in timeouts.items():
+            assert minutes > config.RUN_TIMEOUT_MIN, (workflow, job, minutes)

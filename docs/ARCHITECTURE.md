@@ -182,10 +182,12 @@ création, contraintes, RLS, droits de `anon`).
 | Fichier | Déclencheurs | Concurrence | Rôle |
 |---|---|---|---|
 | `ci.yml` | push, pull_request, manuel | — | `pip install -e .[dev]`, `pytest`, `--check` des 3 entrées. Aucun secret. |
-| `probe.yml` | `workflow_dispatch` + cron `17 * * * *` (= `PROBE_CRON`) | `j0-probe`, sans annulation | Sonde J0 (D10). Le cron ne s'exécute que si la variable de dépôt `PROBE_ENABLED = true`. Timeout 30 min. |
-| `collect.yml` | `workflow_dispatch` + cron `17 */6 * * *` (= `COLLECT_CRON`) | `collect`, sans annulation | Collecte MVP puis `tracker.quality`. Cron actif seulement si `COLLECT_ENABLED = true`. |
+| `probe.yml` | `workflow_dispatch` + cron `17 * * * *` (= `PROBE_CRON`) | `j0-probe`, sans annulation | Sonde J0 (D10). Le cron ne s'exécute que si la variable de dépôt `PROBE_ENABLED = true`. Timeout du job 40 min, au-delà de `RUN_TIMEOUT_MIN` = 30 (D29 (1)). |
+| `collect.yml` | `workflow_dispatch` + cron `17 */6 * * *` (= `COLLECT_CRON`) | `collect`, sans annulation | Collecte MVP puis `tracker.quality`. Cron actif seulement si `COLLECT_ENABLED = true`. Timeout du job 40 min. |
 
 - `tests/test_config.py` vérifie que les cron des YAML égalent `config.COLLECT_CRON` / `config.PROBE_CRON`.
+- `tests/test_config.py` vérifie aussi que le `timeout-minutes` de chaque job de sonde et de collecte est
+  strictement supérieur à `RUN_TIMEOUT_MIN` : le script s'arrête de lui-même et laisse sa trace (D29 (1)).
 - Les cron GitHub ne tournent **que sur la branche par défaut** : les workflows doivent être fusionnés sur
   `main` avant J0. Le `workflow_dispatch` d'une autre branche reste possible depuis l'onglet Actions.
 - Les variables `PROBE_ENABLED` / `COLLECT_ENABLED` permettent d'arrêter un cron **sans commit**. Un job
@@ -217,6 +219,27 @@ lire les mesures, même si le repo est privé (Q7), alors que le téléchargemen
 jeton. Les mesures restent petites (≈ 48 × 0,5 Mo ≈ 25 Mo sur une branche jetable, supprimable après J0).
 L'archive brute, lourde, va dans la release, qui ne gonfle pas l'historique git. Les artefacts Actions sont
 écartés : expiration, quota de stockage en repo privé, lecture impossible sans jeton.
+
+**Colonnes à `null` en J0 (D29 (2)).** La sonde n'a aucun état entre deux passages (§5) : dans `summary.json`,
+les colonnes inter-passages valent `null` (jamais 0, qui serait une mesure inventée) et leur liste est recopiée
+dans `notes.deferred_to_analyze` : `scheduled_at`, `cron_delay_s`, `players_new`, `players_entered`,
+`players_left`, `players_gap_probable`, `battles_new`, `battles_dup_prev_runs`, `quasi_duplicates`,
+`missed_battles_est`, ainsi que `db_size_bytes` et `db_size_pct` (pas de base en J0, `DEFERRED_FIELDS` de
+`tracker/probe.py`). `probe analyze` (T11) calcule les premières sur l'ensemble des passages. `merge_conflicts` n'est compté
+qu'intra-passage (D29 (3)).
+
+**Causes d'échec (`notes.fatal`, statut `failed`, code de sortie 1).** `summary.json` est écrit même en échec,
+avec `notes.fatal` et `notes.fatal_detail` (texte filtré, sans jeton). Noms : constantes `FATAL_*` de
+`tracker/fetch.py` et `tracker/probe.py`.
+
+| `notes.fatal` | Cas |
+|---|---|
+| `ranking_unreadable` | classement illisible ou partiel après retries (M1, D27 (1)) |
+| `forbidden` | 403 en cours de route : jeton refusé ou IP non autorisée (M18) |
+| `circuit_open` | coupe-circuit : au moins `ABORT_ERROR_RATE` des `ABORT_MIN_CALLS` premières requêtes en échec (M5) |
+| `run_timeout` | passage non terminé après `RUN_TIMEOUT_MIN` (M21 (4)) |
+| `missing_token` | `CR_API_TOKEN` absent ou vide, aucun appel API (D29 (4)) |
+| `internal_error` | exception inattendue (client impossible à ouvrir ou fermer, bogue) ; le passage laisse quand même son résumé (D29 (4)) |
 Si le qa-tester ne peut pas lire la release, la vérification de déterminisme (§9.1) est faite par
 `probe analyze --verify-ids` lancé dans un workflow manuel, qui commite son résultat sur `j0-results` (T11).
 
