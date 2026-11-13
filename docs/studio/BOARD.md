@@ -28,7 +28,8 @@
 | L6 | Rapport de faisabilité | qa-tester | à faire (après L5) | `docs/qa/FAISABILITE.md` |
 | L7 | Projet Supabase + schéma (MVP) | humain + game-architect | à faire (après L6) | |
 | L8 | Tâche planifiée Claude du rapport quotidien | director | à faire (v0.2) | |
-| L17 | Vague 3 : T5 classement, T6 battlelogs en parallèle (chemin critique J0) | gameplay-developer | en cours | |
+| L17 | Vague 3 : T5 classement, T6 battlelogs en parallèle (chemin critique J0) | gameplay-developer | fait | 22 tests `test_fetch` verts, suite verte ; D27 |
+| L19 | Correctif `TokenBucket` (D27 (4)) + cocher T5/T6 dans TASKS | gameplay-developer + game-architect | à faire (avant T9) | |
 | L18 | T16b : clés strictes dans `upsert_quality_daily` pour les deux stockages | gameplay-developer | en cours | |
 
 ## En attente de l'humain

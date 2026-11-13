@@ -21,3 +21,4 @@
 | 2026-11-13 | Délégations en parallèle : L16 → game-architect (maintenance) ; L17 → gameplay-developer (T5, T6). |
 | 2026-11-13 | L16 terminé (maintenance), tests verts dans les deux modes. |
 | 2026-11-13 | Délégation L18 → gameplay-developer (T16b). |
+| 2026-11-14 | L17 terminé (T5, T6), tests verts. D27. Pause demandée par l'humain : aucun nouveau lot lancé. |
