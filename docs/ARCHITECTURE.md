@@ -241,7 +241,8 @@ sinon (passages espacés d'avant le protocole horaire, créneau manqué) il ne f
     (même coupure, D45 (4)) ;
   - **jamais purgés** : `collection_runs`, `quality_daily`, `players`. Pas de `VACUUM FULL` : l'autovacuum
     réutilise l'espace.
-- **Effets ailleurs** : `tracker.quality` ne recalcule plus un jour `< coupure.date()` (ligne figée, M26) ;
+- **Effets ailleurs** : `tracker.quality` ne recalcule plus un jour dont le début (00:00 UTC) est `< coupure`,
+  jour du reset compris puisque ses combats de 00:00 à 08:00 sont purgés (ligne figée, M26, D51 (1)) ;
   `--day` sur un tel jour → message et code 0 sans écriture. `days_to_warn` est vide si la croissance est
   ≤ 0 (M25). FileStorage implémente la même sémantique pour les tests de contrat.
 - **Rejeu** : un rejeu local ne purge pas ; il applique la coupure de son `now` (horloge injectable,

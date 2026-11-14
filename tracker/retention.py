@@ -15,6 +15,9 @@
   "kept_no_archive"}` sur la ligne du passage courant, retrouvée par (`gh_run_id`, `gh_run_attempt`)
   comme `--finalize-job` (`Storage.merge_run_notes`).
 
+Effet sur M26 : `tracker.quality` fige tout jour dont 00:00 UTC est antérieur à `C`, jour du reset
+compris (`quality.is_frozen_day`, D51 (1)).
+
 Un rejeu local ne purge pas (ce script n'est appelé que par le workflow). Code de sortie : 1
 seulement si la purge elle-même échoue.
 """

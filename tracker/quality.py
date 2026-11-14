@@ -353,6 +353,13 @@ def day_bounds(day: date) -> tuple[datetime, datetime]:
     return start, start + timedelta(days=1)
 
 
+def is_frozen_day(day: date, cutoff: datetime) -> bool:
+    """M26/M27 (D51 (1)) : la ligne `quality_daily` du jour est figée si son début (00:00 UTC) est
+    antérieur à la coupure de purge. Le jour du reset de saison (coupure à 08:00) l'est donc aussi :
+    ses combats de 00:00 à 08:00 sont purgés, un recalcul le fausserait."""
+    return day_bounds(day)[0] < cutoff
+
+
 def runs_expected() -> int:
     """M26 : `24 / COLLECT_INTERVAL_H` passages attendus par jour."""
     return int(24 // config.COLLECT_INTERVAL_H)
@@ -686,12 +693,12 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     try:
         storage = open_storage(args.storage, args.data_dir)
         try:
-            frozen_before = config.season_purge_cutoff(now).date()
+            cutoff = config.season_purge_cutoff(now)
             for day in days:
-                if day < frozen_before:
-                    # M27 : jour antérieur à la coupure, ligne figée (ses combats sont purgés)
-                    print(f"quality_daily {day.isoformat()} : antérieur à la coupure M27 "
-                          f"({frozen_before.isoformat()}), ligne figée, rien n'est écrit")
+                if is_frozen_day(day, cutoff):
+                    # M27 : jour commencé avant la coupure, ligne figée (ses combats sont purgés)
+                    print(f"quality_daily {day.isoformat()} : commencé avant la coupure M27 "
+                          f"({cutoff.strftime('%Y-%m-%dT%H:%M:%SZ')}), ligne figée, rien n'est écrit")
                     continue
                 row = compute_day(storage, day, now)
                 storage.upsert_quality_daily(day, row)

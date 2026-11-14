@@ -286,7 +286,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
 - [x] **T26 — Conservation et purge** · M27, M25, M26 · §9.2 (dernier critère) · D31, D44, D45 (4), D47, D49
   - Fichiers : `tracker/retention.py` (nouveau : `main`, coupure = `config.season_purge_cutoff`, déjà fait en L37), `tracker/storage/base.py`,
     `files.py`, `postgres.py` (`purge_before`, `merge_run_notes`), `tracker/collect.py` (observations
-    `< C` ignorées), `tracker/quality.py` (jour `< C` figé), `.github/workflows/collect.yml` (étape
+    `< C` ignorées), `tracker/quality.py` (jour commencé avant `C` figé), `.github/workflows/collect.yml` (étape
     `Conservation (M27)` après `Qualité (M26)`, avant `Fin du job` ; **aucune ligne `cron:`**),
     `tests/test_retention.py` (nouveau), `tests/test_storage_contract.py`, `tests/test_config.py`
   - Dépend de : T22 (collect.py), T14
@@ -301,7 +301,8 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     ligne dont le passage créateur n'a pas d'`archive_ref` n'est pas supprimée, est comptée dans
     `kept_no_archive` et donne `::warning::` ; une 2e exécution le même jour à coupure égale ne purge rien et rend 0 ; une
     observation antérieure à `C` n'est ni insérée ni fusionnée et est comptée dans `notes.retention_skipped`
-    (et dans `retained_seen`) ; `tracker.quality --day` sur un jour `< C` n'écrit rien ;
+    (et dans `retained_seen`) ; `tracker.quality --day` sur un jour dont 00:00 UTC est `< C` n'écrit rien,
+    jour du reset compris (D51 (1) : le 02/11 est figé pour `C = 2026-11-02T08:00Z`) ;
     `tests/test_config.py` vérifie l'ordre des étapes (`Conservation (M27)` après `Qualité (M26)`,
     `Fin du job` dernière).
 

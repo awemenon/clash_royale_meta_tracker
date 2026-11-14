@@ -199,5 +199,20 @@ def test_quality_day_before_cutoff_writes_nothing(tmp_path, capsys):
     assert "figée" in capsys.readouterr().out
     store = FileStorage(data)
     assert store.get_quality_daily(date(2026, 11, 1)) is None
-    assert quality.main([*args, "--day", "2026-11-02"], now=MORNING) == 0  # C.date() : recalculé
-    assert FileStorage(data).get_quality_daily(date(2026, 11, 2)) is not None
+    # D51 (1) : jour du reset (C = 02/11 08:00), commencé avant C : figé aussi
+    assert quality.main([*args, "--day", "2026-11-02"], now=MORNING) == 0
+    assert "figée" in capsys.readouterr().out
+    assert FileStorage(data).get_quality_daily(date(2026, 11, 2)) is None
+    assert quality.main([*args, "--day", "2026-11-03"], now=MORNING) == 0  # lendemain : recalculé
+    assert FileStorage(data).get_quality_daily(date(2026, 11, 3)) is not None
+
+
+@pytest.mark.parametrize(("day", "cutoff", "frozen"), [
+    (date(2026, 11, 1), C_NOV, True),
+    (date(2026, 11, 2), C_NOV, True),  # jour du reset : 00:00 < 08:00
+    (date(2026, 11, 3), C_NOV, False),
+    (date(2026, 11, 2), datetime(2026, 11, 2, tzinfo=UTC), False),  # coupure à 00:00 pile : jour gardé
+    (date(2026, 11, 1), datetime(2026, 11, 2, tzinfo=UTC), True),
+])
+def test_frozen_day_starts_before_cutoff(day, cutoff, frozen):
+    assert quality.is_frozen_day(day, cutoff) is frozen
