@@ -30,4 +30,4 @@ Chaque matin, un rapport court répond à la question « qu'est-ce qui bouge dan
 ## Public et plateforme
 - **Public :** l'humain du projet (joueur ou analyste), puis éventuellement une communauté (Discord).
 - **Plateforme :** repo GitHub `clash_royale_meta_tracker`, GitHub Actions, Supabase, Vercel (site à partir de v0.4), tâche planifiée Claude cloud.
-- **Rythme :** collecte toutes les 6 h et un rapport par jour.
+- **Rythme :** collecte toutes les 3 h (provisoire, D44) et un rapport par jour.

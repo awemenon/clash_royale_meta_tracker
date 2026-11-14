@@ -62,3 +62,4 @@
 | 2026-11-14 10:00 | L34 terminé (3c9ff6c) : `probe analyze --dispatch-as-schedule-since` (D41), 584 tests verts. |
 | 2026-11-14 10:30 | L35 : tour refondue avec le tableau de bord du projet (lots, décisions, roadmap, questions, journal), synchronisé depuis `docs/studio` (D43). BOARD : statuts L5/L6 corrigés, L33 ajouté, section « Prochaines étapes ». |
 | 2026-11-14 10:50 | Orientation de l'humain (D44) : cadence 3 h, conservation 60 jours, archivage minimal par saison (Q10). Délégation L36 → game-designer (spec v2, T18). |
+| 2026-11-14 11:10 | L36 terminé : spec v2.0 (D26–D44, M27 conservation, §4.7 formules de cadence, §9.3 critères L33). Relue et acceptée. D45. Suite : L37 (architecte : ARCHITECTURE et config à 3 h, clés M27), puis L33 (dev). |
