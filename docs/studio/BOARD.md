@@ -54,7 +54,7 @@
 | L40 | T27 : `probe analyze` aligné sur §8 v2 (avant l'analyse finale du 16/11) ; T26 : purge par saison (M27) | gameplay-developer | fait | `c37cecf`, `1d8642b` : 674 tests verts, 725 avec Postgres ; analyse réelle : J0-6, J0-9, J0-10 go |
 | L41 | Enquête sur l'estimateur des combats manqués (J0-4) ; gel de `quality_daily` le jour du reset (D51) | gameplay-developer | fait | `dc10dab`, `bcdfb05` : cause trouvée (fenêtre M20 depuis `L`) ; 689 tests verts ; D52 |
 | L42 | Spec v2.3 : M20 (fenêtre depuis le passage précédent), J0-4 (seuil sur M20, observés en repère), §8 intervalles réguliers, notes de L40 (D51 (2)) et L33 (D50 (3)) | game-designer | fait | `docs/GDD.md` v2.3 |
-| L43 | Code : M20 selon D52 dans la collecte et l'analyse, verdict J0-4 sur la nouvelle estimation | gameplay-developer | en cours | |
+| L43 | Code : M20 selon D52 dans la collecte et l'analyse, verdict J0-4 sur la nouvelle estimation | gameplay-developer | fait | `628928a`, 691 tests verts ; J0-4 provisoire : 2 h passe, 3 h à 3,12 % |
 
 ## Prochaines étapes
 1. Fin de la sonde de 48 h (T12) : 2026-11-16 vers 08:17 UTC.
