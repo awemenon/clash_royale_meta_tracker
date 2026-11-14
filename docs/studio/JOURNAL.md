@@ -76,3 +76,4 @@
 | 2026-11-14 17:30 | L42 terminé : spec v2.3 (M20 `W = max(L, P)`, J0-4 jugé sur l'estimation M20, intervalles réguliers, J0-6, `dt_hist`, gel du jour de reset). Définition de `P` validée et transmise à L43. |
 | 2026-11-14 18:00 | L43 terminé (628928a) : M20 selon D52 dans la collecte et l'analyse ; 691 tests verts. Analyse sur 10 passages : J0-4 go sous condition (2 h : 0,26 % ; 3 h : 3,12 %, juste au-dessus de 3 %, sur 4 passages évalués). Décision de cadence à l'analyse finale. |
 | 2026-11-14 18:30 | D53 (humain) : site v1 lancé maintenant, méta des cartes, public. Délégations parallèles L44 → game-designer (spec du site v1 et des agrégats de cartes) et L45 → game-architect (architecture du site et du calcul des agrégats). |
+| 2026-11-14 18:45 | L'humain a déjà un compte Vercel relié à GitHub, qui voit le dépôt. Import différé jusqu'à ce que le dossier du site existe (Root Directory à fixer par L45). |

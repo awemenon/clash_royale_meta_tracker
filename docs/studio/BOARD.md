@@ -68,6 +68,7 @@
 6. Fusion sur `main` avec l'accord de l'humain, puis job cron-job.org pour `collect.yml` (T20).
 
 ## En attente de l'humain
+- Vercel : compte prêt et relié au dépôt. **Ne pas cliquer Import** avant que le dossier du site existe ; je donnerai le Root Directory et les réglages.
 - Accord pour la fusion sur `main` après la sonde (T20).
 - Création du job cron-job.org de la collecte, avec le corps `{"ref":"main","inputs":{"trigger":"schedule"}}` (D40).
 - Renouveler le jeton cron-job.org avant le 2027-02-12.
