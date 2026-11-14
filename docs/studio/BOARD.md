@@ -49,11 +49,12 @@
 | L35 | Tour du studio : tableau de bord du projet (lots, décisions, roadmap, questions, journal) | director | fait | onglets Vue d'ensemble, Lots, Décisions, Roadmap, Questions, Journal ; `docs/studio/sync_tower.py` → collection `project` |
 | L36 | T18 : spec v2 (D26–D44 ; dédup ±2 s, déclencheur externe, cadence 3 h et conservation 60 j provisoires) | game-designer | fait | `docs/GDD.md` v2.0 ; D45 |
 | L37 | Report de la spec v2 : ARCHITECTURE (§7, §8.2), `tracker/config.py` à 3 h, clés M27 et `RETENTION_TARGET_RATIO`, tâches L33/M27 dans TASKS | game-architect | en cours | |
+| L38 | Spec v2.1 : conservation d'une saison (35 j), archivage de saison renvoyé au jalon v0.2.1 (D46) | game-designer | en cours | |
 
 ## Prochaines étapes
 1. Fin de la sonde de 48 h (T12) : 2026-11-16 vers 08:17 UTC.
 2. Analyse finale J0 (`probe analyze --dispatch-as-schedule-since`) et rapport QA `docs/qa/FAISABILITE.md` (L6).
-3. Revue du jalon J0 : confirmer la cadence de 3 h et la conservation de 60 jours (D44), durée de conservation (D31), type `unknown`.
+3. Revue du jalon J0 : confirmer la cadence de 3 h (D44) et la conservation d'une saison (D46), durée de conservation (D31), type `unknown`.
 4. ~~Spec v2~~ faite (v2.0) : D26–D44, dont la déduplication à ±2 s (D39), cadence 3 h et conservation 60 jours provisoires (D44).
 5. L33 : déduplication tolérante (D39), avant la mise en service.
 6. Fusion sur `main` avec l'accord de l'humain, puis job cron-job.org pour `collect.yml` (T20).
