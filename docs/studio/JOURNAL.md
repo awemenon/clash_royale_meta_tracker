@@ -66,3 +66,4 @@
 | 2026-11-14 11:30 | D46 (humain) : conservation = une saison (35 j [PROV]), archivage de saison en jalon v0.2.1. Q10 répondue. Consigne envoyée à L37 ; L38 → game-designer (spec v2.1). |
 | 2026-11-14 11:50 | L38 terminé : spec v2.1 (35 j, ≈ 220 Mo soit 44 % du quota au préliminaire ; archivage de saison en v0.2.1). Q11 de la spec (saison de 5 semaines) : 35 j gardés ; v0.2.1 calera la purge sur la fin de saison réelle. |
 | 2026-11-14 12:00 | D47 (info de l'humain) : saisons du premier lundi du mois ; purge alignée sur les saisons + 7 j de grâce. Consigne envoyée à L37 ; L39 → game-designer (spec v2.2). |
+| 2026-11-14 12:10 | L37 terminé (3541785) : config v2 (formules §4.7, D45 (1)), ARCHITECTURE v2 (§3.1 dédup, étape 0, §5.2 purge), T22–T27 dans TASKS ; 594 tests verts. D48. L'architecte reprend pour D47 (saisons). |

@@ -48,7 +48,7 @@
 | L33 | Déduplication tolérante à ±2 s (D39, §9.3), calendrier (D45 (5)), `null` au rejeu, arrêt si créneau honoré | gameplay-developer | à faire (après L37) | |
 | L35 | Tour du studio : tableau de bord du projet (lots, décisions, roadmap, questions, journal) | director | fait | onglets Vue d'ensemble, Lots, Décisions, Roadmap, Questions, Journal ; `docs/studio/sync_tower.py` → collection `project` |
 | L36 | T18 : spec v2 (D26–D44 ; dédup ±2 s, déclencheur externe, cadence 3 h et conservation 60 j provisoires) | game-designer | fait | `docs/GDD.md` v2.0 ; D45 |
-| L37 | Report de la spec v2 : ARCHITECTURE (§7, §8.2), `tracker/config.py` à 3 h, clés M27 et `RETENTION_TARGET_RATIO`, tâches L33/M27 dans TASKS | game-architect | en cours | |
+| L37 | Report de la spec v2 : ARCHITECTURE (§7, §8.2), `tracker/config.py` à 3 h, clés M27 et `RETENTION_TARGET_RATIO`, tâches L33/M27 dans TASKS | game-architect | fait (complément D47 en cours) | `3541785`, 594 tests verts ; T22–T27 ajoutées ; D48 |
 | L38 | Spec v2.1 : conservation d'une saison (35 j), archivage de saison renvoyé au jalon v0.2.1 (D46) | game-designer | fait | `docs/GDD.md` v2.1 : ≈ 44 % du quota au préliminaire, 57 % au scénario haut |
 | L39 | Spec v2.2 : purge alignée sur les saisons (premier lundi du mois, 7 j de grâce) (D47) | game-designer | en cours | |
 
