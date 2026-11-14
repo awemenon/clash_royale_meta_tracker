@@ -56,10 +56,13 @@
 | L42 | Spec v2.3 : M20 (fenêtre depuis le passage précédent), J0-4 (seuil sur M20, observés en repère), §8 intervalles réguliers, notes de L40 (D51 (2)) et L33 (D50 (3)) | game-designer | fait | `docs/GDD.md` v2.3 |
 | L43 | Code : M20 selon D52 dans la collecte et l'analyse, verdict J0-4 sur la nouvelle estimation | gameplay-developer | fait | `628928a`, 691 tests verts ; J0-4 provisoire : 2 h passe, 3 h à 3,12 % |
 | L44 | Spec du site v1 (méta des cartes, public) et des agrégats de cartes v0.2 : métriques, segments, tendances, signaux, pages | game-designer | fait | `docs/GDD.md` v2.4 §10 (M28–M42, pages S1–S5) ; D54 |
-| L45 | Architecture du site v1 : stack, hébergement Vercel, lecture des données (Supabase ou snapshots), calcul des agrégats, maquette sur données J0 | game-architect | en cours | |
+| L45 | Architecture du site v1 : stack, hébergement Vercel, lecture des données (Supabase ou snapshots), calcul des agrégats, maquette sur données J0 | game-architect | fait | `1768f42` : Astro statique + JSON (D55), `j0-aggregates.yml`, démo réelle ; T28–T37 |
+| L46 | Spec v2.5 : winrate de référence par segment (D56), `sides_unranked`, Q16/Q17 | game-designer | en cours | |
+| L47 | T28 migration et droits `anon`, T29 `analyze` (M28–M34), T30 `analyze --source j0` | gameplay-developer | en cours | |
+| L48 | T32 référentiel `/cards`, T33 squelette du site Astro et CI | gameplay-developer (2) | en cours | |
 
 ## Prochaines étapes
-0. Site v1 (D53) : spec L44 et architecture L45 en cours, en parallèle de la sonde.
+0. Site v1 (D53, D55) : L46 (winrate de référence), L47 (agrégats), L48 (squelette du site) en cours.
 1. Fin de la sonde de 48 h (T12) : 2026-11-16 vers 08:17 UTC.
 2. Analyse finale J0 (`probe analyze --dispatch-as-schedule-since`) et rapport QA `docs/qa/FAISABILITE.md` (L6).
 3. Revue du jalon J0 : confirmer la cadence de 3 h (D44) et la purge par saison (D47) ; levier de quota si le scénario haut se confirme (spec Q9), durée de conservation (D31), type `unknown`.
