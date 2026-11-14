@@ -443,7 +443,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     `src/lib/types.ts` en attendant T31), job CI `site`, contrôle `npm run check:dist`.
   - Reste : CI verte après push ; preview Vercel (T36) ; aligner `types.ts` sur `docs/snapshot.schema.json` (T31).
 
-- [ ] **T34 — Pages S1–S5 complètes** · S1–S5, M38, M42 · **[v2.4]**
+- [x] **T34 — Pages S1–S5 complètes** · S1–S5, M38, M42 · **[v2.4]**
   - Fichiers : `site/src/**`
   - Dépend de : T31 (schéma du snapshot), T33
   - Fin :

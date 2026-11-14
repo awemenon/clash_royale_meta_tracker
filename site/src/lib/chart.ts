@@ -116,11 +116,11 @@ export function buildChart(input: ChartInput): ChartModel {
   let max: number;
   if (input.centered) {
     const m = Math.max(0, ...extent.map(Math.abs)) * (1 + CHART.headroom);
-    [min, max] = m > 0 ? [-m, m] : [-1, 1];
+    [min, max] = m > 0 ? [-m, m] : [-CHART.emptyExtent, CHART.emptyExtent];
   } else {
     min = 0;
     max = Math.max(0, ...extent) * (1 + CHART.headroom);
-    if (!(max > 0)) max = 1;
+    if (!(max > 0)) max = CHART.emptyExtent;
   }
   const ticks = niceTicks(min, max, CHART.yTicks);
   const sy = scale(ticks[0]!, ticks.at(-1)!, plot.bottom, plot.top);

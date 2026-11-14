@@ -8,10 +8,12 @@ export const SITE_NAME = 'CR Meta Tracker';
 export const CHART = {
   width: 400,
   height: 220,
-  margin: { top: 12, right: 12, bottom: 34, left: 46 },
+  margin: { top: 12, right: 22, bottom: 34, left: 56 },
   yTicks: 4,
   xLabels: 4,
   pointRadius: 2.5,
   /** Marge au-dessus du maximum de l'axe (fraction de l'étendue). */
   headroom: 0.08,
+  /** Demi-étendue de l'axe quand aucun point n'est affichable (fraction : 0,05 = 5 points). */
+  emptyExtent: 0.05,
 } as const;
