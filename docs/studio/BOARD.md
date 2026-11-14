@@ -51,14 +51,15 @@
 | L37 | Report de la spec v2 : ARCHITECTURE (§7, §8.2), `tracker/config.py` à 3 h, clés M27 et `RETENTION_TARGET_RATIO`, tâches L33/M27 dans TASKS | game-architect | fait | `3541785`, `ef1d678`, `4ee358d` : 599 tests verts ; T22–T27 ajoutées ; saisons (D47, D49) ; D48 |
 | L38 | Spec v2.1 : conservation d'une saison (35 j), archivage de saison renvoyé au jalon v0.2.1 (D46) | game-designer | fait | `docs/GDD.md` v2.1 : ≈ 44 % du quota au préliminaire, 57 % au scénario haut |
 | L39 | Spec v2.2 : purge alignée sur les saisons (premier lundi du mois, 7 j de grâce) (D47) | game-designer | fait | `docs/GDD.md` v2.2 : pic 42 j = 52 % du quota (préliminaire), 67 % (scénario haut) |
-| L40 | T27 : `probe analyze` aligné sur §8 v2 (avant l'analyse finale du 16/11) ; T26 : purge par saison (M27) | gameplay-developer | en cours | |
+| L40 | T27 : `probe analyze` aligné sur §8 v2 (avant l'analyse finale du 16/11) ; T26 : purge par saison (M27) | gameplay-developer | fait | `c37cecf`, `1d8642b` : 674 tests verts, 725 avec Postgres ; analyse réelle : J0-6, J0-9, J0-10 go |
+| L41 | Enquête sur l'estimateur des combats manqués (J0-4) ; gel de `quality_daily` le jour du reset (D51) | gameplay-developer | en cours | |
 
 ## Prochaines étapes
 1. Fin de la sonde de 48 h (T12) : 2026-11-16 vers 08:17 UTC.
 2. Analyse finale J0 (`probe analyze --dispatch-as-schedule-since`) et rapport QA `docs/qa/FAISABILITE.md` (L6).
 3. Revue du jalon J0 : confirmer la cadence de 3 h (D44) et la purge par saison (D47) ; levier de quota si le scénario haut se confirme (spec Q9), durée de conservation (D31), type `unknown`.
 4. ~~Spec v2~~ faite (v2.0) : D26–D44, dont la déduplication à ±2 s (D39), cadence 3 h et conservation 60 jours provisoires (D44).
-5. ~~L33~~ fait ; L40 : analyse J0 v2 (T27) et purge par saison (T26).
+5. ~~L33, L40~~ faits ; L41 : fiabiliser l'estimateur J0-4 avant l'analyse finale.
 6. Fusion sur `main` avec l'accord de l'humain, puis job cron-job.org pour `collect.yml` (T20).
 
 ## En attente de l'humain
