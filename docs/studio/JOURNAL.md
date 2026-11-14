@@ -85,3 +85,4 @@
 | 2026-11-14 21:50 | **Pause demandée par l'humain (limites d'utilisation).** L49 (T31) arrêté en cours : travail partiel sauvegardé dans `docs/studio/wip/L49-interrompu.patch` (non appliqué, code de la branche intact). Aucun agent actif. La sonde continue seule via cron-job.org jusqu'au 16/11 vers 08:17 UTC. |
 | 2026-11-14 22:00 | Q11 répondue (D58) : CR Meta Tracker, `cr-meta-tracker.vercel.app`. Titre du site à reporter à la reprise (actuellement « Méta des cartes »). |
 | 2026-11-14 18:10 | Reprise demandée par l'humain. Sonde : 10 passages horaires consécutifs depuis 08:17 (dernier 17:17), aucun manqué. Relance de L49 (T31) à partir du patch, en mode économe (commits intermédiaires). |
+| 2026-11-14 18:50 | L49 terminé (97dfd44, f108ee9) : fenêtres, Wilson, M43/M44, signaux, snapshot `card_snapshot/1` + schéma JSON ; T30, T31 cochées ; 794 tests verts. Délégation L50 (T34 : site aligné sur le schéma, titre CR Meta Tracker, courbes S3). |
