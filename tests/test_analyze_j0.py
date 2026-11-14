@@ -1,0 +1,157 @@
+"""T30 : `tracker.analyze --source j0` (M41 mode J0, Q13, §10.9 mesures J0)."""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from test_demo_aggregates import A, B, C, DECK_1, DECK_2, X, _entry, _fixture, _write_run
+from tracker import analyze, config
+from tracker import demo_aggregates as demo
+
+NOW = datetime(2026, 11, 16, 4, 0, tzinfo=timezone.utc)
+TAG_RE = re.compile(r"#[0289PYLQGRJCUV]{3,}")
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def utc(*args) -> datetime:
+    return datetime(*args, tzinfo=timezone.utc)
+
+
+def _campaign(tmp_path, keys=("20261113T221718Z", "20261114T041718Z", "20261114T101718Z",
+                               "20261114T161718Z", "20261114T221718Z", "20261115T011718Z")):
+    """Passages toutes les 6 h (≤ 7 h) couvrant le 14/11, plus un après le 15/11 01:00."""
+    logs = {
+        "20261114T041718Z": {A: [_entry("20261114T030000.000Z", A, DECK_1, 2, B, DECK_2, 1)],
+                             B: [_entry("20261114T030001.000Z", B, DECK_2, 1, A, DECK_1, 2)]},
+        "20261114T101718Z": {C: [_entry("20261114T080000.000Z", C, DECK_1, 1, X, DECK_1, 1)],
+                             A: [_entry("20261114T030000.000Z", A, DECK_1, 2, B, DECK_2, 1)]},
+        "20261114T221718Z": {B: [_entry("20261114T210000.000Z", B, DECK_2, 3, C, DECK_1, 0)]},
+        "20261115T011718Z": {A: [_entry("20261114T235900.000Z", A, DECK_1, 0, X, DECK_2, 1),
+                                 _entry("20261115T003000.000Z", A, DECK_1, 1, X, DECK_2, 0)]},
+    }
+    for key in keys:
+        _write_run(tmp_path, key, logs.get(key, {}))
+    return tmp_path / "runs"
+
+
+# --------------------------------------------------------------------------- jours exploitables
+
+
+def test_exploitable_days_rules():
+    starts = [utc(2026, 11, 13, 16, 37), utc(2026, 11, 13, 22, 17)] + [
+        utc(2026, 11, 14, 5, 17) + timedelta(hours=h) for h in range(0, 45)]
+    days, excluded = analyze.j0_exploitable_days(starts)
+    assert days == [date(2026, 11, 14), date(2026, 11, 15)]  # écart de la nuit = 7 h, toléré
+    assert set(excluded) == {"2026-11-13", "2026-11-16"}
+    starts[1] = utc(2026, 11, 13, 22, 16)  # écart de 7 h 01 → le 14 est exclu
+    days, excluded = analyze.j0_exploitable_days(starts)
+    assert days == [date(2026, 11, 15)] and "écart" in excluded["2026-11-14"]
+
+
+def test_exploitable_day_needs_run_after_lag():
+    base = [utc(2026, 11, 13, 23), utc(2026, 11, 14, 6), utc(2026, 11, 14, 12), utc(2026, 11, 14, 18)]
+    assert analyze.j0_exploitable_days(base + [utc(2026, 11, 15, 0, 59)])[0] == []
+    assert analyze.j0_exploitable_days(base + [utc(2026, 11, 15, 1, 0)])[0] == [date(2026, 11, 14)]
+
+
+# --------------------------------------------------------------------------- snapshot
+
+
+def test_j0_snapshot(tmp_path):
+    runs = _campaign(tmp_path)
+    root = tmp_path / "repo"
+    assert analyze.main(["--source", "j0", "--runs", str(runs), "--root", str(root),
+                         "--git-sha", "abc123", "--now", "2026-11-16T04:00:00Z"]) == 0
+    snap_path = root / config.DATA_SNAPSHOTS_DIR / "2026-11-14.json"
+    text = snap_path.read_text()
+    snap = json.loads(text)
+    assert snap["source"] == "j0_probe" and snap["certified"] is False and snap["D"] == "2026-11-14"
+    assert snap["schema"] == analyze.SNAPSHOT_SCHEMA and snap["provisional"] is True
+    assert snap["day_valid"] is True and snap["reasons"] == [] and snap["signals"] == []
+    assert snap["git_sha"] == "abc123" and snap["config_hash"] == config.config_hash()
+    assert snap["last_run_at"] == "2026-11-15T01:17:18Z" and snap["computed_at"] == "2026-11-16T04:00:00Z"
+    assert snap["j0"]["days_exploitable"] == ["2026-11-14"]
+    assert set(snap["j0"]["days_excluded"]) == {"2026-11-13", "2026-11-15"}
+    assert snap["thresholds"]["WINRATE_MIN_GAMES"] == config.WINRATE_MIN_GAMES
+
+    # 14/11 : A(50)–B(300) (dédupliqué), C(800)–X nul, B bat C, X bat A à 23:59 ; le 15 est exclu.
+    top1000 = snap["segments"]["1000"]["windows"]["1"]
+    assert top1000["totals"]["decks"] == 6  # A, B, C, B, C, A
+    assert top1000["totals"]["sides_unranked"] == 2  # C–X, A–X
+    assert (top1000["totals"]["wins"], top1000["totals"]["losses"], top1000["totals"]["draws"]) == (2, 3, 1)
+    top100 = snap["segments"]["100"]["windows"]["1"]["totals"]
+    assert (top100["decks"], top100["sides_unranked"], top100["wins_opp_out"], top100["losses_opp_out"]) == (2, 2, 1, 1)
+    first = next(c for c in top1000["cards"] if c["card_id"] == DECK_1[0])
+    assert first["appearances"] == 4 and first["usage"] == round(4 / 6, analyze.RATIO_DIGITS)
+    assert snap["cards"][str(DECK_1[0])]["name"] == f"Carte {DECK_1[0]}"
+
+    cal = snap["calibration"]["days"]["2026-11-14"]
+    assert cal["battles"] == 4
+    seg = cal["segments"]["1000"]
+    assert seg["decks_expected_max"] == config.PER_PLAYER_DAILY_CAP * 1000
+    assert seg["capped_share"] == 0 and seg["draw_rate"] == round(1 / 6, analyze.RATIO_DIGITS)
+    assert seg["variant_known_share"] == 1.0 and seg["cards_winrate_min_games"] == 0
+    assert set(seg) >= {"mirror_rate", "unranked_share", "wins_opp_out", "losses_opp_out"}
+
+    series = json.loads((root / config.DATA_SITE_DIR / "series-2026-11.json").read_text())
+    assert {r["day"] for r in series["totals"]} == {"2026-11-14"}
+    assert analyze.check_invariants(
+        [{**r, "day": date.fromisoformat(r["day"])} for r in series["cards"]],
+        [{**r, "day": date.fromisoformat(r["day"])} for r in series["totals"]]) == []
+
+    for path in (root / "data").rglob("*.json"):  # aucun tag de joueur (§10.9)
+        assert not TAG_RE.search(path.read_text()), path
+
+
+def test_j0_deterministic_except_computed_at(tmp_path):
+    runs = _campaign(tmp_path)
+    data = demo.load_j0(runs)
+    one = analyze.build_j0_outputs(data, NOW, "x")
+    two = analyze.build_j0_outputs(demo.load_j0(runs), NOW + timedelta(hours=2), "x")
+
+    def strip(obj):
+        if isinstance(obj, dict):
+            return {k: strip(v) for k, v in obj.items() if k != "computed_at"}
+        if isinstance(obj, list):
+            return [strip(v) for v in obj]
+        return obj
+
+    assert strip(one[0]) == strip(two[0]) and strip(one[1]) == strip(two[1])
+    assert analyze.dump_json(one[0]) == analyze.dump_json(analyze.build_j0_outputs(data, NOW, "x")[0])
+
+
+def test_j0_cap_applies(tmp_path):
+    """Le plafond M30 s'applique en mode J0 (contrairement à demo_aggregates)."""
+    entries = [_entry(f"20261114T{10 + i:02d}0000.000Z", A, DECK_1, 1, X, DECK_2, 0) for i in range(12)]
+    _write_run(tmp_path, "20261113T221718Z", {})
+    _write_run(tmp_path, "20261114T041718Z", {})
+    _write_run(tmp_path, "20261114T101718Z", {})
+    _write_run(tmp_path, "20261114T161718Z", {})
+    _write_run(tmp_path, "20261114T221718Z", {A: entries})
+    _write_run(tmp_path, "20261115T011718Z", {})
+    snap, _, errors = analyze.build_j0_outputs(demo.load_j0(tmp_path / "runs"), NOW, None)
+    assert errors == []
+    totals = snap["segments"]["100"]["windows"]["1"]["totals"]
+    assert (totals["decks"], totals["sides_capped"]) == (10, 2)
+    assert snap["calibration"]["days"]["2026-11-14"]["segments"]["100"]["capped_share"] == round(2 / 12, 6)
+
+
+def test_j0_t28a_fixture_has_no_exploitable_day(tmp_path, capsys):
+    """Fixture de T28a : deux passages le 14/11 au matin, aucun jour exploitable → code 1, rien d'écrit."""
+    runs = _fixture(tmp_path)
+    snap, series, errors = analyze.build_j0_outputs(demo.load_j0(runs), NOW, None)
+    assert snap is None and series == {} and errors == []
+    assert analyze.main(["--source", "j0", "--runs", str(runs), "--root", str(tmp_path / "r")]) == 1
+    assert not (tmp_path / "r" / "data").exists()
+
+
+def test_j0_aggregates_workflow_runs_analyze():
+    """D36 : aucune planification ; étape analyze --source j0 ; commit de data/ sur la branche lancée."""
+    text = (ROOT / ".github/workflows/j0-aggregates.yml").read_text()
+    assert "cron" not in text and "schedule" not in text
+    assert "permissions:\n  contents: write" in text
+    assert "python -m tracker.analyze --source j0" in text
+    assert "data/snapshots" in text and "data/site" in text

@@ -31,7 +31,8 @@ import argparse
 import json
 import sys
 from collections.abc import Iterable, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -40,7 +41,7 @@ from tracker.archive import read_archive
 from tracker.collect import Observation, PlayerRead, group_observations
 from tracker.models import BattleRow
 from tracker.normalize import classify_entry, normalize_battle, normalize_ranks
-from tracker.probe_analyze import _EXPLOITED, discover_runs
+from tracker.probe_analyze import _EXPLOITED, Run, discover_runs
 
 SCHEMA = "demo_card_aggregates/1"
 COUNT_KEYS = ("appearances", "mirror", "wins", "losses", "draws")
@@ -181,7 +182,25 @@ def flat_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
 # ---------------------------------------------------------------------------
 
 
-def build(runs_dir: Path, raw_dir: Path | None = None) -> dict[str, Any]:
+@dataclass
+class J0Data:
+    """Combats J0 dédupliqués (tags compris : usage interne, jamais publiés) et leur provenance."""
+
+    runs: list[Run]  # tous les passages découverts, triés par `started_at`
+    used: list[str]  # clés des passages lus (exploités avec archive brute)
+    skipped: dict[str, str]  # clé → motif
+    observed: int  # observations retenues lues
+    battles: list[BattleRow]  # combats uniques, triés par (battle_time, battle_id)
+    catalog: dict[int, dict[str, Any]] = field(default_factory=dict)
+
+    @property
+    def used_starts(self) -> list[datetime]:
+        used = set(self.used)
+        return [r.started_at for r in self.runs if r.key in used]
+
+
+def load_j0(runs_dir: Path, raw_dir: Path | None = None) -> J0Data:
+    """Effets : lecture des passages et des archives brutes, puis déduplication de tous ensemble."""
     runs, unreadable = discover_runs(Path(runs_dir), raw_dir)
     used: list[str] = []
     skipped: dict[str, str] = {key: "summary_unreadable" for key in unreadable}
@@ -200,7 +219,14 @@ def build(runs_dir: Path, raw_dir: Path | None = None) -> dict[str, Any]:
         for card_id, info in run_catalog.items():
             catalog.setdefault(card_id, info)
         used.append(run.key)
-    battles = group_unique(unique)
+    return J0Data(runs, used, dict(sorted(skipped.items())), observed, group_unique(unique),
+                  {k: catalog[k] for k in sorted(catalog)})
+
+
+def build(runs_dir: Path, raw_dir: Path | None = None) -> dict[str, Any]:
+    data = load_j0(runs_dir, raw_dir)
+    runs, used, skipped, observed, catalog = data.runs, data.used, data.skipped, data.observed, data.catalog
+    battles = data.battles
     return {
         "schema": SCHEMA,
         "segments": dict(zip(segment_names(), config.SEGMENT_BOUNDS)),

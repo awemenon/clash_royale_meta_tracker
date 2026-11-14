@@ -31,7 +31,12 @@ from tracker.models import (
     UpsertResult,
     is_replay,
 )
-from tracker.storage.base import quality_daily_data
+from tracker.storage.base import (
+    CARD_DAILY_STATS_KEY,
+    CARD_DAILY_TOTALS_KEY,
+    card_daily_check,
+    quality_daily_data,
+)
 
 T = TypeVar("T")
 
@@ -40,6 +45,8 @@ _PLAYERS = "players"
 _RANKINGS = "player_rankings"
 _BATTLES = "battles"
 _QUALITY = "quality_daily"
+_CARD_STATS = "card_daily_stats"
+_CARD_TOTALS = "card_daily_totals"
 
 # Champs comparés pour détecter un conflit de fusion (M10 : couronnes ou decks).
 _CONFLICT_FIELDS = ("crowns_a", "crowns_b", "deck_a", "deck_b")
@@ -104,7 +111,7 @@ class FileStorage:
         """Table en mémoire : liste (runs, classements) ou dict indexé par clé."""
         if table not in self._tables:
             path = self._path(table)
-            empty: Any = [] if table in (_RUNS, _RANKINGS) else {}
+            empty: Any = [] if table in (_RUNS, _RANKINGS, _CARD_STATS, _CARD_TOTALS) else {}
             self._tables[table] = json.loads(path.read_text("utf-8")) if path.exists() else empty
         return self._tables[table]
 
@@ -315,6 +322,38 @@ class FileStorage:
             for row in self._table(_BATTLES).values()
             if datetime.fromisoformat(row["battle_time"]).astimezone(timezone.utc).date() == day
         )
+
+    def battles_between(self, start: datetime, end: datetime) -> list[BattleRow]:
+        if start.tzinfo is None or end.tzinfo is None:
+            raise ValueError("datetime naïf refusé : le stockage est en UTC")
+        return [b for b in self.all_battles() if start <= b.battle_time < end]
+
+    # ----------------------------------------------------------------- M33, M41
+
+    def upsert_card_daily(
+        self, days: Iterable[date], stats: Iterable[dict[str, Any]], totals: Iterable[dict[str, Any]]
+    ) -> None:
+        wanted, stats_rows, totals_rows = card_daily_check(days, stats, totals)
+        encoded = [[_to_json(r) for r in stats_rows], [_to_json(r) for r in totals_rows]]
+        keep = {d.isoformat() for d in wanted}
+        replaced = []
+        for table, key, new in ((_CARD_STATS, CARD_DAILY_STATS_KEY, encoded[0]),
+                                (_CARD_TOTALS, CARD_DAILY_TOTALS_KEY, encoded[1])):
+            merged = [r for r in self._table(table) if r["day"] not in keep] + new
+            if len({tuple(r[k] for k in key) for r in merged}) != len(merged):
+                raise ValueError(f"{table} : clé en double")  # rien n'est écrit (comme la clé primaire)
+            replaced.append((table, sorted(merged, key=lambda r: tuple(r[k] for k in key))))
+        for table, rows in replaced:
+            self._table(table)[:] = rows
+        self._flush(_CARD_STATS)
+        self._flush(_CARD_TOTALS)
+
+    def get_card_daily(self, since: date, until: date) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        lo, hi = since.isoformat(), until.isoformat()
+        out = []
+        for table in (_CARD_STATS, _CARD_TOTALS):
+            out.append([dict(r) for r in self._table(table) if lo <= r["day"] < hi])
+        return out[0], out[1]
 
     # ----------------------------------------------------------------- M25, M26
 

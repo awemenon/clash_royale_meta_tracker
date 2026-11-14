@@ -365,3 +365,22 @@ def test_collect_retention_step_order():
     assert "if: always() && steps.collect.outputs.skipped != 'true'" in step
     assert "python -m tracker.retention --storage postgres" in step
     assert '--gh-run-id "$GH_RUN_ID" --gh-run-attempt "$GH_RUN_ATTEMPT"' in step
+
+
+# Spec v2.5 §10 (M28–M34, M38, M41) : clés lues par `tracker.analyze` (T29, T30).
+SPEC_V2_5_CARDS = {
+    "CARD_STATS_BATTLE_TYPES": ("pathOfLegend",), "CARD_SPLIT_VARIANTS": False,
+    "CARD_WINRATE_EXCLUDES_MIRRORS": True, "CARD_WINRATE_EXCLUDES_DRAWS": True,
+    "CARD_DAY_CLOSE_LAG_H": 3, "CARD_STATS_RECOMPUTE_DAYS": 2,
+    "USAGE_MIN_DECKS": 200, "WINRATE_MIN_GAMES": 100, "WINRATE_CONFIDENT_GAMES": 400,
+}
+
+
+def test_card_stats_values():
+    values = config.config_values()
+    for key, expected in SPEC_V2_5_CARDS.items():
+        assert values.get(key) == expected, key
+    assert config.CARD_STATS_BATTLE_TYPES == config.RETAINED_BATTLE_TYPES
+    assert config.CARD_DAY_CLOSE_LAG_H == config.COLLECT_INTERVAL_H
+    assert config.J0_CARD_DAY_CLOSE_LAG_H == 1  # M41 : 1 h en mode J0 (sonde horaire)
+    assert (config.DATA_SNAPSHOTS_DIR, config.DATA_SITE_DIR) == ("data/snapshots", "data/site")

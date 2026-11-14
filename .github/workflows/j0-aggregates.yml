@@ -3,6 +3,9 @@
 # pas dans observations.jsonl.gz. Ce workflow les lit avec GITHUB_TOKEN (aucun autre secret), lance
 # `python -m tracker.demo_aggregates` et commite le résultat sur la branche j0-results :
 # aggregates/j0_cards.json (+ j0_cards_rows.jsonl). Aucun tag joueur dans ces fichiers.
+# T30 : il lance aussi `python -m tracker.analyze --source j0` (snapshot data/snapshots/<D>.json et séries
+# data/site/series-<saison>.json, source = "j0_probe", jours non certifiés) et commite data/ sur la
+# branche depuis laquelle il est lancé (main), pour le build du site (D55).
 # Lancement manuel seulement (onglet Actions ou API workflow_dispatch) : pas de planification (D36).
 name: J0 aggregates
 
@@ -10,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write  # lecture des assets de la release j0-probe, push sur j0-results
+  contents: write  # lecture des assets de la release j0-probe, push sur j0-results et sur main
 
 concurrency:
   group: j0-probe  # sérialisé avec la sonde, qui pousse aussi sur j0-results
@@ -22,6 +25,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # rebase possible avant le push de data/ (T30)
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -53,5 +58,21 @@ jobs:
           for i in 1 2 3; do
             git push -q origin j0-results && exit 0
             git pull -q --rebase origin j0-results
+          done
+          exit 1
+      - name: Snapshot J0 (tracker.analyze --source j0)
+        run: |
+          python -m tracker.analyze --source j0 --runs ../results/runs --raw-dir ../raw --root . \
+            --git-sha "${{ github.sha }}"
+      - name: Commit de data/ sur la branche lancée
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/snapshots data/site
+          if git diff --cached --quiet; then echo "snapshot inchangé"; exit 0; fi
+          git commit -q -m "data: snapshot J0 (run ${{ github.run_id }}, ${{ github.sha }})"
+          for i in 1 2 3; do
+            git push -q origin "HEAD:${{ github.ref_name }}" && exit 0
+            git pull -q --rebase origin "${{ github.ref_name }}"
           done
           exit 1

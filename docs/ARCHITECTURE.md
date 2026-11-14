@@ -497,8 +497,8 @@ déjà en place.
 
 | Fichier ou table | Contenu | Taille | Lu par |
 |---|---|---|---|
-| `card_daily_stats` (Supabase) | Une ligne par `(season_id, day, segment, card_id)` (M33) : `appearances`, `mirror_appearances`, `wins`, `losses`, `draws`, `evo_appearances`, `hero_appearances`, `variant_known`, `partial_day`, `hours`, `config_hash`, `computed_at`. | ≈ 15 Mo/an | `analyze` (fenêtres), le QA |
-| `card_daily_totals` (Supabase) | Une ligne par `(season_id, day, segment)` : `decks`, `sides_capped`, `sides_unranked`. La spec parle de « ligne de totaux » : une table séparée évite les colonnes vides. | négligeable | idem |
+| `card_daily_stats` (Supabase) | Une ligne par `(season_id, day, segment, card_id)` (M33) : `appearances`, `mirror_appearances`, `wins`, `losses`, `draws`, `wins_opp_out`, `losses_opp_out` (v2.5 : victoires et défaites non miroirs face à un adversaire hors segment), `evo_appearances`, `hero_appearances`, `variant_known`, `partial_day`, `hours`, `config_hash`, `computed_at`. Contraintes : `wins + losses + draws + mirror_appearances = appearances`, `wins_opp_out ≤ wins`, `losses_opp_out ≤ losses`. | ≈ 15 Mo/an | `analyze` (fenêtres), le QA |
+| `card_daily_totals` (Supabase) | Une ligne par `(season_id, day, segment)`, même à `decks = 0` dès qu'un combat retenu existe ce jour-là : `decks`, `sides_capped`, `sides_unranked` (v2.5 : côtés comptés de `S` face à un adversaire sans rang stocké ≤ `S`, égalités comprises, non emboîté), `wins`, `losses`, `draws` (tous les decks comptés, sans exclusion de miroir), `wins_opp_out`, `losses_opp_out` (comptes des références M43), `variant_known` (decks avec `variants_x` renseigné, mesure de calibration §10.9), `partial_day`, `hours`, `config_hash`, `computed_at`. Contraintes : `wins + losses + draws = decks`, `sides_unranked ≤ decks`, `wins_opp_out + losses_opp_out ≤ sides_unranked`. La spec parle de « ligne de totaux » : une table séparée évite les colonnes vides. | négligeable | idem |
 | `data/snapshots/AAAA-MM-JJ.json` | Contenu minimal de M41 : jour de référence `D`, horodatages, `source`, `day_valid`, fenêtres 1/3/7/14/saison par segment et par carte, signaux, seuils, référentiel des cartes. JSON compact, sans indentation. | ≈ 250 Ko (≈ 50 Ko gzip) | site (S1, S2, S4), tâche Claude (§10) |
 | `data/site/series-<season_id>.json` | Copie des lignes de `card_daily_stats` et `card_daily_totals` d'une saison, avec les intervalles de Wilson quotidiens et l'usage sur 7 j glissants déjà calculés (M37, M35). Réécrit chaque jour pour la saison en cours, figé ensuite. | ≈ 1 Mo par saison | site (S3 : courbes et choix de la saison) |
 | `data/cards/catalog.json` | Référentiel `/cards` (§11.3) | ≈ 30 Ko | `analyze` |
@@ -690,6 +690,12 @@ cartes**. Les cartes ne figurent que dans les logs bruts : assets `raw-<clé>.js
   - Sa sortie est déterministe.
   - Résultat du 14/11 sur 10 passages : 222 066 observations donnent 33 955 combats et 123 cartes, en
     ≈ 1 min 20 s.
+- **Lot L47 (T30).** `analyze --source j0` existe : il réutilise `demo_aggregates.load_j0` (lecture et
+  déduplication), applique le plafond M30 et les jours exploitables de M41, et écrit un snapshot au
+  schéma **provisoire** `card_snapshot/0` (fenêtre 1 seulement, comptes M33 et mesures de
+  calibration), en attendant le schéma de T31. Les migrations (`supabase/migrations/`) sont appliquées
+  dans l'ordre des noms ; `20261114000000_card_stats.sql` crée les deux tables et ferme les tables
+  brutes au rôle `anon`.
 - **Ensuite.** `analyze --source j0` produira, dans le même workflow, le snapshot et la série au format
   de production (`source = "j0_probe"`, bandeau M42), commités dans `data/` sur `main`. Le site sera
   alors identique en mode démo et en production. `demo_aggregates` restera un contrôle indépendant des

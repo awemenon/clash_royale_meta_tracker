@@ -41,6 +41,40 @@ QUALITY_DAILY_COLUMNS: frozenset[str] = frozenset(
 )
 
 
+# Agrégats de cartes (M33, M41, migration `*_card_stats.sql`) : clé puis colonnes, dans l'ordre du
+# schéma. Vérifiées contre `supabase/migrations/` par `tests/test_storage_contract.py`.
+CARD_DAILY_STATS_KEY: tuple[str, ...] = ("season_id", "day", "segment", "card_id")
+CARD_DAILY_STATS_COLUMNS: tuple[str, ...] = CARD_DAILY_STATS_KEY + (
+    "appearances", "mirror_appearances", "wins", "losses", "draws", "wins_opp_out", "losses_opp_out",
+    "evo_appearances", "hero_appearances", "variant_known",
+    "partial_day", "hours", "config_hash", "computed_at",
+)
+CARD_DAILY_TOTALS_KEY: tuple[str, ...] = ("season_id", "day", "segment")
+CARD_DAILY_TOTALS_COLUMNS: tuple[str, ...] = CARD_DAILY_TOTALS_KEY + (
+    "decks", "sides_capped", "sides_unranked", "wins", "losses", "draws",
+    "wins_opp_out", "losses_opp_out",
+    "variant_known", "partial_day", "hours", "config_hash", "computed_at",
+)
+
+
+def card_daily_check(
+    days: Iterable[date], stats: Iterable[dict[str, Any]], totals: Iterable[dict[str, Any]]
+) -> tuple[set[date], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Validation commune de `upsert_card_daily` (avant toute écriture) : colonnes exactes et jour
+    de chaque ligne parmi `days`. `ValueError` sinon."""
+    wanted = set(days)
+    checked: tuple[list[dict[str, Any]], list[dict[str, Any]]] = ([], [])
+    for rows, columns, out in ((stats, CARD_DAILY_STATS_COLUMNS, checked[0]),
+                               (totals, CARD_DAILY_TOTALS_COLUMNS, checked[1])):
+        for row in rows:
+            if set(row) != set(columns):
+                raise ValueError(f"colonnes inattendues : {sorted(set(row) ^ set(columns))}")
+            if row["day"] not in wanted:
+                raise ValueError(f"ligne du jour {row['day']} hors des jours remplacés")
+            out.append(row)
+    return wanted, checked[0], checked[1]
+
+
 def quality_daily_data(row: dict[str, object]) -> dict[str, object]:
     """Ligne `quality_daily` sans la clé `day` ; `ValueError` si une clé n'est pas une
     colonne de la table (même refus pour tous les stockages, rien n'est écrit)."""
@@ -124,6 +158,27 @@ class Storage(Protocol):
 
     def battles_per_day(self, day: date) -> int:
         """M26 : combats dont la date UTC de `battle_time` est `day`."""
+        ...
+
+    def battles_between(self, start: datetime, end: datetime) -> list[BattleRow]:
+        """M28 : combats de `battle_time` ∈ [start, end), triés par (`battle_time`, `battle_id`),
+        tels que stockés (après fusion M10). `ValueError` si un datetime est naïf."""
+        ...
+
+    # --- agrégats de cartes (M33, M41) -------------------------------------
+    def upsert_card_daily(
+        self, days: Iterable[date], stats: Iterable[dict[str, Any]], totals: Iterable[dict[str, Any]]
+    ) -> None:
+        """M41, en une transaction : remplace **toutes** les lignes `card_daily_stats` et
+        `card_daily_totals` des jours `days` (toutes saisons) par celles fournies. Une carte qui
+        n'apparaît plus perd donc sa ligne. Lignes aux colonnes de `CARD_DAILY_*_COLUMNS`
+        (`day` en `date`, `computed_at` aware) ; `ValueError`, sans rien écrire, si une colonne
+        manque ou est inconnue, ou si le jour d'une ligne n'est pas dans `days`."""
+        ...
+
+    def get_card_daily(self, since: date, until: date) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """Lignes `card_daily_stats` et `card_daily_totals` de `day` ∈ [since, until), triées par
+        clé. Valeurs au format JSON : `day` et `computed_at` en ISO 8601."""
         ...
 
     # --- quota (M25) ------------------------------------------------------

@@ -354,7 +354,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     invariants M33, déterminisme, absence de tag, workflow sans planification.
   - Reste (humain ou director) : fusionner `j0-aggregates.yml` sur `main` pour pouvoir le déclencher.
 
-- [ ] **T28 — Migration des agrégats et accès anonyme** · §5.1 v2.4, M41, Q20
+- [x] **T28 — Migration des agrégats et accès anonyme** · §5.1 v2.4, M41, Q20
   - Fichiers : `supabase/migrations/2026111xxxxxxx_card_stats.sql` (nouveau), `tests/test_storage_contract.py`,
     `ci.yml` (application de la 2e migration)
   - Dépend de : —
@@ -367,7 +367,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     - test Postgres en CI, en `set role anon` : les lectures autorisées passent, les autres et toute
       écriture sont refusées (critère §10.9).
 
-- [ ] **T29 — `analyze` : métriques quotidiennes** · M28, M29, M30, M31, M32, M33, M34 · **[v2.4]**
+- [x] **T29 — `analyze` : métriques quotidiennes** · M28, M29, M30, M31, M32, M33, M34 · **[v2.4]**
   - Fichiers : `tracker/analyze.py` (nouveau : fonctions pures et CLI `--storage files|postgres`),
     `tracker/config.py` (clés §10 : `CARD_STATS_BATTLE_TYPES`, `CARD_SPLIT_VARIANTS`,
     `CARD_WINRATE_EXCLUDES_*`, `CARD_DAY_CLOSE_LAG_H`, `CARD_STATS_RECOMPUTE_DAYS`), `tracker/storage/*`
@@ -391,6 +391,13 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     - mesures de calibration de §10.9 (decks par segment, part de `sides_capped`, cartes au-dessus de
       `WINRATE_MIN_GAMES`, taux de miroir et d'égalités, part de `variants_x` renseigné) écrites dans le
       snapshot, sous `calibration`.
+  - Fait (L47) : `run_j0` (via `demo_aggregates.load_j0`), plafond M30, jours exploitables, snapshot
+    `data/snapshots/<D>.json` et `data/site/series-<saison>.json` au schéma **provisoire**
+    `card_snapshot/0` (fenêtre 1, comptes v2.5 dont `sides_unranked` et `*_opp_out`), `calibration`
+    (sans `ref_wr*` ni `wr_rel`, calculés en T31), étape du workflow et commit de `data/`.
+  - Reste : aligner le snapshot sur le schéma de T31 (fenêtres, Wilson, M43, M44) ; la fixture de T28a
+    n'a aucun jour exploitable (deux passages le 14/11 au matin) : le test vérifie le code 1, une
+    fixture étendue couvre le snapshot.
 
 - [ ] **T31 — `analyze` : fenêtres, deltas, Wilson, signaux, snapshot** · M35, M36, M37, M38, M39, M40, M41, M42 · **[v2.4]** (Q16, Q17)
   - Fichiers : `tracker/analyze.py`, `tracker/config.py` (clés M35–M42 et `SITE_*`),

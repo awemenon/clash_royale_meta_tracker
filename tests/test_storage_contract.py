@@ -29,7 +29,12 @@ from conftest import TAG_A, TAG_B, TAG_D
 from tracker import config, quality
 from tracker.ids import battle_id, deck_hash
 from tracker.models import BattleRow, PlayerState, RankingEntry, RunMetrics, RunStatus
-from tracker.storage.base import QUALITY_DAILY_COLUMNS, Storage
+from tracker.storage.base import (
+    CARD_DAILY_STATS_COLUMNS,
+    CARD_DAILY_TOTALS_COLUMNS,
+    QUALITY_DAILY_COLUMNS,
+    Storage,
+)
 from tracker.storage.files import FileStorage
 
 T0 = datetime(2026, 11, 10, 18, 32, 45, tzinfo=timezone.utc)
@@ -55,8 +60,8 @@ def _postgres_storage(tmp_path: Path) -> Storage:
 
     with psycopg.connect(url, autocommit=True) as conn:
         conn.execute(
-            "TRUNCATE collection_runs, players, player_rankings, battles, quality_daily "
-            "RESTART IDENTITY CASCADE"
+            "TRUNCATE collection_runs, players, player_rankings, battles, quality_daily, "
+            "card_daily_stats, card_daily_totals RESTART IDENTITY CASCADE"
         )
     return PostgresStorage(url)
 
@@ -786,3 +791,130 @@ def test_merge_run_notes_targets_one_run(storage):
     assert "retention" not in (runs[other].notes or {})
     assert runs[mine].status == RunStatus.ABANDONED  # aucune autre colonne touchée
     assert storage.merge_run_notes(99, 1, trace) is False
+
+
+# --------------------------------------------------------------------------- T28, T29 : agrégats de cartes
+
+
+def test_battles_between_half_open_and_sorted(storage):
+    run_id = storage.begin_run(run_metrics())
+    first = battle(run_id, at=T0)
+    second = battle(run_id, at=T0 + timedelta(hours=1), tags=(TAG_A, TAG_D))
+    at_end = battle(run_id, at=T0 + timedelta(hours=2))
+    storage.upsert_battles([at_end, second, first])
+    got = storage.battles_between(T0, T0 + timedelta(hours=2))
+    assert [b.battle_id for b in got] == [first.battle_id, second.battle_id]
+    assert got[0] == storage.get_battles([first.battle_id])[first.battle_id]
+    with pytest.raises(ValueError):
+        storage.battles_between(T0.replace(tzinfo=None), T0)
+
+
+def _card_rows(day: date, cards: tuple[int, ...] = (26000000, 26000001), segment: int = 100):
+    meta = {"partial_day": False, "hours": 24, "config_hash": "abc", "computed_at": T0}
+    stats = [{"season_id": "2026-11", "day": day, "segment": segment, "card_id": c, "appearances": 3,
+              "mirror_appearances": 1, "wins": 1, "losses": 1, "draws": 0, "wins_opp_out": 1,
+              "losses_opp_out": 0, "evo_appearances": 1, "hero_appearances": 0, "variant_known": 2, **meta}
+             for c in cards]
+    totals = [{"season_id": "2026-11", "day": day, "segment": segment, "decks": 3, "sides_capped": 0,
+               "sides_unranked": 1, "wins": 2, "losses": 1, "draws": 0, "wins_opp_out": 1,
+               "losses_opp_out": 0, "variant_known": 2, **meta}]
+    return stats, totals
+
+
+def test_upsert_card_daily_replaces_whole_days(storage):
+    d1, d2 = date(2026, 11, 13), date(2026, 11, 14)
+    s1, t1 = _card_rows(d1)
+    s2, t2 = _card_rows(d2)
+    storage.upsert_card_daily([d1, d2], s1 + s2, t1 + t2)
+    s2b, t2b = _card_rows(d2, cards=(26000005,))
+    storage.upsert_card_daily([d2], s2b, t2b)  # la carte 26000000 du 14 disparaît
+    stats, totals = storage.get_card_daily(d1, d2 + timedelta(days=1))
+    assert [(r["day"], r["card_id"]) for r in stats] == [
+        ("2026-11-13", 26000000), ("2026-11-13", 26000001), ("2026-11-14", 26000005)]
+    assert [r["day"] for r in totals] == ["2026-11-13", "2026-11-14"]
+    assert stats[0] == {**s1[0], "day": "2026-11-13", "computed_at": T0.isoformat()}
+    assert set(totals[0]) == set(CARD_DAILY_TOTALS_COLUMNS)
+    assert storage.get_card_daily(d2, d2 + timedelta(days=1))[0] == [stats[2]]
+    storage.upsert_card_daily([d2], [], [])  # jour vidé
+    assert storage.get_card_daily(d2, d2 + timedelta(days=1)) == ([], [])
+
+
+@pytest.mark.parametrize("bad", ["unknown_column", "missing_column", "day_outside"])
+def test_upsert_card_daily_rejects_bad_rows(storage, bad):
+    d1 = date(2026, 11, 13)
+    stats, totals = _card_rows(d1)
+    storage.upsert_card_daily([d1], stats, totals)
+    new_stats, new_totals = _card_rows(d1, cards=(26000009,))
+    if bad == "unknown_column":
+        new_stats[0]["usage"] = 0.5
+    elif bad == "missing_column":
+        del new_totals[0]["sides_unranked"]
+    days = [date(2026, 11, 14)] if bad == "day_outside" else [d1]
+    with pytest.raises(ValueError):
+        storage.upsert_card_daily(days, new_stats, new_totals)
+    got, _ = storage.get_card_daily(d1, d1 + timedelta(days=1))
+    assert [r["card_id"] for r in got] == [26000000, 26000001]  # rien n'a été écrit
+
+
+def _migration_columns(table: str) -> list[str]:
+    pattern = re.compile(
+        rf"create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?{table}\s*\((.*?)\n\);", re.I | re.S)
+    bodies = [m.group(1) for f in sorted(MIGRATIONS.glob("*.sql")) for m in pattern.finditer(f.read_text())]
+    assert len(bodies) == 1, f"{table} doit être créée par une seule migration"
+    columns = []
+    for line in bodies[0].splitlines():
+        line = line.split("--", 1)[0].strip()
+        if line and line.split()[0].strip('",').lower() not in _CONSTRAINT_WORDS and not line.startswith(")"):
+            if re.match(r"^[a-z_]+\s+(text|date|smallint|integer|boolean|timestamptz)\b", line):
+                columns.append(line.split()[0])
+    return columns
+
+
+def test_card_daily_columns_match_migration():
+    assert tuple(_migration_columns("card_daily_stats")) == CARD_DAILY_STATS_COLUMNS
+    assert tuple(_migration_columns("card_daily_totals")) == CARD_DAILY_TOTALS_COLUMNS
+
+
+def test_previous_migration_untouched():
+    """La migration MVP n'est pas modifiée : les droits `anon` changent dans une migration à part."""
+    text = (MIGRATIONS / "20261112000000_mvp_schema.sql").read_text()
+    assert "anon_read_battles" in text and "card_daily" not in text
+    later = [f for f in sorted(MIGRATIONS.glob("*.sql")) if "card_daily_stats" in f.read_text()]
+    assert len(later) == 1 and later[0].name > "20261112000000_mvp_schema.sql"
+
+
+ANON_READABLE = ("card_daily_stats", "card_daily_totals", "quality_daily")
+ANON_FORBIDDEN = ("battles", "players", "player_rankings", "collection_runs")
+
+
+def test_anon_reads_only_aggregates():
+    """§10.9, Q20 : en `set role anon`, lecture des agrégats seulement, aucune écriture."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL absent : droits anon non vérifiés")
+    import psycopg
+
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute("SET ROLE anon")
+        try:
+            for table in ANON_READABLE:
+                conn.execute(f"SELECT count(*) FROM {table}").fetchone()
+            for table in ANON_FORBIDDEN:
+                with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                    conn.execute(f"SELECT 1 FROM {table} LIMIT 1")
+            writes = [
+                "INSERT INTO card_daily_totals (season_id, day, segment, decks, sides_capped, sides_unranked, "
+                "wins, losses, draws, wins_opp_out, losses_opp_out, variant_known, partial_day, hours, "
+                "config_hash, computed_at) VALUES ('2026-11', '2026-11-13', 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, "
+                "false, 24, 'x', now())",
+                "UPDATE card_daily_stats SET wins = 0",
+                "DELETE FROM card_daily_totals",
+                "DELETE FROM quality_daily",
+                "INSERT INTO battles (battle_id) VALUES (1)",
+                "TRUNCATE card_daily_stats",
+            ]
+            for sql in writes:
+                with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                    conn.execute(sql)
+        finally:
+            conn.execute("RESET ROLE")

@@ -41,7 +41,14 @@ from tracker.models import (
     RunStatus,
     UpsertResult,
 )
-from tracker.storage.base import quality_daily_data
+from tracker.storage.base import (
+    CARD_DAILY_STATS_COLUMNS,
+    CARD_DAILY_STATS_KEY,
+    CARD_DAILY_TOTALS_COLUMNS,
+    CARD_DAILY_TOTALS_KEY,
+    card_daily_check,
+    quality_daily_data,
+)
 
 _MASK = "<masqué>"
 
@@ -432,6 +439,50 @@ class PostgresStorage:
             "SELECT count(*) AS n FROM battles WHERE battle_time >= %s AND battle_time < %s", (start, end)
         ).fetchone()
         return int(row["n"])
+
+    def battles_between(self, start: datetime, end: datetime) -> list[BattleRow]:
+        start, end = _utc(start), _utc(end)
+        cols = ", ".join(_BATTLE_COLUMNS)
+        rows = self._connection().execute(
+            f"SELECT {cols} FROM battles WHERE battle_time >= %s AND battle_time < %s "
+            "ORDER BY battle_time, battle_id",
+            (start, end),
+        ).fetchall()
+        return [_battle_from_row(r) for r in rows]
+
+    # ----------------------------------------------------------------- M33, M41
+
+    def upsert_card_daily(
+        self, days: Iterable[date], stats: Iterable[dict[str, Any]], totals: Iterable[dict[str, Any]]
+    ) -> None:
+        """DELETE des jours puis INSERT, dans une transaction (une carte disparue perd sa ligne)."""
+        wanted, stats_rows, totals_rows = card_daily_check(days, stats, totals)
+        for row in (*stats_rows, *totals_rows):
+            _utc(row["computed_at"])  # datetime naïf refusé avant toute écriture
+        conn = self._connection()
+        with conn.transaction():
+            for table, columns, rows in (("card_daily_stats", CARD_DAILY_STATS_COLUMNS, stats_rows),
+                                         ("card_daily_totals", CARD_DAILY_TOTALS_COLUMNS, totals_rows)):
+                conn.execute(f"DELETE FROM {table} WHERE day = ANY(%s)", (sorted(wanted),))
+                if rows:
+                    marks = ", ".join(["%s"] * len(columns))
+                    with conn.cursor() as cur:
+                        cur.executemany(
+                            f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({marks})",
+                            [tuple(r[c] for c in columns) for r in rows],
+                        )
+
+    def get_card_daily(self, since: date, until: date) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        out = []
+        for table, columns, key in (("card_daily_stats", CARD_DAILY_STATS_COLUMNS, CARD_DAILY_STATS_KEY),
+                                    ("card_daily_totals", CARD_DAILY_TOTALS_COLUMNS, CARD_DAILY_TOTALS_KEY)):
+            order = ", ".join(f'{k} COLLATE "C"' if k == "season_id" else k for k in key)
+            rows = self._connection().execute(
+                f"SELECT {', '.join(columns)} FROM {table} WHERE day >= %s AND day < %s ORDER BY {order}",
+                (since, until),
+            ).fetchall()
+            out.append([{k: _json_value(v) for k, v in r.items()} for r in rows])
+        return out[0], out[1]
 
     # ----------------------------------------------------------------- M25, M26
 

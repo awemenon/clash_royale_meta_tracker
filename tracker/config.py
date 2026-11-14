@@ -150,6 +150,24 @@ RETENTION_DAYS = SEASON_MAX_DAYS + SEASON_PURGE_GRACE_DAYS
 RETENTION_TARGET_RATIO = 0.60  # §5.2 : R_max = ⌊(ratio × quota − S_fixe) / S_jour⌋
 
 # ---------------------------------------------------------------------------
+# v0.2 — Agrégats de cartes (spec v2.4 §10, M28–M34, M38, M41), lus par `tracker.analyze`
+# ---------------------------------------------------------------------------
+CARD_STATS_BATTLE_TYPES = RETAINED_BATTLE_TYPES  # M28
+CARD_SPLIT_VARIANTS = False  # M31 : variantes fusionnées avec la carte de base (Q14)
+CARD_WINRATE_EXCLUDES_MIRRORS = True  # M34 (Q15)
+CARD_WINRATE_EXCLUDES_DRAWS = True  # M34 (Q15)
+CARD_DAY_CLOSE_LAG_H = COLLECT_INTERVAL_H  # M41 : 3 h
+CARD_STATS_RECOMPUTE_DAYS = 2  # M41 : recalcul de D − 2 … D
+# M41, mode J0 : la sonde passe toutes les heures (PROBE_CRON) ; nom d'architecture, valeur de la spec.
+J0_CARD_DAY_CLOSE_LAG_H = 1
+# M41, mode J0 : un jour est exploitable si un passage existe à d + 1 00:00 + J0_CARD_DAY_CLOSE_LAG_H ou
+# plus tard, et si aucun intervalle entre passages consécutifs recouvrant le jour ne dépasse COLLECT_MAX_GAP_H.
+# M38 — seuils d'affichage [CAL] (recopiés dans le snapshot ; mesure de calibration J0 de §10.9)
+USAGE_MIN_DECKS = 200  # [CAL]
+WINRATE_MIN_GAMES = 100  # [CAL]
+WINRATE_CONFIDENT_GAMES = 400  # [CAL]
+
+# ---------------------------------------------------------------------------
 # J0 — seuils du tableau de §8 et tailles unitaires de §5.2 (D32 (4)), lus par `probe analyze`.
 # Noms d'architecture : la spec fixe les valeurs, pas les noms.
 # ---------------------------------------------------------------------------
@@ -195,6 +213,9 @@ PROBE_CRON = "17 * * * *"  # D10 : sonde horaire 48 h, retirée en fin de J0
 J0_RELEASE_TAG = "j0-probe"  # assets : archive brute de chaque passage de sonde
 J0_RESULTS_BRANCH = "j0-results"  # fichiers de mesures lisibles sans secret
 ARCHIVE_RELEASE_PREFIX = "archive-"  # D9 : archive-AAAA-MM
+# ARCHITECTURE §11.1 (D55) : JSON publiés par `tracker.analyze`, lus par le site au build.
+DATA_SNAPSHOTS_DIR = "data/snapshots"  # AAAA-MM-JJ.json
+DATA_SITE_DIR = "data/site"  # series-<season_id>.json
 
 ENV_API_TOKEN = "CR_API_TOKEN"
 ENV_API_BASE_URL = "CR_API_BASE_URL"
