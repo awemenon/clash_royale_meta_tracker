@@ -378,7 +378,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     `D − 2 … D` et gel avant `C` (M41) ; deux exécutions → lignes identiques. Les comptes, plafond M30
     désactivé, sont égaux à ceux de `demo_aggregates` sur la même fixture (contrôle croisé).
 
-- [ ] **T30 — `analyze --source j0`** · M41 (mode J0), Q13 · **[v2.4]**
+- [x] **T30 — `analyze --source j0`** · M41 (mode J0), Q13 · **[v2.4]**
   - Fichiers : `tracker/analyze.py`, `.github/workflows/j0-aggregates.yml` (étape `analyze --source j0`,
     commit `data/snapshots/` et `data/site/` sur `main`, `permissions: contents: write`, **aucune ligne
     `cron:`**), `tests/test_analyze_j0.py`
@@ -395,11 +395,11 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     `data/snapshots/<D>.json` et `data/site/series-<saison>.json` au schéma **provisoire**
     `card_snapshot/0` (fenêtre 1, comptes v2.5 dont `sides_unranked` et `*_opp_out`), `calibration`
     (sans `ref_wr*` ni `wr_rel`, calculés en T31), étape du workflow et commit de `data/`.
-  - Reste : aligner le snapshot sur le schéma de T31 (fenêtres, Wilson, M43, M44) ; la fixture de T28a
-    n'a aucun jour exploitable (deux passages le 14/11 au matin) : le test vérifie le code 1, une
-    fixture étendue couvre le snapshot.
+  - Fait (L49) : snapshot et séries au schéma définitif de T31 (fenêtres, Wilson, M43, M44), validés
+    par `jsonschema` ; la fixture de T28a n'a aucun jour exploitable (deux passages le 14/11 au matin) :
+    le test vérifie le code 1, une fixture étendue couvre le snapshot.
 
-- [ ] **T31 — `analyze` : fenêtres, deltas, Wilson, signaux, snapshot** · M35, M36, M37, M38, M39, M40, M41, M42 · **[v2.4]** (Q16, Q17)
+- [x] **T31 — `analyze` : fenêtres, deltas, Wilson, signaux, snapshot** · M35, M36, M37, M38, M39, M40, M41, M42 · **[v2.4]** (Q16, Q17)
   - Fichiers : `tracker/analyze.py`, `tracker/config.py` (clés M35–M42 et `SITE_*`),
     `tests/test_analyze_signals.py`, `docs/snapshot.schema.json` (forme du snapshot et des séries)
   - Dépend de : T29

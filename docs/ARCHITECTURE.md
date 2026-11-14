@@ -700,3 +700,52 @@ cartes**. Les cartes ne figurent que dans les logs bruts : assets `raw-<clé>.js
   de production (`source = "j0_probe"`, bandeau M42), commités dans `data/` sur `main`. Le site sera
   alors identique en mode démo et en production. `demo_aggregates` restera un contrôle indépendant des
   comptes `A`, `Mi`, `wins`, `losses` et `draws` (§10.9, contrôles QA).
+
+### 11.7 Schéma du snapshot `card_snapshot/1` et des séries `card_series/1` (T31, lot L49)
+
+Le schéma définitif est `docs/snapshot.schema.json` (JSON Schema 2020-12, `oneOf` snapshot ou séries,
+`additionalProperties: false` partout). Il remplace le schéma provisoire `card_snapshot/0` de L47. Les
+tests valident chaque JSON publié contre lui (`jsonschema`, dépendance `dev` seulement).
+
+**Règles communes.**
+- JSON compact, clés triées, tous les flottants arrondis à `RATIO_DIGITS` décimales, sans `-0.0`.
+- Un ratio ou un intervalle dont le dénominateur vaut 0 vaut `null`. Un intervalle est un couple
+  `[lo, hi]` (Wilson, `z = CI_Z`, M37).
+- Les écarts et les deltas sont des fractions (0,08 = +8,0 points) : le site les met en forme.
+- Aucun tag de joueur.
+- Fichier réécrit seulement si son contenu change hors `computed_at`.
+
+**Snapshot `data/snapshots/<D>.json`** (`schema = "card_snapshot/1"`) :
+- **En-tête** : `D`, `season_id` (le jour du reset, la saison qui commence), `computed_at`, `source`
+  (`collect` ou `j0_probe`), `certified`, `last_run_at`, `day_valid`, `reasons`, `partial_day`,
+  `config_hash`, `git_sha`, `j0` (période de la sonde, ou `null`), `thresholds` (clés de §10 en
+  vigueur), `windows` = `["1", "3", "7", "14", "season"]`, `calibration` (§10.9, ou `null`).
+- **`segments["100"|"500"|"1000"].windows[<w>]`** :
+  - `window` : `length`, `start`, `end`, `complete`, `days_used`, `days_invalid` (M35) ;
+  - `totals` : comptes sommés de `card_daily_totals`, plus `unranked_share` et `capped_share` ;
+  - `reference` (M43) : `ref_wr`, `ref_wr_in` et `ref_wr_out`, chacun avec `_n` et `_ci`, plus
+    `stratified` (les deux strates ≥ `REF_STRATUM_MIN_GAMES`) et `display` ;
+  - `cards[]` (cartes avec `appearances > 0`, triées par `card_id`) : les comptes, `decks`, `usage`,
+    `usage_ci`, `games_wr`, `winrate`, `winrate_ci`, `g_in`, `g_out`, `winrate_in`, `winrate_in_ci`,
+    `ref_c`, `ref_stratified`, `wr_rel`, `wr_rel_ci` (M44), `mirror_rate`, `evo_share`, `hero_share`,
+    les deltas M36 `delta`, `rel_delta`, `winrate_delta` et `wr_rel_delta` (toujours `null` pour
+    `season`), et `display` (M38).
+  - Les valeurs de `display` sont `shown`, `low_confidence`, `hidden` ou `insufficient`, pour `usage`,
+    `winrate` (règle commune au winrate et à `wr_rel`) et `winrate_in`.
+- **`signals[]`** (M39, M40 ; liste vide si `day_valid = false`) :
+  - champs : `card_id`, `segment`, `window` (1 pour ANOMALY), `type` (`RISING`, `FALLING`, `ANOMALY`),
+    `direction`, `u0`, `u1`, `delta`, `rel_delta`, `z` (`null` pour une carte nouvelle), `a0`, `a1`,
+    `n0`, `n1`, `top100_lead` ;
+  - contexte M44 (`games_wr`, `wr_rel`, `wr_rel_ci`, `ref_c`, `ref_stratified`, `winrate`,
+    `winrate_ci`), à `null` sous `WINRATE_MIN_GAMES` ;
+  - tri par (`type`, `segment`, `window`, `card_id`).
+- **`cards`** : référentiel `{card_id: {name, icon, rarity, elixirCost}}` des cartes présentes.
+
+**Séries `data/site/series-<season_id>.json`** (`schema = "card_series/1"`) :
+- **En-tête** : `season_id`, `until`, `source`, `certified`, `computed_at`, `config_hash`.
+- **`days[]`** : `day`, `valid`, `reasons`, `partial_day`.
+- **`totals[]`** : une entrée par (jour, segment), avec les comptes, `partial_day`, `hours`, les parts et
+  `reference` (M43 du jour).
+- **`cards[]`** : une entrée par (jour, segment, carte), avec les métriques du jour (mêmes champs que
+  `cards[]` du snapshot, sans deltas), `usage_7` et `usage_7_ci` (fenêtre glissante de
+  `SERIES_ROLLING_USAGE_DAYS` jours, `null` si elle est incomplète).
