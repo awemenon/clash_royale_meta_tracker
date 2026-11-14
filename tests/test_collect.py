@@ -219,11 +219,15 @@ def test_second_identical_run_inserts_nothing(tmp_path):
     assert row(storage, 1).status == RunStatus.DEGRADED  # le 1er passage n'est pas touché
 
 
+FIRST_AT = datetime(2026, 11, 10, 18, 30, tzinfo=timezone.utc)  # 15 s après le dernier combat de D
+
+
 def test_second_run_new_battle_and_gap(tmp_path):
     """2e passage : un combat nouveau dans le log de A ; le log de D est plein (30 entrées,
-    D33) et ne recouvre pas le dernier combat vu au 1er passage → trou probable (M20)."""
+    D33) et ne recouvre pas le dernier combat vu au 1er passage → trou probable (M20). Le 1er
+    passage démarre 15 s après le dernier combat de D : W = max(L, P) = P (D52)."""
     storage, out = FileStorage(tmp_path / "db"), tmp_path / "out"
-    first, _ = run(storage, out)
+    first, _ = run(storage, out, at=FIRST_AT)
     outcome, _ = run(storage, out, RUN2, at=T0 + INTERVAL)
     m = outcome.metrics
     new_ids = unique_retained_ids(RUN2) - unique_retained_ids(FIXTURES)
@@ -233,12 +237,11 @@ def test_second_run_new_battle_and_gap(tmp_path):
     assert m.players_gap_probable == 1 and m.notes["players_gap_tags"] == [TAG_D]
     log_d = load_fixture("t15_run2/battlelog_8QVU2CGL.json")
     times = [parse_battle_time(e["battleTime"]) for e in log_d]
-    last_seen = datetime(2026, 11, 10, 18, 29, 45, tzinfo=timezone.utc)
     span = (max(times) - min(times)).total_seconds()
     retained = sum(1 for e in log_d if classify_entry(e) is None)
-    expected = (min(times) - last_seen).total_seconds() * (len(times) - 1) / span * retained / len(times)
+    expected = (min(times) - FIRST_AT).total_seconds() * (len(times) - 1) / span * retained / len(times)
     assert m.missed_battles_est == pytest.approx(expected)
-    assert m.missed_battles_est == pytest.approx(2.7857, abs=1e-3)
+    assert m.missed_battles_est == pytest.approx(2.7702, abs=1e-3)  # 2,7857 depuis L
     assert outcome.status == RunStatus.DEGRADED
     assert any(c.startswith("GAP_PLAYER_RATE_MAX") for c in outcome.crossed)
     assert any(c.startswith("MISSED_BATTLE_RATE_MAX") for c in outcome.crossed)
@@ -249,6 +252,53 @@ def test_second_run_new_battle_and_gap(tmp_path):
     assert len(storage.all_battles()) == 25 + 27
     battles = [r for r in archive_records(out, outcome) if r["kind"] == "battle"]
     assert {r["battle_id"] for r in battles} == new_ids
+
+
+def _shifted_run2(dest: Path, first_at: datetime) -> Path:
+    """Copie de `t15_run2` où les 30 combats de D commencent à `first_at`, un toutes les 5 min."""
+    dest.mkdir()
+    for f in RUN2.iterdir():
+        (dest / f.name).write_bytes(f.read_bytes())
+    name = f"battlelog_{TAG_D.lstrip('#')}.json"
+    log_d = json.loads((dest / name).read_text(encoding="utf-8"))
+    for k, entry in enumerate(sorted(log_d, key=lambda e: e["battleTime"])):
+        entry["battleTime"] = (first_at + timedelta(minutes=5 * k)).strftime("%Y%m%dT%H%M%S.000Z")
+    (dest / name).write_text(json.dumps(log_d), encoding="utf-8")
+    return dest
+
+
+def test_idle_player_read_twice_has_no_missed_battle(tmp_path):
+    """D52 : D est inactif depuis 3 jours (L = 2026-11-10 18:29:45) et lu au 1er passage, puis
+    joue 30 combats à partir du départ de ce passage et est relu au suivant. Log plein sans
+    recouvrement : trou probable, mais aucun combat n'a pu être manqué (W = P = t_old). La
+    fenêtre depuis L aurait appliqué la cadence de session (12/h) aux 3 jours d'inactivité."""
+    storage, out = FileStorage(tmp_path / "db"), tmp_path / "out"
+    first_at = datetime(2026, 11, 10, 18, 29, 45, tzinfo=timezone.utc) + timedelta(days=3)
+    run(storage, out, at=first_at)
+    assert storage.get_players([TAG_D])[TAG_D].last_battle_time_seen == first_at - timedelta(days=3)
+    outcome, _ = run(storage, out, _shifted_run2(tmp_path / "run2", first_at), at=first_at + INTERVAL)
+    m = outcome.metrics
+    assert m.players_gap_probable == 1 and m.notes["players_gap_tags"] == [TAG_D]
+    assert m.missed_battles_est == 0.0
+    assert not any(c.startswith("MISSED_BATTLE_RATE_MAX") for c in outcome.crossed)
+
+
+def test_previous_exploited_start_skips_failed_and_replays():
+    """D52 : P = départ du passage `ok` / `degraded` non rejoué qui précède ; au rejeu, ordre
+    chronologique d'origine (`notes.replay_of.started_at` pour les lignes de rejeu)."""
+    def rm(at, status, replay_of=None):
+        notes = {} if replay_of is None else {"replay_of": {"started_at": replay_of}}
+        return RunMetrics(started_at=at, status=status, trigger="schedule", notes=notes)
+
+    runs = [rm(T0, RunStatus.OK), rm(T0 + INTERVAL, RunStatus.FAILED),
+            rm(T0 + 2 * INTERVAL, RunStatus.DEGRADED, replay_of="2026-11-01T00:17:00Z")]
+    later = T0 + 3 * INTERVAL
+    assert collect.previous_exploited_start(runs, later) == T0
+    assert collect.previous_exploited_start(runs, T0) is None
+    origin = datetime(2026, 11, 2, 0, 17, tzinfo=timezone.utc)
+    assert collect.previous_exploited_start(runs, origin, replay=True) == datetime(
+        2026, 11, 1, 0, 17, tzinfo=timezone.utc)
+    assert collect.previous_exploited_start(runs, later, replay=True) == T0
 
 
 def test_new_player_with_full_log_is_new_not_gap(tmp_path):

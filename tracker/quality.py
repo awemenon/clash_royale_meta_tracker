@@ -84,15 +84,20 @@ def missed_battles_for_player(
     last_seen: datetime | None,
     entry_times: list[datetime],
     retained_count: int,
+    previous_run_started_at: datetime | None = None,
 ) -> tuple[bool, float]:
     """M20 : (trou probable ?, combats manqués estimés) pour un joueur lu avec succès.
 
     `entry_times` : `battleTime` de **toutes** les entrées du log (tout mode).
     `retained_count` : entrées retenues (M7) de ce log, pour `part_pol`.
+    `previous_run_started_at` : départ du passage précédent exploité (D52), `None` s'il n'y en a pas.
 
-    Trou probable = log plein, aucune entrée `≤ L`, et `L` connu. Estimation :
-    `max(0, (t_old − L) × (n − 1) / (t_new − t_old)) × part_pol`. Si toutes les entrées ont
-    le même horodatage (cadence incalculable), le trou est signalé avec une estimation 0.
+    Trou probable = log plein, aucune entrée `≤ L`, et `L` connu. Estimation (D52) :
+    `W = max(L, départ du passage précédent exploité)` (sans passage précédent, `W = L`),
+    `max(0, (t_old − W) × (n − 1) / (t_new − t_old)) × part_pol`. Les combats d'avant le passage
+    précédent ne pouvaient pas être vus par la collecte : la cadence du joueur ne s'applique pas
+    à son inactivité ni à son absence du classement. Si toutes les entrées ont le même horodatage
+    (cadence incalculable), le trou est signalé avec une estimation 0.
     """
     n = len(entry_times)
     if last_seen is None or n == 0:
@@ -106,7 +111,8 @@ def missed_battles_for_player(
     if span_s <= 0:
         return True, 0.0
     part_pol = retained_count / n
-    missed = max(0.0, (t_old - last_seen).total_seconds() * (n - 1) / span_s) * part_pol
+    window = last_seen if previous_run_started_at is None else max(last_seen, previous_run_started_at)
+    missed = max(0.0, (t_old - window).total_seconds() * (n - 1) / span_s) * part_pol
     return True, missed
 
 

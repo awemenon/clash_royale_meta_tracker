@@ -475,11 +475,9 @@ class SimRun:
     players_new: int = 0
     players_gap_probable: int = 0
     missed_battles_est: float = 0.0
-    # Diagnostics L41, hors verdict : part de `missed_battles_est` venant de joueurs non lus au passage
-    # précédent de la série (retours dans le classement) ; estimation M20 dont la fenêtre part de
-    # max(L, départ du passage précédent) au lieu de L (proposition de formule, voir J0-4).
+    # Repère, hors verdict : part de `missed_battles_est` venant de joueurs non lus au passage
+    # précédent de la série (retours dans le classement).
     missed_battles_est_reentry: float = 0.0
-    missed_battles_est_since_prev_run: float = 0.0
     retained_unique: int = 0
     battles_new: int = 0
     battles_dup_prev_runs: int = 0
@@ -498,7 +496,8 @@ def simulate_series(series: Sequence[Run], cadence_h: int | None = None) -> list
     L'état est celui qu'aurait le MVP en ne collectant que ces passages : `L` = dernier
     combat (tout mode) vu lors d'une lecture réussie précédente de la série, combats connus =
     ceux des passages précédents de la série, après M11 (`Run.canonical_ids`, recalculés sur la
-    série horaire complète). Le premier passage est marqué `warmup`. Si `cadence_h` est donné,
+    série horaire complète). Fenêtre M20 (D52) : `max(L, départ du passage précédent de la
+    série)`, comme en production. Le premier passage est marqué `warmup`. Si `cadence_h` est donné,
     un passage dont l'écart avec le précédent de la série n'est pas `cadence_h` h (tolérance
     `J0_CADENCE_INTERVAL_TOLERANCE_MIN`) est marqué `regular = False` : il met l'état à jour mais
     ne mesure pas la cadence (L41).
@@ -522,16 +521,13 @@ def simulate_series(series: Sequence[Run], cadence_h: int | None = None) -> list
             if previous is None:
                 sim.players_new += 1
             else:
-                times = list(player.times)
-                gap, missed = quality.missed_battles_for_player(previous, times, len(player.retained))
+                gap, missed = quality.missed_battles_for_player(
+                    previous, list(player.times), len(player.retained),
+                    previous_run.started_at if previous_run is not None else None)
                 sim.players_gap_probable += int(gap)
                 sim.missed_battles_est += missed
                 if player.tag not in previous_tags:
                     sim.missed_battles_est_reentry += missed
-                if gap and previous_run is not None:
-                    _, since_run = quality.missed_battles_for_player(
-                        max(previous, previous_run.started_at), times, len(player.retained))
-                    sim.missed_battles_est_since_prev_run += since_run
             if player.times:
                 newest = max(player.times)
                 last_seen[player.tag] = newest if previous is None else max(previous, newest)
@@ -563,7 +559,7 @@ def cadence_series(runs: Sequence[Run], cadence_h: int) -> dict[int, list[Run]]:
 
 def _observed_missed(series: Sequence[Run], sims: Sequence[SimRun], exploited: Sequence[Run],
                      col: Collected) -> tuple[int, int]:
-    """Combats retenus vus par la sonde horaire et jamais par la série (contrôle de M20).
+    """Combats retenus vus par la sonde horaire et jamais par la série (repère de M20, sans verdict, D52).
 
     Sur chaque intervalle évalué `(a, b]` de la série (passages `regular`, L41) : combats joués après
     `a`, vus par les passages horaires démarrés dans `(a, b]`. Rend (manqués observés, référence).
@@ -591,7 +587,6 @@ def simulate_cadences(runs: Sequence[Run], col: Collected) -> dict[str, Any]:
         totals = Counter()
         missed_est = 0.0
         missed_reentry = 0.0
-        missed_since_run = 0.0
         runs_over = 0
         evaluated = 0
         irregular = 0
@@ -605,7 +600,6 @@ def simulate_cadences(runs: Sequence[Run], col: Collected) -> dict[str, Any]:
             new = sum(s.battles_new for s in evals)
             missed = sum((s.missed_battles_est for s in evals), 0.0)
             missed_reentry += sum((s.missed_battles_est_reentry for s in evals), 0.0)
-            missed_since_run += sum((s.missed_battles_est_since_prev_run for s in evals), 0.0)
             obs_missed, obs_ref = _observed_missed(series, sims, exploited, col)
             for s in evals:
                 if (quality.gap_player_rate(s.players_gap_probable, s.players_ok) > config.GAP_PLAYER_RATE_MAX
@@ -648,11 +642,7 @@ def simulate_cadences(runs: Sequence[Run], col: Collected) -> dict[str, Any]:
             "missed_battle_rate": missed_rate if measurable else None,
             "missed_observed": totals["missed_observed"],
             "missed_observed_rate": _ratio(totals["missed_observed"], totals["reference_battles"]),
-            # Diagnostics L41, hors verdict (voir SimRun)
             "missed_battles_est_reentry": missed_reentry,
-            "missed_battles_est_since_prev_run": missed_since_run,
-            "missed_battle_rate_since_prev_run":
-                quality.missed_battle_rate(missed_since_run, totals["battles_new"]) if measurable else None,
             "runs_over_threshold": runs_over,
             "runs_per_day": _HOURS_PER_DAY / cadence,
             "meets_runs_per_day_min": _HOURS_PER_DAY / cadence >= config.COLLECT_RUNS_PER_DAY_MIN,
@@ -1350,7 +1340,8 @@ def j0_4(cadences: dict[str, Any], minutes_per_run: float | None) -> tuple[dict[
     projetées (cadence proposée : 2 h) ; à 2 h hors budget ou budget inconnu : décision de l'humain
     (`a_arbitrer`) ; seuils non atteints même à 2 h : no-go. Des seuils atteints aussi à 4 ou 6 h
     sont signalés, la cadence reste 3 h. Rend la mesure et la cadence retenue (`J0_GO_CADENCE_H`,
-    ou 2 h au go sous condition)."""
+    ou 2 h au go sous condition). Le seuil des manqués porte sur l'estimation M20 (`missed_battle_rate`,
+    D52 (2)) ; `missed_observed_rate` n'est qu'un repère, sans verdict."""
     def passes(c: int) -> bool | None:
         item = cadences.get(str(c))
         if item is None or item["verdict"] == VERDICT_NOT_MEASURABLE:
@@ -1360,7 +1351,6 @@ def j0_4(cadences: dict[str, Any], minutes_per_run: float | None) -> tuple[dict[
     go_h, cond_h = J0_GO_CADENCE_H, J0_CONDITIONAL_CADENCE_H
     retained = go_h
     value = {str(c): {k: cadences[str(c)][k] for k in ("gap_player_rate", "missed_battle_rate",
-                                                       "missed_battle_rate_since_prev_run",
                                                        "missed_observed_rate", "runs_evaluated",
                                                        "runs_irregular", "verdict")}
              for c in SIMULATED_CADENCES_H}
@@ -1371,7 +1361,8 @@ def j0_4(cadences: dict[str, Any], minutes_per_run: float | None) -> tuple[dict[
                  "go": f"seuils atteints à {go_h} h (taux cumulés de toutes les séries)",
                  "go_sous_condition": f"seuils atteints seulement à {cond_h} h, minutes Actions <= "
                                       f"{config.J0_ACTIONS_MINUTES_GO}/mois → COLLECT_INTERVAL_H = {cond_h}",
-                 "no_go": f"seuils non atteints même à {cond_h} h"}
+                 "no_go": f"seuils non atteints même à {cond_h} h",
+                 "missed_observed": "repère sans verdict (inclut les joueurs sortis du Top 1000), D52 (2)"}
     notes: list[str] = []
     longer = [c for c in SIMULATED_CADENCES_H if c > go_h and passes(c)]
     if longer:
@@ -1847,7 +1838,7 @@ def summary_lines(report: dict[str, Any]) -> list[str]:
         "J0-3": lambda v: (f"capacité={_fmt(v['battlelog_capacity_observed'])} retenues={_fmt(v['retained_share'])} "
                            f"malformed={v['rejected_malformed']} not_1v1={v['rejected_not_1v1']}"),
         "J0-4": lambda v: " ".join(f"{c}h:{_fmt(v[c]['gap_player_rate'])}/{_fmt(v[c]['missed_battle_rate'])}"
-                                   f"(prop.{_fmt(v[c]['missed_battle_rate_since_prev_run'])})"
+                                   f"(obs.{_fmt(v[c]['missed_observed_rate'])})"
                                    for c in sorted((k for k in v if k.isdigit()), key=int)),
         "J0-5": lambda v: f"combats uniques/jour={_fmt(v['unique_battles_per_complete_day_mean'])}",
         "J0-6": lambda v: (f"|Δt|<=2 s {_fmt(v['delta_t']['within_tolerance_share'])} "

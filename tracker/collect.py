@@ -540,10 +540,46 @@ class PlayerUpdate:
     gap_tags: list[str] = field(default_factory=list)
 
 
+def _replay_origin(run: RunMetrics) -> datetime | None:
+    """Horodatage d'origine d'une ligne de rejeu (`notes.replay_of.started_at`), sinon `None`."""
+    origin = (run.notes or {}).get(REPLAY_NOTE_KEY)
+    if not isinstance(origin, Mapping) or not isinstance(origin.get("started_at"), str):
+        return None
+    return _parse_utc(origin["started_at"])
+
+
+def previous_exploited_start(
+    runs: Iterable[RunMetrics], started_at: datetime, *, replay: bool = False
+) -> datetime | None:
+    """M20, D52 (pur) : départ du passage exploité (`ok` / `degraded`) qui précède `started_at`.
+
+    Passage normal : lignes hors rejeux, tout déclencheur. Rejeu (`replay=True`, `started_at` =
+    horodatage d'origine de l'archive rejouée) : précédent dans l'ordre chronologique d'origine,
+    déduit des passages de la base (une ligne de rejeu est datée par `notes.replay_of.started_at`,
+    les autres par `started_at`) ; rien n'est lu dans les manifestes M16. `None` sans passage
+    précédent exploité (la fenêtre M20 part alors de `L`).
+    """
+    starts: list[datetime] = []
+    for run in runs:
+        if run.status not in (RunStatus.OK, RunStatus.DEGRADED):
+            continue
+        if replay:
+            at = _replay_origin(run) if is_replay(run) else run.started_at
+        else:
+            at = None if is_replay(run) else run.started_at
+        if at is not None and at < started_at:  # started_at absent : ligne ignorée
+            starts.append(at)
+    return max(starts) if starts else None
+
+
 def update_players(
-    reads: Iterable[PlayerRead], known: Mapping[str, PlayerState], run_id: int
+    reads: Iterable[PlayerRead], known: Mapping[str, PlayerState], run_id: int,
+    previous_run_started_at: datetime | None = None,
 ) -> PlayerUpdate:
     """M20 (pur) : trous probables et combats manqués, puis nouvel état de chaque joueur.
+
+    `previous_run_started_at` : départ du passage précédent exploité (`previous_exploited_start`) ;
+    la fenêtre d'estimation des manqués part de `max(L, ce départ)` (D52).
 
     `players_new` = tags classés absents de `players` (première observation). Un joueur lu avec
     succès voit `last_battle_time_seen` avancer au plus récent de ses `battleTime` (tout mode) ;
@@ -563,7 +599,9 @@ def update_players(
                 first_seen_run_id=previous.first_seen_run_id,
             )
         if read.ok:
-            gap, missed = missed_battles_for_player(state.last_battle_time_seen, read.times, read.retained)
+            gap, missed = missed_battles_for_player(
+                state.last_battle_time_seen, read.times, read.retained, previous_run_started_at
+            )
             if gap:
                 result.players_gap_probable += 1
                 result.missed_battles_est += missed
@@ -886,6 +924,15 @@ async def _run_pass(
         calendar = calendar_check(previous, started_at)
         m.notes["calendar"] = calendar
         warnings.extend(calendar_warnings(calendar, bool(previous)))
+        # M20, D52 : départ du passage précédent exploité (rejeu : dans la chronologie d'origine)
+        replay_origin = _replay_origin(m)
+        if replay_origin is None:
+            m20_window_from = previous_exploited_start(previous, started_at)
+        else:
+            since = min(lookback, replay_origin - timedelta(days=config.ROLLING_DAYS))
+            m20_window_from = previous_exploited_start(
+                storage.list_runs(since, started_at, include_replays=True), replay_origin, replay=True
+            )
 
         guarded = False
         if pre_fatal is not None:
@@ -930,7 +977,7 @@ async def _run_pass(
                     set(fetch.ranking.tags), storage.previous_ranking_tags(run_id)
                 )
             known = storage.get_players(fetch.ranking.tags)
-            update = update_players(processed.players, known, run_id)
+            update = update_players(processed.players, known, run_id, m20_window_from)
             m.players_new = update.players_new
             m.players_gap_probable = update.players_gap_probable
             m.missed_battles_est = update.missed_battles_est
