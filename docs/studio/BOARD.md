@@ -3,7 +3,7 @@
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** J0 — Faisabilité (voir `ROADMAP.md`)
 - **Phase :** production (J0) — sonde de 48 h en cours, pipeline MVP prêt
-- **Version de la spec (`docs/GDD.md`) :** v2.4
+- **Version de la spec (`docs/GDD.md`) :** v2.5
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
 - **Dernière mise à jour :** 2026-11-14 09:40
@@ -57,7 +57,7 @@
 | L43 | Code : M20 selon D52 dans la collecte et l'analyse, verdict J0-4 sur la nouvelle estimation | gameplay-developer | fait | `628928a`, 691 tests verts ; J0-4 provisoire : 2 h passe, 3 h à 3,12 % |
 | L44 | Spec du site v1 (méta des cartes, public) et des agrégats de cartes v0.2 : métriques, segments, tendances, signaux, pages | game-designer | fait | `docs/GDD.md` v2.4 §10 (M28–M42, pages S1–S5) ; D54 |
 | L45 | Architecture du site v1 : stack, hébergement Vercel, lecture des données (Supabase ou snapshots), calcul des agrégats, maquette sur données J0 | game-architect | fait | `1768f42` : Astro statique + JSON (D55), `j0-aggregates.yml`, démo réelle ; T28–T37 |
-| L46 | Spec v2.5 : winrate de référence par segment (D56), `sides_unranked`, Q16/Q17 | game-designer | en cours | |
+| L46 | Spec v2.5 : winrate de référence par segment (D56), `sides_unranked`, Q16/Q17 | game-designer | fait | `docs/GDD.md` v2.5 : M43, M44 (référence stratifiée, 100 % du volume) |
 | L47 | T28 migration et droits `anon`, T29 `analyze` (M28–M34), T30 `analyze --source j0` | gameplay-developer | en cours | |
 | L48 | T32 référentiel `/cards`, T33 squelette du site Astro et CI | gameplay-developer (2) | en cours | |
 
