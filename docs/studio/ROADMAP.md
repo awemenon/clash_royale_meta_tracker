@@ -10,7 +10,7 @@
 | v0.2 — Rapport quotidien | Premier « qu'est-ce qui bouge » | usage et winrate par carte, segments Top 100/500/1000, moyennes 3/7/14 j, deltas, signaux RISING/FALLING/ANOMALY, snapshot JSON, rapport par tâche planifiée Claude | 7 rapports consécutifs, tous les chiffres du rapport retrouvés dans le snapshot | à venir |
 | v0.2.1 — Archivage de saison | Garder l'essentiel de chaque saison après la purge des combats (D46) | à la fin de chaque saison CR : export compact des données essentielles (à définir : usage et winrate par carte et par deck, segments, tendances), versionné ; la purge ne supprime jamais une saison non archivée | 1 saison archivée et relue, retrouvable sans la base | à venir |
 | v0.3 — Decks et synergies | Méta au-delà des cartes | hash de deck canonique, archétypes et variantes, co-occurrence P(B\|A) et son évolution, NEW_DECK_EMERGING, alertes (webhook Discord) | décisions de seuils validées sur ≥ 14 j de données | à venir |
-| v0.4 — Lecture | Consulter sans lire du Markdown | site Next.js sur Vercel, qui lit Supabase en lecture seule | à définir | à venir |
+| v0.4 — Lecture | Consulter sans lire du Markdown | site Next.js sur Vercel ; **site v1 (méta des cartes, public) avancé en parallèle de v0.2 (D53)** ; v0.4 = decks, pages carte/deck complètes | à définir | site v1 en cadrage |
 | v1 — Prédiction | Anticiper J+7 | modèle simple (régression/momentum), score de confiance, backtest | backtest sur ≥ 4 semaines | à venir |
 
 ## Jalon en cours
