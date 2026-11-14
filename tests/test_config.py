@@ -134,3 +134,26 @@ def test_job_timeouts_exceed_run_timeout():
         assert set(timeouts) == expected_jobs, (workflow, timeouts)
         for job, minutes in timeouts.items():
             assert minutes > config.RUN_TIMEOUT_MIN, (workflow, job, minutes)
+
+
+def test_collect_workflow_d34_d38():
+    """D34 : plus de GH_EVENT_SCHEDULE ; secours d'upload conditionné sur l'issue de l'étape
+    d'upload. D38 : un workflow_dispatch avec trigger=schedule (cron-job.org) compte comme
+    passage planifié et obéit à COLLECT_ENABLED comme le cron."""
+    text = (WORKFLOWS / "collect.yml").read_text()
+    assert "GH_EVENT_SCHEDULE" not in text
+    upload = text[text.index("- name: Archive → release mensuelle"):]
+    assert upload.splitlines()[1].strip() == "id: upload"
+    fallback = text[text.index("- name: Secours si l'upload a échoué"):]
+    assert "steps.upload.outcome == 'failure'" in fallback.splitlines()[1]
+    assert "options: [manual, schedule]" in text and "default: manual" in text
+    assert "inputs.trigger == 'schedule'" in text  # TRIGGER
+    assert "inputs.trigger != 'schedule'" in text  # garde COLLECT_ENABLED
+
+
+def test_workflow_action_versions():
+    """Versions majeures des actions officielles, identiques dans les trois workflows."""
+    for workflow in ("ci.yml", "probe.yml", "collect.yml"):
+        text = (WORKFLOWS / workflow).read_text()
+        assert "actions/checkout@v7" in text and "actions/setup-python@v7" in text, workflow
+        assert "actions/checkout@v4" not in text and "actions/setup-python@v5" not in text, workflow

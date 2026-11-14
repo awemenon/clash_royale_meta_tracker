@@ -12,7 +12,7 @@
 | HTTP | `httpx` (`AsyncClient`) | Asynchrone natif pour 8 requêtes en vol, timeouts fins, `MockTransport` pour tester hors réseau sans dépendance de plus. |
 | Postgres (MVP) | `psycopg` 3 (`psycopg[binary]`), extra `postgres` | Il faut du SQL arbitraire : `ON CONFLICT … DO UPDATE` avec `OR`/`COALESCE` (M10), `RETURNING (xmax = 0)`, `pg_database_size()` (M25), jointure de quasi-doublons (M12), transactions. `supabase-py` passe par PostgREST : ces opérations demanderaient des fonctions RPC côté base, plus une clé service JWT. Un seul secret : `SUPABASE_DB_URL`. |
 | Tests | `pytest` | Aucun plugin : les tests async utilisent `asyncio.run`. |
-| Orchestration | GitHub Actions (cron) | Imposé (D5). Pas de FastAPI, Redis, Celery, Docker ni Kubernetes. |
+| Orchestration | GitHub Actions, déclenché par cron-job.org (`workflow_dispatch`, D38) ; cron GitHub en secours | Imposé (D5). Pas de FastAPI, Redis, Celery, Docker ni Kubernetes. Le cron GitHub seul est trop lacunaire (D38). |
 
 Dépendances d'exécution : **httpx** seulement pour J0 ; **+ psycopg** pour le MVP.
 
@@ -182,8 +182,8 @@ création, contraintes, RLS, droits de `anon`).
 | Fichier | Déclencheurs | Concurrence | Rôle |
 |---|---|---|---|
 | `ci.yml` | push, pull_request, manuel | — | `pip install -e .[dev]`, `pytest`, `--check` des 3 entrées. Aucun secret. |
-| `probe.yml` | `workflow_dispatch` + cron `17 * * * *` (= `PROBE_CRON`) | `j0-probe`, sans annulation | Sonde J0 (D10). Le cron ne s'exécute que si la variable de dépôt `PROBE_ENABLED = true`. Timeout du job 40 min, au-delà de `RUN_TIMEOUT_MIN` = 30 (D29 (1)). |
-| `collect.yml` | `workflow_dispatch` + cron `17 */6 * * *` (= `COLLECT_CRON`) | `collect`, sans annulation | Collecte MVP puis `tracker.quality`. Cron actif seulement si `COLLECT_ENABLED = true`. Timeout du job 40 min. |
+| `probe.yml` | `workflow_dispatch` (cron-job.org, horaire, D38) + cron `17 * * * *` (= `PROBE_CRON`, secours) | `j0-probe`, sans annulation | Sonde J0 (D10). Le cron ne s'exécute que si la variable de dépôt `PROBE_ENABLED = true`. Timeout du job 40 min, au-delà de `RUN_TIMEOUT_MIN` = 30 (D29 (1)). |
+| `collect.yml` | `workflow_dispatch` (entrée `trigger`, cron-job.org, D38) + cron `17 */6 * * *` (= `COLLECT_CRON`, secours) | `collect`, sans annulation | Collecte MVP puis `tracker.quality`. Passages planifiés actifs seulement si `COLLECT_ENABLED = true`. Timeout du job 40 min. |
 
 - `tests/test_config.py` vérifie que les cron des YAML égalent `config.COLLECT_CRON` / `config.PROBE_CRON`.
 - `tests/test_config.py` vérifie aussi que le `timeout-minutes` de chaque job de sonde et de collecte est
@@ -202,6 +202,27 @@ création, contraintes, RLS, droits de `anon`).
   (job tombé avant `begin_run`) : `::warning::`, code 0. En J0, `job.json` porte `job_started_at` et
   `job_finished_at`, écrit par la dernière étape de `probe.yml`. `tests/test_config.py` vérifie les deux.
 - Le workflow `collect` passe `--trigger schedule|manual` (M3), `GH_RUN_ID`, `GH_RUN_ATTEMPT`.
+
+### 7.1 Déclencheur externe cron-job.org (D38)
+
+Le cron GitHub se déclenche de façon trop lacunaire (D38) : le déclencheur principal est **cron-job.org**,
+qui appelle `POST /repos/<dépôt>/actions/workflows/<fichier>/dispatches` avec un jeton à grain fin limité
+au dépôt (Actions : lecture et écriture ; expire le 2027-02-12, à renouveler). Les crons GitHub restent dans
+les YAML en filet de secours ; seul l'humain commite les lignes `cron:` (D36).
+
+- **Sonde J0** (`probe.yml`) : job cron-job.org horaire à la minute 17 (UTC), corps `{"ref": "main"}`.
+  Ces passages sont enregistrés `trigger = manual` (`event` dans `job.json`) ; `probe analyze` ne calcule
+  `cron_delay_s` que sur les passages `schedule` (voir écarts du lot L32b).
+- **Collecte MVP** (`collect.yml`) : job cron-job.org `17 */6 * * *`, **fuseau UTC**, mêmes créneaux que
+  `COLLECT_CRON`, corps `{"ref": "main", "inputs": {"trigger": "schedule"}}`. Un tel passage se comporte
+  comme un passage du cron : `TRIGGER = schedule`, `scheduled_at` = dernier créneau de `COLLECT_CRON`
+  (M22, recalculé par `tracker.collect`), `cron_delay_s` renseigné, créneau honoré et écart fermé pour
+  M22/M26, et le job est sauté si `COLLECT_ENABLED` ≠ `true`. Un lancement à la main (onglet Actions,
+  entrée par défaut `manual`) reste `trigger = manual`, `scheduled_at` = `null` (D34 (1)), et tourne
+  quelle que soit la variable. Si cron-job.org et le cron de secours tirent sur le même créneau, la
+  concurrence `collect` les exécute l'un après l'autre ; le second n'insère que les combats nouveaux (M10).
+- La sauvegarde en artefact (§8.2) n'est lancée que si l'étape d'upload (`id: upload`) a échoué
+  (`steps.upload.outcome == 'failure'`, D34). `GH_EVENT_SCHEDULE` n'est plus transmis à la collecte (D34).
 
 ## 8. Destinations des résultats
 

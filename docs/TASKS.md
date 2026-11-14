@@ -104,7 +104,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     le test vérifie `players_targeted` = 5, `players_ok` = 3, `players_404` = 2, les compteurs `rejected_*`,
     et que le combat A–B a le même `battle_id` dans les observations de A et de B.
 
-- [ ] **T10 — Premier passage réel** · J0-1, J0-2, J0-3 · *dev + humain*
+- [x] **T10 — Premier passage réel** · J0-1, J0-2, J0-3 · *dev + humain*
   - Fichiers : `.github/workflows/probe.yml` (corrections éventuelles)
   - Dépend de : T9, L4 (secret `CR_API_TOKEN` créé par l'humain), workflows fusionnés sur `main`
   - Fin : un `workflow_dispatch` vert ; asset `raw-*.jsonl.gz` présent sur la release `j0-probe` ;
@@ -112,7 +112,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     Si le chemin du classement (`RANKING_PATH`) ou la valeur de `type` diffèrent : corriger la clé, noter
     l'écart pour la spec v2.
 
-- [ ] **T11 — Analyse des passages J0** · M11 (Δt), M16 (estimation), M19, M20 par cadence, M22, M23, M24, M25 (estimation)
+- [x] **T11 — Analyse des passages J0** · M11 (Δt), M16 (estimation), M19, M20 par cadence, M22, M23, M24, M25 (estimation)
   - Fichiers : `tracker/probe_analyze.py`, `tracker/probe.py` (sous-commande `analyze`, option `--verify-ids`), `tests/test_probe_analyze.py`
   - Dépend de : T8, T9 (formats)
   - Détail : sous-échantillonne les passages horaires pour simuler 1/2/3/4/6 h ; pour chaque cadence,
@@ -149,7 +149,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Fin : `TEST_DATABASE_URL=… pytest tests/test_storage_contract.py` vert sur les deux implémentations ;
     job CI vert ; aucune occurrence du mot de passe dans les messages d'exception (test).
 
-- [ ] **T15 — Pipeline de collecte** · M1–M5, M7–M12, M15, M17–M21, M24, M25 (garde)
+- [x] **T15 — Pipeline de collecte** · M1–M5, M7–M12, M15, M17–M21, M24, M25 (garde)
   - Fichiers : `tracker/collect.py`, `tests/test_collect.py`
   - Dépend de : T2, T6, T7, T8, T13
   - Détail : étapes 1–10 d'ARCHITECTURE §3. `out/archive_ref.txt` écrit pour le workflow. `begin_run` enregistre
@@ -182,7 +182,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Fin : `upsert_quality_daily` avec une clé absente de la table `quality_daily` lève une erreur sur
     FileStorage comme sur PostgresStorage (test de contrat, deux variantes) ; aucune ligne écrite.
 
-- [ ] **T17 — Rejeu et reconstruction depuis l'archive** · M10 (idempotence), M16, §9.2 (reproductibilité)
+- [x] **T17 — Rejeu et reconstruction depuis l'archive** · M10 (idempotence), M16, §9.2 (reproductibilité)
   - Fichiers : `tracker/collect.py` (`--replay`), `tests/test_replay.py`
   - Dépend de : T15
   - Fin : collecte offline → archive ; rejeu de l'archive sur une base vide → mêmes `battle_id` et mêmes
