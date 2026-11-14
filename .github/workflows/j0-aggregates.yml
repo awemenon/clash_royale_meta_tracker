@@ -1,0 +1,57 @@
+# Agrégats de cartes de démonstration sur les données de la sonde J0 (lot L45, D53, Q13 de la spec v2.4).
+# Les ids de cartes ne sont que dans les logs bruts (assets raw-<clé>.jsonl.gz de la release j0-probe),
+# pas dans observations.jsonl.gz. Ce workflow les lit avec GITHUB_TOKEN (aucun autre secret), lance
+# `python -m tracker.demo_aggregates` et commite le résultat sur la branche j0-results :
+# aggregates/j0_cards.json (+ j0_cards_rows.jsonl). Aucun tag joueur dans ces fichiers.
+# Lancement manuel seulement (onglet Actions ou API workflow_dispatch) : pas de planification (D36).
+name: J0 aggregates
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write  # lecture des assets de la release j0-probe, push sur j0-results
+
+concurrency:
+  group: j0-probe  # sérialisé avec la sonde, qui pousse aussi sur j0-results
+  cancel-in-progress: false
+
+jobs:
+  aggregates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Installer
+        run: pip install -e .
+      - name: Passages J0 et archives brutes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --depth=1 origin j0-results:refs/remotes/origin/j0-results
+          git worktree add -B j0-results ../results origin/j0-results
+          mkdir -p ../raw
+          gh release download j0-probe --pattern 'raw-*.jsonl.gz' --dir ../raw
+          ls ../raw | wc -l
+      - name: Agrégats (tracker.demo_aggregates)
+        run: |
+          mkdir -p ../results/aggregates
+          python -m tracker.demo_aggregates --runs ../results/runs --raw-dir ../raw \
+            --out ../results/aggregates/j0_cards.json --rows ../results/aggregates/j0_cards_rows.jsonl
+      - name: Commit sur j0-results
+        run: |
+          cd ../results
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f aggregates
+          if git diff --cached --quiet; then echo "agrégats inchangés"; exit 0; fi
+          git commit -q -m "j0: agrégats de cartes (run ${{ github.run_id }}, ${{ github.sha }})"
+          for i in 1 2 3; do
+            git push -q origin j0-results && exit 0
+            git pull -q --rebase origin j0-results
+          done
+          exit 1

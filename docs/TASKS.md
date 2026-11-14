@@ -26,6 +26,7 @@ agents différents. Une vague commence quand ses dépendances sont faites.
 | 8 | **T22** (L33) ; **T23** ; **T25** ; **T27** en parallèle | collect.py (dédup) · quality.py (+ calendar_check) · collect.py (rejeu, après T22) · probe_analyze.py |
 | 9 | **T24** (après T23), **T26** (après T22) | collect.py + collect.yml · retention.py + storage + collect.yml |
 | 10 | **T19** → **T20** → **T21** | après le rapport J0 ; T20 attend T22–T26 |
+| 11 (site v1) | **T28**, **T29**, **T32**, **T33** en parallèle ; puis **T30**, **T31**, **T34** ; puis **T35** → **T36** → **T37** | migration · analyze.py · cards.py · site/ ; voir « Site v1 » |
 
 Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en vague 1 ; T11 avant la fin de T12).
 
@@ -335,3 +336,144 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Fichiers : `.github/workflows/probe.yml` (suppression), `tests/test_config.py`, `tracker/config.py` (`PROBE_CRON`)
   - Dépend de : T12 et rapport J0 validé
   - Fin : plus aucun cron de sonde ; `pytest` vert ; branche `j0-results` conservée jusqu'à la revue du jalon.
+
+## Site v1 — méta des cartes (D53, spec v2.4 §10, ARCHITECTURE §11)
+
+> Option retenue (ARCHITECTURE §11.1, B) : `tracker.analyze` écrit les comptes dans `card_daily_stats`
+> (M41) et publie des JSON commités (`data/snapshots/`, `data/site/`). Le site Astro les lit au build,
+> sans clé ni accès à Supabase. **[v2.4]** = la tâche suit la spec v2.4 §10, encore ouverte sur Q13–Q22 :
+> on code les clés et valeurs de départ telles quelles, et une réponse du director ne change que
+> `tracker/config.py` ou un test.
+
+- [x] **T28a — Agrégats bruts de démonstration J0** · M7, M11, M29, M31, M33, M34 · *lot L45*
+  - Fichiers : `tracker/demo_aggregates.py`, `tests/test_demo_aggregates.py`, `.github/workflows/j0-aggregates.yml`
+  - Fait : lecture des logs bruts (`raw-<clé>.jsonl.gz`), déduplication de tous les passages ensemble,
+    comptes par jour, segment et carte (`appearances`, `mirror`, `wins`, `losses`, `draws`) avec
+    `decks` par segment, et référentiel des cartes tiré des logs. Workflow manuel (`GITHUB_TOKEN`) qui
+    commite le résultat sur `j0-results/aggregates/`. Tests : fixture de 3 passages (dont un `failed`),
+    invariants M33, déterminisme, absence de tag, workflow sans planification.
+  - Reste (humain ou director) : fusionner `j0-aggregates.yml` sur `main` pour pouvoir le déclencher.
+
+- [ ] **T28 — Migration des agrégats et accès anonyme** · §5.1 v2.4, M41, Q20
+  - Fichiers : `supabase/migrations/2026111xxxxxxx_card_stats.sql` (nouveau), `tests/test_storage_contract.py`,
+    `ci.yml` (application de la 2e migration)
+  - Dépend de : —
+  - Fin :
+    - tables `card_daily_stats`, de clé `(season_id, day, segment, card_id)`, et `card_daily_totals`,
+      de clé `(season_id, day, segment)`, avec les colonnes de §11.1 ;
+    - RLS active ;
+    - `anon` : `SELECT` sur `card_daily_stats`, `card_daily_totals` et `quality_daily` seulement ;
+      `revoke` sur `battles`, `players`, `player_rankings` et `collection_runs` ;
+    - test Postgres en CI, en `set role anon` : les lectures autorisées passent, les autres et toute
+      écriture sont refusées (critère §10.9).
+
+- [ ] **T29 — `analyze` : métriques quotidiennes** · M28, M29, M30, M31, M32, M33, M34 · **[v2.4]**
+  - Fichiers : `tracker/analyze.py` (nouveau : fonctions pures et CLI `--storage files|postgres`),
+    `tracker/config.py` (clés §10 : `CARD_STATS_BATTLE_TYPES`, `CARD_SPLIT_VARIANTS`,
+    `CARD_WINRATE_EXCLUDES_*`, `CARD_DAY_CLOSE_LAG_H`, `CARD_STATS_RECOMPUTE_DAYS`), `tracker/storage/*`
+    (`battles_between(start, end)`, `upsert_card_daily`), `tests/test_analyze_daily.py`, `tests/test_config.py`
+  - Dépend de : T28 (pour la variante Postgres du contrat)
+  - Fin : chacun des critères « Agrégats, tests unitaires » de §10.9 pour M28–M34 (côtés, plafond,
+    miroir, égalité, invariants sur 1 000 combats aléatoires, variantes, saison) ; jour clos, recalcul de
+    `D − 2 … D` et gel avant `C` (M41) ; deux exécutions → lignes identiques. Les comptes, plafond M30
+    désactivé, sont égaux à ceux de `demo_aggregates` sur la même fixture (contrôle croisé).
+
+- [ ] **T30 — `analyze --source j0`** · M41 (mode J0), Q13 · **[v2.4]**
+  - Fichiers : `tracker/analyze.py`, `.github/workflows/j0-aggregates.yml` (étape `analyze --source j0`,
+    commit `data/snapshots/` et `data/site/` sur `main`, `permissions: contents: write`, **aucune ligne
+    `cron:`**), `tests/test_analyze_j0.py`
+  - Dépend de : T29, T31 ; T28a fusionné sur `main`
+  - Fin :
+    - jours exploitables J0 selon M41 (écarts ≤ `COLLECT_MAX_GAP_H`, passage après `d + 1` 01:00),
+      marqués « non certifiés » ;
+    - `source = "j0_probe"` ;
+    - sur la fixture de T28a : snapshot conforme au schéma de T31 ;
+    - mesures de calibration de §10.9 (decks par segment, part de `sides_capped`, cartes au-dessus de
+      `WINRATE_MIN_GAMES`, taux de miroir et d'égalités, part de `variants_x` renseigné) écrites dans le
+      snapshot, sous `calibration`.
+
+- [ ] **T31 — `analyze` : fenêtres, deltas, Wilson, signaux, snapshot** · M35, M36, M37, M38, M39, M40, M41, M42 · **[v2.4]** (Q16, Q17)
+  - Fichiers : `tracker/analyze.py`, `tracker/config.py` (clés M35–M42 et `SITE_*`),
+    `tests/test_analyze_signals.py`, `docs/snapshot.schema.json` (forme du snapshot et des séries)
+  - Dépend de : T29
+  - Fin :
+    - chaque ligne du tableau §10.7 est un test, avec Wilson à 4 décimales ;
+    - critères §10.9 sur les fenêtres (jour invalide), les deltas (pas de franchissement de saison), les
+      signaux (`top100_lead`, pas d'ANOMALY avant le 8e jour) et la règle d'affichage M38 (champs
+      `display` du snapshot) ;
+    - snapshot identique hors `computed_at` entre deux exécutions ;
+    - aucun tag dans les JSON (motif de §10.9) ;
+    - `series-<season_id>.json` contient les intervalles quotidiens et l'usage 7 j (`null` si la
+      fenêtre est incomplète).
+
+- [ ] **T32 — Référentiel `/cards`** · M41 (référentiel), Q19
+  - Fichiers : `tracker/cards.py` (nouveau), `tracker/api.py` (`get_cards`), `tests/fixtures/cards.json`,
+    `tests/test_cards.py`
+  - Dépend de : —
+  - Fin :
+    - `data/cards/catalog.json` trié et réécrit seulement si son contenu change ;
+    - si l'API échoue (fixture 5xx), le catalogue est gardé, `::warning::` est émis et le code de sortie
+      vaut 0 ;
+    - aucune icône copiée (décision du director) ;
+    - le jeton ne paraît dans aucune sortie.
+
+- [ ] **T33 — Squelette du site (premier affichage)** · S1, S5, M42
+  - Fichiers : `site/` (Astro, TypeScript, `package-lock.json`, `engines.node = 22.x`),
+    `site/test/fixtures/` (snapshot synthétique au schéma de T31, ou provisoire tiré de la sortie de T28a),
+    `.github/workflows/ci.yml` (job `site` ; `paths-ignore: ['data/**']` sur `push`)
+  - Dépend de : — (fixture provisoire) ; schéma définitif après T31
+  - Fin :
+    - `npm ci && npm run build` produit `dist/` ;
+    - `/` affiche le bloc de fraîcheur, le bandeau J0 et les 10 cartes les plus jouées en Top 1000
+      sur 7 j, avec icône (URL de l'API) et nom anglais ;
+    - pied de page S5 mot pour mot ;
+    - `vitest` vert ;
+    - CI verte ;
+    - une preview Vercel s'ouvre après l'import (T36, étape 1).
+
+- [ ] **T34 — Pages S1–S5 complètes** · S1–S5, M38, M42 · **[v2.4]**
+  - Fichiers : `site/src/**`
+  - Dépend de : T31 (schéma du snapshot), T33
+  - Fin :
+    - tous les critères « Site v1 » de §10.9 vérifiables sans base : bandeaux de retard à 31 h et non à
+      29 h, jour invalide sans signal, tri croissant et décroissant avec valeurs vides en fin de liste,
+      URL rejouable, aucun point tracé sous `WINRATE_MIN_GAMES` ni pour une fenêtre incomplète, seuils
+      de S4 égaux à ceux du snapshot, aucun tag dans `dist/`, aucun traceur ;
+    - Lighthouse mobile : accessibilité ≥ 95 sur S1, S2 et S3 ;
+    - lisible à 360 px.
+
+- [ ] **T35 — Workflow quotidien `site-data.yml`** · M41, M42
+  - Fichiers : `.github/workflows/site-data.yml` (nouveau : `workflow_dispatch` seul, **aucune ligne
+    `cron:`**, garde `vars.SITE_DATA_ENABLED`, `permissions: contents: write`, concurrence `site-data`,
+    `timeout-minutes: 20`), `tests/test_config.py`
+  - Dépend de : T29, T31, T32, T20 (collecte en service)
+  - Étapes : `tracker.cards` (`CR_API_TOKEN`) → `tracker.analyze --storage postgres`
+    (`SUPABASE_DB_URL`) → commit de `data/` par `github-actions[bot]` → `curl -X POST
+    "$VERCEL_DEPLOY_HOOK_URL"`. Chaque secret n'est exposé qu'à son étape.
+  - Fin :
+    - une exécution manuelle verte : lignes `card_daily_stats` pour `D − 2 … D`, snapshot commité,
+      déploiement de production lancé ;
+    - une 2e exécution immédiate ne crée aucun commit (données identiques hors `computed_at` :
+      `computed_at` n'est réécrit que si un autre champ change) ;
+    - `tests/test_config.py` vérifie l'absence de `schedule` et la garde.
+
+- [ ] **T36 — Mise en ligne** · *humain + director* · ARCHITECTURE §11.5
+  - Dépend de : T33 poussé (import et preview), T35 fusionné sur `main` (production)
+  - Fin :
+    - dépôt importé dans Vercel avec les réglages de §11.5 (Root Directory `site`, preset Astro,
+      `npm ci`, `npm run build`, sortie `dist`, aucune variable, branche de production `main`, Ignored
+      Build Step) ;
+    - secret `VERCEL_DEPLOY_HOOK_URL` et variable `SITE_DATA_ENABLED` posés ;
+    - job cron-job.org de 03:50 UTC créé ;
+    - vérification qu'un commit du bot est bien déployé (par push ou par le hook) ;
+    - nom et domaine validés (Q18) ;
+    - URL publique notée dans `README.md`.
+
+- [ ] **T37 — Vérification QA du site v1** · §10.9 · *qa-tester*
+  - Dépend de : T30 (données J0) ou T35 (production), T34
+  - Fin : contrôles QA de §10.9, faits indépendamment du code :
+    - 3 cartes × 3 segments × 1 jour recomptés ;
+    - 20 nombres du site retrouvés dans le snapshot ;
+    - motif de tag absent du HTML et des JSON servis ;
+    - accès anonyme conforme ;
+    - mesures de calibration J0 transmises au director.

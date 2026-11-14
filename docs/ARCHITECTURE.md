@@ -8,6 +8,8 @@
 > (D45 (1)), déduplication tolérante ±2 s (§3.1), conservation alignée sur les saisons CR (D47 : saison en cours + 7 j de la précédente, ≤ 42 j) et purge quotidienne (§5.2),
 > arrêt d'un passage dont le créneau est déjà honoré (§3, étape 0), cron GitHub de secours resté à 6 h
 > (§7). Ce qui est marqué **[L33]** ou **[M27]** est décrit ici mais pas encore codé (TASKS T22–T27).
+>
+> **Lot L45** : §11, site v1 et agrégats de cartes (spec v2.4 §10). TASKS T28–T37.
 
 ## 1. Stack et commandes
 
@@ -53,6 +55,7 @@ tracker/
   retention.py                 purge M27 : `python -m tracker.retention` (coupure : `config.season_purge_cutoff`) [T26]
   probe.py                     `python -m tracker.probe run|analyze` (J0)                           [T9, T11]
   probe_analyze.py             analyses inter-passages J0 (cadences simulées, Δt…)                  [T11]
+  demo_aggregates.py           comptes bruts par carte depuis les archives J0 (site v1, §11)        [L45]
   collect.py                   `python -m tracker.collect` (MVP)                                    [T15, T17]
   cli.py                       --check, annotations ::warning:: / ::error::
   storage/
@@ -63,7 +66,7 @@ tests/
   conftest.py, test_ids.py, test_config.py, test_skeleton.py
   fixtures/                    classement paginé, 3 battlelogs, corps d'erreur ; voir fixtures/README.md
 supabase/migrations/20261112000000_mvp_schema.sql
-.github/workflows/ci.yml, probe.yml, collect.yml
+.github/workflows/ci.yml, probe.yml, collect.yml, j0-aggregates.yml (§11.6)
 ```
 
 ## 3. Flux de données
@@ -445,3 +448,249 @@ données sont incomplètes. Le MVP ne crée ni `analyze` ni le dossier `data/sna
 résultats de chaque saison CR, D44, D47). La purge alignée sur les saisons (M27) laisse 7 jours après la
 fin d'une saison pour qu'il tourne avant la suppression de ses combats ; l'archive brute M16 permet de toute façon de le recalculer après coup.
 Rien n'est construit au MVP.
+
+## 11. Site v1 et agrégats de cartes (D53, spec v2.4 §10, lot L45)
+
+> Ce que le site v1 doit faire : un site **public**, en lecture seule, sur la **méta des cartes**. Il
+> montre les métriques M28–M42 et les pages S1–S5. Il est hébergé sur Vercel Hobby (usage non
+> commercial). Les données viennent de Supabase gratuit (500 Mo) ou, en attendant la collecte, de la
+> sonde J0.
+>
+> Décisions du director déjà prises :
+> - les variantes d'une carte (évolution, héros) comptent avec la carte de base (M31) ;
+> - les icônes sont affichées depuis les URL `iconUrls` de l'API, sans copie dans le dépôt ;
+> - le rôle anonyme de Supabase ne lit que des agrégats ;
+> - le segment affiché par défaut est le Top 1000 ;
+> - le site est en français, avec les noms de cartes en anglais.
+>
+> Aucun seuil n'est écrit dans le site ni dans les fichiers de comptes quotidiens. Les seuils
+> **[CAL]** (des valeurs à calibrer) vivent dans `tracker/config.py`, sont recopiés dans le snapshot
+> et sont relus par la page S4.
+
+### 11.1 Calcul des agrégats : où et quand
+
+Le calcul se fait toujours en Python, par `python -m tracker.analyze`. Ce programme est le seul qui
+calcule un chiffre (spec §10, principe P2). Les deux options ci-dessous diffèrent par la manière dont
+le **site** lit les résultats :
+
+- **A** : le site lit la table `card_daily_stats` dans Supabase, par PostgREST, avec la clé anon et la RLS.
+- **B** : le site lit des **snapshots JSON commités** dans le dépôt, au moment du build, et ne sert que
+  des fichiers statiques.
+
+| Critère | A : le site lit `card_daily_stats` | B : le site lit les snapshots JSON (recommandée) |
+|---|---|---|
+| Quota Supabase (500 Mo) | Table ≈ 375 lignes/jour, ≈ 15 Mo/an (≈ 3 %, M41). À cela s'ajoute l'egress des visiteurs (5 Go/mois en offre gratuite), qui dépend du trafic public et que l'on ne maîtrise pas. | Même table, écrite par `analyze` (M41 : jamais purgée). Egress : une lecture par jour par le workflow (`CARD_STATS_RECOMPUTE_DAYS + 1` = 3 jours de combats, ≈ 12 Mo/jour, ≈ 0,4 Go/mois), quel que soit le trafic. |
+| Sécurité | La clé anon est publiée dans le navigateur. Avant d'ouvrir le site, il faut une migration qui retire à `anon` la lecture de `battles`, `player_rankings` et `collection_runs` : la migration actuelle l'accorde (spec §5.1, Q20, critère §10.9). Les agrégats lisibles sont ensuite exposés à des requêtes arbitraires. | Le site n'a **aucune** clé et ne contacte jamais Supabase. Rien d'écrivable n'est exposé. La migration de retrait des droits `anon` se fait quand même (c'est une exigence de la spec), mais aucune page ne dépend de la RLS. |
+| Simplicité | Il faut un client Supabase, une stratégie de cache ou d'ISR, et une gestion d'erreurs quand l'API est en pause. Le site et la base sont alors couplés. | `analyze` écrit des fichiers et le site les lit. Tout se teste hors réseau (`pytest`, build du site sur des fixtures). |
+| Fraîcheur | Quotidienne : l'unité est le jour clos (M41), le site n'y gagne rien. | Quotidienne, avec un délai de build et de déploiement de ≈ 1–2 min. |
+| Vercel Hobby | Fonctions ou ISR comptées dans les quotas. Le site tombe si le projet Supabase est en pause ou en panne. | Fichiers statiques seulement : seule la bande passante compte (100 Go/mois). Si la collecte ou Supabase s'arrête, le site reste en ligne avec les dernières données, et le bandeau « Données en retard » (M42) s'affiche. |
+| Reprise | Recalcul depuis `battles` (saison en cours, M27) ou depuis l'archive M16. | Pareil. En plus, chaque snapshot reste dans l'historique git, et on peut reconstruire le site d'un jour passé à partir du commit de ce jour-là. |
+
+**Recommandation : B.** Les comptes quotidiens restent dans `card_daily_stats`, comme le demande M41,
+mais le site ne lit **que** les JSON commités. Cette option ne publie aucune clé et ne dépend pas de la
+disponibilité de Supabase. Elle ne consomme pas de quota pour les visites, et les chiffres affichés
+sont ceux d'un fichier versionné, ce qui facilite la traçabilité exigée en §10.9. Si v0.4 a besoin de
+requêtes dynamiques (decks), on pourra y faire lire `card_daily_stats` par la clé anon : la RLS sera
+déjà en place.
+
+**Ce que produit `analyze`** (forme physique, laissée au game-architect par M41) :
+
+| Fichier ou table | Contenu | Taille | Lu par |
+|---|---|---|---|
+| `card_daily_stats` (Supabase) | Une ligne par `(season_id, day, segment, card_id)` (M33) : `appearances`, `mirror_appearances`, `wins`, `losses`, `draws`, `evo_appearances`, `hero_appearances`, `variant_known`, `partial_day`, `hours`, `config_hash`, `computed_at`. | ≈ 15 Mo/an | `analyze` (fenêtres), le QA |
+| `card_daily_totals` (Supabase) | Une ligne par `(season_id, day, segment)` : `decks`, `sides_capped`, `sides_unranked`. La spec parle de « ligne de totaux » : une table séparée évite les colonnes vides. | négligeable | idem |
+| `data/snapshots/AAAA-MM-JJ.json` | Contenu minimal de M41 : jour de référence `D`, horodatages, `source`, `day_valid`, fenêtres 1/3/7/14/saison par segment et par carte, signaux, seuils, référentiel des cartes. JSON compact, sans indentation. | ≈ 250 Ko (≈ 50 Ko gzip) | site (S1, S2, S4), tâche Claude (§10) |
+| `data/site/series-<season_id>.json` | Copie des lignes de `card_daily_stats` et `card_daily_totals` d'une saison, avec les intervalles de Wilson quotidiens et l'usage sur 7 j glissants déjà calculés (M37, M35). Réécrit chaque jour pour la saison en cours, figé ensuite. | ≈ 1 Mo par saison | site (S3 : courbes et choix de la saison) |
+| `data/cards/catalog.json` | Référentiel `/cards` (§11.3) | ≈ 30 Ko | `analyze` |
+
+Pour une saison close, `series-<season_id>.json` est aussi la matière de l'archivage v0.2.1. Les
+snapshots datés pèsent ≈ 20 Mo/an dans l'historique git une fois compressés. Si cela devient gênant,
+on pourra ne garder que le dernier snapshot de chaque saison.
+
+**Quand.** Un workflow `site-data.yml` tourne une fois par jour vers 01:05 UTC. Il est déclenché **en
+`workflow_dispatch` seulement**, par cron-job.org (D38), sans aucune ligne `cron:` (D36). Il tourne
+donc après le passage de 00:17 : avec `CARD_DAY_CLOSE_LAG_H` = 3 h, le jour J−1 n'est clos qu'au
+passage de 03:17, si bien que l'exécution de 01:05 publie J−2. Deux possibilités :
+- accepter ce délai ;
+- déclencher à 03:50 UTC.
+
+Je propose **03:50 UTC** : le snapshot porte alors sur J−1.
+
+À chaque exécution, le workflow :
+1. met à jour `/cards` (§11.3) ;
+2. recalcule `D − 2 … D` (M41 : jours figés, coupure `C`) ;
+3. écrit les tables, puis le snapshot et la série de la saison ;
+4. commite `data/` sur `main` avec `github-actions[bot]` ;
+5. déclenche le déploiement (§11.5).
+
+### 11.2 Stack du site
+
+| Élément | Choix | Pourquoi |
+|---|---|---|
+| Générateur | **Astro** (TypeScript), sortie statique (`output: 'static'`, dossier `dist/`). Preset Vercel « Astro » détecté automatiquement. | Les données changent une fois par jour : aucun serveur n'est utile. Astro produit du HTML sans JS par défaut, ce qui aide sur mobile à 360 px (§10.8). Il génère une page par carte (S3) avec `getStaticPaths`. Le JS se limite aux îlots qui en ont besoin. Next.js en export statique marcherait aussi, mais il chargerait React sur chaque page et ajouterait un routeur client sans usage ici (écart à D5, voir le rapport L45). |
+| Interactivité | **Un îlot** en TypeScript sans framework pour S2, de même que les sélecteurs de S1. Il lit `?segment=&window=&sort=&order=` (§10.8) et trie ou filtre les lignes du snapshot. **Aucun calcul de métrique** dans le navigateur : il ne fait que trier, filtrer et formater des valeurs déjà présentes. | L'URL porte la vue, comme l'exige §10.8. Sans JS, la page affiche la vue par défaut (Top 1000, 7 j, tri par usage), rendue au build. |
+| Graphiques (S3) | **SVG écrits à la main**, rendus au build : courbe d'usage avec bande de Wilson, usage 7 j, winrate avec bande, repères aux jours partiels. Un graphique par segment pour la saison en cours. Les autres saisons sont des pages générées : `/cartes/{id}/saison/{season_id}`. | Trois formes simples ne justifient pas une bibliothèque (Recharts ≈ 100 Ko plus React). Aucun JS, et le SVG produit est testable. Les points absents (M38 : `games_wr < WINRATE_MIN_GAMES`, fenêtre incomplète) ne sont pas tracés : les valeurs vides sont déjà dans les données. |
+| Données au build | `site/src/lib/data.ts` lit `../data/snapshots/` (le dernier fichier) et `../data/site/series-*.json`. Le build copie aussi le snapshot du jour dans `dist/data/snapshot.json`, pour l'îlot. | Le Root Directory de Vercel vaut `site`. L'option « Include files outside the root directory in the Build Step » est activée par défaut, donc `../data` est lisible. |
+| Tests | `vitest` pour `src/lib/` (formats §10.8, règles d'affichage M38, tri avec les valeurs vides en fin de liste). `astro check` et `astro build` en CI sur un snapshot de fixture. Une recherche du motif `#[0289PYLQGRJCUV]{3,}` dans `dist/` doit trouver 0 résultat. | Tests hors réseau, sans secret. |
+
+**Pages** : S1 `/`, S2 `/cartes`, S3 `/cartes/{card_id}`, S4 `/methode`, S5 `/mentions`. Toutes ont le
+bloc de fraîcheur (M42) et le pied de page de la politique de fans, recopié mot pour mot. Le bandeau
+« Données en retard » dépend de l'heure de **consultation** (`now − computed_at > SITE_STALE_AFTER_H`) :
+c'est une comparaison de dates, pas une métrique, et un petit script la fait dans le navigateur, avec
+le seuil lu dans le snapshot. Sans JS, le bloc de fraîcheur affiche quand même la date de calcul.
+
+**Accessibilité** :
+- chaque SVG a `role="img"`, un `aria-label` qui le résume (« usage de 12,0 % à 14,1 % sur la saison »)
+  et un tableau équivalent dans un `<details>` ;
+- un signal se lit par son texte (« RISING », « monte ») et son symbole, jamais par la seule couleur ;
+  conformément à M38, une carte sans signal n'a aucune couleur ;
+- contrastes AA, focus visible, en-têtes de tableau triables sous forme de `<button>` avec
+  `aria-sort`, `lang="fr"` ;
+- l'`alt` d'une icône est le nom de la carte.
+
+Objectif : Lighthouse accessibilité ≥ 95 sur mobile.
+
+**Mobile** : la mise en page part de 360 px. Le tableau S2 garde la colonne carte figée et défile
+horizontalement. Les sélecteurs sont des `<select>` natifs. Les icônes viennent de l'URL `medium` de
+l'API, affichées en 48–64 px avec `width`/`height` fixés et `loading="lazy"`.
+
+### 11.3 Données des cartes (`/cards`)
+
+- `python -m tracker.cards` est la première étape de `site-data.yml`. Il utilise le secret
+  `CR_API_TOKEN`, qui existe déjà.
+- Il appelle `GET /cards` via `ApiClient`, avec la même politique M4/M5 que la collecte.
+- Il écrit `data/cards/catalog.json`, trié par id : `id`, `name` (anglais, tel que l'API le donne),
+  `rarity`, `elixirCost`, `maxLevel`, `maxEvolutionLevel`, `iconUrls.medium`,
+  `iconUrls.evolutionMedium`, `iconUrls.heroMedium`. Le fichier n'est réécrit que si son contenu
+  change : c'est ce qui sert de cache.
+- **Icônes** : le site affiche directement les URL de l'API (décision du director), sans rien copier.
+  Si une image ne charge pas, le nom reste affiché, puisqu'il est dans le texte et l'`alt`.
+- **Échec de l'API** : `tracker.cards` garde le catalogue précédent et émet un `::warning::`, et le site
+  se construit quand même. Une carte présente dans les agrégats mais absente du catalogue est d'abord
+  complétée par les champs `name`/`iconUrls` d'un battlelog, s'il y en a un dans la fenêtre lue (M41).
+  Sinon elle s'affiche « Carte {id} ».
+- La session Claude n'a aucun secret (D7) : elle lit `catalog.json` dans le dépôt. En mode J0, le
+  référentiel vient des battlelogs bruts, ce qui n'oblige pas à appeler `/cards`.
+
+### 11.4 Arborescence : `site/` dans ce dépôt
+
+```text
+tracker/
+  demo_aggregates.py   comptes bruts par carte depuis les archives J0 (fait, L45)
+  analyze.py           M28–M41 : card_daily_stats, snapshot, séries (sources postgres | j0)       [T29–T31]
+  cards.py             référentiel /cards                                                       [T32]
+supabase/migrations/2026111xxxxxxx_card_stats.sql   tables d'agrégats + droits anon (§5.1)      [T28]
+data/
+  cards/catalog.json
+  snapshots/AAAA-MM-JJ.json
+  site/series-<season_id>.json
+site/                  projet Astro : squelette T33, pages S1–S5 T34 (package.json, astro.config.mjs, tsconfig.json)
+  src/pages/index.astro, cartes/index.astro, cartes/[id].astro, cartes/[id]/saison/[season].astro,
+            methode.astro, mentions.astro
+  src/components/      Freshness, Footer, SignalList, CardTable (îlot), UsageChart, WinrateChart
+  src/lib/             data.ts, format.ts, display.ts (M38), sort.ts (+ *.test.ts)
+  test/fixtures/       snapshot et série synthétiques (CI)
+.github/workflows/
+  j0-aggregates.yml    workflow_dispatch : comptes bruts J0 → branche j0-results (fait, L45)
+  site-data.yml        workflow_dispatch : cards → analyze → commit data/ → déploiement           [T35]
+  ci.yml               + job `site` (npm ci, vitest, astro check, astro build)                   [T33]
+```
+
+On garde le **même dépôt** pour quatre raisons :
+- l'application Vercel voit déjà ce dépôt privé ;
+- les données sont produites ici, et le site comme la tâche Claude les lisent ici ;
+- un changement de schéma du snapshot touche `analyze.py` et `site/` dans **une** PR, sous une seule
+  CI ;
+- un dépôt séparé demanderait un jeton inter-dépôts pour pousser les données.
+
+Les inconvénients sont mineurs et se règlent par configuration :
+- Vercel construirait à chaque push, d'où une *Ignored Build Step* (§11.5) ;
+- la CI ne doit pas tourner sur les commits de données, d'où un `paths-ignore: ['data/**']` sur `push`
+  dans `ci.yml`.
+
+### 11.5 Déploiement sur Vercel (import du dépôt)
+
+L'humain a déjà un compte Vercel relié à GitHub, et l'application voit
+`awemenon/clash_royale_meta_tracker`. Il faut **importer ce dépôt** (Dashboard → *Add New… → Project*
+→ *Import*) avec les réglages suivants :
+
+| Réglage | Valeur |
+|---|---|
+| Project Name | au choix (donne l'URL `<nom>.vercel.app`, Q18) |
+| Framework Preset | **Astro** |
+| Root Directory | **`site`** |
+| Include files outside the Root Directory in the Build Step | **activé** (valeur par défaut, nécessaire pour lire `../data`) |
+| Install Command | `npm ci` |
+| Build Command | `npm run build` (= `astro check && astro build`) |
+| Output Directory | `dist` |
+| Node.js Version (*Settings → Build and Deployment*) | 22.x (même valeur que `engines.node` de `site/package.json`) |
+| Environment Variables | **aucune**. Le site ne lit aucun secret ni aucune clé Supabase. |
+| Production Branch (*Settings → Environments → Production*) | `main` |
+| Ignored Build Step (*Settings → Git*) | commande `git diff --quiet HEAD^ HEAD -- . ../data` : aucun build si ni `site/` ni `data/` n'ont changé |
+| Deployment Protection | valeur par défaut (les previews demandent une connexion Vercel, la production est publique) |
+
+Ce que l'humain devra faire, dans l'ordre (T36) :
+1. Importer le dépôt avec ces réglages, **une fois que `site/` existe sur une branche poussée** (T33).
+2. Créer un *Deploy Hook* (*Settings → Git → Deploy Hooks*, branche `main`) et enregistrer son URL dans
+   le secret Actions `VERCEL_DEPLOY_HOOK_URL`. `site-data.yml` l'appelle après son commit de données.
+   **Pourquoi** : sur Hobby, pour un dépôt privé, Vercel peut refuser de déployer automatiquement un
+   commit dont l'auteur n'est pas le titulaire du compte, ce qui est le cas de `github-actions[bot]`.
+   Le hook déclenche le build sans dépendre de l'auteur du commit. À vérifier en T36 : si le push du
+   bot déploie déjà, le hook est redondant mais sans danger. Si le hook lui-même est refusé, on passe
+   par un déploiement CLI (`vercel deploy --prod`, secret `VERCEL_TOKEN`).
+3. Ajouter la variable Actions `SITE_DATA_ENABLED = true`, qui permet de couper le workflow sans commit.
+4. Vérifier que `main` accepte les pushes de `GITHUB_TOKEN` : `permissions: contents: write` dans
+   `site-data.yml`, et aucune règle de protection qui les bloque.
+5. Sur cron-job.org, créer le job quotidien de 03:50 UTC : `POST
+   /repos/awemenon/clash_royale_meta_tracker/actions/workflows/site-data.yml/dispatches`, corps
+   `{"ref": "main"}`, avec le jeton à grain fin existant (Actions en lecture et écriture).
+6. Valider le nom du site et le domaine (Q18).
+
+**Tant que le site n'est pas sur `main`** :
+- **Production.** `main` n'a pas de dossier `site/`. Le premier build de production, lancé par
+  l'import, échoue (« Root Directory "site" does not exist ») et `<nom>.vercel.app` reste sans
+  déploiement. C'est sans conséquence : rien n'est publié.
+- **Preview.** Chaque push sur la branche de travail qui modifie `site/` ou `data/` produit un
+  déploiement *Preview* (URL `…-git-<branche>-….vercel.app`). Il n'est visible qu'après connexion à
+  Vercel (protection par défaut), ce qui permet de valider le site avant de l'ouvrir au public.
+- **Mise en public.** Elle a lieu à la fusion sur `main` : le build de production part et le site
+  devient public. On peut aussi faire *Promote to Production* sur une preview. Il ne faut **pas**
+  changer la branche de production pour la branche de travail : le site deviendrait public avant la
+  revue.
+- Le Deploy Hook vise `main` : le déclencher avant la fusion échoue de la même façon, sans effet.
+  `SITE_DATA_ENABLED` reste à `false` jusqu'à la fusion.
+
+### 11.6 Développement sur les données J0 (Q13)
+
+`observations.jsonl.gz` (branche `j0-results`) ne contient que des `deck_hash`, **pas d'ids de
+cartes**. Les cartes ne figurent que dans les logs bruts : assets `raw-<clé>.jsonl.gz` de la release
+`j0-probe`, ≈ 16 Mo par passage.
+
+- **Voie normale : le workflow `j0-aggregates.yml`.**
+  - Il se lance uniquement en `workflow_dispatch` et n'utilise que `GITHUB_TOKEN`, avec
+    `contents: write` comme seule permission.
+  - Il télécharge les assets (`gh release download`) et lance `python -m tracker.demo_aggregates`.
+  - Il commite `aggregates/j0_cards.json` et `aggregates/j0_cards_rows.jsonl` sur `j0-results`. Ces
+    fichiers ne contiennent aucun tag joueur, et la session Claude les lit par `git fetch`, sans secret
+    (D7).
+  - Il partage le groupe de concurrence `j0-probe` pour ne pas se heurter aux pushes de la sonde.
+  - **À noter : le workflow doit être sur `main` pour être déclenchable.** Il faut donc le fusionner,
+    ou le faire commiter par l'humain.
+- **Constat du lot L45.** Dans cette session, `gh api` en REST (passant par le proxy de la session)
+  a pu lire et télécharger les assets de la release. C'est ce qui a permis de lancer le script sur les
+  vraies données. Je ne présente pas cette voie comme la voie normale : elle dépend de l'environnement
+  de la session, et D7 veut que la session n'ait accès à aucun secret. Le workflow reste la référence.
+- **Ce que fait `demo_aggregates`.**
+  - Il applique M7 et M8, le rang du passage (M15, M29), la déduplication de tous les passages
+    ensemble (`battle_id` strict, puis ±2 s par `collect.group_observations`), les variantes
+    fusionnées (M31), et les miroirs et égalités de M33/M34 (`wins + losses + draws + mirror =
+    appearances`).
+  - Il **n'applique pas** le plafond M30, ni les jours exploitables J0 de M41, ni les fenêtres, ni les
+    signaux : ces règles relèvent de `analyze --source j0` (T30).
+  - Sa sortie est déterministe.
+  - Résultat du 14/11 sur 10 passages : 222 066 observations donnent 33 955 combats et 123 cartes, en
+    ≈ 1 min 20 s.
+- **Ensuite.** `analyze --source j0` produira, dans le même workflow, le snapshot et la série au format
+  de production (`source = "j0_probe"`, bandeau M42), commités dans `data/` sur `main`. Le site sera
+  alors identique en mode démo et en production. `demo_aggregates` restera un contrôle indépendant des
+  comptes `A`, `Mi`, `wins`, `losses` et `draws` (§10.9, contrôles QA).
