@@ -714,3 +714,75 @@ def test_postgres_errors_never_contain_password(dsn):
     assert SECRET not in text
     assert SECRET not in str(info.value) and SECRET not in repr(info.value)
     assert info.value.__cause__ is None and info.value.__context__ is None
+
+
+# --------------------------------------------------------------------------- M27 : purge par saison (T26)
+
+C_NOV = datetime(2026, 11, 2, 8, tzinfo=timezone.utc)  # début de la saison de novembre (D49)
+
+
+def _run(storage: Storage, started_at: datetime, *, archived: bool, gh: int | None = None) -> int:
+    ref = f"archive-{started_at:%Y-%m}/run.jsonl.gz" if archived else None
+    m = run_metrics(started_at, archive_ref=ref, gh_run_id=gh, gh_run_attempt=1 if gh else None)
+    run_id = storage.begin_run(m)
+    storage.finish_run(replace(m, run_id=run_id, status=RunStatus.OK))
+    return run_id
+
+
+def _rank(storage: Storage, run_id: int) -> None:
+    storage.save_rankings(run_id, [RankingEntry(rank=1, tag=TAG_A, rating=3000),
+                                   RankingEntry(rank=2, tag=TAG_B, rating=2990)])
+
+
+def test_purge_before_removes_whole_season_with_guards(storage):
+    """M27 : `battles` < C supprimées si le passage créateur est archivé ; à C exactement gardée ;
+    sans `archive_ref` gardée et comptée ; `player_rankings` des passages `started_at < C`
+    supprimées ; `collection_runs`, `players`, `quality_daily` intactes ; idempotente."""
+    october = _run(storage, datetime(2026, 10, 20, 12, 17, tzinfo=timezone.utc), archived=True)
+    no_archive = _run(storage, datetime(2026, 10, 21, 12, 17, tzinfo=timezone.utc), archived=False)
+    november = _run(storage, datetime(2026, 11, 3, 12, 17, tzinfo=timezone.utc), archived=True)
+    for run_id in (october, no_archive, november):
+        _rank(storage, run_id)
+    one_s_before = battle(october, at=C_NOV - timedelta(seconds=1))
+    mid_october = battle(october, at=datetime(2026, 10, 15, 20, tzinfo=timezone.utc), tags=(TAG_A, TAG_D))
+    at_cutoff = battle(october, at=C_NOV, tags=(TAG_B, TAG_D) if TAG_B < TAG_D else (TAG_D, TAG_B))
+    unarchived = battle(no_archive, at=datetime(2026, 10, 21, 10, tzinfo=timezone.utc))
+    later = battle(november, at=datetime(2026, 11, 3, 11, tzinfo=timezone.utc))
+    storage.upsert_battles([one_s_before, mid_october, at_cutoff, unarchived, later])
+    storage.save_players([PlayerState(tag=TAG_A, last_battle_time_seen=C_NOV, last_fetch_run_id=october,
+                                      first_seen_run_id=october)])
+    storage.upsert_quality_daily(date(2026, 10, 20), quality_row(runs_ok=1))
+    runs_before = runs_by_id(storage)
+
+    result = storage.purge_before(C_NOV)
+    assert (result.battles_deleted, result.rankings_deleted, result.kept_no_archive) == (2, 4, 1)
+    ids = [one_s_before, mid_october, at_cutoff, unarchived, later]
+    kept = storage.get_battles(b.battle_id for b in ids)
+    assert set(kept) == {at_cutoff.battle_id, unarchived.battle_id, later.battle_id}
+    assert storage.previous_ranking_tags(november + 1) == {TAG_A, TAG_B}  # classement de novembre gardé
+    assert storage.previous_ranking_tags(november) == set()  # ceux d'octobre supprimés
+    assert runs_by_id(storage) == runs_before
+    assert set(storage.get_players([TAG_A])) == {TAG_A}
+    assert storage.get_quality_daily(date(2026, 10, 20))["runs_ok"] == 1
+
+    again = storage.purge_before(C_NOV)  # idempotente : rien de plus, la garde compte toujours
+    assert (again.battles_deleted, again.rankings_deleted, again.kept_no_archive) == (0, 0, 1)
+
+
+def test_purge_before_refuses_naive_cutoff(storage):
+    with pytest.raises(ValueError):
+        storage.purge_before(C_NOV.replace(tzinfo=None))
+
+
+def test_merge_run_notes_targets_one_run(storage):
+    """M27 : `notes.retention` fusionné dans les `notes` du passage (gh_run_id, gh_run_attempt)."""
+    mine = storage.begin_run(run_metrics(T0, gh_run_id=41, gh_run_attempt=2, notes={"calendar": {"x": 1}}))
+    other = storage.begin_run(run_metrics(T0 + timedelta(hours=3), gh_run_id=41, gh_run_attempt=1))
+    trace = {"retention": {"cutoff": "2026-11-02T08:00:00Z", "battles_deleted": 3, "rankings_deleted": 0,
+                           "kept_no_archive": 0}}
+    assert storage.merge_run_notes(41, 2, trace) is True
+    runs = runs_by_id(storage)
+    assert runs[mine].notes == {"calendar": {"x": 1}, **trace}
+    assert "retention" not in (runs[other].notes or {})
+    assert runs[mine].status == RunStatus.ABANDONED  # aucune autre colonne touchée
+    assert storage.merge_run_notes(99, 1, trace) is False

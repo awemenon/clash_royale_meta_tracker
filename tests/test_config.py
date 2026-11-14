@@ -352,3 +352,16 @@ def test_collect_steps_after_collection_skip_on_honoured_slot():
     text = (WORKFLOWS / "collect.yml").read_text()
     cron_lines = [line for line in text.splitlines() if "cron:" in line]
     assert len(cron_lines) == 1 and f'cron: "{config.COLLECT_BACKUP_CRON}"' in cron_lines[0]
+
+
+def test_collect_retention_step_order():
+    """T26, ARCHITECTURE §5.2 : `Conservation (M27)` après `Qualité (M26)`, `Fin du job` dernière ;
+    l'étape appelle `tracker.retention` avec le couple gh_run_id / gh_run_attempt."""
+    names = [step.splitlines()[0].removeprefix("- name: ").strip() for step in _steps("collect.yml")
+             if step.startswith("- name:")]
+    assert names.index("Conservation (M27)") == names.index("Qualité (M26)") + 1
+    assert names[-1] == "Fin du job"
+    step = next(s for s in _steps("collect.yml") if s.startswith("- name: Conservation (M27)"))
+    assert "if: always() && steps.collect.outputs.skipped != 'true'" in step
+    assert "python -m tracker.retention --storage postgres" in step
+    assert '--gh-run-id "$GH_RUN_ID" --gh-run-attempt "$GH_RUN_ATTEMPT"' in step

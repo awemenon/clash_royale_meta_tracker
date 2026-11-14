@@ -283,7 +283,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     archive complète → valeurs reprises. La migration accepte `null` pour ces colonnes (vérifié par le test
     de contrat Postgres).
 
-- [ ] **T26 — Conservation et purge** · M27, M25, M26 · §9.2 (dernier critère) · D31, D44, D45 (4), D47, D49
+- [x] **T26 — Conservation et purge** · M27, M25, M26 · §9.2 (dernier critère) · D31, D44, D45 (4), D47, D49
   - Fichiers : `tracker/retention.py` (nouveau : `main`, coupure = `config.season_purge_cutoff`, déjà fait en L37), `tracker/storage/base.py`,
     `files.py`, `postgres.py` (`purge_before`, `merge_run_notes`), `tracker/collect.py` (observations
     `< C` ignorées), `tracker/quality.py` (jour `< C` figé), `.github/workflows/collect.yml` (étape

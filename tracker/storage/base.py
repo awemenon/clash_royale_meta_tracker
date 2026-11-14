@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from datetime import date, datetime
 from typing import Any, Protocol
 
-from tracker.models import BattleRow, PlayerState, RankingEntry, RunMetrics, UpsertResult
+from tracker.models import BattleRow, PlayerState, PurgeResult, RankingEntry, RunMetrics, UpsertResult
 
 # Colonnes de `quality_daily` (migration MVP) hors `day` : liste blanche des clés acceptées
 # par `upsert_quality_daily`, source unique des deux stockages (D25 (2), T16b). Vérifiée
@@ -75,6 +75,21 @@ class Storage(Protocol):
         """D20, M23 : écrit `job_finished_at` sur la ou les lignes de `collection_runs` dont le
         couple (`gh_run_id`, `gh_run_attempt`) correspond ; aucune autre colonne n'est touchée.
         Renvoie `False` si aucune ligne ne correspond. `ValueError` si le datetime est naïf."""
+        ...
+
+    def merge_run_notes(self, gh_run_id: int, gh_run_attempt: int, notes: dict[str, Any]) -> bool:
+        """M27 : fusionne `notes` (clés de premier niveau, remplacées) dans les `notes` de la ou des
+        lignes de `collection_runs` de ce couple (`gh_run_id`, `gh_run_attempt`) ; aucune autre
+        colonne n'est touchée. Renvoie `False` si aucune ligne ne correspond."""
+        ...
+
+    # --- conservation (M27, D45 (4), D47) ----------------------------------
+    def purge_before(self, cutoff: datetime) -> PurgeResult:
+        """M27, en une transaction : supprime les `battles` de `battle_time < cutoff` dont le passage
+        créateur (`first_run_id`) a un `archive_ref`, et les `player_rankings` des passages de
+        `started_at < cutoff`. Les `battles` < coupure sans archive sont gardées et comptées
+        (`kept_no_archive`, garde P1). `collection_runs`, `quality_daily` et `players` ne sont
+        jamais touchées. Idempotente. `ValueError` si `cutoff` est naïf."""
         ...
 
     # --- classement (M1, M15, M24) ---------------------------------------

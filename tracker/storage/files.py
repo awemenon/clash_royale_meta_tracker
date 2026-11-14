@@ -24,6 +24,7 @@ from tracker import config
 from tracker.models import (
     BattleRow,
     PlayerState,
+    PurgeResult,
     RankingEntry,
     RunMetrics,
     RunStatus,
@@ -165,6 +166,47 @@ class FileStorage:
         if matched:
             self._flush(_RUNS)
         return matched
+
+    def merge_run_notes(self, gh_run_id: int, gh_run_attempt: int, notes: dict[str, Any]) -> bool:
+        value = _to_json(notes)
+        runs: list[dict[str, Any]] = self._table(_RUNS)
+        matched = False
+        for row in runs:
+            if row.get("gh_run_id") == gh_run_id and row.get("gh_run_attempt") == gh_run_attempt:
+                row["notes"] = {**(row.get("notes") or {}), **value}
+                matched = True
+        if matched:
+            self._flush(_RUNS)
+        return matched
+
+    # ----------------------------------------------------------------- M27
+
+    def purge_before(self, cutoff: datetime) -> PurgeResult:
+        if cutoff.tzinfo is None:
+            raise ValueError("datetime naïf refusé : le stockage est en UTC")
+        runs: list[dict[str, Any]] = self._table(_RUNS)
+        archived = {row["run_id"] for row in runs if row.get("archive_ref") is not None}
+        old_runs = {
+            row["run_id"] for row in runs
+            if row.get("started_at") is not None and datetime.fromisoformat(row["started_at"]) < cutoff
+        }
+        result = PurgeResult()
+        battles: dict[str, dict[str, Any]] = self._table(_BATTLES)
+        for key in [k for k, b in battles.items() if datetime.fromisoformat(b["battle_time"]) < cutoff]:
+            if battles[key]["first_run_id"] in archived:
+                del battles[key]
+                result.battles_deleted += 1
+            else:
+                result.kept_no_archive += 1
+        rankings: list[dict[str, Any]] = self._table(_RANKINGS)
+        kept = [r for r in rankings if r["run_id"] not in old_runs]
+        result.rankings_deleted = len(rankings) - len(kept)
+        rankings[:] = kept
+        if result.battles_deleted:
+            self._flush(_BATTLES)
+        if result.rankings_deleted:
+            self._flush(_RANKINGS)
+        return result
 
     # ----------------------------------------------------------------- M1, M15, M24
 

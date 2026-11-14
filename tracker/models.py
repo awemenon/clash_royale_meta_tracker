@@ -95,6 +95,15 @@ class PlayerState:
 
 
 @dataclass
+class PurgeResult:
+    """Retour de `Storage.purge_before` (M27) : lignes supprimées, lignes gardées faute d'archive."""
+
+    battles_deleted: int = 0
+    rankings_deleted: int = 0
+    kept_no_archive: int = 0  # `battles` < coupure dont le passage créateur n'a pas d'`archive_ref`
+
+
+@dataclass
 class UpsertResult:
     """Retour de `Storage.upsert_battles` (M10, M19)."""
 

@@ -45,7 +45,8 @@ l'API. Écrit `collection_runs.job_finished_at` sur la ligne du passage identifi
 Secrets : `CR_API_TOKEN`, `SUPABASE_DB_URL` et son mot de passe sont retirés de tout texte
 affiché ou écrit dans `notes` (`_scrub`). Aucune trace d'exception n'est imprimée.
 
-Implémenté : T15, T17 (rejeu), T22 (M11), T23 (`calendar_check`), T24 (étape 0), T25.
+Implémenté : T15, T17 (rejeu), T22 (M11), T23 (`calendar_check`), T24 (étape 0), T25, T26 (observations
+antérieures à la coupure M27 ignorées, `notes.retention_skipped`).
 """
 
 from __future__ import annotations
@@ -473,6 +474,18 @@ def _record_retained(
     out.observations.append(Observation(read, len(read.battle_ids) - 1, row, raw))
 
 
+def skip_before_cutoff(processed: Processed, cutoff: datetime) -> int:
+    """M27 (pur) : retire des groupes M11 les observations retenues d'heure `< cutoff` (un combat
+    purgé ne doit pas revenir comme nouveau depuis le log d'un joueur peu actif) et regroupe les
+    autres. Elles restent comptées dans `retained_seen` et dans le manifeste (id strict). Rend leur
+    nombre (`notes.retention_skipped`)."""
+    old = [o for o in processed.observations if o.row is not None and o.row.battle_time < cutoff]
+    if old:
+        dropped = {id(o) for o in old}
+        processed.groups = group_observations(o for o in processed.observations if id(o) not in dropped)
+    return len(old)
+
+
 def process_fetch(fetch: FetchResult, run_id: int | None) -> Processed:
     """Réponses du passage → observations regroupées (M11, étape 1), manifestes et compteurs
     (pur). Le rattachement à la base (étapes 2–3) est fait par `_run_pass`."""
@@ -893,6 +906,9 @@ async def _run_pass(
         if fetch is not None:
             # 4–5. classement des entrées, normalisation, regroupement M11 (étape 1)
             processed = process(fetch, run_id)
+            # M27 : observations antérieures à la coupure ni insérées ni fusionnées (comptées)
+            skipped = skip_before_cutoff(processed, config.season_purge_cutoff(started_at))
+            m.notes["retention_skipped"] = skipped
             # 5. M11 étapes 2–3 : une seule lecture des identifiants candidats, avant toute écriture
             ids = candidate_ids(processed.groups)
             existing = storage.get_battles(ids) if ids else {}

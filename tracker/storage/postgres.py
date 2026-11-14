@@ -35,6 +35,7 @@ from tracker.models import (
     REPLAY_NOTE_KEY,
     BattleRow,
     PlayerState,
+    PurgeResult,
     RankingEntry,
     RunMetrics,
     RunStatus,
@@ -246,6 +247,44 @@ class PostgresStorage:
                 (value, gh_run_id, gh_run_attempt),
             )
             return cur.rowcount > 0
+
+    def merge_run_notes(self, gh_run_id: int, gh_run_attempt: int, notes: dict[str, Any]) -> bool:
+        from psycopg.types.json import Jsonb
+
+        conn = self._connection()
+        with conn.transaction():
+            cur = conn.execute(
+                "UPDATE collection_runs SET notes = COALESCE(notes, '{}'::jsonb) || %s "
+                "WHERE gh_run_id = %s AND gh_run_attempt = %s",
+                (Jsonb(notes), gh_run_id, gh_run_attempt),
+            )
+            return cur.rowcount > 0
+
+    # ----------------------------------------------------------------- M27
+
+    def purge_before(self, cutoff: datetime) -> PurgeResult:
+        """ARCHITECTURE §5.2 : une transaction ; index `battle_time` pour `battles`."""
+        params = {"c": _utc(cutoff)}
+        conn = self._connection()
+        with conn.transaction():
+            kept = conn.execute(
+                "SELECT count(*) AS n FROM battles b JOIN collection_runs r ON r.run_id = b.first_run_id "
+                "WHERE b.battle_time < %(c)s AND r.archive_ref IS NULL",
+                params,
+            ).fetchone()
+            battles = conn.execute(
+                "DELETE FROM battles b USING collection_runs r WHERE b.battle_time < %(c)s "
+                "AND r.run_id = b.first_run_id AND r.archive_ref IS NOT NULL",
+                params,
+            )
+            rankings = conn.execute(
+                "DELETE FROM player_rankings pr USING collection_runs r "
+                "WHERE pr.run_id = r.run_id AND r.started_at < %(c)s",
+                params,
+            )
+        return PurgeResult(
+            battles_deleted=battles.rowcount, rankings_deleted=rankings.rowcount, kept_no_archive=int(kept["n"])
+        )
 
     # ----------------------------------------------------------------- M1, M15, M24
 

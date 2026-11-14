@@ -73,6 +73,12 @@ jobs:
         if: always() && steps.collect.outputs.skipped != 'true'
         run: python -m tracker.quality --storage postgres
 
+      # M27 (ARCHITECTURE §5.2, D47, D48) : purge par saison, au premier passage après 00:00 UTC et au
+      # premier passage qui suit un changement de coupure ; sinon s'arrête tout de suite (code 0).
+      - name: Conservation (M27)
+        if: always() && steps.collect.outputs.skipped != 'true'
+        run: python -m tracker.retention --storage postgres --gh-run-id "$GH_RUN_ID" --gh-run-attempt "$GH_RUN_ATTEMPT"
+
       # D34 : seulement si l'étape d'upload elle-même a échoué (pas sur l'échec d'une autre étape).
       - name: Secours si l'upload a échoué
         if: always() && steps.collect.outputs.skipped != 'true' && steps.upload.outcome == 'failure' && hashFiles('out/*.jsonl.gz') != ''

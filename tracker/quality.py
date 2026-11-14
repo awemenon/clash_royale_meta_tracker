@@ -686,7 +686,13 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     try:
         storage = open_storage(args.storage, args.data_dir)
         try:
+            frozen_before = config.season_purge_cutoff(now).date()
             for day in days:
+                if day < frozen_before:
+                    # M27 : jour antérieur à la coupure, ligne figée (ses combats sont purgés)
+                    print(f"quality_daily {day.isoformat()} : antérieur à la coupure M27 "
+                          f"({frozen_before.isoformat()}), ligne figée, rien n'est écrit")
+                    continue
                 row = compute_day(storage, day, now)
                 storage.upsert_quality_daily(day, row)
                 _report(day, row)
