@@ -55,3 +55,4 @@
 | 2026-11-14 07:55 | D38 : cron GitHub lacunaire. L'humain a créé un compte cron-job.org, supprimé Cron-test.yml et remis le dépôt en privé. Configuration du déclencheur externe en cours. |
 | 2026-11-14 08:15 | cron-job.org configuré par l'humain : test 204, run #5 lancé. Début de la sonde de 48 h (T12). Jeton GitHub à renouveler avant le 2027-02-12. |
 | 2026-11-14 08:20 | PROBE_ENABLED=false (cron GitHub de la sonde coupé, cron-job.org seul déclencheur). |
+| 2026-11-14 08:40 | Vérification : run #5 (test, 08:15, 2 min 14) et run #6 (cron-job.org, 08:17, 2 min 37) `success`, publiés sur `j0-results`. Déclencheur externe validé. |
