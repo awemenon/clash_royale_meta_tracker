@@ -44,7 +44,7 @@
 | L30 | T15 : pipeline de collecte MVP (`tracker.collect`) | gameplay-developer | fait | 545 tests verts, 30 tests de collecte (trou provoqué, garde de taille, échéance, non-fuite des secrets) ; D34 |
 | L31 | T17 : rejeu depuis l'archive | gameplay-developer | fait | 564 tests verts ; rejeu sur base vide = mêmes tables, sur base remplie = 0 insertion ; D35 |
 | L32 | Avant T20 : compteurs HTTP et conflits dans l'archive (D35 (2)), M22/M26 ignorent les rejeux (D35 (1)), corrections de `collect.yml` (D34), cocher T9–T17 dans TASKS | gameplay-developer + game-architect | fait | L32a `60cd693` et L32b `d564945` : 579 tests verts, 621 avec Postgres ; D40, D42 |
+| L34 | `probe analyze` : passages cron-job.org traités comme planifiés (D41) | gameplay-developer | fait | `3c9ff6c`, 584 tests verts |
 
 ## En attente de l'humain
 Voir `QUESTIONS.md` : Q1 (vision amendée), Q3, Q4 (Q5–Q9 répondues ; Q8 : secret et migration à faire) avec hypothèses par défaut. Actions humaines à venir : clé API (Q5), comptes Supabase (Q8).
-
