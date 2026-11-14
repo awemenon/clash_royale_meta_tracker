@@ -61,3 +61,4 @@
 | 2026-11-14 09:40 | L32a terminé (60cd693) : compteurs HTTP et conflits intra-passage dans l'archive, rejeux exclus de M22/M26 ; 579 tests verts, 621 avec Postgres. D42. **L32 terminé.** Suite : L34 (analyse, D41), puis T18 spec v2 et L33 (dédup ±2 s) après le rapport final J0. |
 | 2026-11-14 10:00 | L34 terminé (3c9ff6c) : `probe analyze --dispatch-as-schedule-since` (D41), 584 tests verts. |
 | 2026-11-14 10:30 | L35 : tour refondue avec le tableau de bord du projet (lots, décisions, roadmap, questions, journal), synchronisé depuis `docs/studio` (D43). BOARD : statuts L5/L6 corrigés, L33 ajouté, section « Prochaines étapes ». |
+| 2026-11-14 10:50 | Orientation de l'humain (D44) : cadence 3 h, conservation 60 jours, archivage minimal par saison (Q10). Délégation L36 → game-designer (spec v2, T18). |

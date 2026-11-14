@@ -39,3 +39,7 @@ Réponse : projet créé (2026-11-13). Secret `SUPABASE_DB_URL` créé (2026-11-
 Les cron GitHub ne tournent que sur la branche par défaut. Pour lancer la sonde J0, il faudra fusionner la branche de travail dans `main` (par une PR), puis créer la variable de dépôt `PROBE_ENABLED = true`.
 Hypothèse par défaut : je te propose la PR quand la sonde sera prête (après T9). Rien n'est fusionné sans ton accord.
 Réponse : fusion autorisée par l'humain (2026-11-13). PR #1 fusionnée sur `main` (commit `ed1bdf6`), CI verte. `PROBE_ENABLED` reste à créer après le premier passage manuel (T10).
+
+## Q10 — Archivage des saisons : que garder d'une saison terminée ?
+Idée de l'humain (D44) : un archivage très minimaliste des résultats d'une saison, une fois les combats bruts purgés (60 jours).
+Hypothèse par défaut : à la fin de chaque saison, un fichier JSON compact par saison (usage et winrate par carte et par deck du Top 1000, segments Top 100/500/1000), versionné dans le dépôt. À cadrer avec v0.2 (rapport quotidien), pas avant.

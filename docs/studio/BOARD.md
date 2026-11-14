@@ -47,12 +47,13 @@
 | L34 | `probe analyze` : passages cron-job.org traités comme planifiés (D41) | gameplay-developer | fait | `3c9ff6c`, 584 tests verts |
 | L33 | Déduplication tolérante à ±2 s (D39) | gameplay-developer | à faire (après T18) | |
 | L35 | Tour du studio : tableau de bord du projet (lots, décisions, roadmap, questions, journal) | director | fait | onglets Vue d'ensemble, Lots, Décisions, Roadmap, Questions, Journal ; `docs/studio/sync_tower.py` → collection `project` |
+| L36 | T18 : spec v2 (D26–D44 ; dédup ±2 s, déclencheur externe, cadence 3 h et conservation 60 j provisoires) | game-designer | en cours | |
 
 ## Prochaines étapes
 1. Fin de la sonde de 48 h (T12) : 2026-11-16 vers 08:17 UTC.
 2. Analyse finale J0 (`probe analyze --dispatch-as-schedule-since`) et rapport QA `docs/qa/FAISABILITE.md` (L6).
-3. Revue du jalon J0 : cadence de collecte (piste : 2 h), durée de conservation (D31), type `unknown`.
-4. Spec v2 (T18) : D26–D42, dont la déduplication à ±2 s (D39).
+3. Revue du jalon J0 : confirmer la cadence de 3 h et la conservation de 60 jours (D44), durée de conservation (D31), type `unknown`.
+4. Spec v2 (T18, L36, en cours) : D26–D44, dont la déduplication à ±2 s (D39), cadence 3 h et conservation 60 jours provisoires (D44).
 5. L33 : déduplication tolérante (D39), avant la mise en service.
 6. Fusion sur `main` avec l'accord de l'humain, puis job cron-job.org pour `collect.yml` (T20).
 
