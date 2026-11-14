@@ -61,7 +61,7 @@
 | L47 | T28 migration et droits `anon`, T29 `analyze` (M28–M34), T30 `analyze --source j0` | gameplay-developer | fait | `d0e21f4` : 757 tests verts, 814 avec Postgres ; T30 attend le schéma T31 ; D57 |
 | L48 | T32 référentiel `/cards`, T33 squelette du site Astro et CI | gameplay-developer (2) | fait | `1c818b9`, `5ce6ca5` : build vert, 41 tests vitest ; CI à vérifier après push |
 | L49 | T31 : fenêtres, Wilson, référence et winrate relatif (M43, M44), signaux RISING/FALLING/ANOMALY, schéma définitif du snapshot ; finir T30 | gameplay-developer | fait | `97dfd44`, `f108ee9` : snapshot `card_snapshot/1`, 794 tests verts |
-| L50 | T34 : site aligné sur `card_snapshot/1`, titre « CR Meta Tracker » (D58), courbes de la page carte S3, pages S1–S5 complètes | gameplay-developer (2) | en cours | |
+| L50 | T34 : site aligné sur `card_snapshot/1`, titre « CR Meta Tracker » (D58), courbes de la page carte S3, pages S1–S5 complètes | gameplay-developer (2) | fait | `e2edbe5`, `a02a994` : build vert, 59 tests vitest ; D59 |
 
 ## Prochaines étapes
 0. Site v1 (D53, D55) : L46 (winrate de référence), L47 (agrégats), L48 (squelette du site) en cours.
