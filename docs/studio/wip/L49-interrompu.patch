@@ -1,0 +1,2934 @@
+diff --git a/docs/snapshot.schema.json b/docs/snapshot.schema.json
+new file mode 100644
+index 0000000..b0cbc01
+--- /dev/null
++++ b/docs/snapshot.schema.json
+@@ -0,0 +1,1341 @@
++{
++ "$schema": "https://json-schema.org/draft/2020-12/schema",
++ "$id": "card_snapshot/1",
++ "title": "Snapshot du jour (data/snapshots/AAAA-MM-JJ.json) et séries de saison (data/site/series-<season_id>.json)",
++ "description": "Produits par python -m tracker.analyze (spec v2.5 §10, M35–M44 ; ARCHITECTURE §11.7). Taux, intervalles, écarts et deltas sont des fractions (0,12 = 12 % ; 0,02 = 2 points), arrondies à 6 décimales. Un champ vide vaut null.",
++ "oneOf": [
++  {
++   "$ref": "#/$defs/snapshot"
++  },
++  {
++   "$ref": "#/$defs/series"
++  }
++ ],
++ "$defs": {
++  "snapshot": {
++   "type": "object",
++   "required": [
++    "D",
++    "calibration",
++    "cards",
++    "certified",
++    "computed_at",
++    "config_hash",
++    "day_valid",
++    "git_sha",
++    "j0",
++    "last_run_at",
++    "partial_day",
++    "reasons",
++    "schema",
++    "season_id",
++    "segments",
++    "signals",
++    "source",
++    "thresholds",
++    "windows"
++   ],
++   "properties": {
++    "schema": {
++     "const": "card_snapshot/1"
++    },
++    "D": {
++     "type": "string",
++     "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
++    },
++    "season_id": {
++     "type": "string",
++     "pattern": "^\\d{4}-\\d{2}$"
++    },
++    "computed_at": {
++     "type": [
++      "string",
++      "null"
++     ],
++     "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
++    },
++    "source": {
++     "enum": [
++      "collect",
++      "j0_probe"
++     ]
++    },
++    "certified": {
++     "type": "boolean"
++    },
++    "last_run_at": {
++     "type": [
++      "string",
++      "null"
++     ],
++     "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
++    },
++    "day_valid": {
++     "type": "boolean"
++    },
++    "reasons": {
++     "type": "array",
++     "items": {
++      "type": "string"
++     }
++    },
++    "partial_day": {
++     "type": "boolean"
++    },
++    "config_hash": {
++     "type": "string"
++    },
++    "git_sha": {
++     "type": [
++      "string",
++      "null"
++     ]
++    },
++    "j0": {
++     "type": [
++      "object",
++      "null"
++     ]
++    },
++    "thresholds": {
++     "type": "object"
++    },
++    "windows": {
++     "type": "array",
++     "items": {
++      "type": "string"
++     }
++    },
++    "segments": {
++     "type": "object",
++     "propertyNames": {
++      "pattern": "^\\d+$"
++     },
++     "additionalProperties": {
++      "$ref": "#/$defs/segment"
++     }
++    },
++    "signals": {
++     "type": "array",
++     "items": {
++      "$ref": "#/$defs/signal"
++     }
++    },
++    "cards": {
++     "type": "object",
++     "propertyNames": {
++      "pattern": "^\\d+$"
++     },
++     "additionalProperties": {
++      "$ref": "#/$defs/card_ref"
++     }
++    },
++    "calibration": {
++     "type": [
++      "object",
++      "null"
++     ]
++    }
++   },
++   "additionalProperties": false
++  },
++  "series": {
++   "type": "object",
++   "required": [
++    "cards",
++    "certified",
++    "computed_at",
++    "config_hash",
++    "days",
++    "schema",
++    "season_id",
++    "source",
++    "totals",
++    "until"
++   ],
++   "properties": {
++    "schema": {
++     "const": "card_series/1"
++    },
++    "season_id": {
++     "type": "string",
++     "pattern": "^\\d{4}-\\d{2}$"
++    },
++    "until": {
++     "type": "string",
++     "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
++    },
++    "source": {
++     "enum": [
++      "collect",
++      "j0_probe"
++     ]
++    },
++    "certified": {
++     "type": "boolean"
++    },
++    "computed_at": {
++     "type": [
++      "string",
++      "null"
++     ],
++     "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
++    },
++    "config_hash": {
++     "type": "string"
++    },
++    "days": {
++     "type": "array",
++     "items": {
++      "$ref": "#/$defs/series_day"
++     }
++    },
++    "totals": {
++     "type": "array",
++     "items": {
++      "$ref": "#/$defs/series_totals"
++     }
++    },
++    "cards": {
++     "type": "array",
++     "items": {
++      "$ref": "#/$defs/series_card"
++     }
++    }
++   },
++   "additionalProperties": false
++  },
++  "segment": {
++   "type": "object",
++   "required": [
++    "windows"
++   ],
++   "properties": {
++    "windows": {
++     "type": "object",
++     "propertyNames": {
++      "pattern": "^(\\d+|season)$"
++     },
++     "additionalProperties": {
++      "$ref": "#/$defs/window"
++     }
++    }
++   },
++   "additionalProperties": false
++  },
++  "window": {
++   "type": "object",
++   "required": [
++    "cards",
++    "reference",
++    "totals",
++    "window"
++   ],
++   "properties": {
++    "window": {
++     "$ref": "#/$defs/window_meta"
++    },
++    "totals": {
++     "$ref": "#/$defs/totals"
++    },
++    "reference": {
++     "$ref": "#/$defs/reference"
++    },
++    "cards": {
++     "type": "array",
++     "items": {
++      "$ref": "#/$defs/window_card"
++     }
++    }
++   },
++   "additionalProperties": false
++  },
++  "window_meta": {
++   "type": "object",
++   "required": [
++    "complete",
++    "days_invalid",
++    "days_used",
++    "end",
++    "length",
++    "start"
++   ],
++   "properties": {
++    "length": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "start": {
++     "type": [
++      "string",
++      "null"
++     ]
++    },
++    "end": {
++     "type": "string",
++     "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
++    },
++    "complete": {
++     "type": "boolean"
++    },
++    "days_used": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "days_invalid": {
++     "type": "array",
++     "items": {
++      "type": "string",
++      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
++     }
++    }
++   },
++   "additionalProperties": false
++  },
++  "totals": {
++   "type": "object",
++   "required": [
++    "capped_share",
++    "decks",
++    "draws",
++    "losses",
++    "losses_opp_out",
++    "sides_capped",
++    "sides_unranked",
++    "unranked_share",
++    "variant_known",
++    "wins",
++    "wins_opp_out"
++   ],
++   "properties": {
++    "decks": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "sides_capped": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "sides_unranked": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "wins": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "losses": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "draws": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "wins_opp_out": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "losses_opp_out": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "variant_known": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "unranked_share": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "capped_share": {
++     "type": [
++      "number",
++      "null"
++     ]
++    }
++   },
++   "additionalProperties": false
++  },
++  "reference": {
++   "type": "object",
++   "required": [
++    "display",
++    "ref_wr",
++    "ref_wr_ci",
++    "ref_wr_in",
++    "ref_wr_in_ci",
++    "ref_wr_in_n",
++    "ref_wr_n",
++    "ref_wr_out",
++    "ref_wr_out_ci",
++    "ref_wr_out_n",
++    "stratified"
++   ],
++   "properties": {
++    "ref_wr": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "ref_wr_n": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "ref_wr_ci": {
++     "oneOf": [
++      {
++       "type": "null"
++      },
++      {
++       "type": "array",
++       "items": {
++        "type": "number",
++        "minimum": 0,
++        "maximum": 1
++       },
++       "minItems": 2,
++       "maxItems": 2
++      }
++     ]
++    },
++    "ref_wr_in": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "ref_wr_in_n": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "ref_wr_in_ci": {
++     "oneOf": [
++      {
++       "type": "null"
++      },
++      {
++       "type": "array",
++       "items": {
++        "type": "number",
++        "minimum": 0,
++        "maximum": 1
++       },
++       "minItems": 2,
++       "maxItems": 2
++      }
++     ]
++    },
++    "ref_wr_out": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "ref_wr_out_n": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "ref_wr_out_ci": {
++     "oneOf": [
++      {
++       "type": "null"
++      },
++      {
++       "type": "array",
++       "items": {
++        "type": "number",
++        "minimum": 0,
++        "maximum": 1
++       },
++       "minItems": 2,
++       "maxItems": 2
++      }
++     ]
++    },
++    "stratified": {
++     "type": "boolean"
++    },
++    "display": {
++     "enum": [
++      "hidden",
++      "low_confidence",
++      "shown"
++     ]
++    }
++   },
++   "additionalProperties": false
++  },
++  "window_card": {
++   "type": "object",
++   "required": [
++    "appearances",
++    "card_id",
++    "decks",
++    "delta",
++    "display",
++    "draws",
++    "evo_appearances",
++    "evo_share",
++    "g_in",
++    "g_out",
++    "games_wr",
++    "hero_appearances",
++    "hero_share",
++    "losses",
++    "losses_opp_out",
++    "mirror_appearances",
++    "mirror_rate",
++    "ref_c",
++    "ref_stratified",
++    "rel_delta",
++    "usage",
++    "usage_ci",
++    "variant_known",
++    "winrate",
++    "winrate_ci",
++    "winrate_delta",
++    "winrate_in",
++    "winrate_in_ci",
++    "wins",
++    "wins_opp_out",
++    "wr_rel",
++    "wr_rel_ci",
++    "wr_rel_delta"
++   ],
++   "properties": {
++    "card_id": {
++     "type": "integer"
++    },
++    "appearances": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "mirror_appearances": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "wins": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "losses": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "draws": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "wins_opp_out": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "losses_opp_out": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "evo_appearances": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "hero_appearances": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "variant_known": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "decks": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "usage": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "usage_ci": {
++     "oneOf": [
++      {
++       "type": "null"
++      },
++      {
++       "type": "array",
++       "items": {
++        "type": "number",
++        "minimum": 0,
++        "maximum": 1
++       },
++       "minItems": 2,
++       "maxItems": 2
++      }
++     ]
++    },
++    "games_wr": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "winrate": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "winrate_ci": {
++     "oneOf": [
++      {
++       "type": "null"
++      },
++      {
++       "type": "array",
++       "items": {
++        "type": "number",
++        "minimum": 0,
++        "maximum": 1
++       },
++       "minItems": 2,
++       "maxItems": 2
++      }
++     ]
++    },
++    "g_in": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "g_out": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "winrate_in": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "winrate_in_ci": {
++     "oneOf": [
++      {
++       "type": "null"
++      },
++      {
++       "type": "array",
++       "items": {
++        "type": "number",
++        "minimum": 0,
++        "maximum": 1
++       },
++       "minItems": 2,
++       "maxItems": 2
++      }
++     ]
++    },
++    "ref_c": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "ref_stratified": {
++     "type": "boolean"
++    },
++    "wr_rel": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "wr_rel_ci": {
++     "oneOf": [
++      {
++       "type": "null"
++      },
++      {
++       "type": "array",
++       "items": {
++        "type": "number"
++       },
++       "minItems": 2,
++       "maxItems": 2
++      }
++     ]
++    },
++    "mirror_rate": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "evo_share": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "hero_share": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "display": {
++     "type": "object",
++     "required": [
++      "usage",
++      "winrate",
++      "winrate_in"
++     ],
++     "properties": {
++      "usage": {
++       "enum": [
++        "insufficient",
++        "shown"
++       ]
++      },
++      "winrate": {
++       "enum": [
++        "hidden",
++        "low_confidence",
++        "shown"
++       ]
++      },
++      "winrate_in": {
++       "enum": [
++        "hidden",
++        "low_confidence",
++        "shown"
++       ]
++      }
++     },
++     "additionalProperties": false
++    },
++    "delta": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "rel_delta": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "winrate_delta": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "wr_rel_delta": {
++     "type": [
++      "number",
++      "null"
++     ]
++    }
++   },
++   "additionalProperties": false
++  },
++  "signal": {
++   "type": "object",
++   "required": [
++    "a0",
++    "a1",
++    "card_id",
++    "delta",
++    "direction",
++    "games_wr",
++    "n0",
++    "n1",
++    "ref_c",
++    "ref_stratified",
++    "rel_delta",
++    "segment",
++    "top100_lead",
++    "type",
++    "u0",
++    "u1",
++    "window",
++    "winrate",
++    "winrate_ci",
++    "wr_rel",
++    "wr_rel_ci",
++    "z"
++   ],
++   "properties": {
++    "type": {
++     "enum": [
++      "RISING",
++      "FALLING",
++      "ANOMALY"
++     ]
++    },
++    "direction": {
++     "enum": [
++      "up",
++      "down"
++     ]
++    },
++    "card_id": {
++     "type": "integer"
++    },
++    "segment": {
++     "type": "integer"
++    },
++    "window": {
++     "type": "integer",
++     "minimum": 1
++    },
++    "u0": {
++     "type": "number"
++    },
++    "u1": {
++     "type": "number"
++    },
++    "delta": {
++     "type": "number"
++    },
++    "rel_delta": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "z": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "a0": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "a1": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "n0": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "n1": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "top100_lead": {
++     "type": "boolean"
++    },
++    "games_wr": {
++     "type": [
++      "integer",
++      "null"
++     ]
++    },
++    "wr_rel": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "wr_rel_ci": {
++     "oneOf": [
++      {
++       "type": "null"
++      },
++      {
++       "type": "array",
++       "items": {
++        "type": "number"
++       },
++       "minItems": 2,
++       "maxItems": 2
++      }
++     ]
++    },
++    "ref_c": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "ref_stratified": {
++     "type": [
++      "boolean",
++      "null"
++     ]
++    },
++    "winrate": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "winrate_ci": {
++     "oneOf": [
++      {
++       "type": "null"
++      },
++      {
++       "type": "array",
++       "items": {
++        "type": "number",
++        "minimum": 0,
++        "maximum": 1
++       },
++       "minItems": 2,
++       "maxItems": 2
++      }
++     ]
++    }
++   },
++   "additionalProperties": false
++  },
++  "card_ref": {
++   "type": "object",
++   "required": [
++    "elixirCost",
++    "icon",
++    "name",
++    "rarity"
++   ],
++   "properties": {
++    "name": {
++     "type": [
++      "string",
++      "null"
++     ]
++    },
++    "icon": {
++     "type": [
++      "string",
++      "null"
++     ]
++    },
++    "rarity": {
++     "type": [
++      "string",
++      "null"
++     ]
++    },
++    "elixirCost": {
++     "type": [
++      "integer",
++      "null"
++     ]
++    }
++   },
++   "additionalProperties": false
++  },
++  "series_day": {
++   "type": "object",
++   "required": [
++    "day",
++    "partial_day",
++    "reasons",
++    "valid"
++   ],
++   "properties": {
++    "day": {
++     "type": "string",
++     "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
++    },
++    "valid": {
++     "type": "boolean"
++    },
++    "reasons": {
++     "type": "array",
++     "items": {
++      "type": "string"
++     }
++    },
++    "partial_day": {
++     "type": "boolean"
++    }
++   },
++   "additionalProperties": false
++  },
++  "series_totals": {
++   "type": "object",
++   "required": [
++    "capped_share",
++    "day",
++    "decks",
++    "draws",
++    "hours",
++    "losses",
++    "losses_opp_out",
++    "partial_day",
++    "reference",
++    "season_id",
++    "segment",
++    "sides_capped",
++    "sides_unranked",
++    "unranked_share",
++    "variant_known",
++    "wins",
++    "wins_opp_out"
++   ],
++   "properties": {
++    "season_id": {
++     "type": "string",
++     "pattern": "^\\d{4}-\\d{2}$"
++    },
++    "day": {
++     "type": "string",
++     "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
++    },
++    "segment": {
++     "type": "integer"
++    },
++    "partial_day": {
++     "type": "boolean"
++    },
++    "hours": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "decks": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "sides_capped": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "sides_unranked": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "wins": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "losses": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "draws": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "wins_opp_out": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "losses_opp_out": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "variant_known": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "unranked_share": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "capped_share": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "reference": {
++     "$ref": "#/$defs/reference"
++    }
++   },
++   "additionalProperties": false
++  },
++  "series_card": {
++   "type": "object",
++   "required": [
++    "appearances",
++    "card_id",
++    "day",
++    "decks",
++    "display",
++    "draws",
++    "evo_appearances",
++    "evo_share",
++    "g_in",
++    "g_out",
++    "games_wr",
++    "hero_appearances",
++    "hero_share",
++    "losses",
++    "losses_opp_out",
++    "mirror_appearances",
++    "mirror_rate",
++    "ref_c",
++    "ref_stratified",
++    "season_id",
++    "segment",
++    "usage",
++    "usage_7",
++    "usage_7_ci",
++    "usage_ci",
++    "variant_known",
++    "winrate",
++    "winrate_ci",
++    "winrate_in",
++    "winrate_in_ci",
++    "wins",
++    "wins_opp_out",
++    "wr_rel",
++    "wr_rel_ci"
++   ],
++   "properties": {
++    "season_id": {
++     "type": "string",
++     "pattern": "^\\d{4}-\\d{2}$"
++    },
++    "day": {
++     "type": "string",
++     "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
++    },
++    "segment": {
++     "type": "integer"
++    },
++    "card_id": {
++     "type": "integer"
++    },
++    "appearances": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "mirror_appearances": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "wins": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "losses": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "draws": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "wins_opp_out": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "losses_opp_out": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "evo_appearances": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "hero_appearances": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "variant_known": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "decks": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "usage": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "usage_ci": {
++     "oneOf": [
++      {
++       "type": "null"
++      },
++      {
++       "type": "array",
++       "items": {
++        "type": "number",
++        "minimum": 0,
++        "maximum": 1
++       },
++       "minItems": 2,
++       "maxItems": 2
++      }
++     ]
++    },
++    "games_wr": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "winrate": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "winrate_ci": {
++     "oneOf": [
++      {
++       "type": "null"
++      },
++      {
++       "type": "array",
++       "items": {
++        "type": "number",
++        "minimum": 0,
++        "maximum": 1
++       },
++       "minItems": 2,
++       "maxItems": 2
++      }
++     ]
++    },
++    "g_in": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "g_out": {
++     "type": "integer",
++     "minimum": 0
++    },
++    "winrate_in": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "winrate_in_ci": {
++     "oneOf": [
++      {
++       "type": "null"
++      },
++      {
++       "type": "array",
++       "items": {
++        "type": "number",
++        "minimum": 0,
++        "maximum": 1
++       },
++       "minItems": 2,
++       "maxItems": 2
++      }
++     ]
++    },
++    "ref_c": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "ref_stratified": {
++     "type": "boolean"
++    },
++    "wr_rel": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "wr_rel_ci": {
++     "oneOf": [
++      {
++       "type": "null"
++      },
++      {
++       "type": "array",
++       "items": {
++        "type": "number"
++       },
++       "minItems": 2,
++       "maxItems": 2
++      }
++     ]
++    },
++    "mirror_rate": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "evo_share": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "hero_share": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "display": {
++     "type": "object",
++     "required": [
++      "usage",
++      "winrate",
++      "winrate_in"
++     ],
++     "properties": {
++      "usage": {
++       "enum": [
++        "insufficient",
++        "shown"
++       ]
++      },
++      "winrate": {
++       "enum": [
++        "hidden",
++        "low_confidence",
++        "shown"
++       ]
++      },
++      "winrate_in": {
++       "enum": [
++        "hidden",
++        "low_confidence",
++        "shown"
++       ]
++      }
++     },
++     "additionalProperties": false
++    },
++    "usage_7": {
++     "type": [
++      "number",
++      "null"
++     ]
++    },
++    "usage_7_ci": {
++     "oneOf": [
++      {
++       "type": "null"
++      },
++      {
++       "type": "array",
++       "items": {
++        "type": "number",
++        "minimum": 0,
++        "maximum": 1
++       },
++       "minItems": 2,
++       "maxItems": 2
++      }
++     ]
++    }
++   },
++   "additionalProperties": false
++  }
++ }
++}
+diff --git a/pyproject.toml b/pyproject.toml
+index 2a19573..61f1205 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -14,7 +14,8 @@ dependencies = [
+ [project.optional-dependencies]
+ # MVP seulement : la sonde J0 n'en a pas besoin.
+ postgres = ["psycopg[binary]>=3.2,<4"]
+-dev = ["pytest>=8", "psycopg[binary]>=3.2,<4"]
++# jsonschema : validation des JSON publiés contre docs/snapshot.schema.json (T31).
++dev = ["pytest>=8", "psycopg[binary]>=3.2,<4", "jsonschema>=4.18,<5"]
+ 
+ [tool.setuptools.packages.find]
+ include = ["tracker*"]
+diff --git a/tests/test_analyze_j0.py b/tests/test_analyze_j0.py
+index 52de9e1..047d3db 100644
+--- a/tests/test_analyze_j0.py
++++ b/tests/test_analyze_j0.py
+@@ -7,6 +7,7 @@ import re
+ from datetime import date, datetime, timedelta, timezone
+ from pathlib import Path
+ 
++import jsonschema
+ from test_demo_aggregates import A, B, C, DECK_1, DECK_2, X, _entry, _fixture, _write_run
+ from tracker import analyze, config
+ from tracker import demo_aggregates as demo
+@@ -14,6 +15,7 @@ from tracker import demo_aggregates as demo
+ NOW = datetime(2026, 11, 16, 4, 0, tzinfo=timezone.utc)
+ TAG_RE = re.compile(r"#[0289PYLQGRJCUV]{3,}")
+ ROOT = Path(__file__).resolve().parent.parent
++SCHEMA = json.loads((ROOT / "docs" / "snapshot.schema.json").read_text())
+ 
+ 
+ def utc(*args) -> datetime:
+@@ -69,7 +71,9 @@ def test_j0_snapshot(tmp_path):
+     text = snap_path.read_text()
+     snap = json.loads(text)
+     assert snap["source"] == "j0_probe" and snap["certified"] is False and snap["D"] == "2026-11-14"
+-    assert snap["schema"] == analyze.SNAPSHOT_SCHEMA and snap["provisional"] is True
++    assert snap["schema"] == analyze.SNAPSHOT_SCHEMA == "card_snapshot/1" and "provisional" not in snap
++    jsonschema.validate(snap, SCHEMA)  # T30 : snapshot conforme au schéma de T31
++    assert snap["windows"] == ["1", "3", "7", "14", "season"]
+     assert snap["day_valid"] is True and snap["reasons"] == [] and snap["signals"] == []
+     assert snap["git_sha"] == "abc123" and snap["config_hash"] == config.config_hash()
+     assert snap["last_run_at"] == "2026-11-15T01:17:18Z" and snap["computed_at"] == "2026-11-16T04:00:00Z"
+@@ -87,6 +91,16 @@ def test_j0_snapshot(tmp_path):
+     first = next(c for c in top1000["cards"] if c["card_id"] == DECK_1[0])
+     assert first["appearances"] == 4 and first["usage"] == round(4 / 6, analyze.RATIO_DIGITS)
+     assert snap["cards"][str(DECK_1[0])]["name"] == f"Carte {DECK_1[0]}"
++    assert first["display"] == {"usage": "insufficient", "winrate": "hidden", "winrate_in": "hidden"}
++    assert first["delta"] is None and first["usage_ci"] is not None and "wr_rel" in first
++    # une seule journée exploitable : fenêtre 1 complète ; 3, 7, 14 incomplètes (13 et 12/11 exclus)
++    w = snap["segments"]["1000"]["windows"]
++    assert w["1"]["window"] == {"length": 1, "start": "2026-11-14", "end": "2026-11-14", "complete": True,
++                                "days_used": 1, "days_invalid": []}
++    assert w["3"]["window"]["complete"] is False and w["3"]["window"]["days_invalid"] == ["2026-11-12", "2026-11-13"]
++    assert w["season"]["window"]["start"] == "2026-11-02" and w["season"]["totals"]["decks"] == 6
++    ref = w["1"]["reference"]
++    assert (ref["ref_wr"], ref["ref_wr_n"]) == (0.4, 5) and ref["stratified"] is False
+ 
+     cal = snap["calibration"]["days"]["2026-11-14"]
+     assert cal["battles"] == 4
+@@ -95,9 +109,17 @@ def test_j0_snapshot(tmp_path):
+     assert seg["capped_share"] == 0 and seg["draw_rate"] == round(1 / 6, analyze.RATIO_DIGITS)
+     assert seg["variant_known_share"] == 1.0 and seg["cards_winrate_min_games"] == 0
+     assert set(seg) >= {"mirror_rate", "unranked_share", "wins_opp_out", "losses_opp_out"}
++    assert set(seg) >= {"ref_wr", "ref_wr_in", "ref_wr_out", "cards_ref_global", "wr_rel_median",
++                        "cards_wr_rel_excludes_zero", "winrate_minus_half_median"}
++    assert seg["ref_wr"] == 0.4  # strates sous REF_STRATUM_MIN_GAMES : toutes les cartes jouées en repli
++    assert seg["cards_ref_global"] == sum(1 for c in w["1"]["cards"] if c["games_wr"]) > 0
+ 
+     series = json.loads((root / config.DATA_SITE_DIR / "series-2026-11.json").read_text())
++    jsonschema.validate(series, SCHEMA)
++    assert series["schema"] == analyze.SERIES_SCHEMA and series["until"] == "2026-11-14"
+     assert {r["day"] for r in series["totals"]} == {"2026-11-14"}
++    assert all(r["usage_7"] is None for r in series["cards"])  # fenêtre de 7 j incomplète
++    assert [d["valid"] for d in series["days"]].count(True) == 1 and len(series["days"]) == 13
+     assert analyze.check_invariants(
+         [{**r, "day": date.fromisoformat(r["day"])} for r in series["cards"]],
+         [{**r, "day": date.fromisoformat(r["day"])} for r in series["totals"]]) == []
+diff --git a/tests/test_analyze_signals.py b/tests/test_analyze_signals.py
+new file mode 100644
+index 0000000..a47cf9a
+--- /dev/null
++++ b/tests/test_analyze_signals.py
+@@ -0,0 +1,457 @@
++"""T31 : fenêtres, deltas, Wilson, références M43, écart M44, signaux et snapshot (spec v2.5 §10.7, §10.9)."""
++
++from __future__ import annotations
++
++import json
++import re
++from dataclasses import replace
++from datetime import date, datetime, timedelta, timezone
++from pathlib import Path
++
++import jsonschema
++import pytest
++
++from test_analyze_daily import DECK_1, DECK_2, mk, tag
++from tracker import analyze, config
++from tracker.models import RunMetrics, RunStatus
++from tracker.storage.files import FileStorage
++
++ROOT = Path(__file__).resolve().parent.parent
++SCHEMA = json.loads((ROOT / "docs" / "snapshot.schema.json").read_text())
++TAG_RE = re.compile(r"#[0289PYLQGRJCUV]{3,}")
++NOW = datetime(2026, 11, 20, 4, 0, tzinfo=timezone.utc)
++NOV = "2026-11"  # saison commencée le lundi 2026-11-02 à 08:00 UTC
++CARD, OTHER = 26000000, 26000001
++
++
++def r4(ci):
++    return None if ci is None else [round(x, 4) for x in ci]
++
++
++def totals_row(season, d, seg, decks, wins=None, losses=None, wins_opp_out=0, losses_opp_out=0):
++    wins = decks // 2 if wins is None else wins
++    losses = decks - wins if losses is None else losses
++    return {"season_id": season, "day": d, "segment": seg, "decks": decks, "sides_capped": 0,
++            "sides_unranked": wins_opp_out + losses_opp_out, "wins": wins, "losses": losses,
++            "draws": decks - wins - losses, "wins_opp_out": wins_opp_out, "losses_opp_out": losses_opp_out,
++            "variant_known": 0}
++
++
++def stats_row(season, d, seg, card, a, wins=None, losses=None, wins_opp_out=0, losses_opp_out=0, mirror=0):
++    wins = (a - mirror) // 2 if wins is None else wins
++    losses = a - mirror - wins if losses is None else losses
++    return {"season_id": season, "day": d, "segment": seg, "card_id": card, "appearances": a,
++            "mirror_appearances": mirror, "wins": wins, "losses": losses, "draws": a - mirror - wins - losses,
++            "wins_opp_out": wins_opp_out, "losses_opp_out": losses_opp_out, "evo_appearances": 0,
++            "hero_appearances": 0, "variant_known": 0}
++
++
++def make_data(days, season=NOV, invalid=(), win_share=0.5):
++    """`days` : {jour: {segment: (decks, {carte: A})}} → CardData (tous les jours valides sauf `invalid`)."""
++    stats, totals = [], []
++    for d, segs in days.items():
++        for seg, (decks, cards) in segs.items():
++            totals.append(totals_row(season, d, seg, decks))
++            for card, a in cards.items():
++                wins = round(a * win_share)
++                stats.append(stats_row(season, d, seg, card, a, wins=wins, losses=a - wins))
++    status = {d: (["jour invalide"] if d in invalid else []) for d in days}
++    return analyze.card_data(stats, totals, status)
++
++
++def span(first, n):
++    return [first + timedelta(days=k) for k in range(n)]
++
++
++# --------------------------------------------------------------------------- Wilson (M37)
++
++
++def test_wilson_examples():
++    assert r4(analyze.wilson(55, 100)) == [0.4524, 0.6439]
++    assert r4(analyze.wilson(0, 100)) == [0.0, 0.0370]
++    assert analyze.wilson(0, 0) is None
++    assert round(analyze.wilson(100, 100)[1], 4) == 1.0
++
++
++# --------------------------------------------------------------------------- fenêtres (M35)
++
++
++def test_window_sum_of_ratios():
++    d0 = date(2026, 11, 10)
++    data = make_data({d0: {100: (100, {CARD: 10})}, d0 + timedelta(1): {100: (300, {CARD: 30})},
++                      d0 + timedelta(2): {100: (100, {CARD: 20})}})
++    win = analyze.window(data, NOV, 100, d0 + timedelta(2), 3)
++    assert win.complete and len(win.used) == 3
++    _, cards = analyze.window_cards(win)
++    assert cards[CARD]["usage"] == pytest.approx(0.12)  # 60 / 500, pas 13,3 %
++
++
++def test_window_invalid_days():
++    days = span(date(2026, 11, 10), 7)
++    full = {d: {100: (100, {CARD: 10})} for d in days}
++    three = analyze.window(make_data(full, invalid={days[5]}), NOV, 100, days[-1], 3)
++    assert not three.complete and three.invalid == [days[5]]
++    seven = analyze.window(make_data(full, invalid={days[2]}), NOV, 100, days[-1], 7)
++    assert seven.complete and seven.totals["decks"] == 600 and len(seven.used) == 6
++    assert seven.cards[CARD]["appearances"] == 60  # jour invalide exclu des sommes
++    two = analyze.window(make_data(full, invalid={days[2], days[4]}), NOV, 100, days[-1], 7)
++    assert not two.complete
++
++
++def test_window_needs_decks_every_day():
++    days = span(date(2026, 11, 10), 3)
++    data = make_data({days[0]: {100: (100, {})}, days[2]: {100: (100, {})}})
++    data.status[days[1]] = []  # jour valide sans ligne de totaux
++    assert not analyze.window(data, NOV, 100, days[2], 3).complete
++
++
++def test_window_never_crosses_reset():
++    """§10.9 Saison : fenêtre de 3 j au 2026-12-08 incomplète, `days_used = 2`."""
++    dec = "2026-12"
++    stats, totals = [], []
++    for season, d in ((NOV, date(2026, 12, 6)), (NOV, date(2026, 12, 7)), (dec, date(2026, 12, 7)),
++                      (dec, date(2026, 12, 8))):
++        totals.append(totals_row(season, d, 100, 100))
++        stats.append(stats_row(season, d, 100, CARD, 10))
++    data = analyze.card_data(stats, totals, {d: [] for d in span(date(2026, 12, 6), 3)})
++    win = analyze.window(data, dec, 100, date(2026, 12, 8), 3)
++    assert not win.complete and len(win.used) == 2 and win.days == [date(2026, 12, 7), date(2026, 12, 8)]
++    assert win.totals["decks"] == 200  # la ligne 2026-11 du 7/12 n'est pas sommée
++    assert analyze.season_days(dec, date(2026, 12, 8))[0] == date(2026, 12, 7)
++
++
++# --------------------------------------------------------------------------- deltas (M36)
++
++
++def _two_weeks(first=date(2026, 11, 3), a0=100, a1=120, decks=1000, seg=100):
++    days = span(first, 14)
++    return days, {d: {seg: (decks, {CARD: a0 if i < 7 else a1})} for i, d in enumerate(days)}
++
++
++def test_delta_example():
++    days, spec = _two_weeks()
++    data = make_data(spec)
++    cur = analyze.window(data, NOV, 100, days[-1], 7)
++    prev = analyze.window(data, NOV, 100, days[6], 7)
++    _, cm = analyze.window_cards(cur)
++    _, pm = analyze.window_cards(prev)
++    out = analyze.card_deltas(CARD, cur, prev, cm, pm)
++    assert out["delta"] == pytest.approx(0.02) and out["rel_delta"] == pytest.approx(0.20)
++    assert out["winrate_delta"] == pytest.approx(0.0) and out["wr_rel_delta"] is not None
++
++
++def test_delta_empty_when_previous_window_in_other_season():
++    days, spec = _two_weeks(first=date(2026, 10, 27))  # 27/10 → 9/11 : fenêtre précédente avant le reset
++    data = make_data(spec)
++    snap = analyze.segment_snapshot(data, NOV, 100, days[-1])
++    card = next(c for c in snap["windows"]["7"]["cards"] if c["card_id"] == CARD)
++    assert card["delta"] is None and card["wr_rel_delta"] is None
++    assert snap["windows"]["7"]["window"]["complete"] is True  # 3/11 → 9/11 dans la saison
++
++
++def test_wr_rel_delta_needs_games_and_complete_windows():
++    days, spec = _two_weeks(a0=12, a1=120, decks=1000)  # fenêtre précédente : 84 parties < 100
++    data = make_data(spec)
++    snap = analyze.segment_snapshot(data, NOV, 100, days[-1])
++    card = next(c for c in snap["windows"]["7"]["cards"] if c["card_id"] == CARD)
++    assert card["delta"] is not None and card["wr_rel_delta"] is None and card["winrate_delta"] is None
++    data2 = make_data(_two_weeks()[1], invalid={days[1], days[2]})  # précédente incomplète
++    card2 = next(c for c in analyze.segment_snapshot(data2, NOV, 100, days[-1])["windows"]["7"]["cards"]
++                 if c["card_id"] == CARD)
++    assert card2["wr_rel_delta"] is None and card2["delta"] is None
++
++
++def test_delta_needs_usage_min_decks():
++    days, spec = _two_weeks(a0=5, a1=6, decks=28)  # 7 × 28 = 196 < 200
++    data = make_data(spec)
++    card = analyze.segment_snapshot(data, NOV, 100, days[-1])["windows"]["7"]["cards"][0]
++    assert card["delta"] is None and card["display"]["usage"] == "insufficient"
++
++
++# --------------------------------------------------------------------------- affichage (M38)
++
++
++@pytest.mark.parametrize("games, expected", [(99, "hidden"), (100, "low_confidence"), (399, "low_confidence"),
++                                             (400, "shown")])
++def test_winrate_display(games, expected):
++    assert analyze.winrate_display(games) == expected
++
++
++def test_usage_display():
++    assert analyze.usage_display(199) == "insufficient" and analyze.usage_display(200) == "shown"
++
++
++# --------------------------------------------------------------------------- références (M43) et écart (M44)
++
++SPEC_TOTALS = {"decks": 10000, "sides_capped": 0, "sides_unranked": 5000, "wins": 5500, "losses": 4500,
++               "draws": 0, "wins_opp_out": 3000, "losses_opp_out": 2000, "variant_known": 0}
++
++
++def test_references_example():
++    ref = analyze.references(SPEC_TOTALS)
++    assert (round(ref["ref_wr_in"], 3), round(ref["ref_wr_out"], 3), round(ref["ref_wr"], 3)) == (0.5, 0.6, 0.55)
++    assert (ref["ref_wr_n"], ref["ref_wr_in_n"], ref["ref_wr_out_n"]) == (10000, 5000, 5000)
++    assert ref["stratified"] is True and ref["ref_wr_ci"] == analyze.wilson(5500, 10000)
++    empty = analyze.references(dict.fromkeys(SPEC_TOTALS, 0))
++    assert empty["ref_wr"] is None and empty["ref_wr_in"] is None and empty["ref_wr_out"] is None
++
++
++def test_reference_in_stratum_gets_one_win_one_loss():
++    counts = analyze.compute_daily([mk(datetime(2026, 11, 10, 12, tzinfo=timezone.utc),
++                                       (tag(1), 10, DECK_1), (tag(2), 20, DECK_2))])
++    t = counts.totals[(NOV, date(2026, 11, 10), 100)]
++    ref = analyze.references(t)
++    assert (ref["ref_wr_in_n"], ref["ref_wr_in"], ref["ref_wr_out_n"]) == (2, 0.5, 0)
++
++
++def test_reference_window_excludes_invalid_days():
++    days = span(date(2026, 11, 10), 7)
++    stats, totals = [], []
++    for i, d in enumerate(days):
++        totals.append(totals_row(NOV, d, 100, 100, wins=90 if i == 3 else 50, losses=10 if i == 3 else 50))
++    data = analyze.card_data(stats, totals, {d: (["x"] if i == 3 else []) for i, d in enumerate(days)})
++    win = analyze.window(data, NOV, 100, days[-1], 7)
++    ref = analyze.references(win.totals)
++    assert win.complete and ref["ref_wr"] == 0.5 and ref["ref_wr_n"] == 600
++
++
++def _card(wins, losses, wins_opp_out, losses_opp_out):
++    return {**stats_row(NOV, date(2026, 11, 10), 1000, CARD, wins + losses, wins=wins, losses=losses,
++                        wins_opp_out=wins_opp_out, losses_opp_out=losses_opp_out)}
++
++
++def test_card_a_relative_winrate():
++    ref = analyze.references(SPEC_TOTALS)
++    m = analyze.card_window_metrics(_card(320, 180, 200, 100), 10000, ref)
++    assert (m["games_wr"], m["g_out"], m["g_in"]) == (500, 300, 200)
++    assert round(m["winrate"], 3) == 0.64 and round(m["ref_c"], 3) == 0.56 and m["ref_stratified"] is True
++    assert round(m["wr_rel"] * 100, 1) == 8.0
++    assert r4(m["winrate_ci"]) == [0.5970, 0.6809]
++    assert [round(x * 100, 1) for x in m["wr_rel_ci"]] == [3.7, 12.1]
++    assert round((m["winrate"] - ref["ref_wr"]) * 100, 1) == 9.0  # écart à ref_wr seule (non publié)
++    assert round(m["winrate_in"], 3) == 0.6 and m["display"]["winrate"] == "shown"
++
++
++def test_card_b_bias_corrected():
++    ref = analyze.references(SPEC_TOTALS)
++    m = analyze.card_window_metrics(_card(180, 120, 180, 120), 10000, ref)
++    assert m["g_in"] == 0 and round(m["winrate"], 3) == 0.6 and round(m["ref_c"], 3) == 0.6
++    assert round(m["wr_rel"] * 100, 1) == 0.0 and m["winrate_in"] is None
++    assert round((m["winrate"] - ref["ref_wr"]) * 100, 1) == 5.0
++
++
++@pytest.mark.parametrize("n_in, stratified", [(399, False), (400, True)])
++def test_reference_fallback(n_in, stratified):
++    totals = {**SPEC_TOTALS, "wins": 3000 + n_in // 2, "losses": 2000 + n_in - n_in // 2}
++    ref = analyze.references(totals)
++    assert ref["ref_wr_in_n"] == n_in
++    m = analyze.card_window_metrics(_card(320, 180, 200, 100), 10000, ref)
++    assert m["ref_stratified"] is stratified
++    if not stratified:
++        assert m["ref_c"] == ref["ref_wr"]
++    else:
++        assert m["ref_c"] == pytest.approx((200 * ref["ref_wr_in"] + 300 * ref["ref_wr_out"]) / 500)
++
++
++def test_no_games_no_wr_rel():
++    ref = analyze.references(SPEC_TOTALS)
++    m = analyze.card_window_metrics(_card(0, 0, 0, 0) | {"appearances": 4, "mirror_appearances": 4}, 10000, ref)
++    assert m["games_wr"] == 0 and m["winrate"] is None and m["wr_rel"] is None and m["wr_rel_ci"] is None
++    assert m["ref_c"] is None
++
++
++# --------------------------------------------------------------------------- signaux (M39, M40)
++
++
++@pytest.mark.parametrize("a1, n1, a0, n0, kind, z", [
++    (150, 1000, 100, 1000, "RISING", 3.38),
++    (120, 1000, 100, 1000, None, 1.43),
++    (4300, 10000, 4000, 10000, None, 4.31),
++    (150, 1000, 100, 999, None, None),
++    (100, 1000, 150, 1000, "FALLING", -3.38),
++])
++def test_trend_signal_examples(a1, n1, a0, n0, kind, z):
++    sig = analyze.trend_signal(a0, n0, a1, n1)
++    if z is not None:
++        assert round(analyze.usage_z(a0, n0, a1, n1), 2) == z
++    if kind is None:
++        assert sig is None
++    else:
++        assert sig["type"] == kind and round(sig["z"], 2) == z
++        assert round(abs(sig["delta"]), 4) == 0.05
++    if kind == "RISING":
++        assert round(sig["rel_delta"], 4) == 0.5 and sig["direction"] == "up"
++        assert (a0 + a1) / (n0 + n1) == 0.125
++
++
++def test_anomaly_example():
++    sig = analyze.anomaly_signal(0.10, 160, 1000)
++    assert sig["type"] == "ANOMALY" and sig["direction"] == "up"
++    assert round(sig["z"], 2) == 6.32 and round(sig["delta"], 4) == 0.06 and round(sig["rel_delta"], 4) == 0.6
++    assert analyze.anomaly_signal(0.10, 160, 499) is None  # ANOMALY_MIN_DECKS
++    assert analyze.anomaly_signal(0.0, 30, 1000)["z"] is None  # carte nouvelle
++    assert analyze.anomaly_signal(0.0, 29, 1000) is None
++
++
++def _rising_data(segments_rising=(100,), win_share=0.5, invalid=()):
++    days = span(date(2026, 11, 2), 14)  # 2/11 (reset, partiel) → 15/11
++    spec = {d: {seg: (1000, {CARD: (150 if i >= 7 and seg in segments_rising else 100), OTHER: 300})
++                for seg in config.SEGMENT_BOUNDS} for i, d in enumerate(days)}
++    return days, make_data(spec, invalid=invalid, win_share=win_share)
++
++
++def test_signals_top100_lead():
++    days, data = _rising_data((100,))
++    sigs = analyze.compute_signals(data, NOV, days[-1])
++    rising = [s for s in sigs if s["type"] == "RISING"]
++    assert [(s["segment"], s["window"], s["card_id"]) for s in rising] == [(100, 7, CARD)]
++    assert rising[0]["top100_lead"] is True
++    assert (rising[0]["a0"], rising[0]["a1"], rising[0]["n0"], rising[0]["n1"]) == (700, 1050, 7000, 7000)
++    # contexte M44 porté par le signal (games_wr ≥ WINRATE_MIN_GAMES)
++    assert rising[0]["games_wr"] == 1050 and rising[0]["wr_rel"] is not None and rising[0]["wr_rel_ci"] is not None
++    _, both = _rising_data((100, 1000))
++    lead = {s["segment"]: s["top100_lead"] for s in analyze.compute_signals(both, NOV, days[-1])
++            if s["type"] == "RISING"}
++    assert lead == {100: False, 1000: False}
++
++
++def test_signals_ignore_wins_and_losses():
++    days, a = _rising_data((100, 500), win_share=0.5)
++    _, b = _rising_data((100, 500), win_share=0.8)
++    keys = ("type", "card_id", "segment", "window", "z", "u0", "u1", "a0", "a1", "n0", "n1")
++    proj = lambda sigs: [tuple(s[k] for k in keys) for s in sigs]  # noqa: E731
++    sa, sb = analyze.compute_signals(a, NOV, days[-1]), analyze.compute_signals(b, NOV, days[-1])
++    assert proj(sa) == proj(sb) and sa and [s["winrate"] for s in sa] != [s["winrate"] for s in sb]
++
++
++def test_no_signal_on_invalid_day():
++    days, data = _rising_data((100,), invalid={date(2026, 11, 15)})
++    assert analyze.compute_signals(data, NOV, days[-1]) == []
++
++
++def _spike(reference, first=date(2026, 11, 2)):
++    days = span(first, (reference - first).days + 1)
++    spec = {d: {seg: (1000, {CARD: 160 if d == reference else 100, OTHER: 300}) for seg in config.SEGMENT_BOUNDS}
++            for d in days}
++    return make_data(spec)
++
++
++def test_no_anomaly_before_eighth_day():
++    d7, d8 = date(2026, 11, 8), date(2026, 11, 9)  # 7e et 8e jours de la saison (reset le 2/11)
++    assert [s for s in analyze.compute_signals(_spike(d7), NOV, d7) if s["type"] == "ANOMALY"] == []
++    anomalies = [s for s in analyze.compute_signals(_spike(d8), NOV, d8) if s["type"] == "ANOMALY"]
++    assert {(s["segment"], s["direction"], s["card_id"]) for s in anomalies} == {
++        (b, "up", CARD) for b in config.SEGMENT_BOUNDS}
++    a = next(s for s in anomalies if s["segment"] == 100)
++    assert round(a["z"], 2) == 6.32 and a["u0"] == 0.1 and a["top100_lead"] is False
++    assert (a["a1"], a["n1"], a["a0"], a["n0"]) == (160, 1000, 700, 7000)
++
++
++def test_no_anomaly_on_partial_day():
++    """Jour du reset (partiel) : M40 (0)."""
++    dec = "2026-12"
++    days = span(date(2026, 11, 29), 9)  # 29/11 → 7/12 (reset)
++    stats, totals = [], []
++    for d in days:
++        totals.append(totals_row(NOV, d, 100, 1000))
++        stats.append(stats_row(NOV, d, 100, CARD, 160 if d == days[-1] else 100))
++    totals.append(totals_row(dec, days[-1], 100, 1000))
++    data = analyze.card_data(stats, totals, {d: [] for d in days})
++    assert analyze.compute_signals(data, NOV, days[-1], bounds=(100,)) == []
++
++
++# --------------------------------------------------------------------------- snapshot et séries
++
++
++def _battles(days, n=6):
++    out = []
++    for d in days:
++        for i in range(n):
++            t = analyze.day_start(d) + timedelta(hours=9 + i)  # après le reset de 08:00
++            out.append(mk(t, (tag(10 + i), 10 + i, DECK_1), (tag(100 + i), None if i % 2 else 150 + i, DECK_2),
++                          bool(i % 3)))
++    return out
++
++
++def _snapshot_from_battles(now, days):
++    counts = analyze.compute_daily(_battles(days))
++    stats, totals = analyze.daily_rows(counts, config.config_hash(), now)
++    data = analyze.card_data(stats, totals, {d: [] for d in days})
++    snap = analyze.build_snapshot(data, days[-1], now=now, source=analyze.SOURCE_COLLECT, certified=True,
++                                  last_run_at=NOW - timedelta(hours=1), git_sha="abc",
++                                  catalog={DECK_1[0]: {"name": "Knight"}})
++    series = analyze.build_series(data, NOV, days[-1], now=now, source=analyze.SOURCE_COLLECT, certified=True)
++    return snap, series
++
++
++def test_snapshot_schema_deterministic_and_tagless():
++    days = span(date(2026, 11, 2), 10)
++    snap, series = _snapshot_from_battles(NOW, days)
++    jsonschema.validate(snap, SCHEMA)
++    jsonschema.validate(series, SCHEMA)
++    assert snap["schema"] == "card_snapshot/1" and series["schema"] == "card_series/1"
++    assert snap["cards"][str(DECK_1[0])]["name"] == "Knight" and snap["cards"][str(DECK_2[0])]["name"] is None
++    assert set(snap["thresholds"]) == set(analyze.SNAPSHOT_THRESHOLD_KEYS)
++    assert snap["thresholds"]["WINDOW_MAX_INVALID_DAYS"] == {"1": 0, "3": 0, "7": 1, "14": 2}
++    assert snap["segments"]["1000"]["windows"]["7"]["window"]["complete"] is True
++    assert snap["segments"]["1000"]["windows"]["14"]["window"]["complete"] is False
++    snap2, series2 = _snapshot_from_battles(NOW + timedelta(hours=3), days)
++    strip = analyze._without_computed_at
++    assert strip(snap) == strip(snap2) and strip(series) == strip(series2) and snap != snap2
++    assert analyze.dump_json(snap) == analyze.dump_json(_snapshot_from_battles(NOW, days)[0])
++    for text in (analyze.dump_json(snap), analyze.dump_json(series)):
++        assert not TAG_RE.search(text)
++    # séries : usage 7 j nul tant que la fenêtre est incomplète (6 premiers jours de la saison)
++    rows = [r for r in series["cards"] if r["segment"] == 1000 and r["card_id"] == DECK_1[0]]
++    assert [r["usage_7"] is None for r in rows] == [True] * 6 + [False] * 4
++    assert all(r["usage_ci"] is not None for r in rows) and rows[-1]["usage_7_ci"] is not None
++    assert series["days"][0]["partial_day"] is True and series["totals"][0]["hours"] == 16
++
++
++def test_snapshot_signal_validates_schema():
++    days, data = _rising_data((100,))
++    snap = analyze.build_snapshot(data, days[-1], now=NOW, source=analyze.SOURCE_COLLECT, certified=True,
++                                  last_run_at=None, git_sha=None, catalog={})
++    jsonschema.validate(snap, SCHEMA)
++    assert [s["type"] for s in snap["signals"]] == ["RISING"] and snap["signals"][0]["top100_lead"] is True
++    assert snap["day_valid"] is True and snap["partial_day"] is False
++
++
++def test_snapshot_invalid_day_reasons():
++    days, data = _rising_data((100,), invalid={date(2026, 11, 15)})
++    snap = analyze.build_snapshot(data, days[-1], now=NOW, source=analyze.SOURCE_COLLECT, certified=True,
++                                  last_run_at=None, git_sha=None, catalog={})
++    assert snap["day_valid"] is False and snap["reasons"] == ["jour invalide"] and snap["signals"] == []
++
++
++# --------------------------------------------------------------------------- collecte : publication
++
++
++def test_run_collect_publishes_snapshot(tmp_path):
++    store = FileStorage(tmp_path / "db")
++    m = RunMetrics(started_at=datetime(2026, 11, 13, 3, 17, tzinfo=timezone.utc), trigger="schedule")
++    store.finish_run(replace(m, run_id=store.begin_run(m), status=RunStatus.OK))
++    days = [date(2026, 11, 10), date(2026, 11, 11), date(2026, 11, 12)]
++    battles = _battles(days)
++    for b in battles:
++        b.first_run_id = 1
++    store.upsert_battles(battles)
++    store.upsert_quality_daily(days[0], {"is_valid": True, "reasons": []})
++    store.upsert_quality_daily(days[2], {"is_valid": False, "reasons": ["COVERAGE_MIN: x"]})
++    root = tmp_path / "repo"
++    now = datetime(2026, 11, 13, 3, 50, tzinfo=timezone.utc)
++    summary = analyze.run_collect(store, now, root, "sha")
++    assert summary["reference_day"] == "2026-11-12" and len(summary["written"]) == 2
++    snap = json.loads((root / config.DATA_SNAPSHOTS_DIR / "2026-11-12.json").read_text())
++    jsonschema.validate(snap, SCHEMA)
++    assert snap["source"] == "collect" and snap["certified"] is True and snap["j0"] is None
++    assert snap["day_valid"] is False and snap["reasons"] == ["COVERAGE_MIN: x"]
++    w3 = snap["segments"]["1000"]["windows"]["3"]["window"]
++    assert w3["days_invalid"] == ["2026-11-11", "2026-11-12"] and w3["complete"] is False  # 11 : pas de ligne
++    series = json.loads((root / config.DATA_SITE_DIR / "series-2026-11.json").read_text())
++    assert [d["valid"] for d in series["days"] if d["day"] >= "2026-11-10"] == [True, False, False]
++    # 2e exécution, seul `computed_at` changerait : aucun fichier réécrit
++    again = analyze.run_collect(store, now + timedelta(minutes=5), root, "sha")
++    assert again["written"] == []
++    assert json.loads((root / config.DATA_SNAPSHOTS_DIR / "2026-11-12.json").read_text())["computed_at"] == \
++        "2026-11-13T03:50:00Z"
+diff --git a/tests/test_config.py b/tests/test_config.py
+index 0b0894b..88ceee7 100644
+--- a/tests/test_config.py
++++ b/tests/test_config.py
+@@ -373,6 +373,15 @@ SPEC_V2_5_CARDS = {
+     "CARD_WINRATE_EXCLUDES_MIRRORS": True, "CARD_WINRATE_EXCLUDES_DRAWS": True,
+     "CARD_DAY_CLOSE_LAG_H": 3, "CARD_STATS_RECOMPUTE_DAYS": 2,
+     "USAGE_MIN_DECKS": 200, "WINRATE_MIN_GAMES": 100, "WINRATE_CONFIDENT_GAMES": 400,
++    # M35–M44, M42, §10.8 (T31)
++    "CARD_WINDOWS_DAYS": (3, 7, 14), "WINDOW_MAX_INVALID_DAYS": {1: 0, 3: 0, 7: 1, 14: 2},
++    "CI_Z": 1.96, "CARD_WR_REFERENCE": "stratified", "REF_STRATUM_MIN_GAMES": 400,
++    "SIGNAL_WINDOWS_DAYS": (3, 7), "SIGNAL_MIN_DECKS": 1000, "SIGNAL_MIN_APPEARANCES": 100,
++    "SIGNAL_Z_MIN": 3.0, "SIGNAL_MIN_ABS_DELTA": 0.01, "SIGNAL_MIN_REL_DELTA": 0.20,
++    "ANOMALY_MIN_DECKS": 500, "ANOMALY_Z_MIN": 4.0, "ANOMALY_MIN_ABS_DELTA": 0.02,
++    "ANOMALY_MIN_REL_DELTA": 0.50, "ANOMALY_NEW_CARD_MIN_APPEARANCES": 30,
++    "SITE_STALE_AFTER_H": 30, "SITE_SIGNALS_MAX": 10, "SITE_TOP_CARDS": 10,
++    "SITE_DEFAULT_SEGMENT": 1000, "SITE_DEFAULT_WINDOW": 7,
+ }
+ 
+ 
+@@ -384,3 +393,8 @@ def test_card_stats_values():
+     assert config.CARD_DAY_CLOSE_LAG_H == config.COLLECT_INTERVAL_H
+     assert config.J0_CARD_DAY_CLOSE_LAG_H == 1  # M41 : 1 h en mode J0 (sonde horaire)
+     assert (config.DATA_SNAPSHOTS_DIR, config.DATA_SITE_DIR) == ("data/snapshots", "data/site")
++    # noms d'architecture (valeurs de la spec) : p0 = usage_7(D − 1) (M40), usage 7 j des séries (S3)
++    assert config.ANOMALY_BASELINE_DAYS == 7 and config.SERIES_ROLLING_USAGE_DAYS == 7
++    assert set(config.WINDOW_MAX_INVALID_DAYS) == {1, *config.CARD_WINDOWS_DAYS}
++    assert config.SITE_DEFAULT_SEGMENT in config.SEGMENT_BOUNDS
++    assert config.SITE_DEFAULT_WINDOW in config.CARD_WINDOWS_DAYS
+diff --git a/tracker/analyze.py b/tracker/analyze.py
+index 5592651..d9cbc2a 100644
+--- a/tracker/analyze.py
++++ b/tracker/analyze.py
+@@ -1,30 +1,37 @@
+-"""Agrégats de cartes quotidiens (spec v2.5 §10 : M28–M34, M41 ; lots L47, T29 et T30).
++"""Agrégats de cartes (spec v2.5 §10 : M28–M44 ; lots L47 et L49, T29, T30, T31).
+ 
+-`python -m tracker.analyze --source collect --storage files|postgres [--data-dir DIR] [--now ISO]`
++`python -m tracker.analyze --source collect --storage files|postgres [--data-dir DIR] [--root DIR] [--now ISO]`
+   Collecte MVP : jour de référence `D` = dernier jour clos (M41), recalcul des lignes
+   `card_daily_stats` / `card_daily_totals` des jours `D − CARD_STATS_RECOMPUTE_DAYS … D`, sauf les
+   jours commencés avant la coupure M27 (figés). Les jours plus anciens ne sont jamais réécrits.
++  Avec `--root`, écrit aussi le snapshot `data/snapshots/<D>.json` et les séries
++  `data/site/series-<season_id>.json`, lus dans les tables et `quality_daily` (M26).
+ 
+ `python -m tracker.analyze --source j0 --runs DIR --raw-dir DIR [--root DIR] [--now ISO]`
+   Sonde J0 (M41, mode J0, Q13) : combats lus dans les logs bruts (`demo_aggregates.load_j0`),
+-  jours exploitables seulement, `source = "j0_probe"`, jours « non certifiés ». Écrit le snapshot
+-  `data/snapshots/<D>.json` et les séries `data/site/series-<season_id>.json`.
++  jours exploitables seulement (traités comme valides), `source = "j0_probe"`, « non certifiés ».
+ 
+-Ce module ne calcule que les comptes et les métriques quotidiennes de M33. Fenêtres, deltas,
+-Wilson, références M43, winrate relatif M44 et signaux relèvent de T31 : le snapshot écrit ici a
+-un schéma **provisoire** (`SNAPSHOT_SCHEMA`), que T31 complétera (fenêtres 3, 7, 14 et `season`).
++Snapshot `card_snapshot/1` et séries `card_series/1` : docs/snapshot.schema.json, ARCHITECTURE §11.7.
++Fenêtres 1, `CARD_WINDOWS_DAYS` et `season` (M35, rapport des sommes, jamais à cheval sur un reset),
++deltas (M36), Wilson (M37), règles d'affichage (M38, champs `display`), références M43, écart M44,
++signaux RISING / FALLING (M39, usage seul) et ANOMALY (M40). Un fichier n'est réécrit que si son
++contenu change hors `computed_at`.
+ 
+ Logique pure (testée seule) : `compute_daily`, `daily_rows`, `check_invariants`, `reference_day`,
+-`recompute_days`, `j0_exploitable_days`, `build_j0_outputs`. Les effets (stockage, fichiers) sont
+-dans `run_collect`, `run_j0` et `main`. Aucun tag de joueur n'est écrit : les tags ne servent qu'au
+-plafond M30, en mémoire.
++`recompute_days`, `j0_exploitable_days`, `wilson`, `references`, `card_reference`,
++`card_window_metrics`, `window`, `card_deltas`, `trend_signal`, `anomaly_signal`, `compute_signals`,
++`build_snapshot`, `build_series`, `build_j0_outputs`. Les effets (stockage, fichiers) sont dans
++`run_collect`, `publish_collect`, `run_j0`, `publish` et `main`. Aucun tag de joueur n'est écrit :
++les tags ne servent qu'au plafond M30, en mémoire.
+ """
+ 
+ from __future__ import annotations
+ 
+ import argparse
+ import json
++import math
+ import os
++import statistics
+ import sys
+ import traceback
+ from collections import defaultdict
+@@ -40,12 +47,12 @@ from tracker.normalize import VARIANT_EVOLUTION, VARIANT_HERO, unpack_variants
+ 
+ SOURCE_COLLECT = "collect"
+ SOURCE_J0 = "j0_probe"
+-SNAPSHOT_SCHEMA = "card_snapshot/0"  # provisoire : schéma définitif en T31 (docs/snapshot.schema.json)
+-SERIES_SCHEMA = "card_series/0"  # provisoire : Wilson quotidien et usage 7 j ajoutés en T31
++SNAPSHOT_SCHEMA = "card_snapshot/1"  # docs/snapshot.schema.json, ARCHITECTURE §11.7
++SERIES_SCHEMA = "card_series/1"
+ RATIO_DIGITS = 6  # arrondi des rapports publiés (déterminisme du JSON)
+ _EXPLOITED = (RunStatus.OK, RunStatus.DEGRADED)
+ 
+-# Seuils de §10 recopiés dans le snapshot (S4 les relit, ARCHITECTURE §11) ; T31 ajoute M35–M44.
++# Seuils de §10 recopiés dans le snapshot (S4 les relit, ARCHITECTURE §11).
+ SNAPSHOT_THRESHOLD_KEYS = (
+     "SEGMENT_BOUNDS", "RANKING_TARGET_SIZE", "DECK_SIZE",
+     "PER_PLAYER_DAILY_CAP", "PER_PLAYER_DAILY_CAP_ENABLED",
+@@ -53,6 +60,12 @@ SNAPSHOT_THRESHOLD_KEYS = (
+     "CARD_WINRATE_EXCLUDES_MIRRORS", "CARD_WINRATE_EXCLUDES_DRAWS",
+     "CARD_DAY_CLOSE_LAG_H", "J0_CARD_DAY_CLOSE_LAG_H", "CARD_STATS_RECOMPUTE_DAYS", "COLLECT_MAX_GAP_H",
+     "SEASON_RESET_HOUR_UTC", "USAGE_MIN_DECKS", "WINRATE_MIN_GAMES", "WINRATE_CONFIDENT_GAMES",
++    "CARD_WINDOWS_DAYS", "WINDOW_MAX_INVALID_DAYS", "CI_Z", "CARD_WR_REFERENCE", "REF_STRATUM_MIN_GAMES",
++    "SIGNAL_WINDOWS_DAYS", "SIGNAL_MIN_DECKS", "SIGNAL_MIN_APPEARANCES", "SIGNAL_Z_MIN",
++    "SIGNAL_MIN_ABS_DELTA", "SIGNAL_MIN_REL_DELTA", "ANOMALY_MIN_DECKS", "ANOMALY_Z_MIN",
++    "ANOMALY_MIN_ABS_DELTA", "ANOMALY_MIN_REL_DELTA", "ANOMALY_NEW_CARD_MIN_APPEARANCES",
++    "ANOMALY_BASELINE_DAYS", "SERIES_ROLLING_USAGE_DAYS", "SITE_STALE_AFTER_H", "SITE_SIGNALS_MAX",
++    "SITE_TOP_CARDS", "SITE_DEFAULT_SEGMENT", "SITE_DEFAULT_WINDOW",
+ )
+ 
+ STATS_COUNTS = ("appearances", "mirror_appearances", "wins", "losses", "draws", "wins_opp_out",
+@@ -70,6 +83,8 @@ def check_supported_config() -> None:
+         raise ValueError("CARD_SPLIT_VARIANTS = True non pris en charge (M31 : variantes fusionnées en v1)")
+     if not config.CARD_WINRATE_EXCLUDES_MIRRORS:
+         raise ValueError("CARD_WINRATE_EXCLUDES_MIRRORS = False non pris en charge (M34)")
++    if config.CARD_WR_REFERENCE != "stratified":
++        raise ValueError(f"CARD_WR_REFERENCE = {config.CARD_WR_REFERENCE!r} non pris en charge (M44)")
+ 
+ 
+ # ---------------------------------------------------------------------------
+@@ -389,83 +404,702 @@ def j0_exploitable_days(
+     return exploitable, excluded
+ 
+ 
+-def run_collect(storage: Any, now: datetime) -> dict[str, Any]:
+-    """Effets (collecte MVP) : lit les passages et les combats, réécrit les jours `D − 2 … D`."""
+-    cutoff = config.season_purge_cutoff(now)
+-    runs = storage.list_runs(cutoff - _DAY, now + timedelta(microseconds=1))
+-    reference = reference_day(r.started_at for r in runs if r.status in _EXPLOITED)
+-    if reference is None:
+-        return {"reference_day": None, "days": [], "stats_rows": 0, "totals_rows": 0}
+-    days = recompute_days(reference, cutoff)
+-    if not days:
+-        return {"reference_day": reference.isoformat(), "days": [], "stats_rows": 0, "totals_rows": 0}
+-    battles = storage.battles_between(day_start(days[0]), day_start(days[-1]) + _DAY)
+-    stats, totals = daily_rows(compute_daily(battles), config.config_hash(), now)
+-    errors = check_invariants(stats, totals)
+-    if errors:
+-        raise RuntimeError(f"invariants M33 violés : {errors[:5]}")
+-    storage.upsert_card_daily(days, stats, totals)
+-    return {"reference_day": reference.isoformat(), "days": [d.isoformat() for d in days],
+-            "stats_rows": len(stats), "totals_rows": len(totals)}
++# ---------------------------------------------------------------------------
++# Wilson, références, winrate relatif, affichage (M37, M38, M43, M44)
++# ---------------------------------------------------------------------------
++
++_EPS = 1e-12  # comparaisons de seuils sur des flottants (0,11 − 0,10 ≥ 0,01)
++
++DISPLAY_SHOWN = "shown"
++DISPLAY_LOW_CONFIDENCE = "low_confidence"
++DISPLAY_HIDDEN = "hidden"
++DISPLAY_INSUFFICIENT = "insufficient"
++
++RISING, FALLING, ANOMALY = "RISING", "FALLING", "ANOMALY"
++UP, DOWN = "up", "down"
++WINDOW_SEASON = "season"
++
++
++def _div(num: float, den: float) -> float | None:
++    return num / den if den else None
++
++
++def _ge(value: float, threshold: float) -> bool:
++    return value >= threshold - _EPS
++
++
++def wilson(k: int, n: int, z: float | None = None) -> tuple[float, float] | None:
++    """M37 : intervalle de Wilson de `k` succès sur `n` essais, borné à [0, 1] ; `None` si `n = 0`."""
++    if n <= 0:
++        return None
++    z = config.CI_Z if z is None else z
++    p, z2 = k / n, z * z
++    denom = 1 + z2 / n
++    centre = (p + z2 / (2 * n)) / denom
++    half = z * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / denom
++    return max(0.0, centre - half), min(1.0, centre + half)
++
++
++def usage_display(decks: int) -> str:
++    """M38 : usage affiché si `Σdecks ≥ USAGE_MIN_DECKS`, sinon « volume insuffisant »."""
++    return DISPLAY_SHOWN if decks >= config.USAGE_MIN_DECKS else DISPLAY_INSUFFICIENT
++
++
++def winrate_display(games: int) -> str:
++    """M38 : winrate (et écart M44) masqué sous `WINRATE_MIN_GAMES`, « faible confiance » sous
++    `WINRATE_CONFIDENT_GAMES`, affiché sans marque au-delà."""
++    if games < config.WINRATE_MIN_GAMES:
++        return DISPLAY_HIDDEN
++    return DISPLAY_LOW_CONFIDENCE if games < config.WINRATE_CONFIDENT_GAMES else DISPLAY_SHOWN
++
++
++def references(totals: dict[str, int]) -> dict[str, Any]:
++    """M43 : références d'un segment sur une fenêtre (sommes de la ligne de totaux), égalités exclues,
++    miroirs compris ; chacune vide si son dénominateur vaut 0, avec son `n` et son intervalle."""
++    n = totals["wins"] + totals["losses"]
++    n_out = totals["wins_opp_out"] + totals["losses_opp_out"]
++    n_in, wins_in = n - n_out, totals["wins"] - totals["wins_opp_out"]
++    return {
++        "ref_wr": _div(totals["wins"], n), "ref_wr_n": n, "ref_wr_ci": wilson(totals["wins"], n),
++        "ref_wr_in": _div(wins_in, n_in), "ref_wr_in_n": n_in, "ref_wr_in_ci": wilson(wins_in, n_in),
++        "ref_wr_out": _div(totals["wins_opp_out"], n_out), "ref_wr_out_n": n_out,
++        "ref_wr_out_ci": wilson(totals["wins_opp_out"], n_out),
++        "stratified": (n_in >= config.REF_STRATUM_MIN_GAMES and n_out >= config.REF_STRATUM_MIN_GAMES),
++        "display": winrate_display(n),
++    }
++
++
++def card_reference(g_in: int, g_out: int, ref: dict[str, Any]) -> tuple[float | None, bool]:
++    """M44 : `ref_c` pondérée par les parties de la carte dans chaque strate ; repli sur `ref_wr`
++    (`ref_stratified = false`) si une strate de la référence a moins de `REF_STRATUM_MIN_GAMES`
++    parties. `ref_c` est vide si la carte n'a aucune partie."""
++    stratified = bool(ref["stratified"])
++    games = g_in + g_out
++    if not games:
++        return None, stratified
++    if stratified:
++        return (g_in * ref["ref_wr_in"] + g_out * ref["ref_wr_out"]) / games, True
++    return ref["ref_wr"], False
++
++
++def card_window_metrics(counts: dict[str, int], decks: int, ref: dict[str, Any]) -> dict[str, Any]:
++    """M33, M37, M38, M44 : métriques d'une carte sur une fenêtre (flottants non arrondis)."""
++    a = counts["appearances"]
++    games = games_wr(counts)
++    g_out = counts["wins_opp_out"] + counts["losses_opp_out"]
++    g_in = games - g_out
++    wins_in = counts["wins"] - counts["wins_opp_out"]
++    winrate, winrate_ci = _div(counts["wins"], games), wilson(counts["wins"], games)
++    ref_c, stratified = card_reference(g_in, g_out, ref)
++    wr_rel = None if winrate is None or ref_c is None else winrate - ref_c
++    return {
++        **{k: counts[k] for k in STATS_COUNTS},
++        "decks": decks,
++        "usage": _div(a, decks), "usage_ci": wilson(a, decks),
++        "games_wr": games, "winrate": winrate, "winrate_ci": winrate_ci,
++        "g_in": g_in, "g_out": g_out,
++        "winrate_in": _div(wins_in, g_in), "winrate_in_ci": wilson(wins_in, g_in),
++        "ref_c": ref_c, "ref_stratified": stratified, "wr_rel": wr_rel,
++        "wr_rel_ci": None if wr_rel is None else (winrate_ci[0] - ref_c, winrate_ci[1] - ref_c),
++        "mirror_rate": _div(counts["mirror_appearances"], a),
++        "evo_share": _div(counts["evo_appearances"], counts["variant_known"]),
++        "hero_share": _div(counts["hero_appearances"], counts["variant_known"]),
++        "display": {"usage": usage_display(decks), "winrate": winrate_display(games),
++                    "winrate_in": winrate_display(g_in)},
++    }
+ 
+ 
+ # ---------------------------------------------------------------------------
+-# Mode J0 : snapshot et séries (T30)
++# Fenêtres (M35) et deltas (M36)
+ # ---------------------------------------------------------------------------
+ 
++REASON_NO_QUALITY = "quality_daily absent"
++
++
++def season_bounds(season_id: str) -> tuple[datetime, datetime]:
++    """Saison `AAAA-MM` → `[début, début de la suivante)` (M27, M32)."""
++    year, month = (int(x) for x in season_id.split("-"))
++    return config.season_of(config.season_start(date(year, month, 1)))
++
++
++def day_in_season(season_id: str, d: date) -> bool:
++    start, end = season_bounds(season_id)
++    return day_start(d) < end and day_start(d) + _DAY > start
++
++
++def season_days(season_id: str, until: date) -> list[date]:
++    """Jours (UTC) de la saison jusqu'à `until` inclus ; le jour partiel du reset compte pour un jour."""
++    start, end = season_bounds(season_id)
++    last = min(until, (end - timedelta(microseconds=1)).date())
++    return [start.date() + timedelta(days=k) for k in range((last - start.date()).days + 1)]
++
++
++@dataclass
++class CardData:
++    """Lignes quotidiennes indexées et statut des jours (M26 ou jours exploitables J0)."""
++
++    totals: dict[TotalsKey, dict[str, int]]
++    stats: dict[TotalsKey, dict[int, dict[str, int]]]
++    status: dict[date, list[str]]  # [] = jour valide ; motifs sinon ; jour absent = invalide
++    missing_reason: str = REASON_NO_QUALITY
++
++    def valid(self, d: date) -> bool:
++        return self.status.get(d) == []
++
++    def reasons(self, d: date) -> list[str]:
++        return self.status.get(d, [self.missing_reason])
++
++
++def _as_date(value: date | str) -> date:
++    return value if isinstance(value, date) else date.fromisoformat(value)
++
++
++def card_data(
++    stats: Iterable[dict[str, Any]], totals: Iterable[dict[str, Any]], status: dict[date, list[str]],
++    missing_reason: str = REASON_NO_QUALITY,
++) -> CardData:
++    data = CardData({}, {}, dict(status), missing_reason)
++    for r in totals:
++        key = (r["season_id"], _as_date(r["day"]), r["segment"])
++        data.totals[key] = {k: r[k] for k in TOTALS_COUNTS}
++    for r in stats:
++        key = (r["season_id"], _as_date(r["day"]), r["segment"])
++        data.stats.setdefault(key, {})[r["card_id"]] = {k: r[k] for k in STATS_COUNTS}
++    return data
++
++
++@dataclass
++class Window:
++    season: str
++    segment: int
++    end: date
++    length: int  # nombre de jours attendus (fenêtre `season` : jours de la saison jusqu'à `end`)
++    days: list[date]  # jours de la fenêtre dans la saison
++    invalid: list[date]
++    used: list[date]  # jours valides sommés, avec decks > 0
++    complete: bool
++    totals: dict[str, int]
++    cards: dict[int, dict[str, int]]
++
++
++def window(data: CardData, season: str, segment: int, end: date, length: int | None) -> Window:
++    """M35 : fenêtre de `length` jours finissant à `end` dans la saison `season` (`None` : fenêtre
++    `season`, du début de la saison à `end`). Rapport des sommes sur les jours valides ; jamais de
++    jour hors saison. Complète si ses jours sont tous dans la saison, si chaque jour valide a
++    `decks > 0` et si les jours invalides sont au plus `WINDOW_MAX_INVALID_DAYS[length]`. La fenêtre
++    `season` tolère tous ses jours invalides (la spec ne fixe pas de limite pour elle)."""
++    if length is None:
++        days = season_days(season, end)
++        expected, max_invalid = len(days), None
++    else:
++        span = [end - timedelta(days=k) for k in range(length - 1, -1, -1)]
++        days = [d for d in span if day_in_season(season, d)]
++        expected, max_invalid = length, config.WINDOW_MAX_INVALID_DAYS[length]
++    invalid = [d for d in days if not data.valid(d)]
++    totals = dict.fromkeys(TOTALS_COUNTS, 0)
++    cards: dict[int, dict[str, int]] = {}
++    used: list[date] = []
++    empty = False
++    for d in days:
++        if not data.valid(d):
++            continue
++        t = data.totals.get((season, d, segment))
++        if t is None or t["decks"] == 0:
++            empty = True
++            continue
++        used.append(d)
++        for k in TOTALS_COUNTS:
++            totals[k] += t[k]
++        for card, c in data.stats.get((season, d, segment), {}).items():
++            acc = cards.setdefault(card, dict.fromkeys(STATS_COUNTS, 0))
++            for k in STATS_COUNTS:
++                acc[k] += c[k]
++    complete = (bool(days) and len(days) == expected and not empty
++                and (max_invalid is None or len(invalid) <= max_invalid))
++    return Window(season, segment, end, expected, days, invalid, used, complete, totals,
++                  {c: cards[c] for c in sorted(cards)})
++
++
++def window_cards(win: Window) -> tuple[dict[str, Any], dict[int, dict[str, Any]]]:
++    """Références M43 et métriques de chaque carte d'une fenêtre."""
++    ref = references(win.totals)
++    return ref, {c: card_window_metrics(counts, win.totals["decks"], ref) for c, counts in win.cards.items()}
++
++
++_EMPTY_CARD = dict.fromkeys(STATS_COUNTS, 0)
++
++
++def card_deltas(
++    card: int, cur: Window, prev: Window, cur_m: dict[int, dict[str, Any]], prev_m: dict[int, dict[str, Any]]
++) -> dict[str, float | None]:
++    """M36 : deltas de la fenêtre courante contre la précédente de même longueur (adjacente, même
++    saison). Vides si l'une des fenêtres est incomplète ou sous `USAGE_MIN_DECKS` ; ceux du winrate
++    et de l'écart M44 demandent en plus `games_wr ≥ WINRATE_MIN_GAMES` dans les deux fenêtres."""
++    out: dict[str, float | None] = dict.fromkeys(("delta", "rel_delta", "winrate_delta", "wr_rel_delta"))
++    n1, n0 = cur.totals["decks"], prev.totals["decks"]
++    if not (cur.complete and prev.complete) or n1 < config.USAGE_MIN_DECKS or n0 < config.USAGE_MIN_DECKS:
++        return out
++    c1 = cur_m.get(card) or card_window_metrics(_EMPTY_CARD, n1, references(cur.totals))
++    c0 = prev_m.get(card) or card_window_metrics(_EMPTY_CARD, n0, references(prev.totals))
++    out["delta"] = c1["usage"] - c0["usage"]
++    out["rel_delta"] = out["delta"] / c0["usage"] if c0["usage"] else None
++    if c1["games_wr"] >= config.WINRATE_MIN_GAMES and c0["games_wr"] >= config.WINRATE_MIN_GAMES:
++        out["winrate_delta"] = c1["winrate"] - c0["winrate"]
++        out["wr_rel_delta"] = c1["wr_rel"] - c0["wr_rel"]
++    return out
++
++
++# ---------------------------------------------------------------------------
++# Signaux (M39, M40)
++# ---------------------------------------------------------------------------
++
++
++def usage_z(a0: int, n0: int, a1: int, n1: int) -> float | None:
++    """M39 (4) : test de deux proportions groupé ; `None` si la variance est nulle."""
++    if not n0 or not n1:
++        return None
++    p = (a0 + a1) / (n0 + n1)
++    var = p * (1 - p) * (1 / n1 + 1 / n0)
++    return None if var <= 0 else (a1 / n1 - a0 / n0) / math.sqrt(var)
++
++
++def trend_signal(a0: int, n0: int, a1: int, n1: int) -> dict[str, Any] | None:
++    """M39, conditions (2) à (6) (la complétude des fenêtres et la validité de `D` sont vérifiées
++    par l'appelant). Rend l'enregistrement du signal ou `None`."""
++    if n0 < config.SIGNAL_MIN_DECKS or n1 < config.SIGNAL_MIN_DECKS:
++        return None
++    if a0 + a1 < config.SIGNAL_MIN_APPEARANCES:
++        return None
++    z = usage_z(a0, n0, a1, n1)
++    if z is None:
++        return None
++    if _ge(z, config.SIGNAL_Z_MIN):
++        kind, direction = RISING, UP
++    elif _ge(-z, config.SIGNAL_Z_MIN):
++        kind, direction = FALLING, DOWN
++    else:
++        return None
++    u0, u1 = a0 / n0, a1 / n1
++    delta = u1 - u0
++    if not _ge(abs(delta), config.SIGNAL_MIN_ABS_DELTA):
++        return None
++    rel = delta / u0 if u0 else None
++    if rel is not None and not _ge(abs(rel), config.SIGNAL_MIN_REL_DELTA):
++        return None
++    return {"type": kind, "direction": direction, "u0": u0, "u1": u1, "delta": delta, "rel_delta": rel,
++            "z": z, "a0": a0, "a1": a1, "n0": n0, "n1": n1}
++
++
++def anomaly_signal(p0: float, a_d: int, n_d: int) -> dict[str, Any] | None:
++    """M40, conditions (2) et (3) (validité de `D`, jour non partiel et fenêtre de référence
++    complète vérifiés par l'appelant). `p0 = 0` : carte nouvelle ou revenue, `z` vide."""
++    if n_d < config.ANOMALY_MIN_DECKS:
++        return None
++    u = a_d / n_d
++    if p0 == 0:
++        if a_d < config.ANOMALY_NEW_CARD_MIN_APPEARANCES:
++            return None
++        return {"type": ANOMALY, "direction": UP, "u0": 0.0, "u1": u, "delta": u, "rel_delta": None,
++                "z": None, "a1": a_d, "n1": n_d}
++    if p0 >= 1:
++        return None
++    z = (u - p0) / math.sqrt(p0 * (1 - p0) / n_d)
++    delta = u - p0
++    if not (_ge(abs(z), config.ANOMALY_Z_MIN) and _ge(abs(delta), config.ANOMALY_MIN_ABS_DELTA)
++            and _ge(abs(delta) / p0, config.ANOMALY_MIN_REL_DELTA)):
++        return None
++    return {"type": ANOMALY, "direction": UP if delta > 0 else DOWN, "u0": p0, "u1": u, "delta": delta,
++            "rel_delta": delta / p0, "z": z, "a1": a_d, "n1": n_d}
++
++
++SIGNAL_CONTEXT_KEYS = ("games_wr", "wr_rel", "wr_rel_ci", "ref_c", "ref_stratified", "winrate", "winrate_ci")
++
++
++def _signal_context(metrics: dict[str, Any] | None) -> dict[str, Any]:
++    """M39 : écart M44 et winrate de la fenêtre, s'ils sont affichables (M38), sinon vides."""
++    if metrics is None or metrics["games_wr"] < config.WINRATE_MIN_GAMES:
++        return {k: (metrics["games_wr"] if metrics and k == "games_wr" else None) for k in SIGNAL_CONTEXT_KEYS}
++    return {k: metrics[k] for k in SIGNAL_CONTEXT_KEYS}
++
++
++def compute_signals(
++    data: CardData, season: str, reference: date, bounds: Sequence[int] = config.SEGMENT_BOUNDS
++) -> list[dict[str, Any]]:
++    """M39, M40 : signaux du jour `D`, tous segments ; aucun si `D` est invalide. `top100_lead`
++    vaut vrai pour un signal du plus petit segment sans signal de même type, même sens et même
++    fenêtre pour la carte dans le plus grand segment."""
++    if not data.valid(reference):
++        return []
++    signals: list[dict[str, Any]] = []
++    partial = len(day_parts(reference)) > 1
++    for bound in bounds:
++        for w in config.SIGNAL_WINDOWS_DAYS:
++            cur = window(data, season, bound, reference, w)
++            prev = window(data, season, bound, reference - timedelta(days=w), w)
++            if not (cur.complete and prev.complete):
++                continue
++            _, cur_m = window_cards(cur)
++            for card in sorted(set(cur.cards) | set(prev.cards)):
++                a1 = cur.cards.get(card, _EMPTY_CARD)["appearances"]
++                a0 = prev.cards.get(card, _EMPTY_CARD)["appearances"]
++                sig = trend_signal(a0, prev.totals["decks"], a1, cur.totals["decks"])
++                if sig is not None:
++                    signals.append({"card_id": card, "segment": bound, "window": w, **sig,
++                                    **_signal_context(cur_m.get(card))})
++        if partial:
++            continue
++        base = window(data, season, bound, reference - _DAY, config.ANOMALY_BASELINE_DAYS)
++        if not base.complete or base.totals["decks"] < config.SIGNAL_MIN_DECKS:
++            continue
++        day = window(data, season, bound, reference, 1)
++        _, day_m = window_cards(day)
++        for card in sorted(set(base.cards) | set(day.cards)):
++            a0 = base.cards.get(card, _EMPTY_CARD)["appearances"]
++            a_d = day.cards.get(card, _EMPTY_CARD)["appearances"]
++            sig = anomaly_signal(a0 / base.totals["decks"], a_d, day.totals["decks"])
++            if sig is not None:
++                signals.append({"card_id": card, "segment": bound, "window": 1, **sig,
++                                "a0": a0, "n0": base.totals["decks"], **_signal_context(day_m.get(card))})
++    small, large = min(bounds), max(bounds)
++    in_large = {(s["type"], s["direction"], s["window"], s["card_id"]) for s in signals if s["segment"] == large}
++    for s in signals:
++        s["top100_lead"] = (s["segment"] == small and small != large
++                            and (s["type"], s["direction"], s["window"], s["card_id"]) not in in_large)
++    return sorted(signals, key=lambda s: (s["type"], s["segment"], s["window"], s["card_id"]))
++
++
++# ---------------------------------------------------------------------------
++# Snapshot `card_snapshot/1` et séries `card_series/1` (ARCHITECTURE §11.7)
++# ---------------------------------------------------------------------------
+ 
+-def _iso(t: datetime | None) -> str | None:
+-    return None if t is None else t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+ 
++def window_keys() -> list[str]:
++    return [str(w) for w in (1, *config.CARD_WINDOWS_DAYS)] + [WINDOW_SEASON]
+ 
+-def _jsonable(row: dict[str, Any]) -> dict[str, Any]:
+-    out = {}
+-    for key, value in row.items():
+-        if isinstance(value, datetime):
+-            value = _iso(value)
+-        elif isinstance(value, date):
+-            value = value.isoformat()
+-        out[key] = value
++
++def _rounded(obj: Any) -> Any:
++    """Arrondi de tous les flottants à `RATIO_DIGITS` (déterminisme), sans `-0.0`."""
++    if isinstance(obj, float):
++        return round(obj, RATIO_DIGITS) + 0.0
++    if isinstance(obj, dict):
++        return {k: _rounded(v) for k, v in obj.items()}
++    if isinstance(obj, (list, tuple)):
++        return [_rounded(v) for v in obj]
++    return obj
++
++
++def _window_meta(win: Window) -> dict[str, Any]:
++    return {"length": win.length, "start": win.days[0].isoformat() if win.days else None,
++            "end": win.end.isoformat(), "complete": win.complete, "days_used": len(win.used),
++            "days_invalid": [d.isoformat() for d in win.invalid]}
++
++
++def _totals_out(totals: dict[str, int]) -> dict[str, Any]:
++    return {**totals, "unranked_share": _div(totals["sides_unranked"], totals["decks"]),
++            "capped_share": _div(totals["sides_capped"], totals["decks"] + totals["sides_capped"])}
++
++
++def segment_snapshot(data: CardData, season: str, segment: int, reference: date) -> dict[str, Any]:
++    """Fenêtres 1, `CARD_WINDOWS_DAYS` et `season` d'un segment : statut, totaux, références M43 et
++    cartes (métriques, intervalles, écart M44, deltas M36, règles d'affichage M38)."""
++    out: dict[str, Any] = {}
++    for key in window_keys():
++        length = None if key == WINDOW_SEASON else int(key)
++        cur = window(data, season, segment, reference, length)
++        ref, cur_m = window_cards(cur)
++        prev = prev_m = None
++        if length is not None:
++            prev = window(data, season, segment, reference - timedelta(days=length), length)
++            prev_m = window_cards(prev)[1]
++        cards = []
++        for card, m in cur_m.items():
++            if m["appearances"] == 0:
++                continue
++            deltas = (card_deltas(card, cur, prev, cur_m, prev_m) if prev is not None
++                      else dict.fromkeys(("delta", "rel_delta", "winrate_delta", "wr_rel_delta")))
++            cards.append({"card_id": card, **m, **deltas})
++        out[key] = {"window": _window_meta(cur), "totals": _totals_out(cur.totals), "reference": ref,
++                    "cards": cards}
++    return {"windows": out}
++
++
++def thresholds() -> dict[str, Any]:
++    out: dict[str, Any] = {}
++    for key in SNAPSHOT_THRESHOLD_KEYS:
++        value = getattr(config, key)
++        out[key] = {str(k): v for k, v in value.items()} if isinstance(value, dict) else value
+     return out
+ 
+ 
++def card_referential(card_ids: Iterable[int], catalog: dict[int, dict[str, Any]]) -> dict[str, Any]:
++    """Référentiel du snapshot : nom, icône, rareté, coût (vides si la carte est inconnue)."""
++    return {str(c): {k: catalog.get(c, {}).get(k) for k in ("name", "icon", "rarity", "elixirCost")}
++            for c in sorted(card_ids)}
++
++
++def build_snapshot(
++    data: CardData, reference: date, *, now: datetime, source: str, certified: bool,
++    last_run_at: datetime | None, git_sha: str | None, catalog: dict[int, dict[str, Any]],
++    j0: dict[str, Any] | None = None, calibration_: dict[str, Any] | None = None,
++    bounds: Sequence[int] = config.SEGMENT_BOUNDS,
++) -> dict[str, Any]:
++    """Snapshot du jour `D` (M41, schéma `card_snapshot/1`, docs/snapshot.schema.json)."""
++    season = day_parts(reference)[-1][0]  # le jour du reset : la saison qui commence
++    segments = {str(b): segment_snapshot(data, season, b, reference) for b in bounds}
++    seen = {c["card_id"] for seg in segments.values() for w in seg["windows"].values() for c in w["cards"]}
++    signals = compute_signals(data, season, reference, bounds)
++    snapshot = {
++        "schema": SNAPSHOT_SCHEMA,
++        "D": reference.isoformat(),
++        "season_id": season,
++        "computed_at": _iso(now),
++        "source": source,
++        "certified": certified,
++        "last_run_at": _iso(last_run_at),
++        "day_valid": data.valid(reference),
++        "reasons": [] if data.valid(reference) else data.reasons(reference),
++        "partial_day": len(day_parts(reference)) > 1,
++        "config_hash": config.config_hash(),
++        "git_sha": git_sha,
++        "j0": j0,
++        "thresholds": thresholds(),
++        "windows": window_keys(),
++        "segments": segments,
++        "signals": signals,
++        "cards": card_referential(seen, catalog),
++        "calibration": calibration_,
++    }
++    return _rounded(snapshot)
++
++
++def build_series(
++    data: CardData, season: str, until: date, *, now: datetime, source: str, certified: bool,
++    bounds: Sequence[int] = config.SEGMENT_BOUNDS,
++) -> dict[str, Any]:
++    """Séries d'une saison (`card_series/1`) : par jour et par segment, totaux et références M43 ;
++    par carte, comptes, intervalles de Wilson quotidiens, écart M44 et usage sur
++    `SERIES_ROLLING_USAGE_DAYS` jours glissants (`null` si la fenêtre est incomplète). Une ligne de
++    carte existe dès que la carte apparaît le jour même ou dans la fenêtre glissante."""
++    days = season_days(season, until)
++    totals_out: list[dict[str, Any]] = []
++    cards_out: list[dict[str, Any]] = []
++    rolling_n = config.SERIES_ROLLING_USAGE_DAYS
++    for d in days:
++        parts = {sid: (partial, hours) for sid, partial, hours in day_parts(d)}
++        for bound in bounds:
++            if (season, d, bound) not in data.totals:
++                continue
++            day_counts = data.totals[(season, d, bound)]
++            ref = references(day_counts)
++            totals_out.append({"season_id": season, "day": d.isoformat(), "segment": bound,
++                               "partial_day": parts[season][0], "hours": parts[season][1],
++                               **_totals_out(day_counts), "reference": ref})
++            rolling = window(data, season, bound, d, rolling_n)
++            day_cards = data.stats.get((season, d, bound), {})
++            for card in sorted(set(day_cards) | set(rolling.cards)):
++                m = card_window_metrics(day_cards.get(card, _EMPTY_CARD), day_counts["decks"], ref)
++                a7 = rolling.cards.get(card, _EMPTY_CARD)["appearances"]
++                ok = rolling.complete
++                cards_out.append({
++                    "season_id": season, "day": d.isoformat(), "segment": bound, "card_id": card, **m,
++                    "usage_7": _div(a7, rolling.totals["decks"]) if ok else None,
++                    "usage_7_ci": wilson(a7, rolling.totals["decks"]) if ok else None,
++                })
++    return _rounded({
++        "schema": SERIES_SCHEMA,
++        "season_id": season,
++        "until": until.isoformat(),
++        "source": source,
++        "certified": certified,
++        "computed_at": _iso(now),
++        "config_hash": config.config_hash(),
++        "days": [{"day": d.isoformat(), "valid": data.valid(d), "reasons": [] if data.valid(d) else data.reasons(d),
++                  "partial_day": len(day_parts(d)) > 1} for d in days],
++        "totals": totals_out,
++        "cards": cards_out,
++    })
++
++
+ def calibration(
+     stats: Sequence[dict[str, Any]], totals: Sequence[dict[str, Any]], battles_per_day: dict[date, int],
+     bounds: Sequence[int] = config.SEGMENT_BOUNDS,
+ ) -> dict[str, Any]:
+-    """§10.9, mesures J0 : par jour et par segment (saisons d'un même jour sommées). Les références
+-    M43 se déduisent des comptes `wins`, `losses`, `*_opp_out` (calcul en T31)."""
++    """§10.9, mesures de calibration : par jour et par segment (saisons d'un même jour sommées).
++    v2.5 : références M43, `unranked_share`, cartes en repli (`ref_stratified = false`) et
++    distribution des écarts M44 des cartes affichables (`games_wr ≥ WINRATE_MIN_GAMES`)."""
+     days: dict[str, dict[str, Any]] = {}
+     tot: dict[tuple[str, int], dict[str, int]] = defaultdict(lambda: dict.fromkeys(TOTALS_COUNTS, 0))
+     for r in totals:
+         for k in TOTALS_COUNTS:
+-            tot[(r["day"].isoformat(), r["segment"])][k] += r[k]
+-    per_card: dict[tuple[str, int, int], dict[str, int]] = defaultdict(lambda: dict.fromkeys(STATS_COUNTS, 0))
++            tot[(_as_date(r["day"]).isoformat(), r["segment"])][k] += r[k]
++    per_card: dict[tuple[str, int], dict[int, dict[str, int]]] = defaultdict(dict)
+     for r in stats:
++        acc = per_card[(_as_date(r["day"]).isoformat(), r["segment"])].setdefault(
++            r["card_id"], dict.fromkeys(STATS_COUNTS, 0))
+         for k in STATS_COUNTS:
+-            per_card[(r["day"].isoformat(), r["segment"], r["card_id"])][k] += r[k]
++            acc[k] += r[k]
+     for (day, bound), t in sorted(tot.items()):
+-        cards = [c for (d, b, _), c in per_card.items() if d == day and b == bound]
+-        a = sum(c["appearances"] for c in cards)
+-        days.setdefault(day, {"battles": battles_per_day.get(date.fromisoformat(day), 0), "segments": {}})
++        cards = per_card.get((day, bound), {})
++        ref = references(t)
++        metrics = [card_window_metrics(c, t["decks"], ref) for c in cards.values()]
++        shown = [m for m in metrics if m["games_wr"] >= config.WINRATE_MIN_GAMES]
++        a = sum(c["appearances"] for c in cards.values())
++        days.setdefault(day, {"battles": battles_per_day.get(date.fromisoformat(day)), "segments": {}})
+         days[day]["segments"][str(bound)] = {
+             **t,
+             "decks_expected_max": config.PER_PLAYER_DAILY_CAP * bound,
+-            "capped_share": _ratio(t["sides_capped"], t["decks"] + t["sides_capped"]),
+-            "unranked_share": _ratio(t["sides_unranked"], t["decks"]),
+-            "draw_rate": _ratio(t["draws"], t["decks"]),
+-            "variant_known_share": _ratio(t["variant_known"], t["decks"]),
+-            "mirror_rate": _ratio(sum(c["mirror_appearances"] for c in cards), a),
++            "capped_share": _div(t["sides_capped"], t["decks"] + t["sides_capped"]),
++            "unranked_share": _div(t["sides_unranked"], t["decks"]),
++            "draw_rate": _div(t["draws"], t["decks"]),
++            "variant_known_share": _div(t["variant_known"], t["decks"]),
++            "mirror_rate": _div(sum(c["mirror_appearances"] for c in cards.values()), a),
+             "cards": len(cards),
+-            "cards_winrate_min_games": sum(1 for c in cards if games_wr(c) >= config.WINRATE_MIN_GAMES),
++            "cards_winrate_min_games": len(shown),
++            "ref_wr": ref["ref_wr"], "ref_wr_in": ref["ref_wr_in"], "ref_wr_out": ref["ref_wr_out"],
++            "ref_wr_n": ref["ref_wr_n"], "ref_wr_in_n": ref["ref_wr_in_n"], "ref_wr_out_n": ref["ref_wr_out_n"],
++            "cards_ref_global": sum(1 for m in metrics if m["games_wr"] and not m["ref_stratified"]),
++            "wr_rel_median": statistics.median(m["wr_rel"] for m in shown) if shown else None,
++            "wr_rel_min": min((m["wr_rel"] for m in shown), default=None),
++            "wr_rel_max": max((m["wr_rel"] for m in shown), default=None),
++            "winrate_minus_half_median": statistics.median(m["winrate"] - 0.5 for m in shown) if shown else None,
++            "cards_wr_rel_excludes_zero": sum(1 for m in shown if m["wr_rel_ci"][0] > 0 or m["wr_rel_ci"][1] < 0),
+         }
+-    return {"winrate_min_games": config.WINRATE_MIN_GAMES, "days": days}
++    return _rounded({"winrate_min_games": config.WINRATE_MIN_GAMES, "days": days})
++
++
++def dump_json(obj: Any) -> str:
++    """JSON compact et déterministe (ARCHITECTURE §11.1)."""
++    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=list) + "\n"
++
++
++def _without_computed_at(obj: Any) -> Any:
++    if isinstance(obj, dict):
++        return {k: _without_computed_at(v) for k, v in obj.items() if k != "computed_at"}
++    if isinstance(obj, list):
++        return [_without_computed_at(v) for v in obj]
++    return obj
++
++
++def write_json_if_changed(path: Path, obj: Any) -> bool:
++    """Écrit `obj` sauf si le fichier existant lui est égal hors `computed_at` (T35 : pas de commit
++    quand seules les dates de calcul changeraient). Rend `True` si le fichier est écrit."""
++    if path.is_file():
++        try:
++            old = json.loads(path.read_text(encoding="utf-8"))
++        except ValueError:
++            old = None
++        if old is not None and _without_computed_at(old) == _without_computed_at(json.loads(dump_json(obj))):
++            return False
++    path.parent.mkdir(parents=True, exist_ok=True)
++    path.write_text(dump_json(obj), encoding="utf-8")
++    return True
++
++
++def publish(root: Path, snapshot: dict[str, Any], series: dict[str, dict[str, Any]]) -> list[Path]:
++    """Écrit `data/snapshots/<D>.json` et `data/site/series-<saison>.json` ; rend les fichiers écrits."""
++    written = []
++    snap_path = root / config.DATA_SNAPSHOTS_DIR / f"{snapshot['D']}.json"
++    if write_json_if_changed(snap_path, snapshot):
++        written.append(snap_path)
++    for season, content in sorted(series.items()):
++        path = root / config.DATA_SITE_DIR / f"series-{season}.json"
++        if write_json_if_changed(path, content):
++            written.append(path)
++    return written
++
++
++def load_catalog(root: Path) -> dict[int, dict[str, Any]]:
++    """`data/cards/catalog.json` (T32) → {id: name, icon, rarity, elixirCost} ; vide s'il manque."""
++    path = root / config.CARDS_CATALOG_FILE
++    if not path.is_file():
++        return {}
++    items = json.loads(path.read_text(encoding="utf-8")).get("items", [])
++    return {c["id"]: {"name": c.get("name"), "icon": (c.get("iconUrls") or {}).get("medium"),
++                      "rarity": c.get("rarity"), "elixirCost": c.get("elixirCost")} for c in items}
++
++
++# ---------------------------------------------------------------------------
++# Effets : collecte MVP
++# ---------------------------------------------------------------------------
++
++
++def run_collect(
++    storage: Any, now: datetime, root: Path | None = None, git_sha: str | None = None
++) -> dict[str, Any]:
++    """Effets (collecte MVP) : lit les passages et les combats, réécrit les jours `D − 2 … D` ;
++    si `root` est donné, écrit aussi le snapshot de `D` et les séries des saisons recalculées."""
++    cutoff = config.season_purge_cutoff(now)
++    runs = storage.list_runs(cutoff - _DAY, now + timedelta(microseconds=1))
++    exploited = [r.started_at for r in runs if r.status in _EXPLOITED]
++    reference = reference_day(exploited)
++    summary: dict[str, Any] = {"reference_day": None, "days": [], "stats_rows": 0, "totals_rows": 0,
++                               "written": []}
++    if reference is None:
++        return summary
++    summary["reference_day"] = reference.isoformat()
++    days = recompute_days(reference, cutoff)
++    counts = DailyCounts()
++    if days:
++        battles = storage.battles_between(day_start(days[0]), day_start(days[-1]) + _DAY)
++        counts = compute_daily(battles)
++        stats, totals = daily_rows(counts, config.config_hash(), now)
++        errors = check_invariants(stats, totals)
++        if errors:
++            raise RuntimeError(f"invariants M33 violés : {errors[:5]}")
++        storage.upsert_card_daily(days, stats, totals)
++        summary.update(days=[d.isoformat() for d in days], stats_rows=len(stats), totals_rows=len(totals))
++    if root is not None:
++        written = publish_collect(storage, reference, days, counts.battles, now, root, git_sha, max(exploited))
++        summary["written"] = [str(p) for p in written]
++    return summary
++
++
++def publish_collect(
++    storage: Any, reference: date, recomputed: Sequence[date], battles_per_day: dict[date, int],
++    now: datetime, root: Path, git_sha: str | None, last_run_at: datetime,
++) -> list[Path]:
++    """Snapshot de `D` et séries des saisons touchées par le recalcul, lus dans `card_daily_*` et
++    `quality_daily` (jour sans ligne `quality_daily` : invalide)."""
++    season = day_parts(reference)[-1][0]
++    seasons = sorted({season} | {sid for d in recomputed for sid, _, _ in day_parts(d)})
++    since = min(season_bounds(s)[0].date() for s in seasons)
++    stats, totals = storage.get_card_daily(since, reference + _DAY)
++    status: dict[date, list[str]] = {}
++    d = since
++    while d <= reference:
++        q = storage.get_quality_daily(d)
++        if q is not None:
++            status[d] = [] if q.get("is_valid") else [str(r) for r in (q.get("reasons") or ["is_valid = false"])]
++        d += _DAY
++    data = card_data(stats, totals, status)
++    rec = [r for r in stats if _as_date(r["day"]) in set(recomputed)]
++    rec_totals = [r for r in totals if _as_date(r["day"]) in set(recomputed)]
++    snapshot = build_snapshot(
++        data, reference, now=now, source=SOURCE_COLLECT, certified=True, last_run_at=last_run_at,
++        git_sha=git_sha, catalog=load_catalog(root),
++        calibration_=calibration(rec, rec_totals, battles_per_day))
++    series = {}
++    for s in seasons:
++        last_day = (season_bounds(s)[1] - timedelta(microseconds=1)).date()
++        series[s] = build_series(data, s, min(reference, last_day), now=now, source=SOURCE_COLLECT, certified=True)
++    return publish(root, snapshot, series)
++
++
++# ---------------------------------------------------------------------------
++# Mode J0 (T30)
++# ---------------------------------------------------------------------------
++
++
++def _iso(t: datetime | None) -> str | None:
++    return None if t is None else t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+ 
+ 
+ def build_j0_outputs(
+     data: Any, now: datetime, git_sha: str | None
+ ) -> tuple[dict[str, Any] | None, dict[str, dict[str, Any]], list[str]]:
+-    """Pur sur `data` (`demo_aggregates.J0Data`) : (snapshot ou `None`, séries par saison, erreurs)."""
++    """Pur sur `data` (`demo_aggregates.J0Data`) : (snapshot ou `None`, séries par saison, erreurs).
++    Jours exploitables (M41, mode J0) traités comme valides ; les autres jours sont invalides, avec
++    le motif de leur exclusion."""
+     starts = data.used_starts
+     exploitable, excluded = j0_exploitable_days(starts)
+     keep = set(exploitable)
+@@ -473,63 +1107,34 @@ def build_j0_outputs(
+     counts.battles = {d: n for d, n in counts.battles.items() if d in keep}
+     stats, totals = daily_rows(counts, config.config_hash(), now)
+     errors = check_invariants(stats, totals)
+-    series: dict[str, dict[str, Any]] = {}
+-    for season in sorted({r["season_id"] for r in totals}):
+-        series[season] = {
+-            "schema": SERIES_SCHEMA, "provisional": True, "season_id": season, "source": SOURCE_J0,
+-            "certified": False, "computed_at": _iso(now),
+-            "totals": [_jsonable(r) for r in totals if r["season_id"] == season],
+-            "cards": [_jsonable(r) for r in stats if r["season_id"] == season],
+-        }
+     if not exploitable:
+-        return None, series, errors
++        return None, {}, errors
+     reference = exploitable[-1]
+-    season = day_parts(reference)[-1][0]  # le jour du reset, la saison qui commence
+-    segments: dict[str, Any] = {}
+-    for bound in config.SEGMENT_BOUNDS:
+-        t = next(r for r in totals if (r["season_id"], r["day"], r["segment"]) == (season, reference, bound))
+-        cards = [card_metrics(r, t["decks"]) for r in stats
+-                 if (r["season_id"], r["day"], r["segment"]) == (season, reference, bound)]
+-        segments[str(bound)] = {"windows": {"1": {"totals": totals_metrics(t), "cards": cards}}}
+-    seen_cards = sorted({r["card_id"] for r in stats})
+-    snapshot = {
+-        "schema": SNAPSHOT_SCHEMA,
+-        "provisional": True,
+-        "D": reference.isoformat(),
+-        "season_id": season,
+-        "computed_at": _iso(now),
+-        "source": SOURCE_J0,
+-        "certified": False,
++    status = {date.fromisoformat(k): [v] for k, v in excluded.items()}
++    status.update({d: [] for d in exploitable})
++    cdata = card_data(stats, totals, status, missing_reason="hors de la période de la sonde")
++    j0 = {
++        "first_run_at": _iso(min(starts)),
+         "last_run_at": _iso(max(starts)),
+-        "day_valid": True,
+-        "reasons": [],
+-        "config_hash": config.config_hash(),
+-        "git_sha": git_sha,
+-        "j0": {
+-            "first_run_at": _iso(min(starts)),
+-            "last_run_at": _iso(max(starts)),
+-            "days_exploitable": [d.isoformat() for d in exploitable],
+-            "days_excluded": excluded,
+-            "runs_used": len(data.used),
+-            "runs_skipped": data.skipped,
+-            "observations_retained": data.observed,
+-            "battles_unique": len(data.battles),
+-        },
+-        "thresholds": {k: getattr(config, k) for k in SNAPSHOT_THRESHOLD_KEYS},
+-        "segments": segments,
+-        "signals": [],
+-        "cards": {str(c): {k: data.catalog.get(c, {}).get(k) for k in ("name", "icon", "rarity", "elixirCost")}
+-                  for c in seen_cards},
+-        "calibration": calibration(stats, totals, counts.battles),
++        "days_exploitable": [d.isoformat() for d in exploitable],
++        "days_excluded": excluded,
++        "runs_used": len(data.used),
++        "runs_skipped": data.skipped,
++        "observations_retained": data.observed,
++        "battles_unique": len(data.battles),
+     }
++    snapshot = build_snapshot(
++        cdata, reference, now=now, source=SOURCE_J0, certified=False, last_run_at=max(starts),
++        git_sha=git_sha, catalog=data.catalog, j0=j0,
++        calibration_=calibration(stats, totals, counts.battles))
++    series = {}
++    for season in sorted({r["season_id"] for r in totals}):
++        last_day = (season_bounds(season)[1] - timedelta(microseconds=1)).date()
++        series[season] = build_series(cdata, season, min(reference, last_day), now=now, source=SOURCE_J0,
++                                      certified=False)
+     return snapshot, series, errors
+ 
+ 
+-def dump_json(obj: Any) -> str:
+-    """JSON compact et déterministe (ARCHITECTURE §11.1)."""
+-    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=list) + "\n"
+-
+-
+ def run_j0(runs_dir: Path, raw_dir: Path | None, root: Path, now: datetime, git_sha: str | None) -> int:
+     from tracker.demo_aggregates import load_j0
+ 
+@@ -540,12 +1145,7 @@ def run_j0(runs_dir: Path, raw_dir: Path | None, root: Path, now: datetime, git_
+     if snapshot is None:
+         cli.gh_error("tracker.analyze --source j0 : aucun jour exploitable (M41)")
+         return 1
+-    snap_dir, site_dir = root / config.DATA_SNAPSHOTS_DIR, root / config.DATA_SITE_DIR
+-    snap_dir.mkdir(parents=True, exist_ok=True)
+-    site_dir.mkdir(parents=True, exist_ok=True)
+-    (snap_dir / f"{snapshot['D']}.json").write_text(dump_json(snapshot), encoding="utf-8")
+-    for season, content in series.items():
+-        (site_dir / f"series-{season}.json").write_text(dump_json(content), encoding="utf-8")
++    publish(root, snapshot, series)
+     j0 = snapshot["j0"]
+     print(f"analyze j0 : D = {snapshot['D']} ; jours exploitables {', '.join(j0['days_exploitable'])} ; "
+           f"exclus {j0['days_excluded']} ; {j0['battles_unique']} combats, {j0['runs_used']} passages")
+@@ -573,7 +1173,8 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
+     parser.add_argument("--data-dir", help="répertoire du stockage fichiers")
+     parser.add_argument("--runs", help="mode j0 : dossier runs/ de la branche j0-results")
+     parser.add_argument("--raw-dir", help="mode j0 : assets raw-<clé>.jsonl.gz de la release j0-probe")
+-    parser.add_argument("--root", default=".", help="mode j0 : racine où écrire data/snapshots et data/site")
++    parser.add_argument("--root", help="racine où écrire data/snapshots et data/site (mode j0 : défaut .) ; "
++                        "en mode collect, sans --root, seules les tables sont écrites")
+     parser.add_argument("--git-sha", default=os.environ.get("GITHUB_SHA"), help="commit du code (snapshot)")
+     parser.add_argument("--now", help="instant de calcul ISO 8601 (défaut : maintenant)")
+     args = parser.parse_args(argv)
+@@ -591,19 +1192,20 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
+         parser.error("--storage files exige --data-dir")
+     try:
+         if args.source == "j0":
+-            return run_j0(Path(args.runs), Path(args.raw_dir) if args.raw_dir else None, Path(args.root),
+-                          current, args.git_sha)
++            return run_j0(Path(args.runs), Path(args.raw_dir) if args.raw_dir else None,
++                          Path(args.root or "."), current, args.git_sha)
+         from tracker.storage import open_storage
+ 
+         storage = open_storage(args.storage, args.data_dir)
+         try:
+-            summary = run_collect(storage, current)
++            summary = run_collect(storage, current, Path(args.root) if args.root else None, args.git_sha)
+         finally:
+             storage.close()
+         if summary["reference_day"] is None:
+             cli.gh_warning("tracker.analyze : aucun passage ok/degraded, aucun jour clos (M41)")
+         print(f"analyze : D = {summary['reference_day']} ; jours recalculés {summary['days']} ; "
+-              f"{summary['stats_rows']} lignes cartes, {summary['totals_rows']} lignes de totaux")
++              f"{summary['stats_rows']} lignes cartes, {summary['totals_rows']} lignes de totaux ; "
++              f"fichiers écrits : {len(summary['written'])}")
+     except Exception as exc:  # noqa: BLE001 - échec du calcul : seul cas de code non nul
+         traceback.print_exc(file=sys.stderr)
+         cli.gh_error(f"tracker.analyze : échec du calcul ({type(exc).__name__})")
+diff --git a/tracker/config.py b/tracker/config.py
+index 6a9d0f5..e4f6a13 100644
+--- a/tracker/config.py
++++ b/tracker/config.py
+@@ -167,6 +167,38 @@ USAGE_MIN_DECKS = 200  # [CAL]
+ WINRATE_MIN_GAMES = 100  # [CAL]
+ WINRATE_CONFIDENT_GAMES = 400  # [CAL]
+ 
++# M35 — fenêtres (rapport des sommes, jamais à cheval sur un reset de saison) et jours invalides tolérés.
++CARD_WINDOWS_DAYS = (3, 7, 14)
++WINDOW_MAX_INVALID_DAYS = {1: 0, 3: 0, 7: 1, 14: 2}
++# M37 — intervalle de Wilson (95 %)
++CI_Z = 1.96
++# M43, M44 — winrate de référence par strate d'adversaire et repli sur la référence globale
++CARD_WR_REFERENCE = "stratified"
++REF_STRATUM_MIN_GAMES = 400  # [CAL]
++# M39 — RISING / FALLING (usage seul)
++SIGNAL_WINDOWS_DAYS = (3, 7)
++SIGNAL_MIN_DECKS = 1000  # [CAL]
++SIGNAL_MIN_APPEARANCES = 100  # [CAL]
++SIGNAL_Z_MIN = 3.0  # [CAL]
++SIGNAL_MIN_ABS_DELTA = 0.01  # [CAL] 1 point
++SIGNAL_MIN_REL_DELTA = 0.20  # [CAL]
++# M40 — ANOMALY (rupture d'un jour de l'usage)
++ANOMALY_MIN_DECKS = 500  # [CAL]
++ANOMALY_Z_MIN = 4.0  # [CAL]
++ANOMALY_MIN_ABS_DELTA = 0.02  # [CAL]
++ANOMALY_MIN_REL_DELTA = 0.50  # [CAL]
++ANOMALY_NEW_CARD_MIN_APPEARANCES = 30  # [CAL]
++# M40 : référence `p0 = usage_7(D − 1)`. Nom d'architecture, la spec fixe la valeur (7 j).
++ANOMALY_BASELINE_DAYS = 7
++# S3 / ARCHITECTURE §11.1 : usage glissant des séries (`usage_7`). Nom d'architecture, valeur de la spec.
++SERIES_ROLLING_USAGE_DAYS = 7
++# M42, §10.8 — site
++SITE_STALE_AFTER_H = 30
++SITE_SIGNALS_MAX = 10
++SITE_TOP_CARDS = 10
++SITE_DEFAULT_SEGMENT = 1000
++SITE_DEFAULT_WINDOW = 7
++
+ # ---------------------------------------------------------------------------
+ # J0 — seuils du tableau de §8 et tailles unitaires de §5.2 (D32 (4)), lus par `probe analyze`.
+ # Noms d'architecture : la spec fixe les valeurs, pas les noms.
