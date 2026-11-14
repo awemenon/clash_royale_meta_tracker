@@ -27,8 +27,10 @@ compteurs de `collection_runs` depuis des archives M16, sans appel API, dans l'o
 chronologique. Mêmes étapes que le passage normal (`_run_pass`) : seule l'étape 3 lit
 l'archive (pages de classement relues par `fetch_ranking`, statuts des manifestes) et les
 étapes 4–5 partent des manifestes (`process_archive`). Chaque archive donne une ligne
-`trigger = manual` avec `notes.replay_of` ; pas de nouvelle archive. Compteurs HTTP à 0
-(aucune requête) ; conflits de fusion non rejouables (seule la 1re version est archivée).
+`trigger = manual` avec `notes.replay_of` ; pas de nouvelle archive. Compteurs HTTP et conflits
+de fusion intra-passage relus dans `meta` (D35 (2)) ; archive antérieure sans ces champs :
+compteurs HTTP à 0, `requests_failed` et conflits intra-passage non relus, champs absents listés
+dans `notes.replay_meta_missing`. Les lignes de rejeu sont ignorées par M22 et M26 (D35 (1)).
 
 `--finalize-job` (D20, M23) : appelé par l'étape finale `if: always()` du workflow, n'appelle pas
 l'API. Écrit `collection_runs.job_finished_at` sur la ligne du passage identifiée par
@@ -62,10 +64,12 @@ from tracker.models import (
     ApiResult,
     BattleRow,
     CallOutcome,
+    REPLAY_NOTE_KEY,
     PlayerState,
     Rejection,
     RunMetrics,
     RunStatus,
+    is_replay,
 )
 from tracker.normalize import classify_entry, normalize_battle, normalize_ranks, parse_battle_time
 from tracker.quality import (
@@ -89,6 +93,14 @@ FATAL_INTERNAL = "internal_error"
 
 ARCHIVE_REF_FILE = "archive_ref.txt"  # lu par l'étape « Archive → release mensuelle »
 ARCHIVE_NAME = "run-{run_id}-{stamp}.jsonl.gz"  # ARCHITECTURE §8.2
+
+# D35 (2) : compteurs HTTP de `collection_runs` (et `notes.requests_failed`) et conflits de
+# fusion intra-passage recopiés dans le `meta` de l'archive, relus au rejeu (M16).
+HTTP_COUNTERS = ("requests_total", "http_attempts", "http_429", "http_5xx", "http_timeout", "retries_total")
+HTTP_NOTE_REQUESTS_FAILED = "requests_failed"
+META_HTTP = "http"
+META_MERGE_CONFLICTS = "merge_conflicts_intra_run"
+REPLAY_META_MISSING = "replay_meta_missing"  # note : champs absents d'une archive antérieure à D35
 
 # Statut d'un joueur classé dont le battlelog n'a pas été demandé (arrêt fatal en cours de route).
 NOT_FETCHED = "not_fetched"
@@ -359,9 +371,13 @@ def calendar_check(previous: Iterable[RunMetrics], started_at: datetime) -> dict
     jours. Un créneau est manqué si aucun passage n'a démarré dans
     `[créneau, créneau + COLLECT_SLOT_TOLERANCE_MIN]` et que cette fenêtre est close. Sans
     passage antérieur (début de service), rien n'est compté. L'agrégat quotidien (M26) reste
-    la référence ; ces valeurs servent au signalement immédiat (`::warning::`).
+    la référence ; ces valeurs servent au signalement immédiat (`::warning::`). Les lignes de
+    rejeu (`notes.replay_of`) sont ignorées : un rejeu n'honore aucun créneau (D35 (1)).
     """
-    runs = [r for r in previous if r.started_at is not None and r.started_at < started_at]
+    runs = [
+        r for r in previous
+        if r.started_at is not None and r.started_at < started_at and not is_replay(r)
+    ]
     info: dict[str, Any] = {"previous_run_started_at": None, "slots_missed_since_prev": 0,
                             "last_success_started_at": None, "gap_since_success_h": None}
     if not runs:
@@ -476,6 +492,13 @@ def _write_archive(
     return writer.bytes_written
 
 
+def archived_http(m: RunMetrics) -> dict[str, Any]:
+    """`meta.http` (D35 (2)) : colonnes HTTP du passage et `notes.requests_failed`."""
+    http: dict[str, Any] = {name: getattr(m, name) for name in HTTP_COUNTERS}
+    http[HTTP_NOTE_REQUESTS_FAILED] = m.notes.get(HTTP_NOTE_REQUESTS_FAILED)
+    return http
+
+
 def _apply_fetch(m: RunMetrics, fetch: FetchResult, processed: Processed) -> None:
     ranking = fetch.ranking
     m.season_id = ranking.season_id
@@ -533,13 +556,9 @@ async def run_collect(
         # 3. lecture, bornée par l'échéance (réponses partielles rendues, D27 (3))
         fetch = await run_fetch(api, deadline=deadline)
         stats = api.stats
-        m.requests_total = stats.requests_total
-        m.http_attempts = stats.http_attempts
-        m.http_429 = stats.http_429
-        m.http_5xx = stats.http_5xx
-        m.http_timeout = stats.http_timeout
-        m.retries_total = stats.retries_total
-        m.notes["requests_failed"] = stats.requests_failed
+        for name in HTTP_COUNTERS:
+            setattr(m, name, getattr(stats, name))
+        m.notes[HTTP_NOTE_REQUESTS_FAILED] = stats.requests_failed
         return fetch
 
     return await _run_pass(
@@ -595,7 +614,9 @@ async def _run_pass(
     try:
         # M22 : état des passages précédents
         lookback = started_at - timedelta(days=config.ROLLING_DAYS)
-        previous = [r for r in storage.list_runs(lookback, started_at) if r.run_id != run_id]
+        previous = [
+            r for r in storage.list_runs(lookback, started_at) if r.run_id != run_id and not is_replay(r)
+        ]
         calendar = calendar_check(previous, started_at)
         m.notes["calendar"] = calendar
         warnings.extend(calendar_warnings(calendar, bool(previous)))
@@ -657,6 +678,9 @@ async def _run_pass(
                     "run_id": run_id, "started_at": started_at, "trigger": trigger,
                     "git_sha": m.git_sha, "config_hash": m.config_hash, "gh_run_id": m.gh_run_id,
                     "gh_run_attempt": m.gh_run_attempt, "fatal": fatal,
+                    # D35 (2) : compteurs non reconstructibles depuis les manifestes
+                    META_HTTP: archived_http(m),
+                    META_MERGE_CONFLICTS: processed.merge_conflicts,
                 }
                 m.archive_bytes = _write_archive(archive_dir / name, meta, fetch, processed, new_ids)
                 m.archive_ref = f"{release_tag_for(started_at)}/{name}"
@@ -759,6 +783,48 @@ def _parse_utc(value: Any) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
+def _is_count(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _check_meta_counters(path: Path, meta: Mapping[str, Any]) -> None:
+    """D35 (2) : `meta.http` et `meta.merge_conflicts_intra_run`, facultatifs (archives
+    antérieures), doivent être des entiers ≥ 0 s'ils sont présents."""
+    if META_HTTP in meta:
+        http = meta[META_HTTP]
+        if not isinstance(http, dict):
+            raise ValueError(f"{path.name} : `meta.{META_HTTP}` n'est pas un objet")
+        for name in HTTP_COUNTERS:
+            if name in http and not _is_count(http[name]):
+                raise ValueError(f"{path.name} : `meta.{META_HTTP}.{name}` invalide : {http[name]!r}")
+        failed = http.get(HTTP_NOTE_REQUESTS_FAILED)
+        if failed is not None and not _is_count(failed):
+            raise ValueError(f"{path.name} : `meta.{META_HTTP}.{HTTP_NOTE_REQUESTS_FAILED}` invalide")
+    if META_MERGE_CONFLICTS in meta and not _is_count(meta[META_MERGE_CONFLICTS]):
+        raise ValueError(f"{path.name} : `meta.{META_MERGE_CONFLICTS}` invalide")
+
+
+def apply_archived_counters(m: RunMetrics, meta: Mapping[str, Any]) -> list[str]:
+    """Rejeu (D35 (2), M16) : colonnes HTTP et `notes.requests_failed` relues dans `meta.http`.
+    Champ absent (archive antérieure à D35) : colonne à 0, `requests_failed` à `null`. Renvoie
+    les champs absents (pour la note `replay_meta_missing`)."""
+    http = meta.get(META_HTTP)
+    http = http if isinstance(http, Mapping) else {}
+    missing: list[str] = []
+    for name in HTTP_COUNTERS:
+        if name in http:
+            setattr(m, name, int(http[name]))
+        else:
+            setattr(m, name, 0)
+            missing.append(f"{META_HTTP}.{name}")
+    if HTTP_NOTE_REQUESTS_FAILED in http:
+        m.notes[HTTP_NOTE_REQUESTS_FAILED] = http[HTTP_NOTE_REQUESTS_FAILED]
+    else:
+        m.notes[HTTP_NOTE_REQUESTS_FAILED] = None
+        missing.append(f"{META_HTTP}.{HTTP_NOTE_REQUESTS_FAILED}")
+    return missing
+
+
 def load_archive(path: str | Path) -> ArchivedRun:
     """Lit une archive de passage (M16). Lève `ValueError` si elle n'est pas rejouable."""
     path = Path(path)
@@ -769,6 +835,7 @@ def load_archive(path: str | Path) -> ArchivedRun:
     meta = {k: v for k, v in meta.items() if k != "kind"}
     if "run_id" not in meta:
         raise ValueError(f"{path.name} : `meta.run_id` absent")
+    _check_meta_counters(path, meta)
     run = ArchivedRun(path, meta, _parse_utc(meta.get("started_at")), [], {}, {})
     pages: list[tuple[int, Any]] = []
     for record in records:
@@ -937,7 +1004,14 @@ async def run_replay(
     for battle_id, source in run.battles.items():
         cache.setdefault(battle_id, source)
 
+    missing: list[str] = []
+
     async def read(m: RunMetrics, deadline: float) -> FetchResult:
+        missing.extend(apply_archived_counters(m, run.meta))
+        if META_MERGE_CONFLICTS not in run.meta:
+            missing.append(META_MERGE_CONFLICTS)
+        if missing:
+            m.notes[REPLAY_META_MISSING] = list(missing)
         return await replay_fetch(run)
 
     def process(fetch: FetchResult, run_id: int) -> Processed:
@@ -946,7 +1020,11 @@ async def run_replay(
             if bid not in cache
         }
         stored = storage.get_battles(wanted) if wanted else {}
-        return process_archive(fetch, run.manifests, cache, stored, run_id)
+        out = process_archive(fetch, run.manifests, cache, stored, run_id)
+        if META_MERGE_CONFLICTS in run.meta:
+            # seule la 1re version d'un combat est archivée : le conflit d'origine vient du meta
+            out.merge_conflicts = int(run.meta[META_MERGE_CONFLICTS])
+        return out
 
     replay_of = {
         "run_id": run.run_id,
@@ -959,7 +1037,7 @@ async def run_replay(
     }
     return await _run_pass(
         storage, read, process, None, trigger="manual", now=now, monotonic=monotonic,
-        env=env, secrets=secrets, notes={"replay_of": replay_of},
+        env=env, secrets=secrets, notes={REPLAY_NOTE_KEY: replay_of},
     )
 
 

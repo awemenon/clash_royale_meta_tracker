@@ -48,7 +48,7 @@ HTTP = ("requests_total", "http_attempts", "http_429", "http_5xx", "http_timeout
 
 def all_runs(storage: FileStorage) -> list[RunMetrics]:
     far = timedelta(days=3650)
-    return storage.list_runs(T0 - far, REPLAY_AT + far)
+    return storage.list_runs(T0 - far, REPLAY_AT + far, include_replays=True)
 
 
 def archive_path(out: Path, outcome) -> Path:
@@ -140,8 +140,11 @@ def test_replay_row_is_identifiable(tmp_path):
     assert replay_of["trigger"] == "schedule"
     assert replay_of["archive"] == "run-1-20261113T121730Z.jsonl.gz"
     assert replay_of["config_hash"] == config.config_hash() and replay_of["config_hash_matches"] is True
-    # aucune requête : compteurs HTTP à 0, pas d'archive propre au rejeu
-    assert all(getattr(m, name) == 0 for name in HTTP)
+    # compteurs HTTP relus dans `meta` (D35 (2)), pas d'archive propre au rejeu
+    assert counters(m, HTTP) == counters(original.metrics, HTTP)
+    assert m.requests_total > 0
+    assert m.notes["requests_failed"] == original.metrics.notes["requests_failed"]
+    assert collect.REPLAY_META_MISSING not in m.notes
     assert m.archive_ref is None and m.archive_bytes is None
     assert outcome.metrics.run_id == m.run_id
 
@@ -262,9 +265,8 @@ def test_replay_respects_db_size_guard(tmp_path):
     assert full.all_battles() == [] and full.ranking(outcome.metrics.run_id) == []
 
 
-def test_intra_run_merge_conflict_not_replayable(tmp_path):
-    """Limite connue : seule la 1re version d'un combat est archivée (M16), le conflit de
-    fusion du passage d'origine n'est donc pas recompté ; les lignes restent identiques."""
+def _conflict_world(tmp_path):
+    """Fixtures où les deux joueurs voient le même combat avec des couronnes différentes."""
     world = tmp_path / "world"
     world.mkdir()
     for path in FIXTURES.glob("*.json"):
@@ -272,13 +274,127 @@ def test_intra_run_merge_conflict_not_replayable(tmp_path):
     log_b = load_fixture("battlelog_9CYV2L0G.json")
     log_b[0]["team"][0]["crowns"] = log_b[0]["team"][0]["crowns"] + 1
     (world / "battlelog_9CYV2L0G.json").write_text(json.dumps(log_b), encoding="utf-8")
+    return world
+
+
+def test_intra_run_merge_conflict_replayed_from_meta(tmp_path):
+    """D35 (2) : seule la 1re version d'un combat est archivée (M16) ; le conflit de fusion du
+    passage d'origine est relu dans `meta.merge_conflicts_intra_run`."""
+    world = _conflict_world(tmp_path)
     storage, out = FileStorage(tmp_path / "orig"), tmp_path / "out"
     original, _ = run(storage, out, world)
     assert original.metrics.merge_conflicts == 1
+    meta = next(collect.read_archive(archive_path(out, original)))
+    assert meta[collect.META_MERGE_CONFLICTS] == 1
     rebuilt = FileStorage(tmp_path / "rebuilt")
     (outcome,) = replay(rebuilt, archive_path(out, original))
-    assert outcome.metrics.merge_conflicts == 0
+    assert outcome.metrics.merge_conflicts == 1
+    assert outcome.metrics.notes["merge_conflicts_intra_run"] == 1
     assert rebuilt.all_battles() == storage.all_battles()
+
+
+def _strip_meta(src: Path, dst: Path, *names: str) -> Path:
+    """Copie d'archive sans certains champs de `meta` (archive antérieure à D35)."""
+    records = list(collect.read_archive(src))
+    with ArchiveWriter(dst) as writer:
+        for record in records:
+            kind = record.pop("kind")
+            if kind == "meta":
+                record = {k: v for k, v in record.items() if k not in names}
+            writer.write(kind, **record)
+    return dst
+
+
+def test_merge_conflict_from_archive_without_meta_counter(tmp_path):
+    """Rétro-compatibilité : sans `meta.merge_conflicts_intra_run`, conflit non relu + note."""
+    world = _conflict_world(tmp_path)
+    storage, out = FileStorage(tmp_path / "orig"), tmp_path / "out"
+    original, _ = run(storage, out, world)
+    old = _strip_meta(archive_path(out, original), tmp_path / "old" / "run-1-old.jsonl.gz",
+                      collect.META_MERGE_CONFLICTS)
+    (outcome,) = replay(FileStorage(tmp_path / "rebuilt"), old)
+    assert outcome.metrics.merge_conflicts == 0
+    assert outcome.metrics.notes[collect.REPLAY_META_MISSING] == [collect.META_MERGE_CONFLICTS]
+
+
+# ---------------------------------------------------------------------------
+# D35 (2) : compteurs HTTP dans `meta`, relus au rejeu
+# ---------------------------------------------------------------------------
+
+
+def test_archive_meta_carries_http_counters(tmp_path):
+    storage, out = FileStorage(tmp_path / "orig"), tmp_path / "out"
+    original, _ = run(storage, out, script={TAG_B: [503, 429]})
+    m = original.metrics
+    assert m.http_5xx == 1 and m.http_429 == 1 and m.retries_total == 2
+    meta = next(collect.read_archive(archive_path(out, original)))
+    assert meta[collect.META_HTTP] == {**counters(m, HTTP), "requests_failed": m.notes["requests_failed"]}
+    assert meta[collect.META_MERGE_CONFLICTS] == 0
+
+
+def test_replay_rebuilds_collection_run_identically(tmp_path):
+    """M16 : sur base vide, toutes les colonnes de comptage de `collection_runs` (HTTP comprises)
+    et le statut sont ceux d'origine."""
+    storage, out = FileStorage(tmp_path / "orig"), tmp_path / "out"
+    original, _ = run(storage, out, script={TAG_B: [503, 429]})
+    rebuilt = FileStorage(tmp_path / "rebuilt")
+    (outcome,) = replay(rebuilt, archive_path(out, original))
+    (o,), (r,) = all_runs(storage), all_runs(rebuilt)
+    names = M19_M20 + REBUILT + HTTP
+    assert counters(r, names) == counters(o, names)
+    assert r.status == o.status and r.notes["thresholds"] == o.notes["thresholds"]
+    assert r.notes["requests_failed"] == o.notes["requests_failed"]
+
+
+def test_replay_old_archive_without_http_counters(tmp_path):
+    """Rétro-compatibilité : archive sans `meta.http` → colonnes HTTP à 0, `requests_failed`
+    à null, champs absents listés dans `notes.replay_meta_missing`."""
+    storage, out = FileStorage(tmp_path / "orig"), tmp_path / "out"
+    original, _ = run(storage, out)
+    old = _strip_meta(archive_path(out, original), tmp_path / "old" / "run-1-old.jsonl.gz",
+                      collect.META_HTTP, collect.META_MERGE_CONFLICTS)
+    (outcome,) = replay(FileStorage(tmp_path / "rebuilt"), old)
+    m = outcome.metrics
+    assert all(getattr(m, name) == 0 for name in HTTP)
+    assert m.notes["requests_failed"] is None
+    missing = m.notes[collect.REPLAY_META_MISSING]
+    assert missing == [f"http.{n}" for n in HTTP] + ["http.requests_failed", collect.META_MERGE_CONFLICTS]
+    assert counters(m) == counters(original.metrics)  # le reste est reconstruit normalement
+
+
+@pytest.mark.parametrize("meta", [
+    {"http": [1, 2]},
+    {"http": {"requests_total": -1}},
+    {"http": {"http_429": "3"}},
+    {"http": {"requests_failed": 1.5}},
+    {"merge_conflicts_intra_run": True},
+])
+def test_load_archive_rejects_invalid_meta_counters(tmp_path, meta):
+    path = tmp_path / "run-1-x.jsonl.gz"
+    with ArchiveWriter(path) as writer:
+        writer.write("meta", run_id=1, started_at="2026-11-13T12:00:00Z", **meta)
+    with pytest.raises(ValueError, match="meta"):
+        collect.load_archive(path)
+
+
+# ---------------------------------------------------------------------------
+# D35 (1) : un rejeu n'honore aucun créneau (M22, M26)
+# ---------------------------------------------------------------------------
+
+
+def test_replay_rows_ignored_by_calendar_of_next_pass(tmp_path):
+    """Le rejeu d'un passage ne ferme pas d'écart de calendrier pour le passage suivant."""
+    storage, out = FileStorage(tmp_path / "db"), tmp_path / "out"
+    original, _ = run(storage, out)
+    later = T0 + timedelta(hours=6)
+    (rep,) = replay(storage, archive_path(out, original), at=later - timedelta(hours=1))
+    assert rep.metrics.notes["calendar"]["previous_run_started_at"] == "2026-11-13T12:17:30Z"
+    nxt, _ = run(storage, tmp_path / "out2", RUN2, at=later)
+    calendar = nxt.metrics.notes["calendar"]
+    assert calendar["previous_run_started_at"] == "2026-11-13T12:17:30Z"  # pas le rejeu
+    assert calendar["last_success_started_at"] == "2026-11-13T12:17:30Z"
+    assert storage.list_runs(T0, later + timedelta(hours=1)) == [all_runs(storage)[0], all_runs(storage)[2]]
+    assert len(all_runs(storage)) == 3
 
 
 # ---------------------------------------------------------------------------

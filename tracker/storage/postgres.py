@@ -31,7 +31,15 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from tracker import config
-from tracker.models import BattleRow, PlayerState, RankingEntry, RunMetrics, RunStatus, UpsertResult
+from tracker.models import (
+    REPLAY_NOTE_KEY,
+    BattleRow,
+    PlayerState,
+    RankingEntry,
+    RunMetrics,
+    RunStatus,
+    UpsertResult,
+)
 from tracker.storage.base import quality_daily_data
 
 _MASK = "<masqué>"
@@ -212,12 +220,19 @@ class PostgresStorage:
             values.append(value)
         return tuple(values)
 
-    def list_runs(self, since: datetime, until: datetime) -> list[RunMetrics]:
+    def list_runs(
+        self, since: datetime, until: datetime, *, include_replays: bool = False
+    ) -> list[RunMetrics]:
         cols = ", ".join(("run_id", *_RUN_COLUMNS))
+        # D35 (1) : lignes de rejeu (`notes.replay_of`) exclues par défaut
+        replays = "" if include_replays else " AND NOT COALESCE(notes ? %s, false)"
+        params: tuple[Any, ...] = (_utc(since), _utc(until))
+        if not include_replays:
+            params += (REPLAY_NOTE_KEY,)
         rows = self._connection().execute(
-            f"SELECT {cols} FROM collection_runs WHERE started_at >= %s AND started_at < %s "
-            "ORDER BY started_at, run_id",
-            (_utc(since), _utc(until)),
+            f"SELECT {cols} FROM collection_runs WHERE started_at >= %s AND started_at < %s"
+            f"{replays} ORDER BY started_at, run_id",
+            params,
         ).fetchall()
         return [_run_from_row(r) for r in rows]
 

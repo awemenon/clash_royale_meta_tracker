@@ -67,6 +67,22 @@ def aggregate(runs, now=AFTER_DAY, battles=0, quasi=0):
 # --------------------------------------------------------------------------- critères de fin T16
 
 
+def test_replay_rows_ignored_by_aggregate():
+    """D35 (1) : une ligne `notes.replay_of` n'honore aucun créneau et ne compte nulle part."""
+    base = good_day(-1) + good_day() + [run(at(1, 0, 20))]
+    replays = []
+    for s in SLOTS:
+        r = run(s + timedelta(minutes=10), merge_conflicts=3, battles_new=7)
+        r.notes = {"replay_of": {"run_id": 1}}
+        replays.append(r)
+    assert aggregate(base + replays) == {**aggregate(base), "computed_at": AFTER_DAY}
+    # sans les passages normaux du jour, les rejeux ne comblent pas les créneaux
+    only = aggregate(good_day(-1) + replays + [run(at(1, 0, 20))])
+    assert only["runs_ok"] == 0 and only["slots_missed"] == 4 and only["merge_conflicts"] == 0
+    assert only["is_valid"] is False
+
+
+
 def test_four_ok_runs_make_a_valid_day():
     row = aggregate(good_day(-1) + good_day() + [run(at(1, 0, 20))])
     assert row["runs_expected"] == 24 // config.COLLECT_INTERVAL_H == 4

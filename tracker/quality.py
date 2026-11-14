@@ -17,7 +17,7 @@ from collections.abc import Iterable, Sequence
 from datetime import date, datetime, timedelta, timezone
 
 from tracker import cli, config
-from tracker.models import RunMetrics, RunStatus
+from tracker.models import RunMetrics, RunStatus, is_replay
 from tracker.storage import Storage, open_storage
 
 # ---------------------------------------------------------------------------
@@ -465,10 +465,14 @@ def aggregate_day(
     - couverture, trous, manqués : passages `ok` / `degraded` démarrés le jour ;
     - créneaux manqués et trous de calendrier : débordent sur la veille et le lendemain (M22) ;
     - minutes Actions (M23) et croissance de la base (M25) : `ROLLING_DAYS` jours jusqu'au jour inclus.
+
+    Les lignes de rejeu (`notes.replay_of`) sont ignorées (D35 (1)), même si `runs` en contient.
     """
     start, end = day_bounds(day)
     window_start = end - timedelta(days=config.ROLLING_DAYS)
-    all_runs = sorted((r for r in runs if r.started_at is not None), key=lambda r: r.started_at)
+    all_runs = sorted(
+        (r for r in runs if r.started_at is not None and not is_replay(r)), key=lambda r: r.started_at
+    )
     of_day = [r for r in all_runs if start <= r.started_at < end]
     exploited = [r for r in of_day if r.status in _EXPLOITED]
     rolling = [r for r in all_runs if window_start <= r.started_at < end]

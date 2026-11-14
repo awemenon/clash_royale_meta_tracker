@@ -62,8 +62,13 @@ class Storage(Protocol):
         """Écrit toutes les colonnes finales de `collection_runs`."""
         ...
 
-    def list_runs(self, since: datetime, until: datetime) -> list[RunMetrics]:
-        """Passages dont `started_at` ∈ [since, until) (M22, M26)."""
+    def list_runs(
+        self, since: datetime, until: datetime, *, include_replays: bool = False
+    ) -> list[RunMetrics]:
+        """Passages dont `started_at` ∈ [since, until) (M22, M26).
+
+        Les lignes de rejeu (`notes.replay_of`, T17) sont exclues sauf `include_replays=True` :
+        un rejeu n'honore aucun créneau (D35 (1))."""
         ...
 
     def finish_job(self, gh_run_id: int, gh_run_attempt: int, job_finished_at: datetime) -> bool:

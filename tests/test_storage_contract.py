@@ -184,6 +184,18 @@ def test_list_runs_half_open_interval(storage):
     assert [r.run_id for r in got] == ids[:2]
 
 
+def test_list_runs_excludes_replay_rows_by_default(storage):
+    """D35 (1) : les lignes `notes.replay_of` sont ignorées de M22 / M26 (lecture par défaut)."""
+    normal = storage.begin_run(run_metrics(T0))
+    rep = storage.begin_run(run_metrics(T0 + timedelta(hours=1), notes={"replay_of": {"run_id": 1}}))
+    other = storage.begin_run(run_metrics(T0 + timedelta(hours=2), notes={"calendar": {}}))
+    m = run_metrics(T0 + timedelta(hours=1), notes={"replay_of": {"run_id": 1}, "thresholds": []})
+    storage.finish_run(replace(m, run_id=rep, status=RunStatus.OK))  # aussi après finish_run
+    window = (T0 - timedelta(days=1), T0 + timedelta(days=1))
+    assert [r.run_id for r in storage.list_runs(*window)] == [normal, other]
+    assert [r.run_id for r in storage.list_runs(*window, include_replays=True)] == [normal, rep, other]
+
+
 # --------------------------------------------------------------------------- M1, M24 : classement
 
 
@@ -476,6 +488,21 @@ def test_aggregate_day_row_fits_storage(storage):
         if key in ("computed_at", "reasons"):
             continue
         assert got[key] == (pytest.approx(value) if isinstance(value, float) else value), key
+
+
+def test_compute_day_ignores_replay_rows(storage):
+    """D35 (1) : un rejeu démarré sur un créneau ne l'honore pas et n'entre pas dans M26."""
+    day = T0.date()
+    slots = quality.cron_slots(day)
+    rep = storage.begin_run(run_metrics(slots[0], notes={"replay_of": {"run_id": 7}}))
+    storage.finish_run(replace(run_metrics(slots[0], notes={"replay_of": {"run_id": 7}}),
+                               run_id=rep, status=RunStatus.OK, players_targeted=10, players_ok=10,
+                               battles_new=5, merge_conflicts=2))
+    now = datetime.combine(day + timedelta(days=1), datetime.min.time(), timezone.utc) + timedelta(days=1)
+    row = quality.compute_day(storage, day, now)
+    assert row["runs_ok"] == 0 and row["slots_missed"] == len(slots)
+    assert row["battles_by_collect_day"] == 0 and row["merge_conflicts"] == 0
+    assert row["coverage_min"] is None
 
 
 MIGRATIONS = Path(__file__).resolve().parents[1] / "supabase" / "migrations"

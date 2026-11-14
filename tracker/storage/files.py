@@ -21,7 +21,15 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from tracker import config
-from tracker.models import BattleRow, PlayerState, RankingEntry, RunMetrics, RunStatus, UpsertResult
+from tracker.models import (
+    BattleRow,
+    PlayerState,
+    RankingEntry,
+    RunMetrics,
+    RunStatus,
+    UpsertResult,
+    is_replay,
+)
 from tracker.storage.base import quality_daily_data
 
 T = TypeVar("T")
@@ -135,9 +143,15 @@ class FileStorage:
                 return
         raise KeyError(f"passage inconnu : run_id={metrics.run_id!r}")
 
-    def list_runs(self, since: datetime, until: datetime) -> list[RunMetrics]:
+    def list_runs(
+        self, since: datetime, until: datetime, *, include_replays: bool = False
+    ) -> list[RunMetrics]:
         runs = [_load(RunMetrics, row) for row in self._table(_RUNS)]
-        selected = [r for r in runs if r.started_at is not None and since <= r.started_at < until]
+        selected = [
+            r for r in runs
+            if r.started_at is not None and since <= r.started_at < until
+            and (include_replays or not is_replay(r))
+        ]
         return sorted(selected, key=lambda r: (r.started_at, r.run_id))
 
     def finish_job(self, gh_run_id: int, gh_run_attempt: int, job_finished_at: datetime) -> bool:
