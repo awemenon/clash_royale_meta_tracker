@@ -57,3 +57,4 @@
 | 2026-11-14 08:20 | PROBE_ENABLED=false (cron GitHub de la sonde coupé, cron-job.org seul déclencheur). |
 | 2026-11-14 08:40 | Vérification : run #5 (test, 08:15, 2 min 14) et run #6 (cron-job.org, 08:17, 2 min 37) `success`, publiés sur `j0-results`. Déclencheur externe validé. |
 | 2026-11-14 09:00 | Analyse préliminaire J0 sur 5 passages (`docs/qa/J0_PRELIMINAIRE.md`) : API go ; décalage de 1 s sur 1,6 % des combats (D39) ; cadence de 6 h probablement insuffisante ; ~5,4 Mo/jour. L32 lancé en parallèle (L32a code, L32b workflows/TASKS). |
+| 2026-11-14 09:20 | L32b terminé (d564945) : collect.yml (D34, entrée `trigger`), actions v7, TASKS, ARCHITECTURE §7.1 ; 579 tests verts. D40, D41. Fusion sur main reportée après T12. |
