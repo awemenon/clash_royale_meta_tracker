@@ -53,3 +53,4 @@
 | 2026-11-13 22:46 | Dépôt public depuis environ 22 h 25 : toujours aucun run `schedule` après 20 min. La visibilité seule ne suffit pas (ou il faut réenregistrer les crons). |
 | 2026-11-13 23:26 | Aucun run `schedule` même en public avec Cron-test.yml modifié à 22 h 47. D37 : passage au déclencheur externe proposé à l'humain. |
 | 2026-11-14 07:55 | D38 : cron GitHub lacunaire. L'humain a créé un compte cron-job.org, supprimé Cron-test.yml et remis le dépôt en privé. Configuration du déclencheur externe en cours. |
+| 2026-11-14 08:15 | cron-job.org configuré par l'humain : test 204, run #5 lancé. Début de la sonde de 48 h (T12). Jeton GitHub à renouveler avant le 2027-02-12. |
