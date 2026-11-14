@@ -3,8 +3,8 @@
  * `/data/snapshot.json` (copie du snapshot du build) et réaffiche les lignes. Il trie, filtre et
  * met en forme avec les mêmes fonctions que le build ; il ne calcule aucune métrique.
  */
-import { referenceText, windowStatus } from '../lib/display';
-import { int, pct } from '../lib/format';
+import { referenceText, unrankedText, windowStatus } from '../lib/display';
+import { int } from '../lib/format';
 import { cardName, COLUMNS, iconMap, viewCaption, viewRows } from '../lib/table';
 import type { Snapshot } from '../lib/types';
 import { defaultView, parseView, viewQuery, type SortKey, type View } from '../lib/view';
@@ -71,11 +71,11 @@ function render(snapshot: Snapshot, view: View): void {
     th.setAttribute('aria-sort', state);
   }
   const fact = (name: string) => document.querySelector(`[data-fact="${name}"]`);
-  fact('decks')!.textContent = int(ctx.window.decks);
+  fact('decks')!.textContent = int(ctx.window.totals.decks);
   fact('status')!.textContent = windowStatus(ctx.window);
-  fact('reference')!.textContent = referenceText(ctx.window);
+  fact('reference')!.textContent = referenceText(ctx.window.reference);
   fact('unranked')!.textContent =
-    ctx.window.unranked_share === null ? '— (non publié)' : `${pct(ctx.window.unranked_share)} des decks face à un adversaire hors segment`;
+    unrankedText(ctx.window);
   const filter = document.querySelector<HTMLElement>('[data-signal-filter]');
   if (filter) {
     filter.hidden = !view.signal;

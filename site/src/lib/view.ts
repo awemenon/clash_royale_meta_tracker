@@ -29,12 +29,18 @@ export interface View {
   signal: SignalType | null;
 }
 
+/** Segments du snapshot, du plus petit au plus grand (« 100 », « 500 », « 1000 »). */
+export function segmentOrder(snapshot: Snapshot): string[] {
+  return Object.keys(snapshot.segments).sort((a, b) => Number(a) - Number(b));
+}
+
 export function defaultView(snapshot: Snapshot): View {
+  const segments = segmentOrder(snapshot);
   const segment = String(snapshot.thresholds.SITE_DEFAULT_SEGMENT);
   const window = String(snapshot.thresholds.SITE_DEFAULT_WINDOW);
   return {
-    segment: snapshot.segment_order.includes(segment) ? segment : snapshot.segment_order.at(-1)!,
-    window: snapshot.window_order.includes(window) ? window : snapshot.window_order[0]!,
+    segment: segments.includes(segment) ? segment : segments.at(-1)!,
+    window: snapshot.windows.includes(window) ? window : snapshot.windows[0]!,
     sort: DEFAULT_SORT,
     order: DEFAULT_ORDER,
     signal: null,
@@ -50,8 +56,8 @@ export function parseView(search: string, snapshot: Snapshot): View {
   const sort = params.get('sort');
   const order = params.get('order');
   const signal = params.get('signal');
-  if (segment && snapshot.segment_order.includes(segment)) view.segment = segment;
-  if (window && snapshot.window_order.includes(window)) view.window = window;
+  if (segment && segmentOrder(snapshot).includes(segment)) view.segment = segment;
+  if (window && snapshot.windows.includes(window)) view.window = window;
   if (sort && (SORT_KEYS as readonly string[]).includes(sort)) view.sort = sort as SortKey;
   if (order === 'asc' || order === 'desc') view.order = order;
   if (signal && (SIGNAL_TYPES as string[]).includes(signal)) view.signal = signal as SignalType;

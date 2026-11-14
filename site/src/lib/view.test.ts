@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { readSnapshot } from './data';
+import { COLLECT_SNAPSHOT } from './fixtures';
 import { defaultView, parseView, viewQuery } from './view';
 
-const s = readSnapshot('test/fixtures/snapshot-collect.json');
+const s = readSnapshot(COLLECT_SNAPSHOT);
 
 describe('vue portée par l’URL', () => {
   it('défauts lus dans le snapshot : Top 1000, 7 j, usage décroissant', () => {

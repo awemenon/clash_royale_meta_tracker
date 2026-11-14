@@ -1,54 +1,75 @@
 /**
- * Lecture du snapshot au build (ARCHITECTURE §11.2) : le site ne lit que des fichiers JSON
- * produits par `tracker.analyze`, sans clé ni réseau.
+ * Lecture des données au build (ARCHITECTURE §11.2, §11.7) : le site ne lit que des fichiers JSON
+ * produits par `tracker.analyze`, sans clé ni réseau. Un « dossier de données » a la forme de
+ * `data/` : `snapshots/AAAA-MM-JJ.json` et `site/series-<saison>.json`.
  *
- * Ordre de recherche :
- * 1. `SITE_SNAPSHOT` (chemin d'un fichier, relatif au dossier `site/`) ;
- * 2. le dernier `../data/snapshots/AAAA-MM-JJ.json` (ordre des noms) ;
- * 3. à défaut, la fixture synthétique `test/fixtures/snapshot-j0.json`, signalée par un bandeau.
+ * Ordre de recherche du dossier :
+ * 1. `SITE_DATA_DIR` (relatif au dossier `site/`) ;
+ * 2. `../data`, s'il contient au moins un snapshot ;
+ * 3. à défaut, les données synthétiques `test/fixtures/collect`, signalées par un bandeau.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { Snapshot } from './types';
+import type { Series, SeriesCard, Signal, Snapshot } from './types';
 
-export const SNAPSHOT_DIR = '../data/snapshots';
-export const FIXTURE_SNAPSHOT = 'test/fixtures/snapshot-j0.json';
+export const DATA_DIR = '../data';
+export const FIXTURE_DIR = 'test/fixtures/collect';
+export const SNAPSHOT_SCHEMA = 'card_snapshot/1';
+export const SERIES_SCHEMA = 'card_series/1';
 const SNAPSHOT_NAME = /^\d{4}-\d{2}-\d{2}\.json$/;
-export const SCHEMA_VERSION = 1;
+const SERIES_NAME = /^series-(\d{4}-\d{2})\.json$/;
+/** S3 : historique des signaux de la carte sur les 14 derniers jours (GDD §10.8). */
+export const SIGNAL_HISTORY_DAYS = 14;
 
 export type Origin = 'env' | 'data' | 'fixture';
 
 export interface Loaded {
   snapshot: Snapshot;
   origin: Origin;
+  dir: string;
   path: string;
 }
 
-export function latestSnapshotFile(dir: string): string | null {
-  if (!existsSync(dir)) return null;
-  const files = readdirSync(dir).filter((f) => SNAPSHOT_NAME.test(f)).sort();
-  return files.length ? join(dir, files.at(-1)!) : null;
+export function snapshotFiles(dir: string): string[] {
+  const snapDir = join(dir, 'snapshots');
+  if (!existsSync(snapDir)) return [];
+  return readdirSync(snapDir).filter((f) => SNAPSHOT_NAME.test(f)).sort().map((f) => join(snapDir, f));
 }
 
-/** Contrôles de forme minimaux : un snapshot invalide fait échouer le build. */
+export function latestSnapshotFile(dir: string): string | null {
+  return snapshotFiles(dir).at(-1) ?? null;
+}
+
+/** Contrôles de forme : un fichier qui n'est pas au schéma attendu fait échouer le build. */
 export function validateSnapshot(data: unknown): Snapshot {
   const s = data as Snapshot;
   const fail = (why: string): never => {
     throw new Error(`snapshot invalide : ${why}`);
   };
   if (!s || typeof s !== 'object') fail('pas un objet');
-  if (s.schema_version !== SCHEMA_VERSION) fail(`schema_version ${String(s.schema_version)} ≠ ${SCHEMA_VERSION}`);
+  if (s.schema !== SNAPSHOT_SCHEMA) fail(`schema ${String(s.schema)} ≠ ${SNAPSHOT_SCHEMA}`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s.D)) fail('D');
-  if (Number.isNaN(Date.parse(s.computed_at))) fail('computed_at');
+  if (s.computed_at !== null && Number.isNaN(Date.parse(s.computed_at))) fail('computed_at');
   if (s.source !== 'collect' && s.source !== 'j0_probe') fail('source');
-  if (!Array.isArray(s.segment_order) || !Array.isArray(s.window_order)) fail('ordres');
-  for (const seg of s.segment_order) {
-    for (const w of s.window_order) {
-      const win = s.segments?.[seg]?.windows?.[w];
-      if (!win || !Array.isArray(win.rows)) fail(`fenêtre ${seg}/${w} absente`);
+  if (!Array.isArray(s.windows) || !s.segments || typeof s.segments !== 'object') fail('fenêtres ou segments');
+  if (!Object.keys(s.segments).length) fail('aucun segment');
+  for (const [seg, stats] of Object.entries(s.segments)) {
+    for (const w of s.windows) {
+      const win = stats?.windows?.[w];
+      if (!win || !Array.isArray(win.cards) || !win.reference || !win.totals || !win.window) fail(`fenêtre ${seg}/${w}`);
     }
   }
-  if (!Array.isArray(s.signals) || !Array.isArray(s.cards)) fail('signals ou cards');
+  if (!Array.isArray(s.signals) || !s.cards || typeof s.cards !== 'object' || Array.isArray(s.cards)) fail('signals ou cards');
+  if (!s.thresholds || typeof s.thresholds !== 'object') fail('thresholds');
+  return s;
+}
+
+export function validateSeries(data: unknown): Series {
+  const s = data as Series;
+  if (!s || typeof s !== 'object' || s.schema !== SERIES_SCHEMA) throw new Error(`séries invalides : schema ≠ ${SERIES_SCHEMA}`);
+  if (!/^\d{4}-\d{2}$/.test(s.season_id) || !Array.isArray(s.days) || !Array.isArray(s.totals) || !Array.isArray(s.cards)) {
+    throw new Error('séries invalides : en-tête ou listes');
+  }
   return s;
 }
 
@@ -56,11 +77,34 @@ export function readSnapshot(path: string): Snapshot {
   return validateSnapshot(JSON.parse(readFileSync(path, 'utf-8')));
 }
 
-export function locateSnapshot(root: string, env: string | undefined): { path: string; origin: Origin } {
-  if (env) return { path: resolve(root, env), origin: 'env' };
-  const latest = latestSnapshotFile(resolve(root, SNAPSHOT_DIR));
-  if (latest) return { path: latest, origin: 'data' };
-  return { path: resolve(root, FIXTURE_SNAPSHOT), origin: 'fixture' };
+export function readSeries(path: string): Series {
+  return validateSeries(JSON.parse(readFileSync(path, 'utf-8')));
+}
+
+export function locateData(root: string, env: string | undefined): { dir: string; origin: Origin } {
+  if (env) return { dir: resolve(root, env), origin: 'env' };
+  const data = resolve(root, DATA_DIR);
+  if (latestSnapshotFile(data)) return { dir: data, origin: 'data' };
+  return { dir: resolve(root, FIXTURE_DIR), origin: 'fixture' };
+}
+
+/** Saisons dont un fichier de séries existe, par ordre chronologique. */
+export function seriesSeasons(dir: string): string[] {
+  const siteDir = join(dir, 'site');
+  if (!existsSync(siteDir)) return [];
+  return readdirSync(siteDir).map((f) => SERIES_NAME.exec(f)?.[1]).filter((s): s is string => !!s).sort();
+}
+
+/** Signaux des snapshots de `[D − 13, D]` (le jour `D` compris), du plus récent au plus ancien. */
+export function signalHistory(dir: string, D: string, days = SIGNAL_HISTORY_DAYS): { day: string; signal: Signal }[] {
+  const from = new Date(Date.parse(`${D}T00:00:00Z`) - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+  const out: { day: string; signal: Signal }[] = [];
+  for (const path of snapshotFiles(dir).reverse()) {
+    const s = readSnapshot(path);
+    if (s.D > D || s.D < from) continue;
+    for (const signal of s.signals) out.push({ day: s.D, signal });
+  }
+  return out;
 }
 
 let cache: Loaded | null = null;
@@ -68,8 +112,30 @@ let cache: Loaded | null = null;
 /** Snapshot du build (mis en cache : toutes les pages lisent le même fichier). */
 export function loadSnapshot(): Loaded {
   if (!cache) {
-    const { path, origin } = locateSnapshot(process.cwd(), process.env.SITE_SNAPSHOT);
-    cache = { snapshot: readSnapshot(path), origin, path };
+    const { dir, origin } = locateData(process.cwd(), process.env.SITE_DATA_DIR);
+    const path = latestSnapshotFile(dir);
+    if (!path) throw new Error(`aucun snapshot dans ${dir}/snapshots`);
+    cache = { snapshot: readSnapshot(path), origin, dir, path };
   }
   return cache;
+}
+
+const seriesCache = new Map<string, { series: Series; byCard: Map<number, SeriesCard[]> }>();
+
+/** Séries d'une saison, indexées par carte (ordre du fichier : jour, segment). */
+export function loadSeries(season: string): { series: Series; byCard: Map<number, SeriesCard[]> } | null {
+  const { dir } = loadSnapshot();
+  if (!seriesCache.has(season)) {
+    const path = join(dir, 'site', `series-${season}.json`);
+    if (!existsSync(path)) return null;
+    const series = readSeries(path);
+    const byCard = new Map<number, SeriesCard[]>();
+    for (const c of series.cards) {
+      const list = byCard.get(c.card_id) ?? [];
+      list.push(c);
+      byCard.set(c.card_id, list);
+    }
+    seriesCache.set(season, { series, byCard });
+  }
+  return seriesCache.get(season)!;
 }

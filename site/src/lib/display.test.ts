@@ -1,49 +1,65 @@
 import { describe, expect, it } from 'vitest';
-import { GLOBAL_REFERENCE, LOW_CONFIDENCE, referenceText, usageCell, winrateCell, wrRelCell } from './display';
-import type { CardRow, WindowStats } from './types';
+import { GLOBAL_REFERENCE, LOW_CONFIDENCE, referenceText, unrankedText, usageCell, windowStatus, winrateCell, wrRelCell } from './display';
+import type { CardRow, Reference, WindowStats } from './types';
 
-const N = ' ';
+const N = '\u202f';
 
 function row(over: Partial<CardRow> = {}): CardRow {
   return {
-    card_id: 1, appearances: 120, mirror_appearances: 0, wins: 64, losses: 36, draws: 0, games_wr: 100,
-    evo_appearances: 0, hero_appearances: 0, usage: 0.12, usage_ci: [0.1, 0.14], winrate: 0.64,
-    winrate_ci: [0.5, 0.7], mirror_rate: 0, evo_share: 0, hero_share: 0, delta: null, rel_delta: null,
-    winrate_delta: null, wr_rel: 0.08, wr_rel_ci: [0.037, 0.121], ref_c: 0.56, ref_stratified: true,
-    display: { usage: 'ok', winrate: 'ok' }, ...over,
+    card_id: 1, appearances: 120, mirror_appearances: 0, wins: 64, losses: 36, draws: 0, wins_opp_out: 40,
+    losses_opp_out: 20, evo_appearances: 0, hero_appearances: 0, variant_known: 120, decks: 1000, games_wr: 100,
+    usage: 0.12, usage_ci: [0.1, 0.14], winrate: 0.64, winrate_ci: [0.5, 0.7], g_in: 40, g_out: 60,
+    winrate_in: 0.6, winrate_in_ci: [0.45, 0.74], mirror_rate: 0, evo_share: 0, hero_share: 0,
+    delta: null, rel_delta: null, winrate_delta: null, wr_rel_delta: null, wr_rel: 0.08, wr_rel_ci: [0.037, 0.121],
+    ref_c: 0.56, ref_stratified: true, display: { usage: 'shown', winrate: 'shown', winrate_in: 'hidden' }, ...over,
   };
 }
-const win = (over: Partial<WindowStats> = {}): WindowStats => ({
-  decks: 1000, complete: true, days_used: 7, ref_wr: 0.55, ref_wr_ci: [0.54, 0.56], ref_games: 10000,
-  ref_display: 'ok', unranked_share: 0.4, rows: [], ...over,
+const ref = (over: Partial<Reference> = {}): Reference => ({
+  ref_wr: 0.55, ref_wr_n: 10000, ref_wr_ci: [0.54, 0.56], ref_wr_in: 0.5, ref_wr_in_n: 4000, ref_wr_in_ci: [0.48, 0.52],
+  ref_wr_out: 0.6, ref_wr_out_n: 6000, ref_wr_out_ci: [0.59, 0.61], stratified: true, display: 'shown', ...over,
+});
+const win = (decks = 1000, over: Partial<WindowStats['window']> = {}): WindowStats => ({
+  window: { length: 7, start: '2026-11-14', end: '2026-11-20', complete: true, days_used: 7, days_invalid: [], ...over },
+  totals: {
+    decks, sides_capped: 0, sides_unranked: 400, wins: 0, losses: 0, draws: 0, wins_opp_out: 0, losses_opp_out: 0,
+    variant_known: 0, unranked_share: 0.4, capped_share: 0,
+  },
+  reference: ref(), cards: [],
 });
 
 describe('M38 : décisions d’affichage lues dans le snapshot', () => {
   it('usage insuffisant → « volume insuffisant (n = …) »', () => {
-    const cell = usageCell(row({ display: { usage: 'insufficient', winrate: 'hidden' } }), win({ decks: 199 }));
+    const cell = usageCell(row({ display: { usage: 'insufficient', winrate: 'hidden', winrate_in: 'hidden' } }), win(199));
     expect(cell.main).toBe('—');
     expect(cell.note).toBe('volume insuffisant (n = 199)');
   });
   it('winrate masqué → « — » avec n, pour l’écart comme pour le brut', () => {
-    const r = row({ games_wr: 99, display: { usage: 'ok', winrate: 'hidden' } });
+    const r = row({ games_wr: 99, display: { usage: 'shown', winrate: 'hidden', winrate_in: 'hidden' } });
     expect(wrRelCell({ ...r, display: r.display.winrate })).toEqual({ main: '—', detail: 'n = 99' });
     expect(winrateCell({ ...r, display: r.display.winrate })).toEqual({ main: '—', detail: 'n = 99' });
   });
   it('faible confiance marquée', () => {
-    const r = row({ display: { usage: 'ok', winrate: 'low_confidence' } });
-    expect(wrRelCell({ ...r, display: r.display.winrate }).note).toBe(LOW_CONFIDENCE);
-    expect(winrateCell({ ...r, display: r.display.winrate }).note).toBe(LOW_CONFIDENCE);
-  });
-  it('écart affiché sans marque, avec intervalle signé ; « référence globale » en repli', () => {
     const r = row();
-    expect(wrRelCell({ ...r, display: 'ok' })).toEqual({ main: `+8,0${N}pt`, detail: '[+3,7 ; +12,1]' });
-    expect(wrRelCell({ ...r, display: 'ok', ref_stratified: false }).note).toBe(GLOBAL_REFERENCE);
+    expect(wrRelCell({ ...r, display: 'low_confidence' }).note).toBe(LOW_CONFIDENCE);
+    expect(winrateCell({ ...r, display: 'low_confidence' }).note).toBe(LOW_CONFIDENCE);
   });
-  it('écart pas encore publié (D56) → « — »', () => {
-    expect(wrRelCell({ ...row({ wr_rel: null, wr_rel_ci: null }), display: 'ok' })).toEqual({ main: '—' });
+  it('écart « +8,0 pt [+3,7 ; +12,1] » (carte A du §10.7) ; « référence globale » en repli', () => {
+    const r = row();
+    expect(wrRelCell({ ...r, display: 'shown' })).toEqual({ main: `+8,0${N}pt`, detail: '[+3,7 ; +12,1]' });
+    expect(wrRelCell({ ...r, display: 'shown', ref_stratified: false }).note).toBe(GLOBAL_REFERENCE);
+    expect(wrRelCell({ ...row({ wr_rel: null, wr_rel_ci: null }), display: 'shown' })).toEqual({ main: '—' });
   });
-  it('référence du segment', () => {
-    expect(referenceText(win())).toBe(`55,0${N}% [54,0 – 56,0] (n = 10${N}000)`);
-    expect(referenceText(win({ ref_display: 'hidden' }))).toBe('— (non publiée)');
+  it('référence du segment (M43) et part hors segment (M33)', () => {
+    expect(referenceText(ref())).toBe(`55,0${N}% [54,0 – 56,0] (n = 10${N}000)`);
+    expect(referenceText(ref({ display: 'low_confidence' }))).toBe(`55,0${N}% [54,0 – 56,0] (n = 10${N}000, faible confiance)`);
+    expect(referenceText(ref({ display: 'hidden', ref_wr_n: 42 }))).toBe('— (non publiée, n = 42)');
+    expect(unrankedText(win())).toBe(`40,0${N}% des decks face à un adversaire hors segment`);
+  });
+  it('statut de fenêtre (M35)', () => {
+    expect(windowStatus(win())).toBe('complète (7 jours)');
+    expect(windowStatus(win(1000, { complete: false, days_used: 2 }))).toBe('incomplète (2 jours disponibles)');
+    expect(windowStatus(win(1000, { days_used: 6, days_invalid: ['2026-11-15'] }))).toBe(
+      'complète (6 jours), 1 jour invalide exclu (15/11/2026)',
+    );
   });
 });

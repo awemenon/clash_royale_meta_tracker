@@ -77,3 +77,35 @@ footer.site p { margin: 0 0 .5rem; }
   dl.facts dd + dt { margin-top: 0; }
   th:first-child, td:first-child { min-width: 11rem; max-width: 14rem; }
 }
+/* T34 : titre, signaux, sélecteur de saison, courbes de S3 (SVG statique). */
+h1 .subtitle { display: block; font-size: 1rem; font-weight: 400; color: var(--muted); }
+.signal-head { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
+.seasons { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin: 0 0 .5rem; }
+.seasons ul { list-style: none; display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin: 0; padding: 0; }
+.seasons a { display: inline-block; min-height: 44px; line-height: 44px; }
+.seasons a[aria-current='page'] { font-weight: 700; color: var(--text); }
+.charts { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+figure.chart { margin: 0; border: 1px solid var(--line); border-radius: 4px; padding: .5rem; }
+figure.chart figcaption { margin: 0 0 .25rem; }
+figure.chart figcaption .small { display: block; }
+figure.chart svg { display: block; width: 100%; height: auto; }
+.chart .grid line { stroke: var(--line); stroke-width: 1; }
+.chart .axis-label { font-size: 12px; fill: var(--muted); }
+.chart .marker line { stroke: var(--banner-line); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart .marker text { font-size: 11px; fill: var(--banner-line); }
+.chart .zero { stroke: var(--text); stroke-width: 1.5; }
+.chart .band { fill: var(--link); fill-opacity: .18; stroke: none; }
+.chart .line { fill: none; stroke: var(--link); stroke-width: 2; stroke-linejoin: round; }
+.chart .line.dashed { stroke: var(--focus); stroke-dasharray: 6 3; }
+.chart circle { fill: var(--link); }
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: .25rem 0 0; padding: 0; }
+.swatch { display: inline-block; width: 1.25rem; height: .75rem; margin-right: .35rem; vertical-align: middle; border-radius: 2px; }
+.sw-usage, .sw-rel { background: var(--link); height: 3px; }
+.sw-band { background: var(--link); opacity: .25; }
+.sw-usage7 { border-top: 3px dashed var(--focus); height: 0; }
+.sw-zero { background: var(--text); height: 2px; }
+details { margin: .75rem 0 0; }
+summary { cursor: pointer; min-height: 44px; line-height: 44px; color: var(--link); }
+@media (min-width: 60rem) {
+  .charts { grid-template-columns: 1fr 1fr; }
+}

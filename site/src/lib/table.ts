@@ -37,7 +37,9 @@ function signalCell(row: CardRow, ctx: Context): Cell {
 
 function strongestZ(row: CardRow, ctx: Context): number | null {
   const shown = shownSignals(ctx.snapshot.signals, row.card_id, ctx.segment).signals;
-  return shown.length ? Math.max(...shown.map((s: Signal) => Math.abs(s.z))) : null;
+  if (!shown.length) return null;
+  // Un signal sans z (ANOMALY d'une carte nouvelle) se classe après ceux qui en ont un.
+  return Math.max(...shown.map((s: Signal) => (s.z === null ? 0 : Math.abs(s.z))));
 }
 
 const plain = (text: string): Cell => ({ main: text });
@@ -51,7 +53,7 @@ export const COLUMNS: Column[] = [
   {
     key: 'usage', label: 'Usage', firstOrder: 'desc',
     cell: (row, ctx) => usageCell(row, ctx.window),
-    value: (row) => (row.display.usage === 'ok' ? row.usage : null),
+    value: (row) => (row.display.usage === 'shown' ? row.usage : null),
   },
   {
     key: 'delta', label: 'Delta', firstOrder: 'desc',
@@ -105,18 +107,18 @@ export function cardName(names: Map<number, string>, id: number): string {
 }
 
 export function nameMap(snapshot: Snapshot): Map<number, string> {
-  return new Map(snapshot.cards.map((c) => [c.id, c.name]));
+  return new Map(Object.entries(snapshot.cards).flatMap(([id, c]) => (c.name ? [[Number(id), c.name] as const] : [])));
 }
 
 export function iconMap(snapshot: Snapshot): Map<number, string | null> {
-  return new Map(snapshot.cards.map((c) => [c.id, c.icon]));
+  return new Map(Object.entries(snapshot.cards).map(([id, c]) => [Number(id), c.icon] as const));
 }
 
 /** Lignes de la vue : filtre (apparition > 0, signal éventuel) puis tri, valeurs vides en fin. */
 export function viewRows(snapshot: Snapshot, view: View): { ctx: Context; rows: CardRow[] } {
   const window = snapshot.segments[view.segment]!.windows[view.window]!;
   const ctx: Context = { snapshot, window, segment: view.segment, names: nameMap(snapshot) };
-  let rows = window.rows.filter((r) => r.appearances > 0);
+  let rows = window.cards.filter((r) => r.appearances > 0);
   if (view.signal) {
     const wanted = view.signal;
     rows = rows.filter((r) => shownSignals(snapshot.signals, r.card_id, view.segment).signals.some((s) => s.type === wanted));
@@ -131,3 +133,12 @@ export function viewCaption(view: View): string {
 }
 
 export { EMPTY };
+
+/** Cartes présentes dans au moins une fenêtre du snapshot (pages S3). */
+export function cardIds(snapshot: Snapshot): number[] {
+  const present = new Set<number>();
+  for (const seg of Object.values(snapshot.segments)) {
+    for (const win of Object.values(seg.windows)) for (const row of win.cards) present.add(row.card_id);
+  }
+  return [...present].sort((a, b) => a - b);
+}

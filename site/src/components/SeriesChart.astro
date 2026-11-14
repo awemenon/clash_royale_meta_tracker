@@ -1,0 +1,47 @@
+---
+// Courbe SVG statique (S3) : générée au build, sans script ni bibliothèque. Le titre et le résumé
+// textuel sont repris dans <title>/<desc> ; le tableau équivalent est rendu à côté par la page.
+import { CHART } from "../config";
+import type { ChartModel } from '../lib/chart';
+
+interface LegendItem { cls: string; label: string }
+interface Props { id: string; title: string; summary: string; model: ChartModel; legend: LegendItem[] }
+const { id, title, summary, model, legend } = Astro.props;
+const { plot } = model;
+---
+<figure class="chart">
+  <figcaption id={`${id}-cap`}><strong>{title}</strong> <span class="small muted">{summary}</span></figcaption>
+  <svg viewBox={`0 0 ${model.width} ${model.height}`} role="img" aria-labelledby={`${id}-t ${id}-d`} preserveAspectRatio="xMidYMid meet">
+    <title id={`${id}-t`}>{title}</title>
+    <desc id={`${id}-d`}>{summary}</desc>
+    <g class="grid">
+      {model.yTicks.map((t) => <line x1={plot.left} x2={plot.right} y1={t.y} y2={t.y} />)}
+    </g>
+    <g class="axis-label" text-anchor="end">
+      {model.yTicks.map((t) => <text x={plot.left - 4} y={t.y + 4}>{t.label}</text>)}
+    </g>
+    <g class="axis-label" text-anchor="middle">
+      {model.xLabels.map((l) => <text x={l.x} y={plot.bottom + 16}>{l.label}</text>)}
+    </g>
+    {model.markers.map((m) => (
+      <g class="marker">
+        <line x1={m.x} x2={m.x} y1={plot.top} y2={plot.bottom} />
+        <text x={m.x + 3} y={plot.top + 10}>reset</text>
+      </g>
+    ))}
+    {model.zeroY !== null && <line class="zero" x1={plot.left} x2={plot.right} y1={model.zeroY} y2={model.zeroY} />}
+    {model.bands.map((b) => <path class={`band band-${b.key}`} d={b.d} />)}
+    {model.lines.map((l) => (
+      <g class={`series series-${l.key}`}>
+        {l.d && <path class={l.dashed ? 'line dashed' : 'line'} d={l.d} />}
+        {!l.dashed && l.points.map((p) => <circle cx={p.cx} cy={p.cy} r={CHART.pointRadius} />)}
+      </g>
+    ))}
+    {model.plotted === 0 && (
+      <text class="axis-label" x={(plot.left + plot.right) / 2} y={(plot.top + plot.bottom) / 2} text-anchor="middle">Aucun point affichable</text>
+    )}
+  </svg>
+  <ul class="legend small" aria-label="Légende">
+    {legend.map((l) => <li><span class={`swatch ${l.cls}`} aria-hidden="true"></span>{l.label}</li>)}
+  </ul>
+</figure>
