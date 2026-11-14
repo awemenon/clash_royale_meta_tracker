@@ -59,7 +59,7 @@
 | L45 | Architecture du site v1 : stack, hébergement Vercel, lecture des données (Supabase ou snapshots), calcul des agrégats, maquette sur données J0 | game-architect | fait | `1768f42` : Astro statique + JSON (D55), `j0-aggregates.yml`, démo réelle ; T28–T37 |
 | L46 | Spec v2.5 : winrate de référence par segment (D56), `sides_unranked`, Q16/Q17 | game-designer | fait | `docs/GDD.md` v2.5 : M43, M44 (référence stratifiée, 100 % du volume) |
 | L47 | T28 migration et droits `anon`, T29 `analyze` (M28–M34), T30 `analyze --source j0` | gameplay-developer | fait | `d0e21f4` : 757 tests verts, 814 avec Postgres ; T30 attend le schéma T31 ; D57 |
-| L48 | T32 référentiel `/cards`, T33 squelette du site Astro et CI | gameplay-developer (2) | en cours | |
+| L48 | T32 référentiel `/cards`, T33 squelette du site Astro et CI | gameplay-developer (2) | fait | `1c818b9`, `5ce6ca5` : build vert, 41 tests vitest ; CI à vérifier après push |
 | L49 | T31 : fenêtres, Wilson, référence et winrate relatif (M43, M44), signaux RISING/FALLING/ANOMALY, schéma définitif du snapshot ; finir T30 | gameplay-developer | en cours | |
 
 ## Prochaines étapes
