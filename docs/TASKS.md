@@ -406,7 +406,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     - `series-<season_id>.json` contient les intervalles quotidiens et l'usage 7 j (`null` si la
       fenêtre est incomplète).
 
-- [ ] **T32 — Référentiel `/cards`** · M41 (référentiel), Q19
+- [x] **T32 — Référentiel `/cards`** · M41 (référentiel), Q19
   - Fichiers : `tracker/cards.py` (nouveau), `tracker/api.py` (`get_cards`), `tests/fixtures/cards.json`,
     `tests/test_cards.py`
   - Dépend de : —

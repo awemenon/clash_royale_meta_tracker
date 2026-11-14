@@ -426,3 +426,7 @@ class ApiClient:
         """Battlelog d'un joueur (tag normalisé, encodé `%23…` dans le chemin)."""
         encoded = quote(normalize_tag(tag), safe="")
         return await self.get_json(config.BATTLELOG_PATH.format(tag=encoded))
+
+    async def get_cards(self) -> ApiResult:
+        """§11.3 : référentiel des cartes (`CARDS_PATH`), même politique M4/M5 que la collecte."""
+        return await self.get_json(config.CARDS_PATH)

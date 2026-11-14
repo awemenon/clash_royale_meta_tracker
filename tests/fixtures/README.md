@@ -11,6 +11,7 @@ Réponses de l'API Clash Royale **fabriquées** au format de l'API officielle
 | `battlelog_8QVU2CGL.json` (joueur D, rang 4) | 25 entrées espacées de 14 min, dont 4 `riverRacePvP`. **Non plein** depuis D33 (`BATTLELOG_CAPACITY = 30`) | M23, passage hors réseau de `test_probe` |
 | `t27_full30.json` | Log **plein** : les 25 entrées de `8QVU2CGL` plus 5 `pathOfLegend` plus anciennes (30 entrées, D33) | M20 (log plein, recouvrement, trou) |
 | `error_403.json`, `error_404.json`, `error_429.json` | Corps d'erreur de l'API | M5 |
+| `cards.json` | Réponse `/cards` **fabriquée** : 4 cartes dans le désordre (dont Knight avec icônes d'évolution et de héros), 1 entrée synthétique à `id` non entier, 1 `supportItems` (tour, hors v1) | §11.3, T32 |
 
 Joueurs classés sans fichier de log (`#YVJ2C8Q0`, `#LQ8CVPJ2`) : le transport simulé
 doit répondre 404 (`error_404.json`), ce qui teste `players_404` (M17).

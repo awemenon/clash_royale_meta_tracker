@@ -5,11 +5,12 @@ qui sert :
 - le classement (`RANKING_PATH`) : `ranking_page_1.json` sans curseur, puis la page suivante
   pour le curseur `after` trouvé dans `paging.cursors.after` de la page précédente ;
 - `BATTLELOG_PATH` : `battlelog_<TAG sans #>.json` ; tag sans fichier → 404 (`error_404.json`) ;
+- `CARDS_PATH` : `cards.json` (T32) ; sans fichier → 404 ;
 - tout autre chemin → 404.
 
 `script` injecte des réponses avant le comportement normal, pour les tests :
 - une séquence d'étapes, appliquée aux requêtes dans l'ordre d'arrivée, quel que soit le chemin ;
-- ou un dict `{clé: séquence}` où la clé est `"ranking"`, un tag (avec ou sans `#`) ou `"*"`
+- ou un dict `{clé: séquence}` où la clé est `"ranking"`, `"cards"`, un tag (avec ou sans `#`) ou `"*"`
   (toute requête) ; la clé spécifique est consommée avant `"*"`.
 Une étape est un code HTTP (`429`, `503`, `403`, `404`…), `TIMEOUT`, `NETWORK_ERROR`, ou une
 `Reply` (code, en-têtes, corps). Une fois la séquence épuisée, les fixtures sont servies.
@@ -37,10 +38,12 @@ from tracker import config
 TIMEOUT = "timeout"
 NETWORK_ERROR = "network"
 RANKING_KEY = "ranking"
+CARDS_KEY = "cards"
 ANY_KEY = "*"
 
 _RANKING_PAGE_GLOB = "ranking_page_*.json"
 _BATTLELOG_FILE = "battlelog_{tag}.json"
+_CARDS_FILE = "cards.json"
 _ERROR_FILE = "error_{status}.json"
 _DEFAULT_ERROR_BODY = {"reason": "simulated"}
 
@@ -121,7 +124,7 @@ class FixtureTransport(httpx.MockTransport):
 
     @staticmethod
     def _script_key(key: str) -> str:
-        if key in (ANY_KEY, RANKING_KEY):
+        if key in (ANY_KEY, RANKING_KEY, CARDS_KEY):
             return key
         return "".join(key.split()).upper().lstrip(config.TAG_PREFIX)
 
@@ -129,7 +132,7 @@ class FixtureTransport(httpx.MockTransport):
 
     def _relative_path(self, request: httpx.Request) -> str:
         path = unquote(request.url.raw_path.decode("ascii").split("?", 1)[0])
-        for template_root in (config.RANKING_PATH, config.BATTLELOG_PATH.split("{tag}")[0]):
+        for template_root in (config.RANKING_PATH, config.BATTLELOG_PATH.split("{tag}")[0], config.CARDS_PATH):
             index = path.find(template_root)
             if index >= 0:
                 return path[index:]
@@ -139,6 +142,8 @@ class FixtureTransport(httpx.MockTransport):
         """(clé de script, tag sans préfixe) pour un chemin relatif."""
         if path == config.RANKING_PATH:
             return RANKING_KEY, None
+        if path == config.CARDS_PATH:
+            return CARDS_KEY, None
         match = self._battlelog_re.match(path)
         if match:
             tag = self._script_key(match.group("tag"))
@@ -169,6 +174,10 @@ class FixtureTransport(httpx.MockTransport):
             page = self._pages.get(after)
             if page is not None:
                 return httpx.Response(200, json=page)
+        elif key == CARDS_KEY:
+            cards = self._load_json(_CARDS_FILE)
+            if cards is not None:
+                return httpx.Response(200, json=cards)
         elif tag is not None:
             log = self._load_json(_BATTLELOG_FILE.format(tag=tag))
             if log is not None:

@@ -185,6 +185,8 @@ J0_S_FIXE_BYTES = 20_000_000  # §5.2 : S_fixe ≈ 20 Mo [J0] (schémas Supabase
 API_BASE_URL_DEFAULT = "https://proxy.royaleapi.dev/v1"
 RANKING_PATH = "/locations/global/pathoflegend/players"  # [J0] chemin exact à confirmer
 BATTLELOG_PATH = "/players/{tag}/battlelog"  # tag encodé %23…
+CARDS_PATH = "/cards"  # §11.3 : référentiel des cartes (T32)
+CARDS_CATALOG_FILE = "data/cards/catalog.json"  # §11.3, relatif à la racine du dépôt
 
 # D45 (3) : cron GitHub de secours de collect.yml, laissé à 6 h (aucune ligne `cron:` modifiée,
 # D36). Ses créneaux sont un sous-ensemble de ceux de COLLECT_CRON (vérifié par test_config).
