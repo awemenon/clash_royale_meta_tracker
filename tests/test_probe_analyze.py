@@ -575,3 +575,89 @@ def test_logs_longer_than_capacity_count_as_full(tmp_path, monkeypatch):
     assert second["players_gap_probable"] == 1
     # L = 09:39, t_old = 10:30, t_new = 11:09 : 51 min × 39 / 39 min × part_pol 1 = 51
     assert second["missed_battles_est"] == pytest.approx(51.0)
+
+
+# ---------------------------------------------------------------------------
+# D41 : passages `workflow_dispatch` (cron-job.org) interprétés comme planifiés
+# ---------------------------------------------------------------------------
+
+
+def _summary_trigger(root: Path, when: datetime, trigger: str) -> None:
+    run = root / key(when)
+    run.mkdir(parents=True)
+    (run / probe.SUMMARY_FILE).write_text(json.dumps({
+        "started_at": iso(when), "status": "ok", "trigger": trigger,
+        "http_attempts": 1000, "players_ok": 999, "notes": {"ranking_pages": 1}}))
+
+
+@pytest.fixture
+def dispatch_campaign(tmp_path) -> Path:
+    _summary_trigger(tmp_path, at(0, 20), "manual")  # test manuel avant la bascule
+    _summary_trigger(tmp_path, at(1, 17, 30), "manual")
+    # 2:17 sauté
+    _summary_trigger(tmp_path, at(3, 18), "manual")
+    return tmp_path
+
+
+def test_without_option_manual_runs_are_not_scheduled(dispatch_campaign):
+    report = pa.analyze(dispatch_campaign)
+    cron = report["metrics"]["M22_cron"]
+    assert cron["cron_delay_s"]["n"] == 0
+    assert "dispatch_as_schedule_since" not in cron and "dispatch_as_schedule_since" not in report["input"]
+    assert all("scheduled_inferred" not in row and row["scheduled_at"] is None for row in report["runs"])
+    assert report["measures"]["J0-9"]["verdict"] == pa.VERDICT_NOT_MEASURABLE
+
+
+def test_dispatch_as_schedule_since(dispatch_campaign):
+    report = pa.analyze(dispatch_campaign, dispatch_as_schedule_since=at(1, 0))
+    cron = report["metrics"]["M22_cron"]
+    # grille depuis le premier créneau ≥ 1:00 : 1:17, 2:17, 3:17
+    assert cron["slots_expected"] == 3
+    assert cron["missed_slots"] == [iso(at(2, 17))]
+    assert cron["cron_delay_s"] == {"n": 2, "p50": 30, "p95": 60, "max": 60}
+    assert cron["dispatch_as_schedule_since"] == iso(at(1, 0)) and cron["scheduled_inferred_runs"] == 2
+    assert report["input"]["scheduled_inferred_runs"] == 2
+    rows = rows_by_key(report)
+    before, first = rows[key(at(0, 20))], rows[key(at(1, 17, 30))]
+    assert before["scheduled_inferred"] is False and before["scheduled_at"] is None
+    assert before["cron_delay_s"] is None and before["trigger"] == "manual"
+    assert first["scheduled_inferred"] is True and first["trigger"] == "manual"
+    assert first["scheduled_at"] == iso(at(1, 17)) and first["cron_delay_s"] == 30
+    j09 = report["measures"]["J0-9"]
+    assert j09["verdict"] == pa.VERDICT_NO_GO  # 1 créneau sur 3 manqué
+    assert "--dispatch-as-schedule-since" in j09["note"]
+
+
+def test_dispatch_slots_counted_from_since_even_without_run(dispatch_campaign):
+    # bascule à 0:10 : le passage de 0:20 est inféré, 0:17 est honoré ; 2:17 manque
+    cron = pa.analyze(dispatch_campaign, dispatch_as_schedule_since=at(0, 10))["metrics"]["M22_cron"]
+    assert cron["slots_expected"] == 4 and cron["missed_slots"] == [iso(at(2, 17))]
+    # bascule à 23:00 la veille, aucun passage avant 0:20 : 23:17 compte comme manqué
+    cron = pa.analyze(dispatch_campaign, dispatch_as_schedule_since=at(-1, 0))["metrics"]["M22_cron"]
+    assert cron["missed_slots"] == [iso(at(-1, 17)), iso(at(2, 17))]
+
+
+def test_dispatch_keeps_real_schedule_runs(tmp_path):
+    _summary_trigger(tmp_path, at(0, 19), "schedule")
+    _summary_trigger(tmp_path, at(1, 40), "manual")  # avant la bascule : ignoré, mais honore 1:17
+    _summary_trigger(tmp_path, at(2, 17, 5), "manual")
+    report = pa.analyze(tmp_path, dispatch_as_schedule_since=at(2, 0))
+    cron = report["metrics"]["M22_cron"]
+    assert cron["cron_delay_s"] == {"n": 2, "p50": 5, "p95": 120, "max": 120}
+    assert cron["slots_expected"] == 3 and cron["slots_missed"] == 0
+    assert cron["scheduled_inferred_runs"] == 1
+    assert rows_by_key(report)[key(at(0, 19))]["scheduled_inferred"] is False
+
+
+def test_dispatch_option_cli_and_determinism(dispatch_campaign, tmp_path, capsys):
+    outs = []
+    for name in ("a.json", "b.json"):
+        out = tmp_path / "out" / name
+        assert probe.main(["analyze", str(dispatch_campaign), "--out", str(out),
+                           "--dispatch-as-schedule-since", "2026-11-13T01:00:00Z"]) == 0
+        outs.append(out.read_bytes())
+    assert outs[0] == outs[1]
+    assert "dispatch planifié depuis 2026-11-13T01:00:00Z" in capsys.readouterr().out
+    assert pa.parse_utc("2026-11-13T01:00:00+00:00") == at(1, 0) == pa.parse_utc("2026-11-13T01:00:00")
+    with pytest.raises(SystemExit):
+        probe.main(["analyze", str(dispatch_campaign), "--dispatch-as-schedule-since", "hier"])

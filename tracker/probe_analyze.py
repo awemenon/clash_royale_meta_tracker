@@ -102,6 +102,8 @@ VERDICT_ARBITRATE = "a_arbitrer"
 VERDICT_NOT_MEASURABLE = "non_mesurable"
 
 _EXPLOITED = (str(RunStatus.OK), str(RunStatus.DEGRADED))
+TRIGGER_SCHEDULE = "schedule"  # summary.json `trigger` (probe.py --trigger)
+TRIGGER_MANUAL = "manual"
 _OK = str(CallOutcome.OK)
 _MALFORMED = str(Rejection.MALFORMED)
 _EXAMPLES_MAX = 5  # exemples cités par anomalie (lisibilité du rapport)
@@ -191,6 +193,12 @@ class Run:
     ranking_tags: tuple[str, ...] = ()
     ids: frozenset[int] = frozenset()  # battle_id retenus distincts du passage
     has_observations: bool = False
+    scheduled_inferred: bool = False  # D41 : passage `manual` interprété comme planifié
+
+    @property
+    def scheduled(self) -> bool:
+        """M22 : passage planifié, réel (`schedule`) ou interprété (D41)."""
+        return self.trigger == TRIGGER_SCHEDULE or self.scheduled_inferred
 
     @property
     def exploited(self) -> bool:
@@ -210,6 +218,20 @@ class Run:
         if begin is None or end is None:
             return None
         return (end - begin).total_seconds()
+
+
+def mark_dispatch_as_schedule(runs: Sequence[Run], since: datetime) -> list[str]:
+    """D41 : les passages `manual` démarrés à partir de `since` sont interprétés comme planifiés.
+
+    Le créneau d'un tel passage reste le dernier créneau de PROBE_CRON ≤ son départ (`Run.slot`) ;
+    son `cron_delay_s` se calcule comme pour un vrai `schedule`. Rend les clés marquées.
+    """
+    marked = []
+    for run in runs:
+        if run.trigger == TRIGGER_MANUAL and run.started_at >= since:
+            run.scheduled_inferred = True
+            marked.append(run.key)
+    return marked
 
 
 def _find_raw(directory: Path, key: str, raw_dir: Path | None) -> Path | None:
@@ -695,9 +717,19 @@ def missed_slots_one_to_one(slots: Sequence[datetime], starts: Sequence[datetime
     return sorted(free)
 
 
-def cron_report(runs: Sequence[Run]) -> dict[str, Any]:
-    """M22, J0-9 : `cron_delay_s` (passages `schedule`), retard au début du job, créneaux manqués."""
-    scheduled = [r for r in runs if r.trigger == "schedule"]
+def first_slot_at_or_after(at: datetime, cron: str = config.PROBE_CRON) -> datetime:
+    """Premier créneau de `cron` ≥ `at`."""
+    return next(s for s in cron_slots_between(at, at + timedelta(days=1), cron) if s >= at)
+
+
+def cron_report(runs: Sequence[Run], dispatch_since: datetime | None = None) -> dict[str, Any]:
+    """M22, J0-9 : `cron_delay_s` (passages planifiés), retard au début du job, créneaux manqués.
+
+    Avec `dispatch_since` (D41), les passages `manual` démarrés à partir de cette date comptent
+    comme planifiés (voir `mark_dispatch_as_schedule`) et la grille des créneaux attendus couvre
+    au moins `[premier créneau ≥ dispatch_since, dernier passage]`.
+    """
+    scheduled = [r for r in runs if r.scheduled]
     delays = [quality.cron_delay_s(r.started_at, config.PROBE_CRON) for r in scheduled]
     job_delays = []
     for r in scheduled:
@@ -705,9 +737,14 @@ def cron_report(runs: Sequence[Run]) -> dict[str, Any]:
         if begin is not None:
             job_delays.append((begin - quality.last_cron_slot(config.PROBE_CRON, begin)).total_seconds())
     anchor = scheduled or list(runs)
-    slots = cron_slots_between(anchor[0].slot, runs[-1].slot) if anchor else []
+    first = anchor[0].slot if anchor else None
+    if dispatch_since is not None and runs:
+        since_slot = first_slot_at_or_after(dispatch_since)
+        if since_slot <= runs[-1].slot:
+            first = min(s for s in (first, since_slot) if s is not None)
+    slots = cron_slots_between(first, runs[-1].slot) if first is not None else []
     missed = missed_slots_one_to_one(slots, [r.started_at for r in runs])
-    return {
+    report = {
         "cron": config.PROBE_CRON,
         "cron_delay_s": _stats(delays),
         "job_start_delay_s": _stats(job_delays),
@@ -717,6 +754,10 @@ def cron_report(runs: Sequence[Run]) -> dict[str, Any]:
         "missed_slots": [_iso(s) for s in missed],
         "tolerance_min": config.COLLECT_SLOT_TOLERANCE_MIN,
     }
+    if dispatch_since is not None:
+        report["dispatch_as_schedule_since"] = _iso(dispatch_since)
+        report["scheduled_inferred_runs"] = sum(1 for r in scheduled if r.scheduled_inferred)
+    return report
 
 
 # ---------------------------------------------------------------------------
@@ -1322,6 +1363,11 @@ def j0_9(cron: dict[str, Any]) -> dict[str, Any]:
                  "go_sous_condition": f"p95 <= {cond_s} s ou {J0_SLOTS_MISSED_CONDITIONAL} créneau manqué",
                  "no_go": f"créneaux manqués > {J0_SLOTS_MISSED_RATE_NO_GO:.0%}"}
     note = None
+    inferred_note = None
+    if "dispatch_as_schedule_since" in cron:
+        inferred_note = (f"--dispatch-as-schedule-since {cron['dispatch_as_schedule_since']} : passages "
+                         f"`manual` démarrés depuis cette date traités comme planifiés (D41, "
+                         f"{cron['scheduled_inferred_runs']} passage(s), scheduled_at inféré).")
     if p95 is None or not cron["slots_expected"]:
         verdict = VERDICT_NOT_MEASURABLE
     elif rate is not None and rate > J0_SLOTS_MISSED_RATE_NO_GO:
@@ -1333,6 +1379,8 @@ def j0_9(cron: dict[str, Any]) -> dict[str, Any]:
     else:
         verdict = VERDICT_ARBITRATE
         note = "p95 > 60 min ou plusieurs créneaux manqués (≤ 5 %) : cas non prévu par §8."
+    if inferred_note is not None:
+        note = inferred_note if note is None else f"{note} {inferred_note}"
     return _measure("Retard réel du cron", cron, threshold, verdict, note,
                     {"scheduled_runs": cron["cron_delay_s"]["n"], "slots": cron["slots_expected"]})
 
@@ -1444,7 +1492,8 @@ def _verify_report(scan: RawScan, enabled: bool, runs: Sequence[Run]) -> dict[st
     }
 
 
-def _run_rows(runs: Sequence[Run], col: Collected, quasi: dict[str, Any]) -> list[dict[str, Any]]:
+def _run_rows(runs: Sequence[Run], col: Collected, quasi: dict[str, Any],
+              dispatch_active: bool = False) -> list[dict[str, Any]]:
     """Une ligne par passage : colonnes `deferred_to_analyze` calculées (série horaire réelle)."""
     exploited = [r for r in runs if r.exploited]
     sims = {s.key: s for s in simulate_series(exploited)}
@@ -1454,7 +1503,7 @@ def _run_rows(runs: Sequence[Run], col: Collected, quasi: dict[str, Any]) -> lis
         s = run.summary
         sim = sims.get(run.key)
         rot = rotation.get(run.key)
-        scheduled = run.trigger == "schedule"
+        scheduled = run.scheduled
         row: dict[str, Any] = {
             "key": run.key,
             "started_at": _iso(run.started_at),
@@ -1472,6 +1521,8 @@ def _run_rows(runs: Sequence[Run], col: Collected, quasi: dict[str, Any]) -> lis
             "battles_dup_intra_run": s.get("battles_dup_intra_run"),
             "cross_seen": s.get("cross_seen"),
         }
+        if dispatch_active:
+            row["scheduled_inferred"] = run.scheduled_inferred
         if sim is not None:
             row.update({
                 "players_new": sim.players_new,
@@ -1493,9 +1544,16 @@ def _run_rows(runs: Sequence[Run], col: Collected, quasi: dict[str, Any]) -> lis
     return rows
 
 
-def analyze(root: Path, *, verify_ids: bool = False, raw_dir: Path | None = None) -> dict[str, Any]:
-    """Analyse complète des passages trouvés sous `root` (logique déterministe, P2)."""
+def analyze(root: Path, *, verify_ids: bool = False, raw_dir: Path | None = None,
+            dispatch_as_schedule_since: datetime | None = None) -> dict[str, Any]:
+    """Analyse complète des passages trouvés sous `root` (logique déterministe, P2).
+
+    `dispatch_as_schedule_since` (D41) : voir `mark_dispatch_as_schedule` et `cron_report`.
+    Sans elle, aucun passage `manual` n'est planifié et le rapport est inchangé.
+    """
     runs, skipped = discover_runs(root, raw_dir)
+    if dispatch_as_schedule_since is not None:
+        mark_dispatch_as_schedule(runs, dispatch_as_schedule_since)
     col = load_observations(runs)
     exploited = [r for r in runs if r.exploited]
     cadences = simulate_cadences(runs, col)
@@ -1512,7 +1570,7 @@ def analyze(root: Path, *, verify_ids: bool = False, raw_dir: Path | None = None
     quasi = quasi_duplicates(col, run_keys)
     dt = delta_t(col)
     conflicts = merge_conflicts(col)
-    cron = cron_report(runs) if runs else {"cron_delay_s": _stats([]), "slots_expected": 0, "slots_missed": 0,
+    cron = cron_report(runs, dispatch_as_schedule_since) if runs else {"cron_delay_s": _stats([]), "slots_expected": 0, "slots_missed": 0,
                                             "slots_missed_rate": None}
     rotation = rotation_report(runs)
     volume = volume_report(runs, col)
@@ -1534,7 +1592,7 @@ def analyze(root: Path, *, verify_ids: bool = False, raw_dir: Path | None = None
         "J0-12": j0_12(rotation),
     }
     statuses = Counter(r.status for r in runs)
-    return {
+    report = {
         "tool": "tracker.probe analyze",
         "config_hash": config.config_hash(),
         "input": {
@@ -1562,8 +1620,12 @@ def analyze(root: Path, *, verify_ids: bool = False, raw_dir: Path | None = None
             "D21_rejected_malformed_causes": _sorted_counter(scan.malformed) if scan.runs_with_raw else None,
             "verify_ids": _verify_report(scan, verify_ids, runs),
         },
-        "runs": _run_rows(runs, col, quasi),
+        "runs": _run_rows(runs, col, quasi, dispatch_as_schedule_since is not None),
     }
+    if dispatch_as_schedule_since is not None:
+        report["input"]["dispatch_as_schedule_since"] = _iso(dispatch_as_schedule_since)
+        report["input"]["scheduled_inferred_runs"] = sum(1 for r in runs if r.scheduled_inferred)
+    return report
 
 
 def dumps(report: dict[str, Any]) -> str:
@@ -1599,7 +1661,10 @@ def summary_lines(report: dict[str, Any]) -> list[str]:
                            f"conflits={v['merge_conflicts']['battle_ids_in_conflict']}"),
         "J0-7": lambda v: f"job p95={_fmt(v['job_duration_s']['p95'])} s 429={_fmt(v['http_429_rate'])}",
         "J0-8": lambda v: f"{_fmt(v['monthly_minutes'])} min/mois à {v['cadence_h']} h",
-        "J0-9": lambda v: f"retard p95={_fmt(v['cron_delay_s']['p95'])} s manqués={v['slots_missed']}",
+        "J0-9": lambda v: (f"retard p95={_fmt(v['cron_delay_s']['p95'])} s manqués={v['slots_missed']}"
+                           + (f" (dispatch planifié depuis {v['dispatch_as_schedule_since']}, "
+                              f"{v['scheduled_inferred_runs']} inféré(s))" if "dispatch_as_schedule_since" in v
+                              else "")),
         "J0-10": lambda v: f"jours avant 70 %={_fmt(v.get('days_to_warn'))}",
         "J0-11": lambda v: f"{_fmt(v['mb_per_day'])} Mo/jour",
         "J0-12": lambda v: f"entrées moy./6 h={_fmt(v['entered']['mean'])} sorties={_fmt(v['left']['mean'])}",
@@ -1613,14 +1678,23 @@ def summary_lines(report: dict[str, Any]) -> list[str]:
     return lines
 
 
+def parse_utc(text: str) -> datetime:
+    """ISO 8601 UTC (`Z` ou `+00:00`) ; une date sans fuseau est prise en UTC."""
+    value = datetime.fromisoformat(text.strip())
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 def main_analyze(input_dir: str | Path, out: str | Path | None = None, *, verify_ids: bool = False,
-                 raw_dir: str | Path | None = None) -> int:
+                 raw_dir: str | Path | None = None, dispatch_as_schedule_since: datetime | None = None) -> int:
     """Point d'entrée de `python -m tracker.probe analyze`.
 
     Code de sortie : 2 si aucun passage n'est trouvé ; 1 si `--verify-ids` ne conclut pas à
     des identifiants identiques ; 0 sinon (un verdict no-go est une donnée, pas une panne).
     """
-    report = analyze(Path(input_dir), verify_ids=verify_ids, raw_dir=Path(raw_dir) if raw_dir else None)
+    report = analyze(Path(input_dir), verify_ids=verify_ids, raw_dir=Path(raw_dir) if raw_dir else None,
+                     dispatch_as_schedule_since=dispatch_as_schedule_since)
     if out is not None:
         out_path = Path(out)
         out_path.parent.mkdir(parents=True, exist_ok=True)
