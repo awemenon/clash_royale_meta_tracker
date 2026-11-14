@@ -166,6 +166,10 @@ J0_DT_P999_MAX_S = 60  # J0-6 go sous condition : p99,9 ≤ 60 s ; au-delà, no-
 J0_DT_PAIR_WINDOW_S = QUASI_DUP_WINDOW_S  # J0-6 : fenêtre d'appariement des deux côtés (120 s)
 J0_JOB_P95_GO_MIN = 10  # J0-7 go ; go sous condition jusqu'à RUN_TIMEOUT_MIN (D32)
 J0_CRON_P95_GO_MIN = 30  # J0-9 go : p95 ≤ 30 min et 0 créneau manqué
+# J0-4 (L41) : un passage d'une série simulée à c h n'est évalué que si le précédent de la série a
+# démarré c h plus tôt, à ce retard toléré près (retard de cron acceptable de J0-9) ; sinon il ne sert
+# qu'à mettre l'état à jour (passages espacés d'avant le protocole horaire, créneau manqué).
+J0_CADENCE_INTERVAL_TOLERANCE_MIN = J0_CRON_P95_GO_MIN
 J0_SLOTS_MISSED_RATE_NO_GO = 0.05  # J0-9 : taux de créneaux manqués > 5 % → no-go
 J0_ARCHIVE_MB_GO = 5  # J0-11 go ; no-go au-delà de ARCHIVE_DAILY_WARN_MB
 J0_COMPLETE_DAYS_MIN = 2  # J0-5 : mesuré sur 2 jours complets

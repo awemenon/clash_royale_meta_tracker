@@ -214,10 +214,11 @@ def test_scenario_1_inter_run_columns(scenario_1):
     assert r2["scheduled_at"] == iso(at(11, 17))
     assert r2["job_duration_s"] == JOB_SECONDS
 
-    # cadence horaire = toute la série, hors premier passage
+    # cadence horaire : hors premier passage et hors R3, qui suit R2 de 1 h 51 (12:17 sauté) : cet
+    # intervalle ne mesure pas une cadence de 1 h (L41)
     hourly = report["metrics"]["M20_cadences"]["1"]
-    assert hourly["runs_evaluated"] == 2
-    assert (hourly["players_ok"], hourly["players_gap_probable"]) == (7, 1)
+    assert (hourly["runs_evaluated"], hourly["runs_irregular"]) == (1, 1)
+    assert (hourly["players_ok"], hourly["players_gap_probable"]) == (3, 1)
     assert hourly["missed_battle_rate"] == pytest.approx(37 / 69)
     assert hourly["verdict"] == "fail"
     assert hourly["missed_observed"] == 0  # cadence 1 = référence
@@ -679,6 +680,7 @@ def test_dispatch_option_cli_and_determinism(dispatch_campaign, tmp_path, capsys
 def _cadences(passing: set[int]) -> dict:
     return {str(c): {"gap_player_rate": 0.0 if c in passing else 1.0,
                      "missed_battle_rate": 0.0 if c in passing else 1.0, "missed_observed_rate": None,
+                     "missed_battle_rate_since_prev_run": None, "runs_irregular": 0,
                      "runs_evaluated": 4, "verdict": "pass" if c in passing else "fail"}
             for c in config.J0_SIMULATED_CADENCES_H}
 
@@ -832,3 +834,130 @@ def test_j0_thresholds_live_in_config():
     assert pa.SIMULATED_CADENCES_H is config.J0_SIMULATED_CADENCES_H
     names = {n for n in config.config_values() if n.startswith("J0_")}
     assert "J0_DB_DAYS_GO" not in names  # critère v1.2 (days_to_warn ≥ 90) retiré
+
+
+# ---------------------------------------------------------------------------
+# L41 : enquête J0-4 — estimateur M20 sur des cas construits à la main
+# ---------------------------------------------------------------------------
+
+CAP = config.BATTLELOG_CAPACITY
+
+
+def _sim_run(started_at: datetime, players: list[pa.PlayerRead]) -> pa.Run:
+    return pa.Run(key=key(started_at), directory=Path("."), summary={}, job=None, started_at=started_at,
+                  status="ok", trigger="schedule", slot=started_at, raw_path=None, players=players,
+                  has_observations=True)
+
+
+def _log(times: list[datetime], retained: int | None = None) -> tuple[tuple[datetime, ...], tuple[int, ...]]:
+    """Log tel que lu : les CAP entrées les plus récentes ; `retained` premières retenues (tout si None)."""
+    log = sorted(times)[-CAP:]
+    count = len(log) if retained is None else retained
+    return tuple(log), tuple(range(count))
+
+
+def _read(tag: str, times: list[datetime], at_time: datetime, retained_every: int = 1) -> pa.PlayerRead:
+    """Lecture à `at_time` d'un joueur dont les combats (tout mode) sont `times`.
+
+    Une entrée sur `retained_every` est un Path of Legends (les autres : autres modes, non retenues).
+    """
+    log = sorted(t for t in times if t <= at_time)[-CAP:]
+    retained = tuple(i for i, _ in enumerate(log) if i % retained_every == 0)
+    return pa.PlayerRead(tag, "ok", len(log), tuple(log), retained)
+
+
+def _every(start: datetime, step_s: float, count: int) -> list[datetime]:
+    return [start + timedelta(seconds=step_s * k) for k in range(count)]
+
+
+def test_l41_10_battles_per_hour_hourly_reads_overlap():
+    """10 combats/h, lecture toutes les heures : le log (3 h) recouvre la lecture précédente."""
+    times = _every(at(0, 0), 360, 60)  # 0:00 → 5:54, un combat toutes les 6 min
+    series = [_sim_run(at(h, 17), [_read(P1, times, at(h, 17))]) for h in (3, 4, 5)]
+    sims = pa.simulate_series(series, 1)
+    assert [s.players_gap_probable for s in sims] == [0, 0, 0]
+    assert [s.missed_battles_est for s in sims] == [0.0, 0.0, 0.0]
+
+
+def test_l41_40_battles_per_hour_hourly_reads_gap():
+    """40 combats/h (un toutes les 90 s), lecture toutes les heures : 40 nouveaux combats, 30 lus.
+
+    L = 3:16:30 (dernier combat vu à 3:17) ; log de 4:17 : 3:33:00 → 4:16:30 (30 entrées).
+    Vrais manqués : 3:18:00 … 3:31:30 = 10 combats. Formule M20 de la spec :
+    (t_old − L) × (n − 1) / (t_new − t_old) = 990 s × 29 / 2 610 s = 11 (un combat de trop : la
+    formule compte des intervalles, L est lui-même un combat vu). Fenêtre depuis le passage
+    précédent (proposition L41) : (3:33:00 − 3:17:00) = 960 s → 960 / 90 = 10,67.
+    """
+    times = _every(at(0, 0), 90, 4 * 40 + 20)  # 0:00 → 4:28:30
+    series = [_sim_run(at(h, 17), [_read(P1, times, at(h, 17))]) for h in (3, 4)]
+    sim = pa.simulate_series(series, 1)[1]
+    assert sim.players_gap_probable == 1
+    assert sim.missed_battles_est == pytest.approx(11.0)
+    assert sim.missed_battles_est_since_prev_run == pytest.approx(960 / 90)
+    assert sim.missed_battles_est_reentry == 0.0
+
+
+def test_l41_mixed_types_apply_part_pol():
+    """40 combats/h dont un sur deux hors Path of Legends : la capacité de 30 porte sur tous les
+    modes (cadence calculée sur toutes les entrées), puis part_pol = 15/30 → 11 × 0,5 = 5,5."""
+    times = _every(at(0, 0), 90, 4 * 40 + 20)
+    series = [_sim_run(at(h, 17), [_read(P1, times, at(h, 17), retained_every=2)]) for h in (3, 4)]
+    sim = pa.simulate_series(series, 1)[1]
+    assert len(series[1].players[0].retained) == CAP // 2
+    assert sim.missed_battles_est == pytest.approx(5.5)
+    assert sim.missed_battles_est_since_prev_run == pytest.approx(960 / 90 / 2)
+
+
+def test_l41_idle_player_window_starts_at_last_battle_seen():
+    """Cause principale de J0-4 : L est le dernier combat **vu**, pas l'heure de la lecture.
+
+    Joueur inactif depuis 2:00, lu à 8:17 (L = 2:00), puis 30 combats à 12/h de 8:30 à 10:55,
+    lu à 11:17 (cadence 3 h). Aucun combat n'a pu être manqué entre 2:00 et 8:17 (la lecture de
+    8:17 les aurait vus) ; la spec étend pourtant la cadence de session (12/h) sur 6 h 30 :
+    390 min × 29 / 145 min = 78 combats « manqués ». Fenêtre depuis 8:17 : 13 × 29 / 145 = 2,6.
+    """
+    times = [at(2, 0)] + _every(at(8, 30), 300, CAP)
+    series = [_sim_run(at(8, 17), [_read(P1, times, at(8, 17))]),
+              _sim_run(at(11, 17), [_read(P1, times, at(11, 17))])]
+    sim = pa.simulate_series(series, 3)[1]
+    assert sim.players_gap_probable == 1
+    assert sim.missed_battles_est == pytest.approx(78.0)
+    assert sim.missed_battles_est_since_prev_run == pytest.approx(2.6)
+
+
+def test_l41_reentry_counted_apart_and_capped_at_previous_run():
+    """Joueur lu à 0:17, sorti du classement à 1:17, revenu à 2:17 : sa fenêtre M20 couvre les
+    2 h d'absence ; la part est isolée dans `missed_battles_est_reentry`. Un combat à 0:00 (seul vu
+    à 0:17, donc L = 0:00), puis 40 combats/h de 0:30 à 2:13:30."""
+    times = [at(0, 0)] + _every(at(0, 30), 90, 70)  # 0:30 → 2:13:30
+    series = [_sim_run(at(0, 17), [_read(P1, times, at(0, 17))]),
+              _sim_run(at(1, 17), []),
+              _sim_run(at(2, 17), [_read(P1, times, at(2, 17))])]
+    sims = pa.simulate_series(series, 1)
+    sim = sims[2]
+    # log de 2:17 : 70 − 30 = 40e combat → t_old = 0:30 + 40 × 90 s = 1:30:00 ; L = 0:00
+    # spec : 90 min × 29 / (29 × 90 s) = 60 ; fenêtre depuis 1:17 : 13 min / 90 s = 8,67
+    assert sim.missed_battles_est == pytest.approx(60.0)
+    assert sim.missed_battles_est_reentry == pytest.approx(60.0)
+    assert sim.missed_battles_est_since_prev_run == pytest.approx(780 / 90)
+
+
+@pytest.mark.parametrize(("delay_min", "regular"), [(0, True), (30, True), (31, False), (-31, False)])
+def test_l41_regular_interval_tolerance(delay_min, regular):
+    first = _sim_run(at(8, 17), [])
+    second = _sim_run(at(9, 17) + timedelta(minutes=delay_min), [])
+    assert pa.is_regular_interval(first, second, 1) is regular
+    assert config.J0_CADENCE_INTERVAL_TOLERANCE_MIN == config.J0_CRON_P95_GO_MIN
+
+
+def test_l41_spaced_runs_before_protocol_do_not_measure_hourly_cadence(tmp_path):
+    """Passages à 0:17 puis 5:17, 6:17, 7:17 ; 15 combats/h : à 1 h, le log de 30 (2 h) recouvre
+    toujours. L'intervalle de 5 h n'est pas évalué à 1 h (avant L41 il y créait des trous)."""
+    players = [P1, P2, P3]
+    battles = regular_battles(240, players, at(0, 17), 8)
+    for h in (0, 5, 6, 7):
+        probe_at(tmp_path, at(h, 17), players, battles)
+    hourly = pa.analyze(tmp_path / "runs")["metrics"]["M20_cadences"]["1"]
+    assert (hourly["runs_evaluated"], hourly["runs_irregular"]) == (2, 1)
+    assert hourly["players_gap_probable"] == 0 and hourly["missed_battles_est"] == 0
+    assert hourly["verdict"] == "pass"

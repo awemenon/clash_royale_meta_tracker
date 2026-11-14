@@ -200,7 +200,9 @@ du runner `ubuntu-latest` (`sudo systemctl start postgresql`), sans conteneur (T
 **J0 n'utilise pas de stockage** : la sonde n'a pas d'état entre passages. Toutes les mesures
 inter-passages (M19 `dup_prev_runs`, M20, M22, M24, cadences simulées) sont calculées **après coup** par
 `tracker.probe analyze` sur l'ensemble des passages publiés. C'est plus simple et c'est la seule façon de
-simuler les cadences 2/3/4/6 h sur les mêmes données (§8 de la spec).
+simuler les cadences 2/3/4/6 h sur les mêmes données (§8 de la spec). Un passage d'une série simulée à c h
+n'est évalué que si le précédent de la série a démarré c h plus tôt (± `J0_CADENCE_INTERVAL_TOLERANCE_MIN`) ;
+sinon (passages espacés d'avant le protocole horaire, créneau manqué) il ne fait que mettre l'état à jour (L41).
 
 ### 5.2 Conservation et purge (M27, D31, D44, D45 (4), D47) [M27]
 
