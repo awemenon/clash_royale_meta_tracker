@@ -354,12 +354,13 @@ def run_hourly_campaign(root: Path, interval_s: int, n_runs: int = 7) -> Path:
 @pytest.mark.parametrize(
     ("interval_s", "passing", "verdict", "retained"),
     [
-        # 4 combats/h : 24 combats en 6 h → le log de 30 recouvre toujours → go, cadence retenue 6 h
-        (900, {1, 2, 3, 4, 6}, pa.VERDICT_GO, 6),
+        # 4 combats/h : 24 combats en 6 h → le log de 30 recouvre toujours → go ; la cadence reste
+        # 3 h même si 4 et 6 h passent (§8 v2 J0-4)
+        (900, {1, 2, 3, 4, 6}, pa.VERDICT_GO, 3),
         # 8 combats/h : 24 en 3 h (recouvrement), 32 en 4 h (trou) → go à 3 h (spec v2 §8 J0-4)
         (450, {1, 2, 3}, pa.VERDICT_GO, 3),
-        # 15 combats/h : 30 en 2 h → trou même à 2 h → no-go
-        (240, {1}, pa.VERDICT_NO_GO, 1),
+        # 15 combats/h : 30 en 2 h → trou même à 2 h → no-go (cadence laissée à 3 h)
+        (240, {1}, pa.VERDICT_NO_GO, 3),
     ],
 )
 def test_simulated_cadences_verdict(tmp_path, interval_s, passing, verdict, retained):
@@ -402,7 +403,7 @@ def test_cadence_observed_misses_and_m16_archive(tmp_path):
     assert report["measures"]["J0-7"]["value"]["job_duration_s"]["p95"] == JOB_SECONDS
     # J0-10 : estimation §5.2 sur le volume de la fenêtre (aucun jour complet)
     db = report["measures"]["J0-10"]["value"]
-    assert db["source"] == "window_estimate" and db["days_to_warn"] > 0
+    assert db["source"] == "window_estimate" and db["r_max"] > config.RETENTION_DAYS
     assert report["measures"]["J0-5"]["verdict"] == pa.VERDICT_ARBITRATE  # < 2 jours complets
 
 
@@ -478,7 +479,7 @@ def _summary_only(root: Path, when: datetime, fatal: str | None) -> None:
 
 @pytest.mark.parametrize(("fatal_hours", "verdict"), [
     ((), pa.VERDICT_GO),
-    ((1,), pa.VERDICT_ARBITRATE),  # 403 isolé, taux ≥ 99 % : cas non prévu par §8
+    ((1,), pa.VERDICT_GO),  # 403 isolé, taux ≥ 99 % : go (§8 v2, D32 (2))
     ((1, 2), pa.VERDICT_NO_GO),  # 403 sur deux passages consécutifs : persistant
 ])
 def test_j0_1_forbidden_isolated_or_persistent(tmp_path, fatal_hours, verdict):
@@ -541,7 +542,11 @@ def test_volume_on_two_complete_days(tmp_path):
     expected = (3 * 24 * pa.BATTLE_ROW_BYTES + 3 * 24 / db["cadence_h"] * pa.RANKING_ROW_BYTES
                 + pa.OTHER_TABLES_BYTES_PER_DAY)
     assert db["bytes_per_day"] == pytest.approx(expected)
-    assert db["days_to_warn"] == pytest.approx(config.DB_SIZE_WARN_RATIO * config.DB_QUOTA_BYTES / expected)
+    # §5.2 : R_max = ⌊(RETENTION_TARGET_RATIO × quota − S_fixe) / S_jour⌋, R_70 idem à 70 %
+    assert db["r_max"] == (config.RETENTION_TARGET_RATIO * config.DB_QUOTA_BYTES - config.J0_S_FIXE_BYTES) // expected
+    assert db["r_70"] == (config.DB_SIZE_WARN_RATIO * config.DB_QUOTA_BYTES - config.J0_S_FIXE_BYTES) // expected
+    assert db["peak"]["days_in_base"] == config.RETENTION_DAYS == 42
+    assert db["peak"]["bytes"] == pytest.approx(config.J0_S_FIXE_BYTES + 42 * expected)
 
 
 # ---------------------------------------------------------------------------
@@ -664,3 +669,166 @@ def test_dispatch_option_cli_and_determinism(dispatch_campaign, tmp_path, capsys
     assert pa.parse_utc("2026-11-13T01:00:00+00:00") == at(1, 0) == pa.parse_utc("2026-11-13T01:00:00")
     with pytest.raises(SystemExit):
         probe.main(["analyze", str(dispatch_campaign), "--dispatch-as-schedule-since", "hier"])
+
+
+# ---------------------------------------------------------------------------
+# T27 : §8 v2.2 (J0-4, J0-6, J0-9, J0-10), M11 recalculé, seuils en config (D32 (4))
+# ---------------------------------------------------------------------------
+
+
+def _cadences(passing: set[int]) -> dict:
+    return {str(c): {"gap_player_rate": 0.0 if c in passing else 1.0,
+                     "missed_battle_rate": 0.0 if c in passing else 1.0, "missed_observed_rate": None,
+                     "runs_evaluated": 4, "verdict": "pass" if c in passing else "fail"}
+            for c in config.J0_SIMULATED_CADENCES_H}
+
+
+@pytest.mark.parametrize(("passing", "minutes_per_run", "verdict", "retained"), [
+    ({1, 2, 3}, 3, pa.VERDICT_GO, 3),
+    ({1, 2, 3, 4, 6}, 3, pa.VERDICT_GO, 3),  # 4 et 6 h signalés, cadence 3 h
+    ({1, 2}, 3, pa.VERDICT_CONDITIONAL, 2),  # 3 × 12 × 30 = 1 080 min ≤ 1 500
+    ({1, 2}, 5, pa.VERDICT_ARBITRATE, 3),  # 5 × 12 × 30 = 1 800 min > 1 500 : décision de l'humain
+    ({1, 2}, None, pa.VERDICT_ARBITRATE, 3),  # minutes inconnues
+    ({1}, 3, pa.VERDICT_NO_GO, 3),
+    ({1, 4, 6}, 3, pa.VERDICT_NO_GO, 3),  # ni 3 h ni 2 h
+])
+def test_j0_4_v2_verdicts(passing, minutes_per_run, verdict, retained):
+    measure, cadence = pa.j0_4(_cadences(passing), minutes_per_run)
+    assert (measure["verdict"], cadence) == (verdict, retained)
+    if 4 in passing:
+        assert "4" in measure["note"]
+    if verdict == pa.VERDICT_CONDITIONAL:
+        assert measure["value"]["actions_minutes_at_conditional_cadence"] == 1080
+
+
+def _dt(p999, pairs=10, mirror=0, decks=0) -> dict:
+    return {"pairs": pairs, "p999_s": p999, "crowns_mirror_mismatch": mirror, "decks_mismatch": decks}
+
+
+def _conflicts(crowns=0, decks=0) -> dict:
+    return {"battle_ids_in_conflict": max(crowns, decks), "crowns_differ": crowns, "decks_differ": decks,
+            "examples": []}
+
+
+@pytest.mark.parametrize(("dt", "conflicts", "verdict"), [
+    (_dt(0), _conflicts(), pa.VERDICT_GO),
+    (_dt(config.DEDUP_TIME_TOLERANCE_S), _conflicts(), pa.VERDICT_GO),  # p99,9 = 2 s : go (égalité)
+    (_dt(3), _conflicts(), pa.VERDICT_CONDITIONAL),
+    (_dt(60), _conflicts(), pa.VERDICT_CONDITIONAL),
+    (_dt(1, mirror=1), _conflicts(), pa.VERDICT_CONDITIONAL),  # couronnes non miroir = conflit
+    (_dt(61), _conflicts(), pa.VERDICT_NO_GO),
+    (_dt(0), _conflicts(decks=1), pa.VERDICT_NO_GO),  # decks incohérents
+    (_dt(0, decks=1), _conflicts(), pa.VERDICT_NO_GO),
+    (_dt(None, pairs=0), _conflicts(), pa.VERDICT_NOT_MEASURABLE),
+])
+def test_j0_6_v2_verdicts(dt, conflicts, verdict):
+    assert pa.j0_6([], dt, conflicts, pa.Collected())["verdict"] == verdict
+
+
+def _cron(p95_s, missed, expected=100) -> dict:
+    return {"cron_delay_s": {"n": expected, "p50": 0, "p95": p95_s, "max": p95_s},
+            "slots_expected": expected, "slots_missed": missed, "slots_missed_rate": missed / expected}
+
+
+@pytest.mark.parametrize(("cron", "verdict"), [
+    (_cron(30 * 60, 0), pa.VERDICT_GO),
+    (_cron(30 * 60 + 1, 0), pa.VERDICT_CONDITIONAL),  # p95 > 30 min
+    (_cron(90 * 60, 0), pa.VERDICT_CONDITIONAL),  # plus de branche « à arbitrer » au-delà de 60 min
+    (_cron(60, 5), pa.VERDICT_CONDITIONAL),  # 5 % de créneaux manqués
+    (_cron(60, 6), pa.VERDICT_NO_GO),  # 6 % > 5 %
+])
+def test_j0_9_v2_verdicts(cron, verdict):
+    assert pa.j0_9(cron)["verdict"] == verdict
+
+
+def _volume(per_day) -> dict:
+    return {"unique_battles_per_complete_day_mean": per_day, "unique_battles_per_day_window_estimate": None}
+
+
+class _RankedRun:
+    exploited = True
+    summary = {"ranking_size": config.RANKING_TARGET_SIZE}
+    started_at = datetime(2026, 11, 14, 11, 17, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize(("per_day", "r_max", "r_70", "verdict"), [
+    # tableau de §5.2 (S_fixe ≈ 20 Mo, 3 h) : préliminaire, bas, haut
+    (14_700, 48, 57, pa.VERDICT_GO),
+    (10_000, 67, 80, pa.VERDICT_GO),
+    (20_000, 37, 43, pa.VERDICT_CONDITIONAL),
+    (24_000, 31, 36, pa.VERDICT_NO_GO),
+])
+def test_j0_10_v2_r_max(per_day, r_max, r_70, verdict):
+    db = pa.db_estimate(_volume(per_day), [_RankedRun()], config.COLLECT_INTERVAL_H)
+    s_day = per_day * 343 + 8 * 1000 * 80 + 50_000
+    assert db["bytes_per_day"] == pytest.approx(s_day)
+    assert (db["r_max"], db["r_70"]) == (r_max, r_70)
+    assert db["r_max"] == int((config.RETENTION_TARGET_RATIO * config.DB_QUOTA_BYTES - config.J0_S_FIXE_BYTES)
+                              // s_day)
+    assert pa.j0_10(db)["verdict"] == verdict
+    # pic par saison : 28 j (35 j en base) et 35 j (42 j en base) ; saisons depuis celle du dernier passage
+    assert db["peak_by_season_days"]["28"]["days_in_base"] == 35
+    assert db["peak_by_season_days"]["35"]["bytes"] == pytest.approx(config.J0_S_FIXE_BYTES + 42 * s_day)
+    assert [(s["start"], s["days"], s["peak_at"]) for s in db["seasons"]] == [
+        ("2026-11-02T08:00:00Z", 35, "2026-12-14T08:00:00Z"),
+        ("2026-12-07T08:00:00Z", 28, "2027-01-11T08:00:00Z"),
+        ("2027-01-04T08:00:00Z", 28, "2027-02-08T08:00:00Z"),
+    ]
+    if per_day == 14_700:  # §5.2 : ≈ 261 Mo (52 %) au pic de 42 j
+        assert db["peak"]["mb"] == pytest.approx(261, abs=1)
+
+
+def test_j0_10_not_measurable_without_volume():
+    db = pa.db_estimate(_volume(None), [_RankedRun()], config.COLLECT_INTERVAL_H)
+    assert pa.j0_10(db)["verdict"] == pa.VERDICT_NOT_MEASURABLE
+
+
+def _shift_1s_for_p2(entry: dict, observer: str) -> None:
+    if observer == P2:
+        entry["battleTime"] = api_time(at(10, 0, 1))
+
+
+def test_m11_merges_one_second_shift_across_runs(tmp_path):
+    """D39 : un combat vu à 1 s d'écart par les deux côtés est un seul combat (M11), même quand le
+    2e côté n'arrive qu'au passage suivant ; |Δt| = 1 s ≤ 2 s → J0-6 go."""
+    battles = [Battle(at(10, 0), P1, P2, (1, 0), (10, 20), mutate=_shift_1s_for_p2),
+               Battle(at(10, 5), P1, Q, (2, 1), (10, 30))]
+    probe_at(tmp_path, at(10, 20), [P1], battles)
+    probe_at(tmp_path, at(11, 20), [P1, P2], battles)
+    report = pa.analyze(tmp_path / "runs")
+    j06 = report["measures"]["J0-6"]
+    m11 = j06["value"]["m11"]
+    assert (m11["strict_battle_ids"], m11["unique_battles"], m11["merged_ids"]) == (3, 2, 1)
+    assert m11["dt_hist"] == {"1": 1}
+    assert j06["value"]["battles_seen_both_sides"] == 1
+    assert j06["value"]["delta_t"]["p999_s"] == 1
+    assert j06["verdict"] == pa.VERDICT_GO
+    assert report["metrics"]["M12_quasi_duplicates"]["total"] == 0
+    rows = rows_by_key(report)
+    # le 2e passage revoit les deux combats déjà en base : rien de nouveau
+    assert rows[key(at(11, 20))]["battles_new"] == 0
+    assert rows[key(at(11, 20))]["battles_dup_prev_runs"] == 2
+    assert report["metrics"]["M23_volume"]["unique_battles_total"] == 2
+
+
+def test_rematch_with_other_decks_is_not_paired(tmp_path):
+    """J0-6 : deux combats de la même paire à 90 s d'écart, decks différents : revanche écartée."""
+    battles = [Battle(at(10, 0), P1, P2, (1, 0), (10, 20)), Battle(at(10, 1, 30), P1, P2, (0, 1), (11, 21))]
+    probe_at(tmp_path, at(10, 20), [P1, P2], battles)
+    dt = pa.analyze(tmp_path / "runs")["metrics"]["M11_delta_t"]
+    assert dt["pairs"] == 2 and dt["p999_s"] == 0 and dt["rematches_excluded"] == 2
+
+
+def test_j0_thresholds_live_in_config():
+    """D32 (4) : seuils de §8 et tailles unitaires de §5.2 en config, aux valeurs de la spec v2.2."""
+    assert config.J0_GO_CADENCE_H == config.COLLECT_INTERVAL_H == 3
+    assert config.J0_CONDITIONAL_CADENCE_H == 2
+    assert config.J0_ACTIONS_MINUTES_GO == 1500
+    assert config.J0_DT_P999_GO_MAX_S == config.DEDUP_TIME_TOLERANCE_S == 2
+    assert config.J0_DT_P999_MAX_S == 60 and config.J0_DT_PAIR_WINDOW_S == 120
+    assert (config.J0_CRON_P95_GO_MIN, config.J0_SLOTS_MISSED_RATE_NO_GO) == (30, 0.05)
+    assert (config.J0_BATTLE_ROW_BYTES, config.J0_RANKING_ROW_BYTES) == (343, 80)
+    assert config.J0_S_FIXE_BYTES == 20_000_000
+    assert pa.SIMULATED_CADENCES_H is config.J0_SIMULATED_CADENCES_H
+    names = {n for n in config.config_values() if n.startswith("J0_")}
+    assert "J0_DB_DAYS_GO" not in names  # critère v1.2 (days_to_warn ≥ 90) retiré

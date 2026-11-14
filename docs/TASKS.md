@@ -305,7 +305,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     `tests/test_config.py` vérifie l'ordre des étapes (`Conservation (M27)` après `Qualité (M26)`,
     `Fin du job` dernière).
 
-- [ ] **T27 — `probe analyze` aligné sur §8 v2** · §8 (J0-4, J0-6, J0-9, J0-10, J0-12), D32 (4)
+- [x] **T27 — `probe analyze` aligné sur §8 v2** · §8 (J0-4, J0-6, J0-9, J0-10, J0-12), D32 (4)
   - Fichiers : `tracker/probe_analyze.py`, `tests/test_probe_analyze.py`, `tracker/config.py` (seuils J0)
   - Dépend de : T18 ; à faire **avant** l'analyse finale de T12 (rapport J0)
   - Détail : L37 n'a changé que la cadence de référence (go J0-4 à 3 h, rotation J0-12 par tranche de 3 h,

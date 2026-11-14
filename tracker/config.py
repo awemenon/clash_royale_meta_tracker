@@ -150,6 +150,32 @@ RETENTION_DAYS = SEASON_MAX_DAYS + SEASON_PURGE_GRACE_DAYS
 RETENTION_TARGET_RATIO = 0.60  # §5.2 : R_max = ⌊(ratio × quota − S_fixe) / S_jour⌋
 
 # ---------------------------------------------------------------------------
+# J0 — seuils du tableau de §8 et tailles unitaires de §5.2 (D32 (4)), lus par `probe analyze`.
+# Noms d'architecture : la spec fixe les valeurs, pas les noms.
+# ---------------------------------------------------------------------------
+J0_SIMULATED_CADENCES_H = (1, 2, 3, 4, 6)  # D10 : cadences simulées sur la sonde horaire
+J0_GO_CADENCE_H = COLLECT_INTERVAL_H  # J0-4 go : seuils atteints à 3 h [PROV]
+J0_CONDITIONAL_CADENCE_H = 2  # J0-4 go sous condition : seuils atteints seulement à 2 h
+J0_ACTIONS_MINUTES_GO = round(ACTIONS_MINUTES_WARN_RATIO * ACTIONS_MINUTES_MONTHLY_BUDGET)  # 1 500 (J0-4, J0-8)
+J0_API_2XX_RATE_GO = 0.99  # J0-1
+J0_API_2XX_RATE_MIN = 0.95  # J0-1 : en dessous, no-go
+J0_RANKING_MAX_CALLS = 10  # J0-2 : 1 000 joueurs en ≤ 10 appels
+J0_DT_PERCENTILE = 99.9  # J0-6 : p99,9 de |Δt|
+J0_DT_P999_GO_MAX_S = DEDUP_TIME_TOLERANCE_S  # J0-6 go : p99,9 ≤ 2 s
+J0_DT_P999_MAX_S = 60  # J0-6 go sous condition : p99,9 ≤ 60 s ; au-delà, no-go
+J0_DT_PAIR_WINDOW_S = QUASI_DUP_WINDOW_S  # J0-6 : fenêtre d'appariement des deux côtés (120 s)
+J0_JOB_P95_GO_MIN = 10  # J0-7 go ; go sous condition jusqu'à RUN_TIMEOUT_MIN (D32)
+J0_CRON_P95_GO_MIN = 30  # J0-9 go : p95 ≤ 30 min et 0 créneau manqué
+J0_SLOTS_MISSED_RATE_NO_GO = 0.05  # J0-9 : taux de créneaux manqués > 5 % → no-go
+J0_ARCHIVE_MB_GO = 5  # J0-11 go ; no-go au-delà de ARCHIVE_DAILY_WARN_MB
+J0_COMPLETE_DAYS_MIN = 2  # J0-5 : mesuré sur 2 jours complets
+J0_DURATION_PERCENTILES = (50, 95)  # J0-7, J0-9 : p50 / p95
+J0_BATTLE_ROW_BYTES = 343  # §5.2 : octets par combat (`battles`, index compris, D14)
+J0_RANKING_ROW_BYTES = 80  # §5.2 : `player_rankings`, par ligne (estimation)
+J0_OTHER_TABLES_BYTES_PER_DAY = 50_000  # §5.2 : ≈ 0,05 Mo/jour (autres tables)
+J0_S_FIXE_BYTES = 20_000_000  # §5.2 : S_fixe ≈ 20 Mo [J0] (schémas Supabase, tables sans purge)
+
+# ---------------------------------------------------------------------------
 # Clés d'architecture (hors spec, pas des valeurs d'équilibrage)
 # ---------------------------------------------------------------------------
 API_BASE_URL_DEFAULT = "https://proxy.royaleapi.dev/v1"
