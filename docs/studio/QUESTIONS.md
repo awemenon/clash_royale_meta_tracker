@@ -44,3 +44,7 @@ Réponse : fusion autorisée par l'humain (2026-11-13). PR #1 fusionnée sur `ma
 Idée de l'humain (D44) : un archivage très minimaliste des résultats d'une saison, une fois les combats bruts purgés (60 jours).
 Hypothèse par défaut : à la fin de chaque saison, un fichier JSON compact par saison (usage et winrate par carte et par deck du Top 1000, segments Top 100/500/1000), versionné dans le dépôt. À cadrer avec v0.2 (rapport quotidien), pas avant.
 Réponse : garder les combats le temps d'une saison, puis archiver l'essentiel à la fin de chaque saison, dans un jalon dédié plus tard (2026-11-14). → D46, jalon v0.2.1
+
+## Q11 — Nom et adresse du site public
+Le site v1 est public (D53). Il lui faut un nom affiché et une adresse. La politique de contenu de fans de Supercell autorise l'usage non commercial et non officiel ; un nom qui ne laisse pas croire à un site officiel est plus sûr.
+Hypothèse par défaut : nom « CR Meta Tracker », adresse gratuite `cr-meta-tracker.vercel.app` (sous-domaine Vercel), sans nom de domaine acheté.

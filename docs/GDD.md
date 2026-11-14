@@ -2,9 +2,18 @@
 
 > Propriétaire unique : **game-designer** (seul à modifier ce fichier).
 > Garant de son application : **director**.
-> Découle de `docs/studio/VISION.md` (piliers P1–P4, anti-objectifs) et couvre en détail les jalons **J0 — Faisabilité** et **MVP — Collecte fiable** de `docs/studio/ROADMAP.md`.
-> Adaptation D1 : ce fichier tient lieu de GDD. Les « mécaniques » `M…` sont des **règles et métriques chiffrées**.
-> Version : **2.3** — 2026-11-14
+> Découle de `docs/studio/VISION.md` (piliers P1–P4, anti-objectifs) et couvre en détail les jalons **J0 — Faisabilité** et **MVP — Collecte fiable** de `docs/studio/ROADMAP.md`, ainsi que les **agrégats de cartes de v0.2 et le site v1** (§10, D53).
+> Adaptation D1 : ce fichier tient lieu de GDD. Les « mécaniques » `M…` sont des **règles et métriques chiffrées** ; les pages du site sont notées `S…`.
+> Version : **2.4** — 2026-11-14
+
+## Changements v2.3 → v2.4
+
+| # | Changement | Où | Décision |
+|---|---|---|---|
+| 1 | **Nouvelle partie « v0.2 — Agrégats de cartes et site v1 »** : unité de comptage = deck d'un joueur classé (M28), segment par le rang stocké, chaque côté compté indépendamment (M29), plafond M6 appliqué (M30), variantes fusionnées (M31), jour et saison (M32), métriques par carte (M33), miroirs et égalités exclus du winrate (M34), fenêtres sommées sans franchir un reset (M35), deltas (M36), Wilson (M37), seuils d'affichage (M38), RISING/FALLING (M39), ANOMALY (M40), recalcul et gel (M41), fraîcheur (M42), pages S1–S5, critères d'acceptation §10.9. | §10 | D53 |
+| 2 | Convention **[CAL]** : seuil de départ à calibrer en revue v0.2 sur ≥ 14 jours de données MVP. | Conventions | D53 |
+| 3 | Accès public : le rôle anonyme du site ne lit **que** des agrégats sans tag de joueur (`card_daily_stats`, snapshots, `quality_daily`) ; jamais `battles`, `players`, `player_rankings`, `collection_runs`. | §5.1, §10.8 | D53 |
+| 4 | §1 (public), §7 et « Plus tard » alignés sur D53 ; questions ouvertes renumérotées §11, journal §12 ; Q13 à Q22 ajoutées. | §1, §7, §9, §11 | D53 |
 
 ## Changements v2.2 → v2.3
 
@@ -62,6 +71,7 @@
 - **[J0]** signale un point d'API ou un chiffre que l'on ne peut pas vérifier sans appel réel. Il est **à confirmer en J0** et doit être tranché dans `docs/qa/FAISABILITE.md`.
 - **[PROV]** signale une valeur **provisoire** fixée par l'orientation de l'humain (D44) et **à confirmer en revue J0**, sur le rapport final (après la fin de la campagne T12, au plus tôt le 16/11). Les valeurs [PROV] et toutes les valeurs dérivées par formule (§4.7) changent ensemble si la revue J0 les modifie.
 - Toutes les dates et heures sont en **UTC**. Le « jour » d'un combat est la date UTC de son `battleTime` (`DAY_BOUNDARY_TZ = "UTC"`).
+- **[CAL]** (v2.4) signale un seuil statistique de départ de §10, posé sur des volumes estimés et **à calibrer en revue v0.2** sur au moins 14 jours de données MVP. Il ne change qu'avec une décision `D…`.
 
 ---
 
@@ -70,7 +80,7 @@ Un collecteur déterministe relève toutes les 3 h [PROV] les combats Path of Le
 
 - **Type :** outil d'analyse de données (pas un jeu, D1).
 - **Plateforme :** GitHub Actions (collecte), déclenchée par un service externe (cron-job.org, D38) ; Supabase Postgres en offre gratuite (stockage, D31) ; archive brute hors base dans les GitHub Releases (D6, D9).
-- **Public :** l'humain du projet. Aucune interface utilisateur avant v0.4.
+- **Public :** l'humain du projet pour la collecte. **Site v1 public en lecture seule** consacré au méta des cartes (D53, §10), avancé en parallèle de v0.2 ; le reste du site (decks, pages deck) en v0.4.
 
 ## 2. Cycle de traitement (remplace la « boucle de gameplay »)
 - **À chaque appel API :** requête limitée en débit, avec retries et backoff. Le résultat (succès, 404, erreur) est compté.
@@ -250,7 +260,7 @@ Index : la clé primaire et un index sur `battle_time`. La recherche de M11 pass
 
 **`quality_daily`** (M26), une ligne par jour UTC, non purgée : colonnes de la v1.2 inchangées (`day`, `runs_expected`, `runs_ok`, `runs_degraded`, `runs_failed`, `runs_abandoned`, `slots_missed`, `calendar_gaps`, `coverage_min`, `coverage_avg`, `gap_player_rate`, `missed_battles_est`, `missed_battle_rate`, `battles_by_battle_day`, `battles_by_collect_day`, `quasi_duplicates`, `merge_conflicts`, `db_size_bytes`, `days_to_warn`, `actions_minutes_projected`, `is_valid`, `reasons`, `computed_at`).
 
-**Accès** : RLS activée sur les 5 tables. Le futur rôle de lecture (v0.4) lit `battles`, `player_rankings`, `collection_runs` et `quality_daily` ; `players` reste fermée. Écritures par le seul secret `SUPABASE_DB_URL` (D16).
+**Accès** : RLS activée sur les 5 tables. **Révisé en v2.4 (D53, site public)** : le rôle anonyme du site ne lit que des données sans tag de joueur : `card_daily_stats` et les snapshots (§10.6), et `quality_daily`. `battles`, `players`, `player_rankings` (tags) et `collection_runs` (`notes` libres) restent **fermées** au rôle anonyme. Écritures par le seul secret `SUPABASE_DB_URL` (D16).
 
 ### 5.2 Taille de la base avec conservation (M25, M27)
 
@@ -292,7 +302,7 @@ La revue J0 recalcule ce tableau sur `S_jour` mesuré à 3 h (J0-5, J0-10).
 - **Jalon MVP :** 7 jours valides consécutifs (§9.2).
 
 ## 7. Progression (remplace « progression et difficulté »)
-La revue J0 (rapport final `docs/qa/FAISABILITE.md`) confirme ou modifie les valeurs [PROV] (`COLLECT_INTERVAL_H`, `SEASON_PURGE_GRACE_DAYS`) et tranche les points [J0] restants (`RETAINED_BATTLE_TYPES` et le type `unknown`, `crowns` absent, `MAX_CARD_LEVEL`, `MAX_REQUESTS_PER_SECOND`) ainsi que les leviers de quota de Q9. La spec passe alors en 2.4 si une valeur change. Ensuite : L33 (déduplication tolérante), T18 (config v2), T19 (Supabase), T20 (mise en service), 7 jours valides consécutifs.
+La revue J0 (rapport final `docs/qa/FAISABILITE.md`) confirme ou modifie les valeurs [PROV] (`COLLECT_INTERVAL_H`, `SEASON_PURGE_GRACE_DAYS`) et tranche les points [J0] restants (`RETAINED_BATTLE_TYPES` et le type `unknown`, `crowns` absent, `MAX_CARD_LEVEL`, `MAX_REQUESTS_PER_SECOND`) ainsi que les leviers de quota de Q9. La spec passe alors en 2.5 si une valeur change. Ensuite : L33 (déduplication tolérante), T18 (config v2), T19 (Supabase), T20 (mise en service), 7 jours valides consécutifs. **En parallèle (D53)** : agrégats de cartes et site v1 (§10), d'abord sur les données J0, puis sur Supabase ; la revue v0.2 calibre les seuils [CAL] sur ≥ 14 jours de données MVP.
 
 ---
 
@@ -401,15 +411,147 @@ Tests sur stockage simulé, avec `DEDUP_TIME_TOLERANCE_S = 2`. Chaque cas est jo
 - Contenu, format et coût en quota seront spécifiés au cadrage de v0.2.1. Rien n'est construit au MVP ; l'archive M16 permet de recalculer après coup les saisons purgées avant v0.2.1.
 
 ### Plus tard
-- **v0.2 :** usage et winrate par carte et par segment, plafond M6 appliqué, moyennes 3/7/14 j, signaux RISING/FALLING/ANOMALY avec échantillon minimal, snapshot JSON, rapport Claude. Les agrégats quotidiens de v0.2 doivent être calculés avant que M27 ne purge les combats concernés, ou recalculés depuis l'archive.
+- **v0.2 :** agrégats de cartes et site v1 **spécifiés au §10** (D53). Reste à spécifier pour v0.2 : contenu du snapshot destiné à Claude et rapport quotidien (tâche planifiée Claude). Les agrégats sont calculés avant la purge M27 (M41).
 - **v0.2.1 :** archivage de saison (§9.4, D46).
 - **v0.3 :** archétypes et variantes de deck (`deck_hash`, variantes), co-occurrence P(B|A), NEW_DECK_EMERGING, alertes Discord.
-- **v0.4 :** site Next.js sur Vercel, en lecture seule sur Supabase (RLS).
+- **v0.4 :** site complet : pages deck, archétypes, rapports ; le site v1 (§10) en est la première brique.
 - **v1 :** prédiction J+7 et backtest sur ≥ 4 semaines.
 
 ---
 
-## 10. Questions ouvertes
+## 10. v0.2 — Agrégats de cartes et site v1 (D53)
+
+**Périmètre.** Métriques par carte, par segment et par jour, fenêtres 3/7/14 jours, signaux, et un **site public en lecture seule** qui les affiche. Construit d'abord sur les combats réels de la sonde J0 (§10.6, M41), puis sur Supabase quand la collecte MVP tourne. Hors périmètre : decks (v0.3), rapport Claude (v0.2, à spécifier), comptes (§10.8).
+
+**Principe (P2).** Tous les chiffres sont produits par `python -m tracker.analyze` (Python déterministe). Le site **affiche, trie et filtre**, il ne calcule aucune métrique. Tout nombre affiché se retrouve tel quel dans les données publiées (`card_daily_stats` ou le snapshot du jour).
+
+**Principe (P3).** Aucune tendance n'est montrée sans volume suffisant : flèches, couleurs et mots « monte » ou « chute » sont réservés aux signaux M39 et M40.
+
+### 10.1 Unité de comptage et segments
+
+| ID | Règle | Pilier(s) | Jalon | Définition précise | Valeurs de départ (clé) |
+|----|-------|-----------|-------|--------------------|-------------------------|
+| M28 | Deck compté | P2, P3 | v0.2, site v1 | Source : les lignes de `battles` (M7, M11) dont `battle_type` ∈ `CARD_STATS_BATTLE_TYPES`. Un combat a deux **côtés** (`a`, `b`). Le côté `x` est **compté** si : (1) `rank_x` est renseigné et ≤ `RANKING_TARGET_SIZE` ; (2) il passe le plafond M30. Un côté non classé (adversaire hors Top 1000) n'est **pas** un deck compté, mais il reste l'adversaire : son deck sert au test de miroir (M34) et son résultat donne celui du côté compté. Un combat entre deux joueurs classés donne donc 2 decks comptés, un combat contre un joueur hors classement en donne 1. Les côtés non classés sont reportés dans `sides_unranked`. Sens : on mesure **les decks joués par les meilleurs joueurs**, contre n'importe quel adversaire. | `CARD_STATS_BATTLE_TYPES = RETAINED_BATTLE_TYPES` (= `["pathOfLegend"]`) |
+| M29 | Segment d'un côté | P3 | v0.2, site v1 | Le segment se lit sur le **rang stocké** `rank_x` (M10, M15) : rang du joueur dans le **classement lu par le passage** qui a vu le combat le premier (rempli plus tard s'il était vide). Le rang au moment exact du combat est inconnu ; l'écart est d'au plus `COLLECT_INTERVAL_H` h plus le retard du créneau (Q5 : accepté). Segments emboîtés (M2) : le côté est compté dans **chaque** segment `S ∈ SEGMENT_BOUNDS` tel que `rank_x ≤ S`. **Combat entre deux segments** : chaque côté est traité seul, aucune règle « les deux joueurs dans le segment ». Exemple : rang 40 contre rang 700 → le côté 40 est compté en Top 100, 500 et 1000 ; le côté 700 en Top 1000 seulement ; dans les chiffres Top 100, ce combat est « un deck du Top 100 contre un adversaire hors Top 100 ». Pourquoi : la règle « deux joueurs du segment » diviserait le volume du Top 100 par ≈ 10 et rendrait ce segment inexploitable. | `SEGMENT_BOUNDS = [100, 500, 1000]` (M2) |
+| M30 | Plafond par joueur (M6 appliqué) | P1, P3 | v0.2, site v1 | Pour chaque joueur classé `p` et chaque jour UTC `d` : on prend les combats de `CARD_STATS_BATTLE_TYPES` du jour `d` où `p` est `a` ou `b`, triés par `battle_time` décroissant puis `battle_id` croissant ; seuls les `PER_PLAYER_DAILY_CAP` premiers donnent un côté compté pour `p`. Le plafond de chaque joueur est indépendant : un combat peut être compté pour `a` et pas pour `b`. Côtés écartés : `sides_capped`, par segment et par jour. Si `PER_PLAYER_DAILY_CAP_ENABLED = false`, aucun côté n'est écarté. Le plafond se calcule par jour UTC, même le jour du reset (les deux lignes de saison de ce jour, M32, partagent le même plafond). | `PER_PLAYER_DAILY_CAP = 10` [CAL] ; `PER_PLAYER_DAILY_CAP_ENABLED = true` (M6) |
+| M31 | Identité de carte et variantes | P2, P3 | v0.2, site v1 | Une carte = son `id` API (les 8 ids de `deck_x`). **Variantes fusionnées** : une carte jouée en évolution, en héros ou en version normale compte comme **la même carte** pour toutes les métriques et tous les signaux. Pourquoi : le deck stocké (M8) est formé des seuls ids ; `variants_x` peut être vide [J0] ; séparer les variantes diviserait les échantillons. Information secondaire, **affichée seulement, jamais utilisée par un signal** : `evo_appearances`, `hero_appearances` (côtés comptés où la carte est en variante 1 ou 2, M14) et `variant_known` (côtés comptés avec `variants_x` renseigné) ; `evo_share = evo_appearances / variant_known` (vide si `variant_known = 0`), de même pour `hero_share`. La carte de tour (`tower_x`) est **hors v1**. | `CARD_SPLIT_VARIANTS = false` |
+
+### 10.2 Métriques quotidiennes
+
+| ID | Règle | Pilier(s) | Jalon | Définition précise | Valeurs de départ (clé) |
+|----|-------|-----------|-------|--------------------|-------------------------|
+| M32 | Jour et saison des métriques | P1, P2 | v0.2, site v1 | `day` = date UTC de `battle_time` ; `season_id` = `season_of(battle_time)` (M27), écrit `AAAA-MM` d'après le mois de `debut(s)` (exemple : la saison commencée le 2026-11-02T08:00Z vaut `2026-11`). Clé d'une ligne : `(season_id, day, segment, card_id)`. **Jour du reset** (premier lundi du mois) : deux lignes, l'une pour la saison `s − 1` (00:00:00–07:59:59), l'autre pour `s` (08:00:00–23:59:59), chacune avec `partial_day = true` et `hours` = 8 ou 16. **Une saison démarre au reset** (M27, 08:00 UTC, Q12) : ses métriques commencent à zéro, sans report de la saison précédente. | `SEASON_RESET_HOUR_UTC = 8` (M27) |
+| M33 | Métriques par carte et par jour | P2, P3 | v0.2, site v1 | Pour un segment `S`, un jour `d` d'une saison `s` et une carte `c` : `decks` = nombre de côtés comptés (M28–M30) ; `appearances` `A` = côtés comptés dont le deck contient `c` ; **taux d'usage** `usage = A / decks` (vide si `decks = 0`) ; `mirror_appearances` `Mi` (M34) ; `wins`, `losses`, `draws` sur les `A − Mi` côtés non miroirs, d'après `winner` (M8) ; `games_wr = wins + losses` ; **winrate** `winrate = wins / games_wr` (vide si `games_wr = 0`) ; `mirror_rate = Mi / A`. Plus `sides_capped`, `sides_unranked` par `(season_id, day, segment)`, et les champs de M31. **Invariants** (vérifiés par test) : `wins + losses + draws + Mi = A` ; Σ des `A` de toutes les cartes = `DECK_SIZE × decks` ; `decks(Top 100) ≤ decks(Top 500) ≤ decks(Top 1000)` et de même pour `A`. Une carte sans apparition n'a pas de ligne. | `DECK_SIZE = 8` (M7) |
+| M34 | Miroirs et égalités | P2, P3 | v0.2, site v1 | **Miroir** : le côté compté `x` est miroir pour `c` si le deck de l'adversaire contient aussi `c`, que l'adversaire soit compté ou non. Un miroir compte dans `A` et dans l'usage (la carte est jouée), mais **pas dans le winrate** : quand les deux côtés sont comptés, il donne 1 victoire et 1 défaite et tire le winrate vers 50 % ; quand un seul l'est, le résultat oppose la carte à elle-même et ne dit rien de sa force. **Égalité** (`winner = 0`) : exclue de `games_wr`, publiée dans `draws`. Le winrate est donc `victoires / apparitions non miroirs et décisives`, et non `victoires / apparitions`. | `CARD_WINRATE_EXCLUDES_MIRRORS = true` ; `CARD_WINRATE_EXCLUDES_DRAWS = true` |
+
+### 10.3 Fenêtres et deltas
+
+| ID | Règle | Pilier(s) | Jalon | Définition précise | Valeurs de départ (clé) |
+|----|-------|-----------|-------|--------------------|-------------------------|
+| M35 | Fenêtres et moyennes | P1, P3 | v0.2, site v1 | Fenêtre `w` finissant au jour `D` dans la saison `s` : lignes des jours `D − w + 1 … D` de la **même saison** et du même segment. **Moyenne = rapport des sommes** (pondérée par le volume, pas moyenne des taux quotidiens) : `usage_w = ΣA / Σdecks`, `winrate_w = Σwins / Σgames_wr`. Fenêtres : `w ∈ {1} ∪ CARD_WINDOWS_DAYS`, plus la fenêtre `season` (du début de la saison à `D`). **Jours invalides** (`quality_daily.is_valid = false`, M26) : exclus des sommes. **Fenêtre complète** si (1) ses `w` jours sont tous dans la saison `s` (une fenêtre **ne franchit jamais un reset**), (2) chaque jour a `decks > 0` dans le segment, (3) le nombre de jours invalides est ≤ `WINDOW_MAX_INVALID_DAYS[w]`. Sinon la fenêtre est **incomplète** : ses valeurs sont calculées sur les jours disponibles et publiées avec `complete = false` et `days_used`, mais ne servent ni aux deltas ni aux signaux. Le jour partiel du reset compte pour un jour. Conséquence : après un reset, la fenêtre de 7 j est complète à partir du 7e jour de la saison. | `CARD_WINDOWS_DAYS = [3, 7, 14]` ; `WINDOW_MAX_INVALID_DAYS = {1: 0, 3: 0, 7: 1, 14: 2}` |
+| M36 | Deltas | P3 | v0.2, site v1 | `delta_w(D) = usage_w(D) − usage_w(D − w)` en **points** (fenêtre courante contre la fenêtre précédente de même longueur, adjacente) ; `rel_delta_w = delta_w / usage_w(D − w)` (vide si le dénominateur vaut 0). Pour `w ∈ {1, 3, 7, 14}`. Calculé seulement si les deux fenêtres sont complètes (M35), donc dans la même saison, et ont chacune `Σdecks ≥ USAGE_MIN_DECKS` ; sinon vide. `winrate_delta_w` : même règle, avec en plus `Σgames_wr ≥ WINRATE_MIN_GAMES` dans les deux fenêtres. Conséquence de la règle de saison : `delta_14` demande 28 jours dans la saison, il n'existe donc que le dernier jour d'une saison de 28 j et les jours 28 à 35 d'une saison de 35 j (Q16). | clés de M38 |
+
+### 10.4 Fiabilité
+
+| ID | Règle | Pilier(s) | Jalon | Définition précise | Valeurs de départ (clé) |
+|----|-------|-----------|-------|--------------------|-------------------------|
+| M37 | Intervalle de Wilson | P3 | v0.2, site v1 | Pour `k` succès sur `n` essais, `p = k / n`, `z = CI_Z` : centre `= (p + z²/(2n)) / (1 + z²/n)`, demi-largeur `= z × √(p(1 − p)/n + z²/(4n²)) / (1 + z²/n)`, intervalle = centre ± demi-largeur, borné à [0, 1]. Appliqué à l'usage (`k = A`, `n = decks`) et au winrate (`k = wins`, `n = games_wr`), sur toute fenêtre. Exemples (tests) : `k = 55, n = 100` → [0,4524 ; 0,6439] ; `k = 0, n = 100` → [0 ; 0,0370]. Limite connue : les côtés d'un même joueur ne sont pas indépendants, l'intervalle est un peu trop étroit ; le plafond M30 en réduit l'effet. | `CI_Z = 1.96` (95 %) |
+| M38 | Seuils d'affichage | P3 | v0.2, site v1 | **Usage** : affiché si `Σdecks ≥ USAGE_MIN_DECKS` sur la fenêtre, sinon « volume insuffisant (n = …) ». **Winrate** : affiché seulement si `Σgames_wr ≥ WINRATE_MIN_GAMES` (demi-largeur de Wilson ≤ ≈ 9,8 points à 50 %), sinon « — » avec `n` ; entre `WINRATE_MIN_GAMES` et `WINRATE_CONFIDENT_GAMES` (≈ ± 4,9 points), il est marqué « faible confiance ». **Deltas** : M36. **Tendance** : aucune flèche, couleur ni mot de tendance hors des signaux M39 et M40 ; un delta sans signal s'affiche en nombre signé, sans couleur. Volumes attendus avec le plafond de 10 : au plus 1 000 decks par jour en Top 100, 5 000 en Top 500, 10 000 en Top 1000 [J0, mesure en §10.9] ; une carte à 5 % d'usage en Top 100 fait ≈ 50 apparitions par jour, son winrate s'affiche donc à partir de la fenêtre de 3 j. | `USAGE_MIN_DECKS = 200` [CAL] ; `WINRATE_MIN_GAMES = 100` [CAL] ; `WINRATE_CONFIDENT_GAMES = 400` [CAL] |
+
+### 10.5 Signaux
+
+| ID | Règle | Pilier(s) | Jalon | Définition précise | Valeurs de départ (clé) |
+|----|-------|-----------|-------|--------------------|-------------------------|
+| M39 | RISING / FALLING | P3, P2 | v0.2, site v1 | Pour une carte `c`, un segment `S`, une fenêtre `w ∈ SIGNAL_WINDOWS_DAYS` et le jour de référence `D` : fenêtre courante `[D − w + 1, D]` (`A1`, `N1` = Σdecks, `U1`), fenêtre précédente `[D − 2w + 1, D − w]` (`A0`, `N0`, `U0`). Conditions, **toutes** requises : (0) le jour `D` est valide (M26) ; (1) les deux fenêtres sont complètes (M35), donc dans la même saison ; (2) `N0 ≥ SIGNAL_MIN_DECKS` et `N1 ≥ SIGNAL_MIN_DECKS` ; (3) `A0 + A1 ≥ SIGNAL_MIN_APPEARANCES` ; (4) `z = (U1 − U0) / √(p(1 − p)(1/N1 + 1/N0))` avec `p = (A0 + A1)/(N0 + N1)` ; **RISING** si `z ≥ SIGNAL_Z_MIN`, **FALLING** si `z ≤ −SIGNAL_Z_MIN` ; (5) `|U1 − U0| ≥ SIGNAL_MIN_ABS_DELTA` ; (6) `|U1 − U0| / U0 ≥ SIGNAL_MIN_REL_DELTA` (tenue d'office si `U0 = 0`). **Enregistrement** : carte, segment, `w`, type, `U0`, `U1`, delta, delta relatif, `z`, `A0`, `A1`, `N0`, `N1`, et `winrate_w` avec son intervalle s'il est affichable (M38). **`top100_lead`** (P3) = vrai si le signal porte sur le Top 100 et que la carte n'a pas de signal de même type et de même `w` en Top 1000 le même jour. **Affichage** : pour un couple (carte, segment), le site montre le signal de 7 j s'il existe, sinon celui de 3 j ; s'ils sont de types opposés, les deux sont montrés, marqués « contradictoires ». Le snapshot garde tous les signaux. Faux positifs : ≈ 125 cartes × 3 segments × 2 fenêtres × 2 sens ≈ 1 500 tests par jour ; à `z ≥ 3` (p unilatéral ≈ 0,13 %), ≈ 2 faux signaux par jour sous l'hypothèse nulle avant les filtres (5) et (6), qui les réduisent ; à mesurer en revue v0.2. | `SIGNAL_WINDOWS_DAYS = [3, 7]` ; `SIGNAL_MIN_DECKS = 1000` [CAL] ; `SIGNAL_MIN_APPEARANCES = 100` [CAL] ; `SIGNAL_Z_MIN = 3.0` [CAL] ; `SIGNAL_MIN_ABS_DELTA = 0.01` (1 point) [CAL] ; `SIGNAL_MIN_REL_DELTA = 0.20` [CAL] |
+| M40 | ANOMALY | P3, P2 | v0.2, site v1 | Rupture d'**un jour** de l'usage. Pour `c`, `S`, `D` : `p0 = usage_7(D − 1)` (fenêtre `[D − 7, D − 1]`), `N_D = decks(D)`, `U_D = usage(D)`. **ANOMALY** si : (0) `D` valide et non partiel ; (1) la fenêtre `[D − 7, D − 1]` est complète (même saison) avec `Σdecks ≥ SIGNAL_MIN_DECKS` ; (2) `N_D ≥ ANOMALY_MIN_DECKS` ; (3) si `p0 > 0` : `|z| ≥ ANOMALY_Z_MIN` avec `z = (U_D − p0) / √(p0(1 − p0)/N_D)`, `|U_D − p0| ≥ ANOMALY_MIN_ABS_DELTA` et `|U_D − p0| / p0 ≥ ANOMALY_MIN_REL_DELTA` ; si `p0 = 0` (carte nouvelle ou revenue) : `A_D ≥ ANOMALY_NEW_CARD_MIN_APPEARANCES`. Sens : `up` ou `down`. Enregistrement comme M39 (`p0`, `U_D`, `z`, `N_D`, `A_D`). Une saison n'a pas d'ANOMALY avant son 8e jour (condition 1). Aucun signal de winrate en v1. | `ANOMALY_MIN_DECKS = 500` [CAL] ; `ANOMALY_Z_MIN = 4.0` [CAL] ; `ANOMALY_MIN_ABS_DELTA = 0.02` [CAL] ; `ANOMALY_MIN_REL_DELTA = 0.50` [CAL] ; `ANOMALY_NEW_CARD_MIN_APPEARANCES = 30` [CAL] |
+
+### 10.6 Calcul, recalcul, sources et fraîcheur
+
+| ID | Règle | Pilier(s) | Jalon | Définition précise | Valeurs de départ (clé) |
+|----|-------|-----------|-------|--------------------|-------------------------|
+| M41 | Calcul, recalcul et gel | P1, P2 | v0.2, site v1 | `python -m tracker.analyze`, une fois par jour. **Jour clos** : le jour `d` est clos dès qu'il existe un passage `ok` ou `degraded` démarré à `d + 1` 00:00 UTC + `CARD_DAY_CLOSE_LAG_H` ou plus tard (les combats de fin de journée arrivent au passage suivant). **Jour de référence** `D` = dernier jour clos. Chaque exécution recalcule les lignes des jours `D − CARD_STATS_RECOMPUTE_DAYS … D` ; les plus anciennes sont **figées** ; un jour dont 00:00 UTC est antérieur à la coupure `C` (M27) n'est jamais recalculé (comme M26). La purge d'une saison ayant lieu ≥ 7 jours après sa fin, ses jours sont figés avant d'être purgés. **Déterminisme** : mêmes combats et même config → mêmes lignes et même snapshot, à `computed_at` près ; le snapshot porte `config_hash` et `git_sha`. **Stockage** : `card_daily_stats` (une ligne par `(season_id, day, segment, card_id)`, plus une ligne de totaux par `(season_id, day, segment)` avec `decks`, `sides_capped`, `sides_unranked`) **n'est jamais purgée** (D31) : ≈ 125 cartes × 3 segments ≈ 375 lignes par jour, ≈ 40 Ko par jour, ≈ 15 Mo par an, dans la marge du §5.2. Les fenêtres, deltas, intervalles et signaux du jour `D` vont dans le **snapshot** `data/snapshots/AAAA-MM-JJ.json` ; la forme physique (colonnes, table de signaux, lecture par le site) revient au game-architect (L45). **Contenu minimal du snapshot** pour le site : `D`, `computed_at`, `source`, `last_run_at`, `day_valid` et `reasons` ; pour chaque segment et chaque carte, les valeurs des fenêtres 1, 3, 7, 14 et `season` (usage, intervalle, A, decks, winrate, intervalle, games_wr, `complete`, `days_used`, deltas) ; la liste des signaux ; les seuils de §10 en vigueur ; le référentiel des cartes (id, nom, icône, d'après les champs `name` et `iconUrls` des entrées de battlelog). **Mode J0** (`source = "j0_probe"`) : combats de la sonde dédupliqués par M11 sur tous ses passages ; rang = rang du passage horaire qui a vu le combat le premier ; **les ids de cartes ne sont pas dans `observations.jsonl.gz`** (seulement `deck_hash`, `tracker/probe.py`) : ils sont lus dans les logs bruts de la release `j0-probe` (Q13) ; pas de `quality_daily` : un jour J0 est **exploitable** si tous les intervalles entre passages consécutifs qui recouvrent `[d 00:00, d + 1 00:00]` sont ≤ `COLLECT_MAX_GAP_H` et qu'un passage existe après `d + 1` 01:00 ; les autres jours sont exclus ; les jours exploitables sont traités comme valides et marqués « non certifiés ». | `CARD_DAY_CLOSE_LAG_H = COLLECT_INTERVAL_H` (3 h ; 1 h en mode J0) ; `CARD_STATS_RECOMPUTE_DAYS = 2` |
+| M42 | Fraîcheur affichée | P1 | site v1 | Sur **chaque page**, un bloc : « Données jusqu'au `D` 23:59 UTC · calculées le `computed_at` UTC · dernière collecte `last_run_at` UTC · source : collecte (Top 1000, toutes les 3 h) ou sonde J0 ». **Retard** : si `now − computed_at > SITE_STALE_AFTER_H` heures, bandeau « Données en retard ». **Jour invalide** : si `day_valid = false`, bandeau « Jour `D` incomplet » avec `reasons` (M26) ; aucun signal ce jour-là (M39, M40). **Mode J0** : bandeau permanent « Données de démonstration : sonde de faisabilité du … au … (48 h), pas de tendance calculable », à la place du bandeau de retard. | `SITE_STALE_AFTER_H = 30` (24 h + 6 h de marge) |
+
+### 10.7 Exemples chiffrés (base des tests)
+
+| Cas | Données | Résultat attendu |
+|---|---|---|
+| Fenêtre sommée (M35) | 3 jours : (A, decks) = (10, 100), (30, 300), (20, 100) | `usage_3` = 60 / 500 = **12,0 %** (et non 13,3 %, moyenne des taux) |
+| Delta (M36) | `usage_7(D)` = 12 %, `usage_7(D − 7)` = 10 %, fenêtres complètes | `delta_7` = **+2,0 points**, `rel_delta_7` = **+20 %** |
+| RISING (M39) | `w` = 7, A1 = 150, N1 = 1 000, A0 = 100, N0 = 1 000 | `p` = 0,125, `z` ≈ **3,38**, delta 5 points, relatif 50 % → **RISING** |
+| Pas de signal, z faible | A1 = 120, N1 = 1 000, A0 = 100, N0 = 1 000 | `z` ≈ 1,43 → aucun |
+| Pas de signal, relatif faible | A1 = 4 300, N1 = 10 000, A0 = 4 000, N0 = 10 000 | `z` ≈ 4,31, delta 3 points, relatif 7,5 % < 20 % → aucun |
+| Pas de signal, volume | comme RISING mais N0 = 999 | aucun (condition 2) |
+| FALLING | A1 = 100, N1 = 1 000, A0 = 150, N0 = 1 000 | `z` ≈ −3,38 → **FALLING** |
+| ANOMALY (M40) | `p0` = 10 %, N_D = 1 000, A_D = 160 | `z` ≈ **6,32**, delta 6 points, relatif 60 % → **ANOMALY up** |
+| Wilson (M37) | k = 55, n = 100 | [0,4524 ; 0,6439] |
+
+### 10.8 Site v1 — pages
+
+**Règles communes.**
+- **Lecture seule, public**, sans compte ni écriture. Le site ne lit que les données de M41 (snapshot ou `card_daily_stats`) et `quality_daily` (§5.1).
+- Aucune métrique n'est calculée dans le navigateur : seulement tri, filtre et mise en forme.
+- **Aucun tag, nom ou rang de joueur** n'apparaît, ni dans les pages ni dans les données servies (anti-objectif « pas de suivi de joueurs »).
+- Formats : usage et winrate en % à 1 décimale, intervalle « [a – b] » ; delta en points signés à 1 décimale ; effectifs entiers.
+- Sélecteurs communs : segment (Top 100, Top 500, Top 1000 ; **défaut Top 1000**, le plus gros volume) et fenêtre (1, 3, 7, 14 j, saison ; **défaut 7 j**), portés dans l'URL (`?segment=100&window=7`).
+- Langue : français ; noms de cartes tels que l'API les donne (Q18).
+- Pas de traceur tiers ni de publicité. Lisible sur un écran de 360 px de large.
+
+| ID | Page | Ce qu'elle affiche |
+|---|---|---|
+| S1 | **Accueil, méta du jour** `/` | Bloc de fraîcheur (M42). Signaux du jour `D`, tous segments, en trois listes : **RISING**, **FALLING**, **ANOMALY**. Chaque liste est triée par `|z|` décroissant et limitée à `SITE_SIGNALS_MAX` lignes, avec un lien vers la liste complète (S2 filtrée). Chaque ligne donne : carte (icône, nom), segment, fenêtre, `U0 → U1`, delta en points, `n` (A1 / N1), winrate avec intervalle ou « — », badge « Top 100 d'abord » si `top100_lead`. Si une liste est vide : « Aucun signal au-dessus des seuils aujourd'hui » (jamais de liste vide sans texte). Sous les signaux : les `SITE_TOP_CARDS` cartes les plus jouées du segment choisi sur 7 j, avec usage, winrate et intervalles. |
+| S2 | **Tableau des cartes** `/cartes` | Une ligne par carte ayant au moins une apparition dans le segment et la fenêtre choisis. Colonnes : carte, usage (+ intervalle), delta de la fenêtre, winrate (+ intervalle, ou « — »), `games_wr`, apparitions, taux de miroir, part en évolution, part en héros, signal du jour. Toutes les colonnes sont **triables** (défaut : usage décroissant). Le tri est porté dans l'URL (`&sort=usage&order=desc`). En-tête : `decks` du segment sur la fenêtre et le statut de la fenêtre (`complete`, `days_used`). Les valeurs non affichables suivent M38. Le tri d'une colonne met les valeurs vides en fin de liste. |
+| S3 | **Page d'une carte** `/cartes/{card_id}` | Icône et nom. Tableau segment × fenêtre (1, 3, 7, 14 j, saison) : usage, winrate, `n`, deltas. **Courbes** de la saison choisie (défaut : en cours), une par segment : (a) usage quotidien avec sa bande de Wilson et l'usage sur 7 j glissants (points tracés seulement si la fenêtre est complète) ; (b) winrate quotidien avec sa bande, points tracés seulement si `games_wr ≥ WINRATE_MIN_GAMES`. Repères verticaux aux jours partiels (reset). Historique des signaux de la carte sur les 14 derniers jours. Sélecteur de saison parmi celles présentes dans `card_daily_stats`. |
+| S4 | **Méthode** `/methode` | Définitions de §10 en clair (deck compté, segments, plafond, miroirs, variantes fusionnées, fenêtres, Wilson, signaux) ; **valeurs des seuils lues dans le snapshot**, jamais recopiées à la main ; limites connues (rang approché à 3 h près, joueurs sortis du Top 1000, faux positifs). |
+| S5 | **Mentions** `/mentions`, et pied de page de **toutes** les pages | Texte obligatoire de la politique de contenu de fans de Supercell, mot pour mot : « This content is not affiliated with, endorsed, sponsored, or specifically approved by Supercell and Supercell is not responsible for it. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy. » Suivi de : « Site de fan **non officiel** et **non commercial** : gratuit, sans publicité, sans compte ni paiement. Clash Royale est une marque de Supercell. Données : API officielle Clash Royale, via le proxy RoyaleAPI. » Le logo de Supercell ou du jeu n'est pas utilisé comme logo du site ; les visuels de cartes ne servent qu'à les illustrer. |
+
+Clés : `SITE_SIGNALS_MAX = 10` ; `SITE_TOP_CARDS = 10` ; `SITE_DEFAULT_SEGMENT = 1000` ; `SITE_DEFAULT_WINDOW = 7`.
+
+**Hors v1** : decks, archétypes, synergies et NEW_DECK_EMERGING (v0.3) ; rapport quotidien de Claude (v0.2, affichable plus tard) ; comptes, favoris, alertes et Discord (v0.3) ; toute donnée de joueur ; carte de tour ; signaux de winrate, BREAKOUT, REVERSAL, STABLE ; prédiction (v1) ; archive des saisons purgées (v0.2.1) ; API publique ; site en plusieurs langues.
+
+### 10.9 Critères d'acceptation
+
+**Agrégats, tests unitaires sur données synthétiques.**
+- [ ] **Côtés (M28, M29)** : rang 40 contre rang 700 → côté 40 compté en Top 100, 500 et 1000, côté 700 en Top 1000 seulement ; joueur classé contre joueur hors classement → 1 deck compté, `sides_unranked = 1`.
+- [ ] **Plafond (M30)** : joueur avec 12 combats un jour → les 10 plus récents comptés, `sides_capped = 2` ; à `battle_time` égal, départage par `battle_id` croissant ; avec `PER_PLAYER_DAILY_CAP_ENABLED = false`, 12 comptés.
+- [ ] **Miroir (M34)** : les deux decks contiennent `c`, les deux côtés sont comptés → `A = 2`, `Mi = 2`, `games_wr = 0`, winrate vide ; adversaire non classé avec `c` → `A = 1`, `Mi = 1`.
+- [ ] **Égalité** : `winner = 0` → `draws = 1`, `games_wr` inchangé.
+- [ ] **Invariants (M33)** sur un jeu de 1 000 combats aléatoires : `wins + losses + draws + Mi = A` pour chaque ligne ; Σ des `A` = 8 × `decks` par segment et par jour ; emboîtement Top 100 ≤ Top 500 ≤ Top 1000.
+- [ ] **Variantes (M31)** : la même carte en évolution et en version normale → une seule ligne, `evo_appearances = 1` ; `variants_x` vide → la carte est comptée, `variant_known` inchangé.
+- [ ] **Saison (M32)** : un combat à 2026-12-07T07:59:59Z va dans `season_id = 2026-11`, un à 08:00:00Z dans `2026-12` ; le 2026-12-07 a deux lignes `partial_day = true` (8 h et 16 h) ; une fenêtre de 3 j au 2026-12-08 est incomplète (`days_used = 2`).
+- [ ] **Fenêtres (M35)** : exemple sommé du §10.7 ; un jour invalide dans une fenêtre de 3 j la rend incomplète ; dans une fenêtre de 7 j, il est exclu des sommes et la fenêtre reste complète ; un deuxième jour invalide la rend incomplète.
+- [ ] **Deltas (M36)** : exemple du §10.7 ; fenêtre précédente dans l'autre saison → delta vide.
+- [ ] **Wilson (M37)** : deux exemples du §10.7 à 4 décimales.
+- [ ] **Affichage (M38)** : `games_wr = 99` → winrate absent du rendu, `100` → affiché « faible confiance », `400` → affiché sans marque ; `decks = 199` → « volume insuffisant ».
+- [ ] **Signaux (M39, M40)** : chacun des cas du §10.7 donne exactement le résultat attendu ; aucun signal si `D` est invalide ; `top100_lead` vrai pour un RISING en Top 100 sans RISING de même fenêtre en Top 1000, faux sinon ; aucune ANOMALY avant le 8e jour d'une saison.
+- [ ] **Recalcul et gel (M41)** : une exécution ne réécrit que les jours `D − 2 … D` ; un combat tardif du jour `D − 3` ne change pas sa ligne ; un jour dont 00:00 est antérieur à `C` n'est jamais recalculé.
+- [ ] **Déterminisme (P2)** : deux exécutions sur les mêmes données donnent des lignes identiques et un snapshot identique hors `computed_at`.
+
+**Agrégats, contrôles QA sur données réelles.**
+- [ ] Pour 3 cartes × 3 segments × 1 jour tirés au hasard, une requête du QA écrite **indépendamment du code** retrouve exactement `decks`, `A`, `wins`, `losses`, `draws` et `Mi`.
+- [ ] Les invariants de M33 tiennent sur toutes les lignes publiées.
+
+**Site v1.**
+- [ ] Chaque page S1 à S5 affiche le bloc de fraîcheur (M42) et le texte de S5 mot pour mot en pied de page.
+- [ ] Avec un `computed_at` vieux de 31 h, le bandeau « Données en retard » apparaît ; à 29 h, non. Avec `day_valid = false`, le bandeau de jour incomplet apparaît et aucun signal n'est listé.
+- [ ] **Traçabilité (P2)** : 20 nombres pris au hasard sur S1, S2 et S3 se retrouvent à l'identique dans le snapshot ou `card_daily_stats` du jour.
+- [ ] Aucun tag de joueur dans le HTML ni dans les données servies (recherche du motif `#[0289PYLQGRJCUV]{3,}` : 0 résultat).
+- [ ] Avec la clé anonyme, la lecture de `battles`, `players`, `player_rankings` et `collection_runs` est refusée ; celle de `card_daily_stats` et `quality_daily` réussit ; toute écriture est refusée.
+- [ ] S2 : tri croissant et décroissant sur chaque colonne, valeurs vides en fin de liste ; changer de segment ou de fenêtre met à jour l'URL, et recharger l'URL redonne la même vue.
+- [ ] S1 : une liste sans signal affiche le texte prévu ; une carte sans signal n'a ni flèche ni couleur nulle part (M38).
+- [ ] S3 : aucun point de winrate tracé pour un jour où `games_wr < WINRATE_MIN_GAMES` ; aucun point de la courbe 7 j pour une fenêtre incomplète.
+- [ ] S4 : les seuils affichés sont égaux à ceux du snapshot.
+- [ ] Aucune publicité, aucun traceur tiers, aucun formulaire de compte.
+
+**Ce qui est mesurable sur les données J0 (48 h).** La sonde couvre ≈ 13/11 16:37 → 16/11, avec un passage par heure à partir du 14/11 au matin : on attend **un ou deux jours exploitables** (le 15/11 sûrement, le 14/11 seulement si l'écart de la nuit du 13 au 14 est ≤ 7 h, M41).
+- [ ] Métriques quotidiennes M33 par segment pour chaque jour exploitable, avec les invariants vérifiés ; `delta_1` seulement si deux jours exploitables se suivent.
+- [ ] **Mesures de calibration** rapportées au director : `decks` par segment et par jour (contre les plafonds supposés de 1 000 / 5 000 / 10 000) ; part de `sides_capped` ; nombre de cartes dont le winrate passe `WINRATE_MIN_GAMES` par segment ; taux de miroir moyen ; taux d'égalités ; part des côtés avec `variants_x` renseigné.
+- [ ] Le site v1 tourne sur ces données avec le bandeau J0 (M42) et toutes les pages S1 à S5 ; S1 affiche « Aucun signal » pour chaque liste.
+- [ ] **Non mesurable sur J0**, couvert seulement par les tests synthétiques : fenêtres complètes de 3, 7 et 14 j, deltas de 3 j et plus, RISING, FALLING, ANOMALY, validité `quality_daily`, comportement au reset de saison. Ces points sont vérifiés en réel une fois la collecte MVP en service (6 jours valides consécutifs pour les signaux de 3 j, 8 pour ANOMALY, 14 pour les signaux de 7 j, dans une même saison).
+
+---
+
+## 11. Questions ouvertes
 1. ~~Destination de l'archive brute~~ — fermée en v1.1 (D9, D17).
 2. **Joueurs sortants** (M24) : pas de relecture au MVP (D13), réévaluation en revue de jalon.
 3. **Début de saison** : des jours à moins de 900 joueurs (passages `degraded`) comptent-ils pour les 7 jours du MVP ? Par défaut : non, car ces passages `degraded` ne comptent pas dans `runs_ok`, qui exige 7 passages `ok` (D45). Le reset a lieu le premier lundi à 08:00 UTC (D49) : ce jour-là compte 3 créneaux avant le reset (00:17, 03:17, 06:17).
@@ -423,7 +565,20 @@ Tests sur stockage simulé, avec `DEDUP_TIME_TOLERANCE_S = 2`. Chaque cas est jo
 11. ~~Durée réelle d'une saison et marge de 35 j~~ — fermée en v2.2 (D47, D49) : une saison de 5 semaines est couverte par la purge par saison entière, 7 jours après le reset suivant (42 j au plus en base).
 12. **Heure du reset** (M27, D49) : 08:00 UTC selon l'humain. À confirmer par observation au reset du 2026-12-07 (classement vide ou partiel à 09:17 et non à 06:17, changement de `season_id` [J0]). Si l'heure diffère, seule `SEASON_RESET_HOUR_UTC` change.
 
-## 11. Journal des modifications
+**Questions pour le director (v2.4, §10).** Pour chacune, la spec applique l'hypothèse indiquée.
+
+13. **Source J0 des cartes** (M41) : `observations.jsonl.gz` (branche `j0-results`) ne contient que `deck_hash`, pas les ids de cartes, et le hash ne s'inverse pas. Les cartes ne sont lisibles que dans les logs bruts de la release `j0-probe`, dont le téléchargement demande un jeton en dépôt privé (D7 : la session Claude n'en a pas). Hypothèse : un workflow GitHub Actions (avec `GITHUB_TOKEN`) calcule les agrégats J0 et commite le snapshot ; à arbitrer avec le game-architect (L45).
+14. **Variantes fusionnées** (M31) : évolution, héros et version normale = une seule carte ; parts d'évolution et de héros affichées seulement. Hypothèse retenue ; l'humain veut-il des lignes séparées ?
+15. **Winrate hors miroirs et hors égalités** (M34), au lieu de « victoires / apparitions ». Hypothèse retenue.
+16. **Fenêtres sans franchir un reset** (M35, M36) : simple et sûr (classement remis à zéro, équilibrages en début de saison), mais `delta_14` n'existe qu'en toute fin de saison et les signaux se limitent à 3 et 7 j ; aucun signal de 7 j avant le 14e jour d'une saison. Hypothèse retenue ; alternative : autoriser la fenêtre précédente dans la saison d'avant, marquée.
+17. **Seuils [CAL]** (M30, M38–M40) : posés sur des volumes estimés ; calibration en revue v0.2 sur ≥ 14 jours MVP, avec le taux de faux signaux observé.
+18. **Langue et nom du site** : français, noms de cartes en anglais (API). Le nom du site contient « Clash Royale » : usage descriptif, compatible a priori avec la politique de fans si le texte de S5 est présent et que rien ne suggère un site officiel ; à valider par l'humain, ainsi que le domaine (sous-domaine Vercel par défaut).
+19. **Icônes de cartes** : URL `iconUrls` de l'API, affichées telles quelles ou copiées ? Choix du game-architect ; la politique de fans autorise les visuels pour un usage non commercial.
+20. **Accès public** (§5.1) : le rôle anonyme ne lit plus `battles` ni `player_rankings`, contrairement au plan v0.4 d'origine. Hypothèse retenue (anti-objectif sur les joueurs, site public).
+21. **Vision** : `VISION.md` dit « Vercel (site à partir de v0.4) » et « public : l'humain, puis éventuellement une communauté ». D53 avance un site public : la ligne Plateforme et la ligne Public sont à amender par le director (aucun pilier n'est contredit).
+22. **Segment par défaut** (S1, S2) : Top 1000 (volume). Alternative P3 : Top 100, plus précoce mais plus bruité.
+
+## 12. Journal des modifications
 | Version | Date | Changement | Raison | Décision liée |
 |---------|------|------------|--------|---------------|
 | 1 | 2026-11-12 | Création : sources, combat retenu, identifiant et déduplication, modèle compact, règles de collecte, métriques de qualité M1–M26, mesures J0 avec seuils go/no-go, critères d'acceptation J0 et MVP | Lot L2, cadrage J0 et MVP | D1, D3, D4, D5, D6, Q3, Q4, Q6 |
@@ -433,3 +588,4 @@ Tests sur stockage simulé, avec `DEDUP_TIME_TOLERANCE_S = 2`. Chaque cas est jo
 | 2.1 | 2026-11-14 | `RETENTION_DAYS = 35` [PROV] au lieu de 60 (M27, §1, §5.2 recalculé : ≈ 220 Mo, 44 % au préliminaire ; 57 % au scénario haut) ; J0-10 rebornée (go ≥ 35, sous condition 31–34, no-go < 31) ; Q9 reformulée, Q11 ajoutée (saison de 5 semaines) ; §9.4 remplacée par « Archivage de saison — jalon v0.2.1 (hors MVP) » avec la contrainte sur M27 ; v0.2.1 dans « Plus tard ». | Lot L38 : conserver les combats bruts le temps d'une saison, archivage de fin de saison reporté à v0.2.1 | D46 |
 | 2.2 | 2026-11-14 | Saison = premier lundi du mois 08:00 UTC (M27) ; purge par saison entière quand la suivante a 7 j (`SEASON_PURGE_GRACE_DAYS = 7` [PROV]), au premier passage après 00:00 UTC et au premier passage après un changement de coupure ; `RETENTION_DAYS = 42` réduite à une borne de dimensionnement ; §5.2 recalculé au pic de 42 j (≈ 261 Mo, 52 % au préliminaire ; ≈ 337 Mo, 67 % au scénario haut, levier (b) proposé) ; J0-10 : go si `R_max ≥ 42` ; garde v0.2.1 par saison (§9.4) ; jour valide 7/8 et écart max 7 h (§4.7, M26) ; passage redondant arrêté à l'étape 0 sans ligne, accepté par le QA (M3, §9.2) ; cron de secours à 6 h ; `notes.retention` (§5.1) ; Q8, Q10, Q11 fermées, Q12 ajoutée. Détail en tête du document. | Lot L39 : reporter les arbitrages D45 à D49 | D45, D46, D47, D48, D49 |
 | 2.3 | 2026-11-14 | M20 : fenêtre d'estimation `W = max(L, départ du passage précédent exploité)`, trou probable inchangé ; J0-4 : seuil de 3 % sur l'estimation M20, manqués observés en repère sans verdict ; §8 : cadence simulée évaluée sur les seuls intervalles de `c` h ± 30 min (`J0_CADENCE_INTERVAL_TOLERANCE_MIN`), autres passages en mise à jour d'état et `runs_irregular` ; J0-6 : revanches écartées, conflit de couronnes seules avec p99,9 ≤ 60 s → sous condition ; `dt_hist` clés `"3"`/`"4"` (M11, §5.1) ; gel de `quality_daily` dès que 00:00 UTC < coupure, jour du reset compris (M26) ; critères §9.1 et §9.2 ajoutés. Détail en tête du document. | Lot L42 : l'estimateur v2.2 appliquait la cadence de jeu aux périodes d'inactivité et aux retours dans le classement (L41) ; arbitrages L33 et L40 à documenter | D50, D51, D52 |
+| 2.4 | 2026-11-14 | Nouvelle partie §10 « v0.2 — Agrégats de cartes et site v1 » : deck compté d'un joueur classé, segment par le rang stocké, côtés comptés indépendamment, plafond M6 appliqué, variantes fusionnées, jour et saison, métriques par carte, miroirs et égalités exclus du winrate, fenêtres sommées sans franchir un reset, deltas, Wilson, seuils d'affichage, RISING/FALLING, ANOMALY, recalcul et gel, mode J0, fraîcheur (M28–M42) ; pages S1–S5 et mentions de la politique de fans ; critères d'acceptation et mesures J0 (§10.9) ; convention [CAL] ; accès anonyme limité aux agrégats (§5.1) ; §1, §7 et « Plus tard » alignés ; questions renumérotées §11 (Q13–Q22 ajoutées), journal §12. Détail en tête du document. | Lot L44 : démarrer le site v1 public sur le méta des cartes, d'abord sur les données J0 | D53 |

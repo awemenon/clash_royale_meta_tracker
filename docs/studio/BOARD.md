@@ -3,7 +3,7 @@
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** J0 — Faisabilité (voir `ROADMAP.md`)
 - **Phase :** production (J0) — sonde de 48 h en cours, pipeline MVP prêt
-- **Version de la spec (`docs/GDD.md`) :** v2.3
+- **Version de la spec (`docs/GDD.md`) :** v2.4
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
 - **Dernière mise à jour :** 2026-11-14 09:40
@@ -55,7 +55,7 @@
 | L41 | Enquête sur l'estimateur des combats manqués (J0-4) ; gel de `quality_daily` le jour du reset (D51) | gameplay-developer | fait | `dc10dab`, `bcdfb05` : cause trouvée (fenêtre M20 depuis `L`) ; 689 tests verts ; D52 |
 | L42 | Spec v2.3 : M20 (fenêtre depuis le passage précédent), J0-4 (seuil sur M20, observés en repère), §8 intervalles réguliers, notes de L40 (D51 (2)) et L33 (D50 (3)) | game-designer | fait | `docs/GDD.md` v2.3 |
 | L43 | Code : M20 selon D52 dans la collecte et l'analyse, verdict J0-4 sur la nouvelle estimation | gameplay-developer | fait | `628928a`, 691 tests verts ; J0-4 provisoire : 2 h passe, 3 h à 3,12 % |
-| L44 | Spec du site v1 (méta des cartes, public) et des agrégats de cartes v0.2 : métriques, segments, tendances, signaux, pages | game-designer | en cours | |
+| L44 | Spec du site v1 (méta des cartes, public) et des agrégats de cartes v0.2 : métriques, segments, tendances, signaux, pages | game-designer | fait | `docs/GDD.md` v2.4 §10 (M28–M42, pages S1–S5) ; D54 |
 | L45 | Architecture du site v1 : stack, hébergement Vercel, lecture des données (Supabase ou snapshots), calcul des agrégats, maquette sur données J0 | game-architect | en cours | |
 
 ## Prochaines étapes
@@ -68,6 +68,7 @@
 6. Fusion sur `main` avec l'accord de l'humain, puis job cron-job.org pour `collect.yml` (T20).
 
 ## En attente de l'humain
+- Q11 : nom et adresse du site (défaut : « CR Meta Tracker », `cr-meta-tracker.vercel.app`).
 - Vercel : compte prêt et relié au dépôt. **Ne pas cliquer Import** avant que le dossier du site existe ; je donnerai le Root Directory et les réglages.
 - Accord pour la fusion sur `main` après la sonde (T20).
 - Création du job cron-job.org de la collecte, avec le corps `{"ref":"main","inputs":{"trigger":"schedule"}}` (D40).
