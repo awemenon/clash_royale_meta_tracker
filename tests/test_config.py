@@ -328,3 +328,27 @@ def test_workflow_action_versions():
         text = (WORKFLOWS / workflow).read_text()
         assert "actions/checkout@v7" in text and "actions/setup-python@v7" in text, workflow
         assert "actions/checkout@v4" not in text and "actions/setup-python@v5" not in text, workflow
+
+
+def _steps(workflow: str) -> list[str]:
+    """Blocs d'étapes du workflow (lecture texte : pas de dépendance YAML)."""
+    text = (WORKFLOWS / workflow).read_text()
+    parts = text.split("\n      - ")[1:]
+    return ["- " + part for part in parts]
+
+
+def test_collect_steps_after_collection_skip_on_honoured_slot():
+    """T24, D45 (3) : l'étape de collecte porte `id: collect` ; toutes les étapes suivantes, dont
+    `Fin du job`, portent la condition `skipped != 'true'` ; une seule ligne `cron:`, égale à
+    COLLECT_BACKUP_CRON (aucune ligne `cron:` modifiée, D36)."""
+    steps = _steps("collect.yml")
+    index = next(i for i, s in enumerate(steps) if s.startswith("- name: Passage de collecte"))
+    assert "id: collect" in steps[index]
+    after = steps[index + 1:]
+    assert after and after[-1].startswith("- name: Fin du job")
+    for step in after:
+        condition = next(line for line in step.splitlines() if line.strip().startswith("if:"))
+        assert "steps.collect.outputs.skipped != 'true'" in condition, step.splitlines()[0]
+    text = (WORKFLOWS / "collect.yml").read_text()
+    cron_lines = [line for line in text.splitlines() if "cron:" in line]
+    assert len(cron_lines) == 1 and f'cron: "{config.COLLECT_BACKUP_CRON}"' in cron_lines[0]

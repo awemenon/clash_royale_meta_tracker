@@ -306,15 +306,21 @@ def _strip_meta(src: Path, dst: Path, *names: str) -> Path:
 
 
 def test_merge_conflict_from_archive_without_meta_counter(tmp_path):
-    """Rétro-compatibilité : sans `meta.merge_conflicts_intra_run`, conflit non relu + note."""
+    """T25, D45 (2) : sans `meta.merge_conflicts_intra_run`, `merge_conflicts` vaut `null` (non
+    mesuré, jamais 0) sur la ligne de rejeu, et le champ est listé dans la note."""
     world = _conflict_world(tmp_path)
     storage, out = FileStorage(tmp_path / "orig"), tmp_path / "out"
     original, _ = run(storage, out, world)
     old = _strip_meta(archive_path(out, original), tmp_path / "old" / "run-1-old.jsonl.gz",
                       collect.META_MERGE_CONFLICTS)
-    (outcome,) = replay(FileStorage(tmp_path / "rebuilt"), old)
-    assert outcome.metrics.merge_conflicts == 0
+    rebuilt = FileStorage(tmp_path / "rebuilt")
+    (outcome,) = replay(rebuilt, old)
+    assert outcome.metrics.merge_conflicts is None
     assert outcome.metrics.notes[collect.REPLAY_META_MISSING] == [collect.META_MERGE_CONFLICTS]
+    (stored,) = all_runs(rebuilt)
+    assert stored.merge_conflicts is None
+    assert all(getattr(stored, name) is not None for name in HTTP)  # `meta.http` présent : repris
+    assert rebuilt.all_battles() == storage.all_battles()
 
 
 # ---------------------------------------------------------------------------
@@ -347,19 +353,37 @@ def test_replay_rebuilds_collection_run_identically(tmp_path):
 
 
 def test_replay_old_archive_without_http_counters(tmp_path):
-    """Rétro-compatibilité : archive sans `meta.http` → colonnes HTTP à 0, `requests_failed`
-    à null, champs absents listés dans `notes.replay_meta_missing`."""
+    """T25, D45 (2) : archive sans `meta.http` → colonnes HTTP, `requests_failed` et (sans
+    `meta.merge_conflicts_intra_run`) `merge_conflicts` à `null`, jamais 0, sur la ligne de rejeu
+    écrite ; champs absents listés dans `notes.replay_meta_missing`."""
     storage, out = FileStorage(tmp_path / "orig"), tmp_path / "out"
     original, _ = run(storage, out)
     old = _strip_meta(archive_path(out, original), tmp_path / "old" / "run-1-old.jsonl.gz",
                       collect.META_HTTP, collect.META_MERGE_CONFLICTS)
-    (outcome,) = replay(FileStorage(tmp_path / "rebuilt"), old)
-    m = outcome.metrics
-    assert all(getattr(m, name) == 0 for name in HTTP)
-    assert m.notes["requests_failed"] is None
-    missing = m.notes[collect.REPLAY_META_MISSING]
-    assert missing == [f"http.{n}" for n in HTTP] + ["http.requests_failed", collect.META_MERGE_CONFLICTS]
-    assert counters(m) == counters(original.metrics)  # le reste est reconstruit normalement
+    rebuilt = FileStorage(tmp_path / "rebuilt")
+    (outcome,) = replay(rebuilt, old)
+    for m in (outcome.metrics, all_runs(rebuilt)[0]):
+        assert all(getattr(m, name) is None for name in HTTP)
+        assert m.merge_conflicts is None
+        assert m.notes["requests_failed"] is None
+        missing = m.notes[collect.REPLAY_META_MISSING]
+        assert missing == [f"http.{n}" for n in HTTP] + ["http.requests_failed", collect.META_MERGE_CONFLICTS]
+        others = tuple(n for n in M19_M20 + REBUILT if n != "merge_conflicts")
+        assert counters(m, others) == counters(original.metrics, others)  # le reste est reconstruit
+    assert outcome.status == original.status  # seuils M18 non évalués sur des compteurs absents
+
+
+def test_replay_complete_archive_keeps_counters(tmp_path):
+    """T25 : archive complète → compteurs HTTP et `merge_conflicts` repris (aucun `null`)."""
+    world = _conflict_world(tmp_path)
+    storage, out = FileStorage(tmp_path / "orig"), tmp_path / "out"
+    original, _ = run(storage, out, world, script={TAG_B: [503]})
+    rebuilt = FileStorage(tmp_path / "rebuilt")
+    (outcome,) = replay(rebuilt, archive_path(out, original))
+    (m,) = all_runs(rebuilt)
+    assert counters(m, HTTP + ("merge_conflicts",)) == counters(original.metrics, HTTP + ("merge_conflicts",))
+    assert m.merge_conflicts == 1 and m.http_5xx == 1
+    assert collect.REPLAY_META_MISSING not in m.notes
 
 
 @pytest.mark.parametrize("meta", [

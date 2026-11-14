@@ -596,3 +596,98 @@ def test_secrets_from_env_includes_password():
     secrets = collect.secrets_from_env({"SUPABASE_DB_URL": FAKE_DSN, "CR_API_TOKEN": FAKE_TOKEN})
     assert {FAKE_DSN, FAKE_TOKEN, FAKE_DB_PASSWORD} <= set(secrets)
     assert secrets[0] == FAKE_DSN  # le plus long d'abord
+
+
+# ---------------------------------------------------------------------------
+# T24 : étape 0, créneau déjà honoré (M3, M22, D45 (3), D48)
+# ---------------------------------------------------------------------------
+
+SECOND = T0.replace(minute=20, second=0)  # 12:20, même créneau (12:17) que T0 = 12:17:30
+
+
+def test_second_schedule_run_on_honoured_slot_stops_at_step_0(tmp_path):
+    storage, out = FileStorage(tmp_path / "db"), tmp_path / "out"
+    first, _ = run(storage, out)
+    (out / collect.ARCHIVE_REF_FILE).unlink()
+    second, transport = run(storage, out, at=SECOND)
+    assert isinstance(second, collect.SkippedPass)
+    assert len(transport.calls) == 0  # aucun appel API
+    assert [r.run_id for r in rows(storage)] == [first.metrics.run_id]  # aucune ligne collection_runs
+    assert not (out / collect.ARCHIVE_REF_FILE).exists()  # aucune archive
+    assert second.slot == T0.replace(second=0) and second.by_run_id == first.metrics.run_id
+    assert second.exit_code == 0
+
+
+def test_manual_run_on_honoured_slot_runs(tmp_path):
+    storage, out = FileStorage(tmp_path / "db"), tmp_path / "out"
+    run(storage, out)
+    second, transport = run(storage, out, at=SECOND, trigger="manual")
+    assert isinstance(second, collect.CollectOutcome) and len(transport.calls) > 0
+    assert len(rows(storage)) == 2
+
+
+def test_schedule_run_on_slot_honoured_only_by_replay_runs(tmp_path):
+    """D35 (1) : un rejeu n'honore aucun créneau, le passage planifié tourne."""
+    storage, out = FileStorage(tmp_path / "db"), tmp_path / "out"
+    first, _ = run(storage, out)
+    archive = out / first.metrics.archive_ref.split("/", 1)[1]
+    other = FileStorage(tmp_path / "db2")
+    clock = FakeClock(T0)
+    asyncio.run(collect.run_replay(other, collect.load_archive(archive), {}, now=clock.utc, env={}))
+    second, transport = run(other, tmp_path / "out2", at=SECOND)
+    assert isinstance(second, collect.CollectOutcome) and len(transport.calls) > 0
+
+
+def test_late_schedule_run_catching_up_free_slot_runs(tmp_path, monkeypatch):
+    """Un passage `schedule` en retard dont le créneau est pris mais qui rattrape un créneau libre
+    de sa fenêtre (tolérance > I) tourne ; une fois tout rattrapé, le suivant s'arrête."""
+    monkeypatch.setattr(config, "COLLECT_SLOT_TOLERANCE_MIN", config.COLLECT_INTERVAL_H * 60 + 20)
+    storage, out = FileStorage(tmp_path / "db"), tmp_path / "out"
+    at = T0 + INTERVAL  # 15:17:30, le créneau 12:17 (fenêtre → 15:37) est libre
+    run(storage, out, at=at)
+    late, transport = run(storage, out, at=at + timedelta(minutes=5))
+    assert isinstance(late, collect.CollectOutcome) and len(transport.calls) > 0
+    third, transport = run(storage, out, at=at + timedelta(minutes=10))
+    assert isinstance(third, collect.SkippedPass) and len(transport.calls) == 0
+
+
+def test_redundant_slot_is_pure_and_ignores_replays():
+    first = RunMetrics(run_id=4, trigger="schedule", started_at=T0, status=RunStatus.FAILED)
+    assert collect.redundant_slot([first], SECOND) == (T0.replace(second=0), first)  # statut quelconque
+    replayed = RunMetrics(run_id=5, started_at=T0, notes={"replay_of": {"run_id": 4}})
+    assert collect.redundant_slot([replayed], SECOND) is None
+    assert collect.redundant_slot([], SECOND) is None
+    # le créneau suivant n'est pas honoré par le passage de 12:17:30
+    assert collect.redundant_slot([first], T0 + INTERVAL) is None
+
+
+def test_cli_skipped_pass_notice_and_github_output(tmp_path, monkeypatch, capsys):
+    """CLI : code 0, `::notice::slot_already_honoured`, `skipped=true` dans $GITHUB_OUTPUT ; aucun
+    appel API ; un passage normal écrit `skipped=false`."""
+    for name, value in ENV.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("CR_API_TOKEN", raising=False)
+    output = tmp_path / "github_output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    clock = FakeClock()
+    transports = []
+
+    def client(token, transport):
+        transports.append(transport)
+        return make_client(transport, clock, token)
+
+    monkeypatch.setattr(collect, "_make_client", client)
+    out, db = tmp_path / "out", tmp_path / "db"
+    args = ["--storage", "files", "--data-dir", str(db), "--offline", str(FIXTURES),
+            "--archive-dir", str(out), "--trigger", "schedule"]
+    monkeypatch.setattr(collect, "_utcnow", lambda: T0)
+    assert collect.main(args) == 0
+    assert output.read_text(encoding="utf-8") == "skipped=false\n"
+    capsys.readouterr()
+    monkeypatch.setattr(collect, "_utcnow", lambda: SECOND)
+    assert collect.main(args) == 0
+    assert output.read_text(encoding="utf-8") == "skipped=false\nskipped=true\n"
+    stdout = capsys.readouterr().out
+    assert "::notice::slot_already_honoured slot=2026-11-13T12:17:00Z by_run_id=1" in stdout
+    assert len(transports[-1].calls) == 0
+    assert len(rows(FileStorage(db))) == 1

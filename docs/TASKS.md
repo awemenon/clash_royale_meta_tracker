@@ -216,7 +216,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
 
 ### Lot L33 et M27 — avant la mise en service (spec v2.0)
 
-- [ ] **T22 — Déduplication tolérante ±2 s** · M9, M10, M11, M12, M16, M19 · §9.3 · *lot L33*
+- [x] **T22 — Déduplication tolérante ±2 s** · M9, M10, M11, M12, M16, M19 · §9.3 · *lot L33*
   - Fichiers : `tracker/collect.py` (regroupement, candidats, rattachement ; archive des deux JSON),
     `tests/test_dedup.py` (nouveau), `tests/test_replay.py`, `tests/test_collect.py` si un compteur bouge
   - Dépend de : T18
@@ -244,7 +244,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     Le critère sur les données réelles de J0 (§9.3, dernier point : −131 combats sur l'échantillon
     préliminaire, requête (b) du §9.2 = 0) est vérifié par le qa-tester sur `j0-results`.
 
-- [ ] **T23 — Calendrier conforme à M22 (D45 (5))** · M22, M26 · *lot L33*
+- [x] **T23 — Calendrier conforme à M22 (D45 (5))** · M22, M26 · *lot L33*
   - Fichiers : `tracker/quality.py` (`missed_slots`, `calendar_gaps`, `compute_day`), `tracker/collect.py`
     (`calendar_check`), `tests/test_quality_daily.py`, `tests/test_collect.py`
   - Dépend de : T18
@@ -260,7 +260,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     `failed` ou `manual` honore un créneau ; écart ouvert jusqu'à `now` compté ; aucun écart avant le premier
     passage du service ; mêmes résultats pour `calendar_check` et `aggregate_day` sur un même historique.
 
-- [ ] **T24 — Arrêt d'un passage dont le créneau est déjà honoré** · M3, M22, D45 (3) · *lot L33*
+- [x] **T24 — Arrêt d'un passage dont le créneau est déjà honoré** · M3, M22, D45 (3) · *lot L33*
   - Fichiers : `tracker/collect.py` (étape 0, ARCHITECTURE §3), `.github/workflows/collect.yml` (sortie
     `skipped` de l'étape de collecte, `if:` des étapes suivantes ; **aucune ligne `cron:` modifiée**, D36),
     `tests/test_collect.py`, `tests/test_config.py`
@@ -273,7 +273,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     `tests/test_config.py` vérifie que les étapes après la collecte, dont `Fin du job`, portent la condition
     `skipped != 'true'` et que `collect.yml` garde une seule ligne `cron:` égale à `COLLECT_BACKUP_CRON`.
 
-- [ ] **T25 — Rejeu : compteurs absents à `null`** · M16, D35, D42, D45 (2) · *lot L33*
+- [x] **T25 — Rejeu : compteurs absents à `null`** · M16, D35, D42, D45 (2) · *lot L33*
   - Fichiers : `tracker/collect.py` (`--replay`), `tracker/storage/files.py` et `postgres.py` si une colonne
     refuse `null`, `tests/test_replay.py`
   - Dépend de : T22 (même fichier)

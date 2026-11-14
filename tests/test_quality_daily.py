@@ -466,3 +466,107 @@ def test_main_requires_data_dir_for_files():
 
 def test_check_still_works(capsys):
     assert quality.main(["--check"]) == 0
+
+
+# --------------------------------------------------------------------------- T23 : M22 (D32 (1), D26 (4))
+
+
+def _manual(started_at: datetime, status: RunStatus = RunStatus.OK) -> RunMetrics:
+    m = run(started_at, status)
+    m.trigger = "manual"
+    return m
+
+
+def test_second_run_in_same_slot_window_does_not_honour_next_slot():
+    """D32 (1) : 12:17:30 puis 12:20 (fenêtre du même créneau) → le second n'honore pas 15:17 ;
+    15:17 n'est pas compté tant que sa fenêtre est ouverte, puis il est manqué."""
+    s1217 = SLOTS[4]
+    starts = [s1217 + timedelta(seconds=30), s1217 + timedelta(minutes=3)]
+    honoured = quality.honoured_slots(starts)
+    assert honoured == {s1217: starts[0]}
+    day_starts = SLOTS[:4] + starts + SLOTS[6:]  # tous les autres créneaux honorés à l'heure
+    assert quality.missed_slots(DAY, day_starts, SLOTS[5] + TOL - timedelta(seconds=1)) == 0
+    assert quality.missed_slots(DAY, day_starts, SLOTS[5] + TOL) == 1
+
+
+def test_one_run_honours_a_single_slot_when_windows_overlap(monkeypatch):
+    """D32 (1) : avec des fenêtres qui se recouvrent (tolérance > I), un passage n'honore que son
+    créneau ; v1 : il honorait tous les créneaux dont la fenêtre le contient."""
+    monkeypatch.setattr(config, "COLLECT_SLOT_TOLERANCE_MIN", I_H * 60 + 20)
+    s1517 = SLOTS[5]
+    start = s1517 + timedelta(minutes=1)  # dans les fenêtres de 12:17 (→ 15:37) et de 15:17
+    assert quality.honoured_slots([start]) == {s1517: start}
+    others = [s + timedelta(minutes=1) for i, s in enumerate(SLOTS) if i not in (4, 5)]
+    assert quality.missed_slots(DAY, others + [start], AFTER_DAY + timedelta(hours=8)) == 1  # 12:17
+
+
+def test_late_run_catches_up_oldest_free_slot(monkeypatch):
+    """D32 (1) : son créneau déjà pris, un passage rattrape le plus ancien créneau libre dont la
+    fenêtre le contient (09:17 plutôt que 12:17)."""
+    monkeypatch.setattr(config, "COLLECT_SLOT_TOLERANCE_MIN", 2 * I_H * 60 + 40)  # 6 h 40
+    s0917, s1217, s1517 = SLOTS[3], SLOTS[4], SLOTS[5]
+    first, late = s1517 + timedelta(minutes=13), s1517 + timedelta(minutes=23)
+    assert quality.assign_slots([s0917, s1217, s1517], [late, first]) == {s1517: first, s0917: late}
+    again = late + timedelta(minutes=5)  # puis 12:17, le seul encore libre
+    assert quality.assign_slots([s0917, s1217, s1517], [first, late, again])[s1217] == again
+
+
+def test_failed_or_manual_run_honours_a_slot():
+    """M22 : un passage `failed` ou `manual` honore un créneau (statut et déclencheur quelconques)."""
+    day = good_day()
+    day[2] = run(day[2].started_at, RunStatus.FAILED)
+    day[5] = _manual(day[5].started_at)
+    row = aggregate(good_day(-1) + day + [run(at(1, 0, 20))])
+    assert row["slots_missed"] == 0
+
+
+def test_manual_success_does_not_close_a_gap():
+    """D26 (4) : seuls les passages `ok`/`degraded` de déclencheur `schedule` ferment un écart ;
+    un passage manuel réussi au milieu d'un écart de 9 h ne l'empêche pas."""
+    day = good_day()
+    runs = good_day(-1) + day[:2] + [_manual(at(0, 7, 30))] + day[4:] + [run(at(1, 0, 20))]
+    row = aggregate(runs)
+    assert row["calendar_gaps"] == 1  # 03:22 → 12:22
+    assert row["slots_missed"] == 2  # 06:17 et 09:17 : 07:30 n'est dans aucune fenêtre
+    assert quality.closes_gap(day[0]) and not quality.closes_gap(runs[N + 2])
+
+
+def test_manual_success_does_not_stop_an_open_gap():
+    """L'écart ouvert après le dernier passage `schedule` réussi court jusqu'à `now`, même si des
+    passages manuels réussis ont suivi."""
+    runs = good_day(-1) + good_day()[:4] + [_manual(at(0, 12, 30)), _manual(at(0, 15, 30))]
+    assert aggregate(runs, now=at(0, 9, 22) + MAX_GAP)["calendar_gaps"] == 0  # 09:22 → 16:22 = 7 h
+    assert aggregate(runs, now=at(0, 9, 23) + MAX_GAP)["calendar_gaps"] == 1
+
+
+def test_no_gap_before_first_schedule_success_of_service():
+    """Aucun écart n'est compté avant le premier passage réussi du service : des passages
+    `failed` ou manuels antérieurs n'ouvrent pas d'écart."""
+    runs = [run(at(0, 0, 20), RunStatus.FAILED), _manual(at(0, 1, 0))] + good_day()[5:]
+    row = aggregate(runs + [run(at(1, 0, 20))])
+    assert row["calendar_gaps"] == 0
+
+
+def test_calendar_check_matches_aggregate_day():
+    """`collect.calendar_check` (notes.calendar) et `aggregate_day` utilisent les mêmes fonctions :
+    sur un même historique, mêmes créneaux manqués et mêmes écarts."""
+    from tracker import collect
+
+    day = good_day()
+    history = (
+        [day[0], run(day[0].started_at + timedelta(minutes=2))]  # deux passages, même créneau
+        + [_manual(at(0, 5, 0))]  # manuel hors fenêtre : n'honore rien, ne ferme rien
+        + day[3:4] + [run(day[4].started_at, RunStatus.FAILED)] + day[7:]
+        + [run(at(1, 0, 20))]
+    )
+    missed_since_prev, gaps = 0, 0
+    for i, current in enumerate(history[1:], start=1):
+        info = collect.calendar_check(history[:i], current.started_at)
+        missed_since_prev += info["slots_missed_since_prev"]
+        gap = info["gap_since_success_h"]
+        if gap is not None and gap > config.COLLECT_MAX_GAP_H and quality.closes_gap(current):
+            gaps += 1
+    row = aggregate(history, now=history[-1].started_at)
+    assert row["slots_missed"] == missed_since_prev == 4  # 03:17, 06:17, 15:17, 18:17
+    # 00:24 → 09:22 (le manuel de 05:00 ne ferme rien) et 09:22 → 21:22 (ni le failed de 12:22)
+    assert row["calendar_gaps"] == gaps == 2

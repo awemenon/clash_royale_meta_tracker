@@ -118,9 +118,10 @@ def battle(
     )
 
 
-def runs_by_id(storage: Storage) -> dict[int, RunMetrics]:
+def runs_by_id(storage: Storage, *, include_replays: bool = False) -> dict[int, RunMetrics]:
     window = timedelta(days=365)
-    return {r.run_id: r for r in storage.list_runs(T0 - window, T0 + window)}
+    runs = storage.list_runs(T0 - window, T0 + window, include_replays=include_replays)
+    return {r.run_id: r for r in runs}
 
 
 # --------------------------------------------------------------------------- M21 : cycle de vie
@@ -568,6 +569,20 @@ def test_run_metrics_roundtrip(storage):
     )
     storage.finish_run(final)
     assert runs_by_id(storage)[run_id] == final
+
+
+def test_replay_counters_accept_null(storage):
+    """T25, D45 (2) : compteurs HTTP et `merge_conflicts` non mesurés (rejeu d'une archive
+    ancienne) écrits et relus à `null`, jamais 0 (colonnes sans `not null` dans la migration)."""
+    m = run_metrics(T0)
+    run_id = storage.begin_run(m)
+    names = ("requests_total", "http_attempts", "http_429", "http_5xx", "http_timeout",
+             "retries_total", "merge_conflicts")
+    final = replace(m, run_id=run_id, status=RunStatus.OK, **{name: None for name in names},
+                    notes={"replay_of": {"run_id": 1}, "replay_meta_missing": ["http.requests_total"]})
+    storage.finish_run(final)
+    stored = runs_by_id(storage, include_replays=True)[run_id]
+    assert all(getattr(stored, name) is None for name in names)
 
 
 def test_begin_run_writes_job_finished_at(storage):
