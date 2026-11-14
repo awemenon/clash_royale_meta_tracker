@@ -3,7 +3,7 @@
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** J0 — Faisabilité (voir `ROADMAP.md`)
 - **Phase :** production (J0) — sonde de 48 h en cours, pipeline MVP prêt
-- **Version de la spec (`docs/GDD.md`) :** v2.0
+- **Version de la spec (`docs/GDD.md`) :** v2.1
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
 - **Dernière mise à jour :** 2026-11-14 09:40
@@ -49,7 +49,7 @@
 | L35 | Tour du studio : tableau de bord du projet (lots, décisions, roadmap, questions, journal) | director | fait | onglets Vue d'ensemble, Lots, Décisions, Roadmap, Questions, Journal ; `docs/studio/sync_tower.py` → collection `project` |
 | L36 | T18 : spec v2 (D26–D44 ; dédup ±2 s, déclencheur externe, cadence 3 h et conservation 60 j provisoires) | game-designer | fait | `docs/GDD.md` v2.0 ; D45 |
 | L37 | Report de la spec v2 : ARCHITECTURE (§7, §8.2), `tracker/config.py` à 3 h, clés M27 et `RETENTION_TARGET_RATIO`, tâches L33/M27 dans TASKS | game-architect | en cours | |
-| L38 | Spec v2.1 : conservation d'une saison (35 j), archivage de saison renvoyé au jalon v0.2.1 (D46) | game-designer | en cours | |
+| L38 | Spec v2.1 : conservation d'une saison (35 j), archivage de saison renvoyé au jalon v0.2.1 (D46) | game-designer | fait | `docs/GDD.md` v2.1 : ≈ 44 % du quota au préliminaire, 57 % au scénario haut |
 
 ## Prochaines étapes
 1. Fin de la sonde de 48 h (T12) : 2026-11-16 vers 08:17 UTC.

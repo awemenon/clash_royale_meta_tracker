@@ -4,7 +4,14 @@
 > Garant de son application : **director**.
 > Découle de `docs/studio/VISION.md` (piliers P1–P4, anti-objectifs) et couvre en détail les jalons **J0 — Faisabilité** et **MVP — Collecte fiable** de `docs/studio/ROADMAP.md`.
 > Adaptation D1 : ce fichier tient lieu de GDD. Les « mécaniques » `M…` sont des **règles et métriques chiffrées**.
-> Version : **2.0** — 2026-11-14
+> Version : **2.1** — 2026-11-14
+
+## Changements v2.0 → v2.1
+
+| # | Changement | Où | Décision |
+|---|---|---|---|
+| 1 | **Conservation en base = une saison** : `RETENTION_DAYS = 35` [PROV] au lieu de 60 (une saison ≈ 1 mois + marge pour l'archivage de fin de saison). Régime stable préliminaire ≈ 220 Mo (44 %), sous `RETENTION_TARGET_RATIO`. | M27, §1, §5.2, §8 J0-10, §9.1, Q9 | D46 |
+| 2 | **Archivage de saison** : jalon ultérieur v0.2.1, hors MVP ; contrainte posée sur M27 une fois ce jalon en place. | §9.4, Plus tard, Q11 | D46 |
 
 ## Changements v1.2 → v2.0
 
@@ -35,7 +42,7 @@
 ---
 
 ## 1. Pitch
-Un collecteur déterministe relève toutes les 3 h [PROV] les combats Path of Legends du Top 1000 mondial, les déduplique, et stocke une ligne compacte par combat sur une fenêtre glissante de 60 jours [PROV]. Chaque passage mesure sa propre qualité et laisse une archive brute qui permet de tout reconstruire. Le but est de constituer un historique **fiable, sans trou non signalé et sans doublon**, base de toutes les statistiques futures.
+Un collecteur déterministe relève toutes les 3 h [PROV] les combats Path of Legends du Top 1000 mondial, les déduplique, et stocke une ligne compacte par combat sur une fenêtre glissante de 35 jours [PROV] (une saison Clash Royale et une marge, D46). Chaque passage mesure sa propre qualité et laisse une archive brute qui permet de tout reconstruire. Le but est de constituer un historique **fiable, sans trou non signalé et sans doublon**, base de toutes les statistiques futures.
 
 - **Type :** outil d'analyse de données (pas un jeu, D1).
 - **Plateforme :** GitHub Actions (collecte), déclenchée par un service externe (cron-job.org, D38) ; Supabase Postgres en offre gratuite (stockage, D31) ; archive brute hors base dans les GitHub Releases (D6, D9).
@@ -113,7 +120,7 @@ Aucun autre endpoint n'est utilisé en J0 ni dans le MVP. L'API n'est jamais app
 | M24 | Rotation du classement | P1, P3 | J0, MVP | `players_entered` / `players_left` = tags présents dans le classement de ce passage et absents du précédent, ou l'inverse. Les combats joués par un sortant depuis sa dernière lecture sont perdus : limite d'échantillonnage, pas un trou (D13). | Pas de seuil |
 | M25 | Taille de la base et quota | P4 | J0, MVP | **Deux mesures (D34)** : `pg_database_size(current_database())` **avant** l'écriture (garde : si `≥ DB_SIZE_FAIL_RATIO × DB_QUOTA_BYTES`, le passage est `failed` sans rien écrire dans `battles`) et **après** l'upsert (valeur enregistrée dans `db_size_bytes`, `db_size_pct = db_size_bytes / DB_QUOTA_BYTES`). Croissance quotidienne moyenne sur `ROLLING_DAYS` jours. `days_to_warn = (DB_SIZE_WARN_RATIO × quota − taille) / croissance` ; **vide si la croissance est ≤ 0** (régime stable atteint grâce à M27, pas d'échéance). Si `db_size_pct ≥ DB_SIZE_WARN_RATIO`, chaque passage est `degraded` jusqu'à décision de l'humain. | `DB_QUOTA_BYTES = 500 000 000` ; `DB_SIZE_WARN_RATIO = 0.70` ; `DB_SIZE_FAIL_RATIO = 0.90` ; `DB_DAYS_TO_WARN_MIN = 30` (avertissement) |
 | M26 | Agrégat de qualité quotidien | P1 | MVP | Par jour UTC, **rejeux exclus** (D35) : passages attendus (`24 / COLLECT_INTERVAL_H`) ; passages `ok`, `degraded`, `failed`, `abandoned` ; créneaux manqués et trous de calendrier (M22) ; couverture min et moyenne **sur les seuls passages `ok` et `degraded`** (D26) ; taux de joueurs en trou ; `missed_battles_est` et taux de manqués ; combats nouveaux par jour de combat et par jour de collecte ; `quasi_duplicates` (rattachés au jour de combat de la ligne la plus récente, D26) ; `merge_conflicts` ; taille de la base et `days_to_warn` ; minutes Actions projetées. Le jour est **valide** si : `runs_ok ≥ COLLECT_RUNS_PER_DAY_MIN`, `calendar_gaps = 0`, au moins un passage `ok`/`degraded` et couverture ≥ `COVERAGE_MIN` pour chacun, taux de trous ≤ `GAP_PLAYER_RATE_MAX`, taux de manqués ≤ `MISSED_BATTLE_RATE_MAX`, `quasi_duplicates = 0`. Une ligne par jour dans **`quality_daily`**, avec `is_valid` et `reasons`. Un jour antérieur à la coupure de conservation (M27) n'est **plus recalculé** : sa ligne est figée. | Clés ci-dessus et §4.7 ; produit par `python -m tracker.quality` |
-| M27 | Conservation en base et purge (D31) | P1, P4 | MVP | **Coupure** `C` = 00:00 UTC du jour `J − RETENTION_DAYS`, où `J` est le jour UTC courant. **Purge** : une fois par jour UTC, après `tracker.quality`, on supprime les lignes de `battles` dont `battle_time < C` et les lignes de `player_rankings` des passages dont `started_at < C`. **Garde P1** : une ligne de `battles` dont le passage créateur (`first_run_id`) n'a pas d'`archive_ref` n'est pas supprimée ; leur nombre est signalé en `::warning::` et dans les notes, et leur suppression attend une décision de l'humain. **Conservés sans limite** : `collection_runs`, `quality_daily` (agrégats quotidiens) et `players` (nécessaire à `L`, M20). **Collecte** : une observation retenue dont l'heure est `< C` n'est ni insérée ni fusionnée (sinon un combat purgé reviendrait comme nouveau depuis le log d'un joueur inactif) ; elle est comptée dans `notes.retention_skipped`. **Effet** : à régime stable, la base se stabilise vers `S_fixe + RETENTION_DAYS × S_jour` (§5.2) ; l'espace des lignes supprimées est réutilisé par l'autovacuum, sans `VACUUM FULL`. L'historique complet reste reconstructible depuis les archives M16 (D9). La purge n'a aucun effet pendant les 60 premiers jours de service. | `RETENTION_DAYS = 60` [PROV] ; `RETENTION_TARGET_RATIO = 0.60` |
+| M27 | Conservation en base et purge (D31) | P1, P4 | MVP | **Coupure** `C` = 00:00 UTC du jour `J − RETENTION_DAYS`, où `J` est le jour UTC courant. **Purge** : une fois par jour UTC, après `tracker.quality`, on supprime les lignes de `battles` dont `battle_time < C` et les lignes de `player_rankings` des passages dont `started_at < C`. **Garde P1** : une ligne de `battles` dont le passage créateur (`first_run_id`) n'a pas d'`archive_ref` n'est pas supprimée ; leur nombre est signalé en `::warning::` et dans les notes, et leur suppression attend une décision de l'humain. **Conservés sans limite** : `collection_runs`, `quality_daily` (agrégats quotidiens) et `players` (nécessaire à `L`, M20). **Collecte** : une observation retenue dont l'heure est `< C` n'est ni insérée ni fusionnée (sinon un combat purgé reviendrait comme nouveau depuis le log d'un joueur inactif) ; elle est comptée dans `notes.retention_skipped`. **Effet** : à régime stable, la base se stabilise vers `S_fixe + RETENTION_DAYS × S_jour` (§5.2) ; l'espace des lignes supprimées est réutilisé par l'autovacuum, sans `VACUUM FULL`. L'historique complet reste reconstructible depuis les archives M16 (D9). La purge n'a aucun effet pendant les 35 premiers jours de service. **Durée (D46)** : une saison Clash Royale (≈ 1 mois) plus une marge, pour que l'archivage de fin de saison (v0.2.1, §9.4) passe avant que les combats de la saison ne soient purgés. | `RETENTION_DAYS = 35` [PROV] ; `RETENTION_TARGET_RATIO = 0.60` |
 
 ### 4.6 Bornes des seuils et effet sur le statut (D23)
 
@@ -227,13 +234,15 @@ Mesures disponibles : ≈ **343 o par combat** (`battles`, index compris, mesure
 - Taille en régime stable = `S_fixe + RETENTION_DAYS × S_jour`.
 - **Conservation maximale** `R_max = ⌊(RETENTION_TARGET_RATIO × DB_QUOTA_BYTES − S_fixe) / S_jour⌋`, avec `RETENTION_TARGET_RATIO = 0.60` (10 points de marge sous `DB_SIZE_WARN_RATIO`).
 
-| Scénario à 3 h | Combats/jour | `S_jour` | Régime stable à 60 j (avec `S_fixe` ≈ 20 Mo) | `R_max` |
+| Scénario à 3 h | Combats/jour | `S_jour` | Régime stable à 35 j (avec `S_fixe` ≈ 20 Mo) | `R_max` |
 |---|---|---|---|---|
-| Préliminaire | 14 700 | ≈ 5,7 Mo | ≈ 362 Mo (72 %) | ≈ 49 j |
-| Haut (cadence 3 h qui récupère une partie des combats manqués à 6 h) | 20 000 | ≈ 7,6 Mo | ≈ 476 Mo (95 %) | ≈ 36 j |
-| Bas | 10 000 | ≈ 4,1 Mo | ≈ 266 Mo (53 %) | ≈ 68 j |
+| Préliminaire | 14 700 | ≈ 5,7 Mo | ≈ 220 Mo (44 %) | ≈ 49 j |
+| Haut (cadence 3 h qui récupère une partie des combats manqués à 6 h) | 20 000 | ≈ 7,6 Mo | ≈ 286 Mo (57 %) | ≈ 36 j |
+| Bas | 10 000 | ≈ 4,1 Mo | ≈ 164 Mo (33 %) | ≈ 68 j |
 
-**Conséquence.** Avec les chiffres préliminaires, **60 jours ne tiennent pas sous 70 %** : le régime stable passerait le seuil `degraded` de M25. `RETENTION_DAYS = 60` reste la valeur provisoire demandée (D44), mais la revue J0 doit la confirmer par la formule de `R_max` sur le volume mesuré à 3 h (J0-5, J0-10), ou retenir l'une des options listées en question ouverte 9.
+Cible : `RETENTION_TARGET_RATIO × DB_QUOTA_BYTES` = 300 Mo (60 %).
+
+**Conséquence.** Avec `RETENTION_DAYS = 35` (D46), le régime stable reste **sous la cible de 60 % dans les trois scénarios** : ≈ 80 Mo de marge au préliminaire, ≈ 14 Mo seulement au scénario haut (`R_max` ≈ 36 j, à un jour de la valeur retenue). La revue J0 confirme `R_max ≥ 35` sur le volume mesuré à 3 h (J0-5, J0-10) ; sinon, options de la question ouverte 9.
 
 ### 5.3 Archive brute (M16)
 **MVP.** Environ 0,3 à 0,5 Ko compressé par combat nouveau, plus le classement et les manifestes. Pour ≈ 14 700 combats par jour : ≈ 4,5 à 7,5 Mo/jour [J0, mesure J0-11], quelle que soit la cadence (les combats nouveaux se répartissent sur plus de passages). Les fusions tolérantes de M11 ajoutent au plus un JSON pour ≈ 1,6 % des combats vus des deux côtés dans le même passage. Releases mensuelles `archive-AAAA-MM`, 248 assets par mois à 3 h.
@@ -248,7 +257,7 @@ Mesures disponibles : ≈ **343 o par combat** (`battles`, index compris, mesure
 - **Jalon MVP :** 7 jours valides consécutifs (§9.2).
 
 ## 7. Progression (remplace « progression et difficulté »)
-La revue J0 (rapport final `docs/qa/FAISABILITE.md`) confirme ou modifie les valeurs [PROV] (`COLLECT_INTERVAL_H`, `RETENTION_DAYS`) et tranche les points [J0] restants (`RETAINED_BATTLE_TYPES` et le type `unknown`, `crowns` absent, `MAX_CARD_LEVEL`, `MAX_REQUESTS_PER_SECOND`). La spec passe alors en 2.1 si une valeur change. Ensuite : L33 (déduplication tolérante), T18 (config v2), T19 (Supabase), T20 (mise en service), 7 jours valides consécutifs.
+La revue J0 (rapport final `docs/qa/FAISABILITE.md`) confirme ou modifie les valeurs [PROV] (`COLLECT_INTERVAL_H`, `RETENTION_DAYS`) et tranche les points [J0] restants (`RETAINED_BATTLE_TYPES` et le type `unknown`, `crowns` absent, `MAX_CARD_LEVEL`, `MAX_REQUESTS_PER_SECOND`). La spec passe alors en 2.2 si une valeur change. Ensuite : L33 (déduplication tolérante), T18 (config v2), T19 (Supabase), T20 (mise en service), 7 jours valides consécutifs.
 
 ---
 
@@ -269,7 +278,7 @@ La revue J0 (rapport final `docs/qa/FAISABILITE.md`) confirme ou modifie les val
 | J0-7 | **Durée d'une collecte** | p50 et p95 de `duration_s` et de la durée du job ; taux de 429 | p95 du job ≤ 10 min, 429 ≤ 1 % | p95 entre 10 et 30 min (D32) | > 30 min |
 | J0-8 | **Minutes Actions** (repo privé) | Projection mensuelle à la cadence retenue (§4.7) | ≤ 1 500 min/mois | 1 500–2 000 → cadence revue (humain) | > 2 000 sans alternative |
 | J0-9 | **Retard du déclencheur** | p50, p95 et max de `cron_delay_s` ; **taux** de créneaux manqués (D32) | p95 ≤ 30 min et 0 créneau manqué | p95 > 30 min, ou taux de créneaux manqués ≤ 5 % | Taux de créneaux manqués > 5 % |
-| J0-10 | **Taille de la base** | Octets par combat ; `S_jour` à 3 h ; `S_fixe` si mesurable ; `R_max` (§5.2) | `R_max ≥ RETENTION_DAYS` (60) | 30 ≤ `R_max` < 60 → `RETENTION_DAYS = R_max` ou option de la question 9 (humain) | `R_max` < 30 |
+| J0-10 | **Taille de la base** | Octets par combat ; `S_jour` à 3 h ; `S_fixe` si mesurable ; `R_max` (§5.2) | `R_max ≥ RETENTION_DAYS` (35) | 31 ≤ `R_max` < 35 → option de la question 9 (humain) : d'abord (b) `player_rankings` plus courte, sinon `RETENTION_DAYS = R_max` (marge d'archivage réduite) | `R_max` < 31 : une saison ne tient plus en base → humain (D46 à revoir) |
 | J0-11 | Archive brute | Mo compressés par jour de l'archive M16, par recompression | ≤ 5 Mo/jour | 5–10 Mo/jour | > 10 Mo/jour → revoir le contenu |
 | J0-12 | Rotation du classement | `players_entered` et `players_left` par tranche de 3 h (M24) | Mesuré | — | — |
 
@@ -285,7 +294,7 @@ Périmètre : M1, M4, M5, M7, M8, M9, M11 (mesure), M16 (mesure), M17–M20, M22
 - [ ] Un passage complet s'exécute depuis un runner GitHub Actions via le proxy, sans secret dans le code ni dans les logs.
 - [ ] Les 48 passages horaires sont exécutés, ou l'écart est documenté avec sa cause.
 - [ ] `docs/qa/FAISABILITE.md` répond aux questions J0-1 à J0-12 avec des chiffres **mesurés**, la taille d'échantillon et une conclusion pour chacune, selon les règles de verdict du §8 (D32).
-- [ ] Tous les points [J0] sont tranchés ou explicitement reportés ; les valeurs [PROV] (`COLLECT_INTERVAL_H = 3`, `RETENTION_DAYS = 60`) sont confirmées ou remplacées, avec `R_max` calculé (§5.2).
+- [ ] Tous les points [J0] sont tranchés ou explicitement reportés ; les valeurs [PROV] (`COLLECT_INTERVAL_H = 3`, `RETENTION_DAYS = 35`) sont confirmées ou remplacées, avec `R_max` calculé (§5.2).
 - [ ] Les valeurs proposées pour `BATTLELOG_CAPACITY`, `RETAINED_BATTLE_TYPES`, `MAX_REQUESTS_PER_SECOND`, `DEDUP_TIME_TOLERANCE_S` et `MAX_CARD_LEVEL` figurent dans le rapport.
 - [ ] Les mesures sont sur `j0-results` et l'archive complète dans `j0-probe` (D17), ou l'écart est documenté.
 - [ ] Les colonnes inter-passages des `summary.json` valent `null` et sont listées dans `notes.deferred_to_analyze` (D29).
@@ -340,11 +349,15 @@ Tests sur stockage simulé, avec `DEDUP_TIME_TOLERANCE_S = 2`. Chaque cas est jo
 - [ ] **Invariant M9** vérifié sur toutes les lignes produites par ces tests.
 - [ ] Sur les données réelles de J0 (`j0-results`), le nombre de combats uniques recalculé avec M11 baisse du nombre de paires à Δt = 1 s (131 sur l'échantillon préliminaire), et la requête (b) du §9.2 renvoie 0.
 
-### 9.4 Hors périmètre MVP / à cadrer en v0.2
-- **Archivage minimal des saisons (Q10, D44)** : idée de l'humain de garder, pour chaque saison CR (1 mois), un résumé très compact de ses résultats (agrégats de fin de saison), en complément de la fenêtre de 60 jours. Contenu, granularité, table ou fichier, et coût en quota sont **à cadrer en v0.2**, avec les premiers agrégats statistiques. Rien n'est construit au MVP ; l'archive M16 garantit que ces agrégats pourront être calculés après coup.
+### 9.4 Archivage de saison — jalon v0.2.1 (hors MVP) (D46)
+- **Intention** : après la purge des combats bruts par M27, garder en base l'essentiel de chaque saison Clash Royale (résultats compacts de fin de saison), pour que l'historique statistique survive à la fenêtre de 35 jours.
+- **Dépendance** : s'appuie sur les agrégats de v0.2 (usage et winrate par carte et par segment) ; ne peut être spécifié qu'une fois ces agrégats définis.
+- **Contrainte** : une fois v0.2.1 en place, la purge M27 ne doit **jamais** supprimer les combats d'une saison non archivée ; elle attend l'archivage (avertissement, comme la garde P1 de M27).
+- Contenu, format et coût en quota seront spécifiés au cadrage de v0.2.1. Rien n'est construit au MVP ; l'archive M16 permet de recalculer après coup les saisons purgées avant v0.2.1.
 
 ### Plus tard
 - **v0.2 :** usage et winrate par carte et par segment, plafond M6 appliqué, moyennes 3/7/14 j, signaux RISING/FALLING/ANOMALY avec échantillon minimal, snapshot JSON, rapport Claude. Les agrégats quotidiens de v0.2 doivent être calculés avant que M27 ne purge les combats concernés, ou recalculés depuis l'archive.
+- **v0.2.1 :** archivage de saison (§9.4, D46).
 - **v0.3 :** archétypes et variantes de deck (`deck_hash`, variantes), co-occurrence P(B|A), NEW_DECK_EMERGING, alertes Discord.
 - **v0.4 :** site Next.js sur Vercel, en lecture seule sur Supabase (RLS).
 - **v1 :** prédiction J+7 et backtest sur ≥ 4 semaines.
@@ -360,8 +373,9 @@ Tests sur stockage simulé, avec `DEDUP_TIME_TOLERANCE_S = 2`. Chaque cas est jo
 6. ~~404 et coupe-circuit~~ — fermée : les 404 ne sont pas des échecs pour le coupe-circuit (D24).
 7. **`crowns` omis à 0** (M7, D21, D24) [J0] : décision du director en revue de J0.
 8. **Strictesse du jour valide à 3 h** (§4.7) : `COLLECT_RUNS_PER_DAY_MIN = 8` et `COLLECT_MAX_GAP_H = 4` reprennent la lecture stricte de D11 (tous les créneaux en `ok`, un créneau manqué invalide le jour). Faut-il tolérer un créneau manqué par jour (par exemple `COLLECT_RUNS_PER_DAY_MIN = 7`, `COLLECT_MAX_GAP_H = 7`) maintenant que la cadence a doublé ? Par défaut : non, lecture stricte.
-9. **Conservation et quota** (M27, §5.2) : si `R_max` < 60 en revue J0, options : (a) `RETENTION_DAYS = R_max` (≈ 49 j au préliminaire) ; (b) conserver `player_rankings` moins longtemps que `battles` (par exemple 14 j, ≈ 30 Mo gagnés) ; (c) passer en Pro (écarté par D31). Décision de l'humain.
+9. **Conservation et quota** (M27, §5.2) : la durée est fixée à une saison + marge (D46). Si `R_max` < 35 en revue J0 (seul le scénario haut s'en approche, ≈ 36 j), options : (b) conserver `player_rankings` moins longtemps que `battles` (par exemple 14 j, ≈ 13 Mo gagnés à 35 j) ; (a) `RETENTION_DAYS = R_max`, au prix de la marge d'archivage ; (c) passer en Pro (écarté par D31). Décision de l'humain.
 10. **Cron de secours et minutes** (§4.7) : faut-il qu'un passage `schedule` dont le créneau est déjà honoré s'arrête sans appeler l'API, pour économiser l'API et une partie des minutes ? Par défaut : non, le second passage tourne normalement (M10 le rend inoffensif).
+11. **Durée réelle d'une saison et marge de 35 j** (M27, D46) : si une saison peut durer 5 semaines (35 j), les combats de son premier jour sont purgés dès le lendemain de sa fin, sans marge pour l'archivage. À confirmer en J0 ou au cadrage de v0.2.1 (champ `season_id` [J0]). Pour le MVP, sans incidence (rien n'est archivé, M16 suffit) ; en v0.2.1, la contrainte de §9.4 protège la saison. Si la marge doit être garantie, `RETENTION_DAYS = 42` donne ≈ 259 Mo (52 %) au préliminaire mais ≈ 339 Mo (68 %) au scénario haut, au-dessus de la cible de 60 %. Par défaut : 35.
 
 ## 11. Journal des modifications
 | Version | Date | Changement | Raison | Décision liée |
@@ -370,3 +384,4 @@ Tests sur stockage simulé, avec `DEDUP_TIME_TOLERANCE_S = 2`. Chaque cas est jo
 | 1.1 | 2026-11-13 | M9 : format exact de la chaîne hachée et exemple. M8 : ordre des tags = octets ASCII. M7 : ordre des tests, `rejected_not_1v1` garde-fou. M13 : `DECK_HASH_BYTES`. M16, §5.3, §8 : releases `archive-AAAA-MM`, `j0-probe`, `j0-results`. §5.1 aligné sur la migration. §5.2 : 343 o/combat. | Lot L3b | D9, D14, D15, D16, D17, D18 |
 | 1.2 | 2026-11-13 | `COLLATE "C"`, `job_finished_at`, rejets D21, seau sans rafale, plafond de backoff absolu, coupe-circuit sur les premiers appels, 404 hors échecs, cas `t_new = t_old`, causes `fatal`, §4.6. | Lots L9 et L10 | D19, D20, D21, D22, D23 |
 | 2.0 | 2026-11-14 | Déduplication tolérante ±2 s (M9, M11, M12, M19, §9.3) ; cadence 3 h provisoire et seuils dérivés par formule (M3, §4.7, M22, M26) ; déclencheur externe `workflow_dispatch` `trigger = schedule` (M3) ; conservation 60 j provisoire et purge (M27, §5.2) ; calendrier M22 et M26 précisés ; classement partiel `failed` et tags en double (M1) ; causes `fatal` et échéance (M21) ; `players_new`, `cross_seen`, M25 avant/après ; archive M16 enrichie et précisée à la baisse, rejeux exclus de M22, M23, M26 ; `BATTLELOG_CAPACITY = 30` et type `unknown` ; règles J0 (`null`, verdicts, passages cron-job.org) ; `ROLLING_DAYS`, `DAYS_PER_MONTH` ; archivage des saisons hors MVP (§9.4). Détail en tête du document. | Lot L36 (T18) : reporter les arbitrages depuis la v1.2 et les mesures préliminaires de J0 | D26, D27, D29, D31, D32, D33, D34, D35, D38, D39, D40, D41, D42, D44 |
+| 2.1 | 2026-11-14 | `RETENTION_DAYS = 35` [PROV] au lieu de 60 (M27, §1, §5.2 recalculé : ≈ 220 Mo, 44 % au préliminaire ; 57 % au scénario haut) ; J0-10 rebornée (go ≥ 35, sous condition 31–34, no-go < 31) ; Q9 reformulée, Q11 ajoutée (saison de 5 semaines) ; §9.4 remplacée par « Archivage de saison — jalon v0.2.1 (hors MVP) » avec la contrainte sur M27 ; v0.2.1 dans « Plus tard ». | Lot L38 : conserver les combats bruts le temps d'une saison, archivage de fin de saison reporté à v0.2.1 | D46 |
