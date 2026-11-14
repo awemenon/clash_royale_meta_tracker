@@ -60,3 +60,4 @@
 | 2026-11-14 09:20 | L32b terminé (d564945) : collect.yml (D34, entrée `trigger`), actions v7, TASKS, ARCHITECTURE §7.1 ; 579 tests verts. D40, D41. Fusion sur main reportée après T12. |
 | 2026-11-14 09:40 | L32a terminé (60cd693) : compteurs HTTP et conflits intra-passage dans l'archive, rejeux exclus de M22/M26 ; 579 tests verts, 621 avec Postgres. D42. **L32 terminé.** Suite : L34 (analyse, D41), puis T18 spec v2 et L33 (dédup ±2 s) après le rapport final J0. |
 | 2026-11-14 10:00 | L34 terminé (3c9ff6c) : `probe analyze --dispatch-as-schedule-since` (D41), 584 tests verts. |
+| 2026-11-14 10:30 | L35 : tour refondue avec le tableau de bord du projet (lots, décisions, roadmap, questions, journal), synchronisé depuis `docs/studio` (D43). BOARD : statuts L5/L6 corrigés, L33 ajouté, section « Prochaines étapes ». |

@@ -2,7 +2,7 @@
 
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** J0 — Faisabilité (voir `ROADMAP.md`)
-- **Phase :** production (J0), reprise le 2026-11-14
+- **Phase :** production (J0) — sonde de 48 h en cours, pipeline MVP prêt
 - **Version de la spec (`docs/GDD.md`) :** v1.2
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
@@ -24,8 +24,8 @@
 | L14 | Vague 2b : T14 PostgresStorage + Protocol D23 + job CI Postgres | gameplay-developer | fait | 343 tests verts avec Postgres 16 local, 0 sauté ; job CI pas encore exécuté sur GitHub ; D25 |
 | L15 | Vague 2c : T16 agrégat quotidien M26 | gameplay-developer | fait | 37 tests verts ; D26 |
 | L4 | Accès API depuis GitHub Actions (clé, proxy RoyaleAPI, secret `CR_API_TOKEN`) | humain (guidé par director) | fait (non vérifié) | Secret ajouté par l'humain le 2026-11-14 ; vérification au premier passage réel (T10) |
-| L5 | Script + workflow de faisabilité (`workflow_dispatch`), mesures | gameplay-developer | à faire (après L3, L4) | |
-| L6 | Rapport de faisabilité | qa-tester | à faire (après L5) | `docs/qa/FAISABILITE.md` |
+| L5 | Script + workflow de faisabilité (`workflow_dispatch`), mesures | gameplay-developer | fait | couvert par L20 (T9), L21 (`probe.yml`) et L24 (T10) |
+| L6 | Rapport de faisabilité | qa-tester | à faire (après T12, le 16/11) | `docs/qa/FAISABILITE.md` ; préliminaire : `docs/qa/J0_PRELIMINAIRE.md` |
 | L7 | Projet Supabase + schéma (MVP) | humain + game-architect | fait | projet créé, secret `SUPABASE_DB_URL` ajouté, 5 tables créées par l'humain. Connexion depuis GitHub Actions à vérifier au premier passage MVP (T20) |
 | L8 | Tâche planifiée Claude du rapport quotidien | director | à faire (v0.2) | |
 | L17 | Vague 3 : T5 classement, T6 battlelogs en parallèle (chemin critique J0) | gameplay-developer | fait | 22 tests `test_fetch` verts, suite verte ; D27 |
@@ -45,6 +45,19 @@
 | L31 | T17 : rejeu depuis l'archive | gameplay-developer | fait | 564 tests verts ; rejeu sur base vide = mêmes tables, sur base remplie = 0 insertion ; D35 |
 | L32 | Avant T20 : compteurs HTTP et conflits dans l'archive (D35 (2)), M22/M26 ignorent les rejeux (D35 (1)), corrections de `collect.yml` (D34), cocher T9–T17 dans TASKS | gameplay-developer + game-architect | fait | L32a `60cd693` et L32b `d564945` : 579 tests verts, 621 avec Postgres ; D40, D42 |
 | L34 | `probe analyze` : passages cron-job.org traités comme planifiés (D41) | gameplay-developer | fait | `3c9ff6c`, 584 tests verts |
+| L33 | Déduplication tolérante à ±2 s (D39) | gameplay-developer | à faire (après T18) | |
+| L35 | Tour du studio : tableau de bord du projet (lots, décisions, roadmap, questions, journal) | director | fait | onglets Vue d'ensemble, Lots, Décisions, Roadmap, Questions, Journal ; `docs/studio/sync_tower.py` → collection `project` |
+
+## Prochaines étapes
+1. Fin de la sonde de 48 h (T12) : 2026-11-16 vers 08:17 UTC.
+2. Analyse finale J0 (`probe analyze --dispatch-as-schedule-since`) et rapport QA `docs/qa/FAISABILITE.md` (L6).
+3. Revue du jalon J0 : cadence de collecte (piste : 2 h), durée de conservation (D31), type `unknown`.
+4. Spec v2 (T18) : D26–D42, dont la déduplication à ±2 s (D39).
+5. L33 : déduplication tolérante (D39), avant la mise en service.
+6. Fusion sur `main` avec l'accord de l'humain, puis job cron-job.org pour `collect.yml` (T20).
 
 ## En attente de l'humain
-Voir `QUESTIONS.md` : Q1 (vision amendée), Q3, Q4 (Q5–Q9 répondues ; Q8 : secret et migration à faire) avec hypothèses par défaut. Actions humaines à venir : clé API (Q5), comptes Supabase (Q8).
+- Accord pour la fusion sur `main` après la sonde (T20).
+- Création du job cron-job.org de la collecte, avec le corps `{"ref":"main","inputs":{"trigger":"schedule"}}` (D40).
+- Renouveler le jeton cron-job.org avant le 2027-02-12.
+- Q1, Q3, Q4 : hypothèses par défaut appliquées tant que tu ne réponds pas.

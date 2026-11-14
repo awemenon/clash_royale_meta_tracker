@@ -5,7 +5,7 @@
 
 | Jalon | Objectif | Contenu | Critère de sortie | Statut |
 |-------|----------|---------|-------------------|--------|
-| J0 — Faisabilité | Prouver qu'une session cloud peut lire l'API | clé API + proxy, classement Path of Legends, 1 battlelog, mesure du volume réel | Rapport `docs/qa/FAISABILITE.md` avec des chiffres mesurés : nb de combats par joueur et par jour, taux de doublons, durée d'une collecte | en cours (cadrage) |
+| J0 — Faisabilité | Prouver qu'une session cloud peut lire l'API | clé API + proxy, classement Path of Legends, 1 battlelog, mesure du volume réel | Rapport `docs/qa/FAISABILITE.md` avec des chiffres mesurés : nb de combats par joueur et par jour, taux de doublons, durée d'une collecte | en cours (sonde 48 h jusqu'au 16/11) |
 | MVP — Collecte fiable | Constituer l'historique (P1) | workflow GitHub Actions 4×/jour, déduplication, tables Supabase, rapport de qualité de collecte | **7 jours consécutifs** collectés, sans trou ni doublon, couverture ≥ 90 % des joueurs visés, vérifiés par le QA | à venir |
 | v0.2 — Rapport quotidien | Premier « qu'est-ce qui bouge » | usage et winrate par carte, segments Top 100/500/1000, moyennes 3/7/14 j, deltas, signaux RISING/FALLING/ANOMALY, snapshot JSON, rapport par tâche planifiée Claude | 7 rapports consécutifs, tous les chiffres du rapport retrouvés dans le snapshot | à venir |
 | v0.3 — Decks et synergies | Méta au-delà des cartes | hash de deck canonique, archétypes et variantes, co-occurrence P(B\|A) et son évolution, NEW_DECK_EMERGING, alertes (webhook Discord) | décisions de seuils validées sur ≥ 14 j de données | à venir |
