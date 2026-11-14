@@ -48,3 +48,4 @@ Réponse : garder les combats le temps d'une saison, puis archiver l'essentiel �
 ## Q11 — Nom et adresse du site public
 Le site v1 est public (D53). Il lui faut un nom affiché et une adresse. La politique de contenu de fans de Supercell autorise l'usage non commercial et non officiel ; un nom qui ne laisse pas croire à un site officiel est plus sûr.
 Hypothèse par défaut : nom « CR Meta Tracker », adresse gratuite `cr-meta-tracker.vercel.app` (sous-domaine Vercel), sans nom de domaine acheté.
+Réponse : proposition validée : « CR Meta Tracker », `cr-meta-tracker.vercel.app` (2026-11-14). → D58
