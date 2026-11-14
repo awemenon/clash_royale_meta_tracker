@@ -1,7 +1,7 @@
 # Tâches — J0 (Faisabilité) puis MVP (Collecte fiable)
 
 > Propriétaire : **game-architect**. Exécutant : **gameplay-developer** (sauf mention humain / director).
-> Références : `docs/GDD.md` spec v1.2 (règles M…), `docs/ARCHITECTURE.md`.
+> Références : `docs/GDD.md` spec v2.0 (règles M…, critères §9.2 et §9.3), `docs/ARCHITECTURE.md`.
 > Chaque tâche fait au plus une demi-journée. « Fin » = commande ou test vérifiable.
 > Tous les tests sont hors réseau et sans secret, sauf T10, T12 et T20 (exécutions réelles).
 
@@ -22,7 +22,10 @@ agents différents. Une vague commence quand ses dépendances sont faites.
 | 4 | **T9** | probe.py |
 | 5 | **T10** (humain + dev), **T11**, **T15** | probe.yml · probe_analyze.py · collect.py |
 | 6 | **T12** (campagne 48 h), **T17** (après T15) | — · collect.py |
-| 7 | **T18** → **T19** → **T20** → **T21** | après le rapport J0 et la spec v2 |
+| 7 | **T18** (fait, L37) | config v2 |
+| 8 | **T22** (L33) ; **T23** ; **T25** ; **T27** en parallèle | collect.py (dédup) · quality.py (+ calendar_check) · collect.py (rejeu, après T22) · probe_analyze.py |
+| 9 | **T24** (après T23), **T26** (après T22) | collect.py + collect.yml · retention.py + storage + collect.yml |
+| 10 | **T19** → **T20** → **T21** | après le rapport J0 ; T20 attend T22–T26 |
 
 Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en vague 1 ; T11 avant la fin de T12).
 
@@ -188,7 +191,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Fin : collecte offline → archive ; rejeu de l'archive sur une base vide → mêmes `battle_id` et mêmes
     colonnes ; rejeu sur la base déjà remplie → 0 insertion.
 
-- [ ] **T18 — Reprise de la spec v2** · points [J0]
+- [x] **T18 — Reprise de la spec v2** · points [J0] · *fait en L37 (config v2.0, formules §4.7, D45 (1))*
   - Fichiers : `tracker/config.py`, `tests/test_config.py`, `tests/fixtures/` (extraits réels anonymisés)
   - Dépend de : `docs/qa/FAISABILITE.md`, spec v2 du game-designer
   - À reporter dans la spec v2 (arbitrages du directeur, à faire valider par le game-designer) :
@@ -203,15 +206,123 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
       `null` en J0, listées dans `notes.deferred_to_analyze` ; (3) `merge_conflicts` intra-passage accepté ;
       (4) causes `fatal` `missing_token` et `internal_error`.
   - Fin : `tests/test_config.py` fige les valeurs v2 ; tous les tests verts sur les nouvelles fixtures.
+  - Fait (L37) : `COLLECT_INTERVAL_H = 3` [PROV] et valeurs dérivées calculées par formule (§4.7) avec le
+    jour valide assoupli D45 (1) (`COLLECT_RUNS_PER_DAY_MIN = 7`, `COLLECT_MAX_GAP_H = 7`) ;
+    `DEDUP_TIME_TOLERANCE_S = 2` ; `RETENTION_DAYS = 35` [PROV] (D46, au lieu de 60) ; `RETENTION_TARGET_RATIO = 0.60` ; clés
+    d'architecture `COLLECT_SLOTS_PER_DAY`, `COLLECT_SLOTS_MISSED_TOLERATED`, `COLLECT_BACKUP_CRON` (secours
+    6 h, D45 (3)). Tests de formules dans `tests/test_config.py` ; tests de calendrier et de collecte réécrits
+    sur la grille de 3 h. **Reporté** : les fixtures réelles anonymisées (après T12, avec le rapport J0).
+
+### Lot L33 et M27 — avant la mise en service (spec v2.0)
+
+- [ ] **T22 — Déduplication tolérante ±2 s** · M9, M10, M11, M12, M16, M19 · §9.3 · *lot L33*
+  - Fichiers : `tracker/collect.py` (regroupement, candidats, rattachement ; archive des deux JSON),
+    `tests/test_dedup.py` (nouveau), `tests/test_replay.py`, `tests/test_collect.py` si un compteur bouge
+  - Dépend de : T18
+  - Détail : ARCHITECTURE §3.1. Logique pure séparée (`group_observations`, `candidate_ids`,
+    `attach_groups`) ; une seule lecture `get_battles(ids)` par passage avant toute écriture ;
+    `notes.dedup = {time_shift_merges, dt_hist, ambiguous}`.
+  - Fin : `pytest tests/test_dedup.py` vert, chaque cas joué **deux fois** (ordre des logs direct puis
+    inversé, résultat identique) avec `DEDUP_TIME_TOLERANCE_S = 2` sur FileStorage :
+    - même passage, A à `t + 1`, B à `t` → 1 ligne, `battle_time = t`, `battle_id = id(t, …)`,
+      `seen_by_a = seen_by_b = true`, `battles_new = 1`, `battles_dup_intra_run = 1`, `cross_seen = 1`,
+      `time_shift_merges = 1`, `dt_hist = {"1": 1}` ;
+    - Δt = 2 s → 1 ligne ; Δt = 3 s → 2 lignes et, decks identiques, `quasi_duplicates = 1`, passage `degraded` ;
+    - passage 1 : A seul à `t + 1` → ligne `id(t + 1, …)` ; passage 2 : B à `t` → 0 insertion, `battle_id` et
+      `battle_time` (`t + 1`) inchangés, `seen_by_b = true`, `battles_dup_prev_runs = 1`, `time_shift_merges = 1` ;
+    - passage 1 à `t`, passage 2 à `t + 2` → 0 insertion, ligne `id(t, …)` inchangée ;
+    - revanche même paire et type à `t` et `t + 90` s → 2 lignes ; idem `t + 60` s avec decks différents ;
+    - même paire, même heure, `type` différent → 2 lignes ;
+    - Δt = 1 s avec decks différents → 1 ligne (version de l'ancre), `merge_conflicts = 1` ;
+    - lignes existantes à `t − 2` et `t + 2`, observation à `t` → rattachement à `t − 2`, `ambiguous = 1` ;
+    - un stockage espion montre que seule `get_battles(ids)` est appelée (5 candidats par heure distincte)
+      et qu'aucune écriture ne la précède ;
+    - combat nouveau vu des deux côtés à Δt = 1 s → deux JSON archivés ; rejeu sur base vide → même ligne
+      (`battle_id`, `battle_time`, `seen_by_*`) ; rejeu sur base remplie → 0 insertion ;
+    - invariant M9 (`battle_id = id(battle_time, battle_type, tag_a, tag_b)`) vérifié sur toutes les lignes.
+    Le critère sur les données réelles de J0 (§9.3, dernier point : −131 combats sur l'échantillon
+    préliminaire, requête (b) du §9.2 = 0) est vérifié par le qa-tester sur `j0-results`.
+
+- [ ] **T23 — Calendrier conforme à M22 (D45 (5))** · M22, M26 · *lot L33*
+  - Fichiers : `tracker/quality.py` (`missed_slots`, `calendar_gaps`, `compute_day`), `tracker/collect.py`
+    (`calendar_check`), `tests/test_quality_daily.py`, `tests/test_collect.py`
+  - Dépend de : T18
+  - Détail : (1) **`missed_slots`, D32 (1)** : affectation pure `assign_slots(slots, starts)` : chaque passage
+    honore **un seul** créneau, le sien (dernier ≤ `started_at`) s'il est libre, sinon le plus ancien créneau
+    antérieur libre dont la fenêtre le contient ; aujourd'hui un passage honore tous les créneaux dont la
+    fenêtre le contient. (2) **`calendar_gaps`, D26 (4)** : seuls les passages `ok`/`degraded` de déclencheur
+    **`schedule`** ferment un écart ; aujourd'hui un passage manuel réussi en ferme un. Rejeux toujours exclus.
+    `calendar_check` (notes.calendar du passage) utilise les mêmes fonctions.
+  - Fin : tests : deux passages dans la fenêtre d'un même créneau → le second n'honore pas le créneau
+    suivant (encore ouvert) et, s'il est hors de sa fenêtre, ce créneau est manqué ; un passage en retard
+    rattrape le plus ancien créneau libre ; un passage `manual` réussi n'empêche pas l'écart ; un passage
+    `failed` ou `manual` honore un créneau ; écart ouvert jusqu'à `now` compté ; aucun écart avant le premier
+    passage du service ; mêmes résultats pour `calendar_check` et `aggregate_day` sur un même historique.
+
+- [ ] **T24 — Arrêt d'un passage dont le créneau est déjà honoré** · M3, M22, D45 (3) · *lot L33*
+  - Fichiers : `tracker/collect.py` (étape 0, ARCHITECTURE §3), `.github/workflows/collect.yml` (sortie
+    `skipped` de l'étape de collecte, `if:` des étapes suivantes ; **aucune ligne `cron:` modifiée**, D36),
+    `tests/test_collect.py`, `tests/test_config.py`
+  - Dépend de : T23 (fonction d'affectation)
+  - Fin : sur FileStorage + transport simulé : un passage `schedule` à 12:17:30 puis un second `schedule` à
+    12:20 → le second ne fait **aucun** appel API (compteur du transport = 0), n'écrit aucune ligne
+    `collection_runs`, rend 0, affiche `::notice::slot_already_honoured`, écrit `skipped=true` dans le fichier
+    `GITHUB_OUTPUT` simulé ; un `manual` au même moment tourne normalement ; un `schedule` dont le créneau
+    n'a été honoré que par un rejeu tourne ; un `schedule` en retard qui rattrape un créneau libre tourne.
+    `tests/test_config.py` vérifie que les étapes après la collecte, dont `Fin du job`, portent la condition
+    `skipped != 'true'` et que `collect.yml` garde une seule ligne `cron:` égale à `COLLECT_BACKUP_CRON`.
+
+- [ ] **T25 — Rejeu : compteurs absents à `null`** · M16, D35, D42, D45 (2) · *lot L33*
+  - Fichiers : `tracker/collect.py` (`--replay`), `tracker/storage/files.py` et `postgres.py` si une colonne
+    refuse `null`, `tests/test_replay.py`
+  - Dépend de : T22 (même fichier)
+  - Fin : rejeu d'une archive sans `meta.http` → `requests_total`, `http_attempts`, `http_429`, `http_5xx`,
+    `http_timeout`, `retries_total`, `requests_failed` valent `null` (jamais 0) sur la ligne de rejeu, et
+    `notes.replay_meta_missing` les liste ; sans `meta.merge_conflicts_intra_run` → `merge_conflicts` `null` ;
+    archive complète → valeurs reprises. La migration accepte `null` pour ces colonnes (vérifié par le test
+    de contrat Postgres).
+
+- [ ] **T26 — Conservation et purge** · M27, M25, M26 · §9.2 (dernier critère) · D31, D44, D45 (4), D46
+  - Fichiers : `tracker/retention.py` (nouveau : `retention_cutoff`, `main`), `tracker/storage/base.py`,
+    `files.py`, `postgres.py` (`purge_before`, `merge_run_notes`), `tracker/collect.py` (observations
+    `< C` ignorées), `tracker/quality.py` (jour `< C` figé), `.github/workflows/collect.yml` (étape
+    `Conservation (M27)` après `Qualité (M26)`, avant `Fin du job` ; **aucune ligne `cron:`**),
+    `tests/test_retention.py` (nouveau), `tests/test_storage_contract.py`, `tests/test_config.py`
+  - Dépend de : T22 (collect.py), T14
+  - Détail : ARCHITECTURE §5.2. Une purge par jour UTC, au premier passage après 00:00 UTC qui atteint
+    l'étape, tracée dans `notes.retention` du passage.
+  - Fin (tests sur stockage simulé, variante Postgres du contrat comprise) :
+    `retention_cutoff(2026-11-14T00:17Z)` = `2026-10-10T00:00Z` (35 j) ; une ligne `battles` à `C − 1 s` est
+    supprimée, une ligne à `C` exactement est gardée ; les `player_rankings` des passages `started_at < C`
+    sont supprimés, les autres gardés ; `collection_runs`, `quality_daily` et `players` sont intactes ; une
+    ligne dont le passage créateur n'a pas d'`archive_ref` n'est pas supprimée, est comptée dans
+    `kept_no_archive` et donne `::warning::` ; une 2e exécution le même jour ne purge rien et rend 0 ; une
+    observation antérieure à `C` n'est ni insérée ni fusionnée et est comptée dans `notes.retention_skipped`
+    (et dans `retained_seen`) ; `tracker.quality --day` sur un jour `< C` n'écrit rien ;
+    `tests/test_config.py` vérifie l'ordre des étapes (`Conservation (M27)` après `Qualité (M26)`,
+    `Fin du job` dernière).
+
+- [ ] **T27 — `probe analyze` aligné sur §8 v2** · §8 (J0-4, J0-6, J0-9, J0-10, J0-12), D32 (4)
+  - Fichiers : `tracker/probe_analyze.py`, `tests/test_probe_analyze.py`, `tracker/config.py` (seuils J0)
+  - Dépend de : T18 ; à faire **avant** l'analyse finale de T12 (rapport J0)
+  - Détail : L37 n'a changé que la cadence de référence (go J0-4 à 3 h, rotation J0-12 par tranche de 3 h,
+    clé `M24_rotation.per_interval`). Restent de la v1.2 : J0-4 go sous condition à 3 ou 4 h (v2 : 2 h
+    seulement, ≤ 1 500 min ; la branche est aujourd'hui inatteignable), J0-6 go sur « Δt = 0 dans 99,9 % »
+    (v2 : p99,9 de |Δt| ≤ `DEDUP_TIME_TOLERANCE_S`, combats uniques recalculés avec M11), J0-9 (v2 : go si
+    p95 ≤ 30 min et 0 créneau manqué ; sous condition si p95 > 30 min ou taux ≤ 5 %), J0-10 (v2 : `R_max`
+    ≥ `RETENTION_DAYS` (35) au lieu de `days_to_warn` ≥ 90). D32 (4) : les seuils `J0_*` passent dans la config.
+  - Fin : un test par verdict v2 de J0-4, J0-6, J0-9 et J0-10 (go, sous condition, no-go) ; `R_max` calculé
+    par la formule de §5.2 avec `RETENTION_TARGET_RATIO` ; deux exécutions donnent un JSON identique.
 
 - [ ] **T19 — Projet Supabase** · §5 · *humain + architecte*
   - Fichiers : `supabase/migrations/` (ajustements v2 éventuels)
   - Dépend de : T18, L7 (projet créé, secret `SUPABASE_DB_URL` = URL du pooler session)
   - Fin : migration appliquée ; `select count(*) from battles` répond via la clé anon et un `insert` est refusé.
 
-- [ ] **T20 — Mise en service de la collecte** · M3, M21, M26, §9.2 · *dev + director*
+- [ ] **T20 — Mise en service de la collecte** · M3, M21, M26, M27, §9.2 · *dev + director + humain*
   - Fichiers : `.github/workflows/collect.yml` (corrections éventuelles)
-  - Dépend de : T14, T15, T16, T19
+  - Dépend de : T14, T15, T16, T19, T22–T26 ; job cron-job.org de la collecte réglé par l'humain sur
+    `17 */3 * * *` (UTC) = `COLLECT_CRON`
   - Fin : un `workflow_dispatch` vert (ligne `collection_runs` `ok`, asset dans `archive-AAAA-MM`, ligne
     `quality_daily`) ; un 2e passage manuel immédiat n'insère que les combats réellement nouveaux ;
     puis `COLLECT_ENABLED = true`. Le jalon MVP court ensuite 7 jours (vérification qa-tester).

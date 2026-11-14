@@ -70,8 +70,8 @@ _PERCENT = 100
 # les autres n'existent que dans le tableau de §8 et sont nommés ici (voir écarts T11).
 # ---------------------------------------------------------------------------
 SIMULATED_CADENCES_H = (1, 2, 3, 4, 6)  # D10
-J0_GO_CADENCE_H = config.COLLECT_INTERVAL_H  # J0-4 go : « à 6 h »
-J0_CONDITIONAL_CADENCES_H = (3, 4)  # J0-4 go sous condition
+J0_GO_CADENCE_H = config.COLLECT_INTERVAL_H  # J0-4 go : « à 3 h [PROV] » (spec v2 §8)
+J0_CONDITIONAL_CADENCES_H = (3, 4)  # J0-4 go sous condition (v1.2 ; v2 : 2 h seulement, TASKS T22)
 J0_LAST_RESORT_CADENCE_H = 2  # J0-4 no-go : « non atteints même à 2 h »
 
 J0_API_2XX_RATE_GO = 0.99  # J0-1
@@ -774,7 +774,8 @@ def _rotation_list(series: Sequence[Run]) -> list[dict[str, Any]]:
 
 
 def rotation_report(runs: Sequence[Run]) -> dict[str, Any]:
-    """M24, J0-12 : entrées / sorties entre passages consécutifs, et par tranche de 6 h."""
+    """M24, J0-12 : entrées / sorties entre passages consécutifs, et par tranche de
+    `COLLECT_INTERVAL_H` (3 h [PROV], spec v2 §8 J0-12)."""
     exploited = [r for r in runs if r.exploited]
     hourly = _rotation_list(exploited)
     six = []
@@ -791,7 +792,8 @@ def rotation_report(runs: Sequence[Run]) -> dict[str, Any]:
                 "left": {"mean": _ratio(sum(left), len(left)), "min": min(left, default=None),
                          "max": max(left, default=None)}}
 
-    return {"consecutive_runs": summary(hourly), "per_6h": {**summary(six), "items": six}}
+    return {"consecutive_runs": summary(hourly),
+            "per_interval": {"interval_h": J0_GO_CADENCE_H, **summary(six), "items": six}}
 
 
 # ---------------------------------------------------------------------------
@@ -1462,7 +1464,7 @@ def j0_11(m16: dict[str, Any]) -> dict[str, Any]:
 
 
 def j0_12(rotation: dict[str, Any]) -> dict[str, Any]:
-    six = rotation["per_6h"]
+    six = rotation["per_interval"]
     verdict = VERDICT_GO if six["intervals"] else VERDICT_NOT_MEASURABLE
     return _measure("Rotation du classement", {k: six[k] for k in ("intervals", "entered", "left")},
                     {"go": "mesuré"}, verdict, None, {"intervals": six["intervals"]})

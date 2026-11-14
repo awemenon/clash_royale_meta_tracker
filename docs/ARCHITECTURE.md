@@ -1,8 +1,13 @@
 # Architecture — Clash Royale Meta Tracker (J0 et MVP)
 
-> Propriétaire : **game-architect**. Découle de `docs/GDD.md` spec v1.2 (spec fonctionnelle, M1–M26)
-> et des décisions D5–D13. Périmètre : J0 (Faisabilité) et MVP (Collecte fiable).
+> Propriétaire : **game-architect**. Découle de `docs/GDD.md` spec v2.0 (spec fonctionnelle, M1–M27)
+> et des décisions D5–D45. Périmètre : J0 (Faisabilité) et MVP (Collecte fiable).
 > Les jalons v0.2+ ne sont qu'anticipés (§10), pas construits.
+>
+> **v2 (lot L37)** : cadence 3 h [PROV] et seuils dérivés par formule (§9), jour valide assoupli
+> (D45 (1)), déduplication tolérante ±2 s (§3.1), conservation 35 j [PROV] (une saison, D46) et purge quotidienne (§5.2),
+> arrêt d'un passage dont le créneau est déjà honoré (§3, étape 0), cron GitHub de secours resté à 6 h
+> (§7). Ce qui est marqué **[L33]** ou **[M27]** est décrit ici mais pas encore codé (TASKS T22–T27).
 
 ## 1. Stack et commandes
 
@@ -25,6 +30,7 @@ python -m tracker.probe run --offline tests/fixtures --out out/local   # (après
 python -m tracker.probe analyze --input <checkout j0-results>/runs --out out/j0.json   # (après T11)
 python -m tracker.collect --storage files --data-dir out/db            # (après T15) collecte locale
 python -m tracker.quality --storage files --data-dir out/db            # (après T16)
+python -m tracker.retention --storage files --data-dir out/db          # (après T26) purge M27
 ```
 
 Pas d'étape de build. « Démarrer » = `--check` (squelette) puis `run`.
@@ -44,6 +50,7 @@ tracker/
   fetch.py                     passage de lecture commun : classement + battlelogs (M1, M4, M17)     [T5, T6]
   archive.py                   ArchiveWriter jsonl.gz, read_archive, release_tag_for (M16)          [T7]
   quality.py                   métriques pures M17–M25 + `python -m tracker.quality` (M26)          [T8, T16]
+  retention.py                 coupure et purge M27 : `retention_cutoff` (pur), `python -m tracker.retention` [T26]
   probe.py                     `python -m tracker.probe run|analyze` (J0)                           [T9, T11]
   probe_analyze.py             analyses inter-passages J0 (cadences simulées, Δt…)                  [T11]
   collect.py                   `python -m tracker.collect` (MVP)                                    [T15, T17]
@@ -70,7 +77,7 @@ supabase/migrations/20261112000000_mvp_schema.sql
                                          │ FetchResult (réponses brutes + statuts)
                  ┌───────────────────────┴───────────────────────┐
                  ▼ J0 : tracker.probe run                         ▼ MVP : tracker.collect
-   summary.json + observations.jsonl.gz + raw.jsonl.gz    classify → normalize → dédup intra-passage
+   summary.json + observations.jsonl.gz + raw.jsonl.gz    classify → normalize → dédup ±2 s (§3.1)
                  │                                         → Storage.upsert_battles / save_rankings /
                  │                                           save_players → metrics → run_status
                  ▼                                                         │
@@ -79,23 +86,39 @@ supabase/migrations/20261112000000_mvp_schema.sql
                  │                                                         │
                  ▼                                                         ▼
    tracker.probe analyze → JSON → qa-tester           tracker.quality → quality_daily (M26)
-   → docs/qa/FAISABILITE.md
+   → docs/qa/FAISABILITE.md                           tracker.retention → purge M27 (1 fois / jour UTC)
 ```
 
 ### Séparation logique pure / effets
 - **Pur, testé hors réseau** : `ids`, `normalize`, `quality` (fonctions), `probe_analyze`, la dédup
-  intra-passage et le calcul des compteurs dans `collect`. Entrées = dicts JSON des fixtures.
+  (regroupement intra-passage, identifiants candidats, choix de la ligne la plus proche),
+  `retention_cutoff`, l'affectation des passages aux créneaux (M22) et le calcul des compteurs dans
+  `collect`. Entrées = dicts JSON des fixtures.
 - **Effets** : `api` (réseau, transport injectable), `storage.*` (fichiers ou Postgres), `archive` (disque).
 - Le stockage n'a **aucune** logique métier hormis la sémantique d'upsert M10 et les requêtes M12/M25.
 
 ### Pipeline d'un passage MVP (`tracker.collect`)
+0. **Créneau déjà honoré (D45 (3))** [L33] : pour `--trigger schedule` seulement, avant `begin_run` et
+   avant tout appel API, on calcule le créneau du passage (`last_cron_slot(COLLECT_CRON, now)`) et on lit
+   les passages non-rejeux depuis `créneau − COLLECT_SLOT_TOLERANCE_MIN`. Si ce créneau est **déjà
+   honoré au sens de M22** (même fonction d'affectation que `quality.missed_slots`, statut et déclencheur
+   quelconques), le passage s'arrête : aucune ligne `collection_runs`, aucun appel API, code 0,
+   `::notice::slot_already_honoured slot=… by_run_id=…`, et `skipped=true` dans `$GITHUB_OUTPUT` pour
+   que les étapes suivantes du workflow (archive, qualité, conservation, fin du job) soient sautées.
+   Cas visé : cron-job.org et le cron de secours qui tirent sur le même créneau (sérialisés par la
+   concurrence `collect`), ou une relance du dispatch. Un lancement `manual` n'est jamais arrêté.
 1. `begin_run` : ligne `running` **avant** tout appel ; toute ligne `running` antérieure → `abandoned` (M21).
 2. Garde quota M25 : si `db_size_pct ≥ DB_SIZE_FAIL_RATIO` → `failed` sans écrire de combat.
 3. `run_fetch` : classement (illisible → `failed`), puis battlelogs. `ForbiddenError` ou `CircuitOpenError` → `failed`.
 4. Par log : `classify_entry` (compteurs `rejected_*`, répartition par `type` dans `notes`), puis
    `normalize_battle` avec le rang du passage (M15) et le côté observateur (`seen_by_*`).
-5. Dédup intra-passage par `battle_id` : fusion `seen_by_a OR`, `seen_by_b OR`, rangs remplis ; un écart de
-   couronnes ou de decks → `merge_conflicts` (M10). Compte `battles_dup_intra_run`, `cross_seen`.
+   **Conservation (M27)** [M27] : une observation retenue dont `battle_time < retention_cutoff(now)` est
+   écartée ici (ni insérée ni fusionnée), comptée dans `notes.retention_skipped` ; elle reste dans
+   `retained_seen` et dans le manifeste de l'archive.
+5. **Dédup tolérante (M11, §3.1)** [L33] : regroupement intra-passage par clé `(type, tag_a, tag_b)` à
+   ±`DEDUP_TIME_TOLERANCE_S`, puis rattachement à la base par les identifiants candidats. Fusion
+   `seen_by_a OR`, `seen_by_b OR`, rangs remplis ; un écart de couronnes ou de decks → `merge_conflicts`
+   (M10). Compte `battles_dup_intra_run`, `cross_seen`, `notes.dedup`.
 6. `upsert_battles` (→ `battles_new`, `battles_dup_prev_runs`, `merge_conflicts`), `save_rankings`,
    M20 par joueur avec `players.last_battle_time_seen`, puis `save_players`, M24 avec `previous_ranking_tags`.
 7. `count_quasi_duplicates(since = min(battle_time) du passage − QUASI_DUP_WINDOW_S)` (M12).
@@ -104,6 +127,38 @@ supabase/migrations/20261112000000_mvp_schema.sql
 10. Le temps écoulé est vérifié entre les étapes : au-delà de `RUN_TIMEOUT_MIN` → `failed`.
 
 `--replay ARCHIVE` remplace l'étape 3 par la lecture d'une archive (idempotence, reconstruction P2, §9.2).
+L'étape 0 ne s'applique pas au rejeu (`trigger = manual`). Une archive antérieure à D35, sans `meta.http`
+ou `meta.merge_conflicts_intra_run`, donne des compteurs correspondants à **`null`** (jamais 0, D45 (2),
+cohérent avec D29) et la liste des champs absents dans `notes.replay_meta_missing` [L33].
+
+### 3.1 Déduplication tolérante ±2 s (M11, D39) [L33]
+
+Invariant (M9) : pour toute ligne, `battle_id = id(battle_time, battle_type, tag_a, tag_b)`.
+`battle_time` est l'**heure retenue** (ancre), jamais réécrite.
+
+1. **Regroupement dans le passage** (pur, indépendant de l'ordre de lecture des logs) : observations
+   retenues triées par `(type, tag_a, tag_b, battle_time)` ; pour chaque clé, la plus ancienne non
+   groupée ouvre un groupe (ancre), toute observation à `≤ ancre + DEDUP_TIME_TOLERANCE_S` y entre, la
+   suivante ouvre un nouveau groupe. Au sein d'un groupe, la première version (ancre) fait foi ; une
+   différence de couronnes ou de decks → `merge_conflicts` intra-passage.
+2. **Identifiants candidats** : pour chaque heure distincte `t` d'un groupe, les
+   `2 × DEDUP_TIME_TOLERANCE_S + 1` = **5** ids `id(t + k, …)`, k = −2…+2. Le passage entier fait **une
+   seule** lecture groupée `Storage.get_battles(ids)` (≈ 5 × 25 000 ids, en lots côté Postgres :
+   `WHERE battle_id = ANY(%s)` sur la clé primaire). Aucun index supplémentaire, aucune écriture avant la
+   fin de cette lecture.
+3. **Rattachement** : si au moins une ligne existe, le groupe se rattache à la plus proche (plus petit
+   `|Δt|` avec une observation du groupe ; à égalité, la plus petite `battle_time`) ; plusieurs lignes
+   distinctes trouvées → `notes.dedup.ambiguous += 1`. Le groupe devient une observation de cette ligne :
+   fusion M10 via `upsert_battles` avec **son** `battle_id` (donc `ON CONFLICT … DO UPDATE`, 0 insertion,
+   compté `battles_dup_prev_runs`). Sinon, nouvelle ligne `battle_time = ancre`, `battle_id = id(ancre, …)`.
+4. **Mesures** : `notes.dedup = {"time_shift_merges": n, "dt_hist": {"1": …, "2": …}, "ambiguous": n}` ;
+   une fusion avec `Δt ≠ 0` (intra-passage ou avec la base) incrémente `time_shift_merges`.
+5. **Archive** : si un combat nouveau a été vu dans le passage avec un contenu différent (heure décalée,
+   couronnes, decks), les JSON bruts des deux côtés sont archivés ; le manifeste joueur porte les
+   `battle_id` **rattachés** (après l'étape 3), ce qui rend le rejeu exact.
+
+`upsert_battles` garde sa sémantique M10 ; seule la construction des lignes change (le stockage ne
+porte aucune logique de tolérance). `ids.py` n'est pas modifié (`BATTLE_ID_VERSION = 1`).
 
 ## 4. Client API (M4, M5, M18)
 
@@ -130,6 +185,8 @@ Interface `tracker.storage.base.Storage` (Protocol) : `begin_run`, `finish_run`,
 `save_rankings`, `previous_ranking_tags`, `get_players`, `save_players`, `upsert_battles`,
 `get_battles(ids)`, `count_quasi_duplicates`, `battles_per_day`, `db_size_bytes`, `upsert_quality_daily`,
 `get_quality_daily(day)`, `close` (`get_battles` et `get_quality_daily` : D23 (1)).
+Ajouts M27 [T26] : `purge_before(cutoff) -> PurgeResult` et `merge_run_notes(gh_run_id, gh_run_attempt,
+notes)` (§5.2).
 
 | Implémentation | Usage | Détail |
 |---|---|---|
@@ -144,6 +201,38 @@ du runner `ubuntu-latest` (`sudo systemctl start postgresql`), sans conteneur (T
 inter-passages (M19 `dup_prev_runs`, M20, M22, M24, cadences simulées) sont calculées **après coup** par
 `tracker.probe analyze` sur l'ensemble des passages publiés. C'est plus simple et c'est la seule façon de
 simuler les cadences 2/3/4/6 h sur les mêmes données (§8 de la spec).
+
+### 5.2 Conservation et purge (M27, D31, D44, D45 (4)) [M27]
+
+- **Coupure** : `retention_cutoff(now) = 00:00 UTC du jour (now.date() − RETENTION_DAYS)` (pur, dans
+  `tracker/retention.py`, utilisé aussi par `collect` à l'étape 4 et par `quality`).
+- **Où** : nouvelle étape `Conservation (M27)` de `collect.yml`, **après** `Qualité (M26)` et avant
+  `Fin du job` (qui reste la dernière), `if: always() && steps.collect.outputs.skipped != 'true'` :
+  `python -m tracker.retention --storage postgres --gh-run-id "$GH_RUN_ID" --gh-run-attempt "$GH_RUN_ATTEMPT"`.
+  Pas de workflow ni de cron dédiés (aucune ligne `cron:` à ajouter, D36).
+- **Quand** : une fois par jour UTC, au **premier passage après 00:00 UTC qui atteint l'étape** (en régime
+  normal, celui de 00:17). Le script lit les passages du jour (`list_runs(00:00, now)`) : si l'un d'eux
+  porte déjà `notes.retention.cutoff` égal à la coupure du jour, il s'arrête (code 0). Sinon il purge et
+  écrit `notes.retention = {"cutoff", "battles_deleted", "rankings_deleted", "kept_no_archive"}` sur la
+  ligne du passage courant (`merge_run_notes`, retrouvée par `gh_run_id`/`gh_run_attempt` comme
+  `--finalize-job`). Si le passage de 00:17 tombe avant l'étape, le suivant fait la purge. La purge est
+  idempotente : une seconde exécution à la même coupure ne supprime rien.
+- **Quoi** (une transaction Postgres) :
+  - `DELETE FROM battles b USING collection_runs r WHERE b.battle_time < %(c)s AND r.run_id = b.first_run_id
+    AND r.archive_ref IS NOT NULL` (index `battle_time`) ;
+  - garde P1 : nombre de lignes `battle_time < c` dont le passage créateur n'a pas d'`archive_ref` →
+    `kept_no_archive`, `::warning::M27 …` si > 0, suppression laissée à l'humain ;
+  - `DELETE FROM player_rankings pr USING collection_runs r WHERE pr.run_id = r.run_id AND r.started_at < %(c)s`
+    (même coupure, D45 (4)) ;
+  - **jamais purgés** : `collection_runs`, `quality_daily`, `players`. Pas de `VACUUM FULL` : l'autovacuum
+    réutilise l'espace.
+- **Effets ailleurs** : `tracker.quality` ne recalcule plus un jour `< coupure.date()` (ligne figée, M26) ;
+  `--day` sur un tel jour → message et code 0 sans écriture. `days_to_warn` est vide si la croissance est
+  ≤ 0 (M25). FileStorage implémente la même sémantique pour les tests de contrat.
+- **Durée (D46)** : `RETENTION_DAYS = 35` [PROV] = une saison CR (≈ 1 mois) plus une marge laissant
+  le temps d'agréger la saison close avant que ses combats ne sortent de la base.
+- **Rejeu** : un rejeu local ne purge pas ; il applique la coupure de son `now` (horloge injectable,
+  comme aujourd'hui pour les tests).
 
 ## 6. Schéma SQL du MVP
 
@@ -183,9 +272,16 @@ création, contraintes, RLS, droits de `anon`).
 |---|---|---|---|
 | `ci.yml` | push, pull_request, manuel | — | `pip install -e .[dev]`, `pytest`, `--check` des 3 entrées. Aucun secret. |
 | `probe.yml` | `workflow_dispatch` (cron-job.org, horaire, D38) + cron `17 * * * *` (= `PROBE_CRON`, secours) | `j0-probe`, sans annulation | Sonde J0 (D10). Le cron ne s'exécute que si la variable de dépôt `PROBE_ENABLED = true`. Timeout du job 40 min, au-delà de `RUN_TIMEOUT_MIN` = 30 (D29 (1)). |
-| `collect.yml` | `workflow_dispatch` (entrée `trigger`, cron-job.org, D38) + cron `17 */6 * * *` (= `COLLECT_CRON`, secours) | `collect`, sans annulation | Collecte MVP puis `tracker.quality`. Passages planifiés actifs seulement si `COLLECT_ENABLED = true`. Timeout du job 40 min. |
+| `collect.yml` | `workflow_dispatch` (entrée `trigger`, cron-job.org **toutes les 3 h** = `COLLECT_CRON`, D38) + cron GitHub `17 */6 * * *` (= `COLLECT_BACKUP_CRON`, secours, D45 (3)) | `collect`, sans annulation | Collecte MVP, archive, `tracker.quality`, puis `tracker.retention` (M27, §5.2). Passages planifiés actifs seulement si `COLLECT_ENABLED = true`. Timeout du job 40 min (< `COLLECT_INTERVAL_H × 60` = 180). |
 
-- `tests/test_config.py` vérifie que les cron des YAML égalent `config.COLLECT_CRON` / `config.PROBE_CRON`.
+- **Grille ou ligne cron ?** `config.COLLECT_CRON` (`17 */3 * * *` [PROV]) est la **grille de référence**
+  des créneaux : `scheduled_at`, `cron_delay_s`, créneaux manqués et écarts (M22, M26) en dérivent. La
+  ligne `cron:` de `collect.yml` n'est qu'un filet de secours et **reste à 6 h** (D45 (3) ; seul l'humain
+  modifie une ligne `cron:`, D36). Ses créneaux (00:17, 06:17, 12:17, 18:17) sont un sous-ensemble de la
+  grille ; un passage du secours sur un créneau déjà honoré par cron-job.org s'arrête à l'étape 0 (§3).
+- `tests/test_config.py` vérifie que les cron des YAML égalent `config.COLLECT_BACKUP_CRON` /
+  `config.PROBE_CRON`, que `collect.yml` n'a qu'une ligne `cron:`, et que les créneaux du secours sont
+  inclus dans ceux de `COLLECT_CRON`.
 - `tests/test_config.py` vérifie aussi que le `timeout-minutes` de chaque job de sonde et de collecte est
   strictement supérieur à `RUN_TIMEOUT_MIN` : le script s'arrête de lui-même et laisse sa trace (D29 (1)).
 - Les cron GitHub ne tournent **que sur la branche par défaut** : les workflows doivent être fusionnés sur
@@ -213,14 +309,17 @@ les YAML en filet de secours ; seul l'humain commite les lignes `cron:` (D36).
 - **Sonde J0** (`probe.yml`) : job cron-job.org horaire à la minute 17 (UTC), corps `{"ref": "main"}`.
   Ces passages sont enregistrés `trigger = manual` (`event` dans `job.json`) ; `probe analyze` ne calcule
   `cron_delay_s` que sur les passages `schedule` (voir écarts du lot L32b).
-- **Collecte MVP** (`collect.yml`) : job cron-job.org `17 */6 * * *`, **fuseau UTC**, mêmes créneaux que
-  `COLLECT_CRON`, corps `{"ref": "main", "inputs": {"trigger": "schedule"}}`. Un tel passage se comporte
+- **Collecte MVP** (`collect.yml`) : job cron-job.org `17 */3 * * *` [PROV], **fuseau UTC**, mêmes créneaux
+  que `COLLECT_CRON` (réglé par l'humain sur cron-job.org avant T20, et changé en même temps que
+  `COLLECT_INTERVAL_H` si la revue J0 modifie la cadence), corps `{"ref": "main", "inputs": {"trigger": "schedule"}}`. Un tel passage se comporte
   comme un passage du cron : `TRIGGER = schedule`, `scheduled_at` = dernier créneau de `COLLECT_CRON`
   (M22, recalculé par `tracker.collect`), `cron_delay_s` renseigné, créneau honoré et écart fermé pour
   M22/M26, et le job est sauté si `COLLECT_ENABLED` ≠ `true`. Un lancement à la main (onglet Actions,
   entrée par défaut `manual`) reste `trigger = manual`, `scheduled_at` = `null` (D34 (1)), et tourne
   quelle que soit la variable. Si cron-job.org et le cron de secours tirent sur le même créneau, la
-  concurrence `collect` les exécute l'un après l'autre ; le second n'insère que les combats nouveaux (M10).
+  concurrence `collect` les exécute l'un après l'autre ; le second constate que son créneau est déjà
+  honoré et s'arrête sans appel API ni ligne (étape 0, D45 (3)) [L33]. Coût : ≈ 1 min Actions par job
+  arrêté (installation), dans la marge de §4.7.
 - La sauvegarde en artefact (§8.2) n'est lancée que si l'étape d'upload (`id: upload`) a échoué
   (`steps.upload.outcome == 'failure'`, D34). `GH_EVENT_SCHEDULE` n'est plus transmis à la collecte (D34).
 
@@ -270,9 +369,12 @@ Si le qa-tester ne peut pas lire la release, la vérification de déterminisme (
   passage, publié par `gh release upload` avec `GITHUB_TOKEN` (`permissions: contents: write`).
 - `collection_runs.archive_ref` = `archive-AAAA-MM/<fichier>` ; `archive_bytes` = taille compressée.
 - **Limites GitHub (docs « About releases », vérifiées le 2026-11-13)** : au plus **1 000 assets par release**,
-  chaque fichier **< 2 Gio**, **aucune limite de taille totale** ni de bande passante. Besoin : 4 passages/jour
-  × 31 = 124 assets/mois de ≈ 1 Mo (≈ 3–5 Mo/jour, §5.3). Marge : × 8 sur le nombre, × 2 000 sur la taille.
-  Si J0 fixe une cadence de 1 h, 744 assets/mois : encore sous la limite.
+  chaque fichier **< 2 Gio**, **aucune limite de taille totale** ni de bande passante. Besoin à 3 h [PROV] :
+  8 passages/jour × 31 = **248 assets/mois** de ≈ 0,5–1 Mo (≈ 4,5–7,5 Mo/jour quelle que soit la cadence,
+  spec §5.3). Marge : × 4 sur le nombre. À 2 h : 372 ; à 1 h : 744, encore sous la limite. Un passage
+  arrêté à l'étape 0 ne produit pas d'asset. `tests/test_config.py` vérifie `COLLECT_SLOTS_PER_DAY × 31 < 1 000`.
+- **Conservation** : l'archive n'est **jamais** purgée ; elle seule permet de reconstruire l'historique au-delà
+  des `RETENTION_DAYS` jours en base (M27, D9). La purge exige `archive_ref` sur le passage créateur (§5.2).
 - Échec d'upload → étape en échec → workflow en échec (signalé, M21). Copie de secours en artefact (14 jours)
   uniquement dans ce cas.
 
@@ -291,8 +393,29 @@ Si le qa-tester ne peut pas lire la release, la vérification de déterminisme (
 - Aucun secret dans le code ni les fixtures. Les secrets ne sont exposés qu'à l'étape qui en a besoin (`env:`
   par étape). `tests/test_config.py` vérifie que `config_values()` ne contient aucune valeur d'environnement.
 - Config : `tracker/config.py` est l'emplacement unique (D12). Les noms de clé sont ceux de la spec ;
-  `tests/test_config.py` fige les valeurs v1.2. Les clés hors spec sont regroupées sous « Clés d'architecture ».
+  `tests/test_config.py` fige les valeurs v2.0. Les clés hors spec sont regroupées sous « Clés d'architecture ».
   `config_hash()` (16 hex) est stocké dans chaque passage (P2).
+- **Valeurs dérivées de la cadence (spec §4.7)** : seules `COLLECT_INTERVAL_H` (3 [PROV]) et
+  `COLLECT_SLOTS_MISSED_TOLERATED` (1, D45 (1)) sont saisies ; le reste est **calculé** dans `config.py` :
+
+  | Clé | Formule | Valeur à I = 3 h |
+  |---|---|---|
+  | `COLLECT_CRON` | `"17 */I * * *"` | `17 */3 * * *` |
+  | `COLLECT_SLOTS_PER_DAY` (architecture, `runs_expected`) | `24 // I` | 8 |
+  | `COLLECT_RUNS_PER_DAY_MIN` | `24 // I − COLLECT_SLOTS_MISSED_TOLERATED` | 7 (D45 (1) ; §4.7 strict : 8) |
+  | `COLLECT_SLOT_TOLERANCE_MIN` | `I × 60 // 3` | 60 |
+  | `COLLECT_MAX_GAP_H` | `(1 + tolérés) × I + COLLECT_SLOT_TOLERANCE_MIN / 60` | 7 (D45 (1) ; §4.7 strict, 0 toléré : 4) |
+  | `CRON_DELAY_WARN_MIN` | `COLLECT_SLOT_TOLERANCE_MIN // 2` | 30 |
+
+  `tests/test_config.py` vérifie ces formules, leur cohérence à 2, 4 et 6 h, le budget de minutes
+  (8 × 30 × 3 = 720 ≤ 1 500, pire cas avec le secours compris), le nombre d'assets et
+  `RUN_TIMEOUT_MIN < 40 < I × 60`.
+- `DEDUP_TIME_TOLERANCE_S = 2` est en config dès la v2 mais n'est **appliquée** par la collecte qu'à partir
+  de L33 (T22). Aucun passage de production n'a lieu avant T20, qui dépend de L33 : aucun `config_hash`
+  stocké ne décrit une tolérance non appliquée. `RETENTION_DAYS = 35` [PROV] (D46 : une saison CR + marge), `RETENTION_TARGET_RATIO = 0.60`
+  (M27, spec §5.2 : `R_max` est calculé par le rapport J0, pas par le code).
+- `COLLECT_BACKUP_CRON = "17 */6 * * *"` (architecture) : copie de la ligne `cron:` de `collect.yml`,
+  vérifiée par test ; elle ne sert qu'à ce contrôle (le calendrier se juge sur `COLLECT_CRON`).
 
 ## 10. Ce que lira la future tâche Claude (v0.2, anticipation seulement)
 
@@ -301,3 +424,8 @@ Rien de ce qui précède n'est lu par Claude. En v0.2, un workflow `analyze` quo
 lira ce **seul fichier** dans le repo, sans secret (D7). Il contiendra, entre autres, l'état de qualité du jour
 issu de `quality_daily` (jour valide ou non, couverture, trous) pour que le rapport puisse avertir quand les
 données sont incomplètes. Le MVP ne crée ni `analyze` ni le dossier `data/snapshots/`.
+
+**Évolution prévue (v0.2.1, non spécifiée ici)** : un archivage de fin de saison (résumé compact des
+résultats de chaque saison CR, D44, D46). La conservation de 35 jours en base (M27) est dimensionnée pour
+qu'il puisse tourner avant la purge ; l'archive brute M16 permet de toute façon de le recalculer après coup.
+Rien n'est construit au MVP.

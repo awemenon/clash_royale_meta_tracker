@@ -13,8 +13,12 @@ from tracker.storage.files import FileStorage
 
 DAY = date(2026, 11, 10)
 UTC = timezone.utc
-# Créneaux de COLLECT_CRON (« 17 */6 * * * ») pour DAY.
-SLOTS = [datetime(2026, 11, 10, h, 17, tzinfo=UTC) for h in (0, 6, 12, 18)]
+# Créneaux de COLLECT_CRON pour DAY (« 17 */3 * * * » [PROV] : 00:17, 03:17, …, 21:17).
+SLOTS = [datetime(2026, 11, 10, h, 17, tzinfo=UTC) for h in range(0, 24, config.COLLECT_INTERVAL_H)]
+N = len(SLOTS)  # passages attendus (8 à 3 h)
+I_H = config.COLLECT_INTERVAL_H
+TOL = timedelta(minutes=config.COLLECT_SLOT_TOLERANCE_MIN)
+MAX_GAP = timedelta(hours=config.COLLECT_MAX_GAP_H)
 AFTER_DAY = datetime(2026, 11, 11, 0, 30, tzinfo=UTC)  # « now » : jour clos, créneau 00:17 du lendemain honoré
 
 
@@ -78,15 +82,16 @@ def test_replay_rows_ignored_by_aggregate():
     assert aggregate(base + replays) == {**aggregate(base), "computed_at": AFTER_DAY}
     # sans les passages normaux du jour, les rejeux ne comblent pas les créneaux
     only = aggregate(good_day(-1) + replays + [run(at(1, 0, 20))])
-    assert only["runs_ok"] == 0 and only["slots_missed"] == 4 and only["merge_conflicts"] == 0
+    assert only["runs_ok"] == 0 and only["slots_missed"] == N and only["merge_conflicts"] == 0
     assert only["is_valid"] is False
 
 
 
-def test_four_ok_runs_make_a_valid_day():
+def test_all_slots_ok_make_a_valid_day():
     row = aggregate(good_day(-1) + good_day() + [run(at(1, 0, 20))])
-    assert row["runs_expected"] == 24 // config.COLLECT_INTERVAL_H == 4
-    assert row["runs_ok"] == 4
+    assert SLOTS == quality.cron_slots(DAY)
+    assert row["runs_expected"] == 24 // config.COLLECT_INTERVAL_H == config.COLLECT_SLOTS_PER_DAY == N == 8
+    assert row["runs_ok"] == N
     assert row["slots_missed"] == 0
     assert row["calendar_gaps"] == 0
     assert row["is_valid"] is True
@@ -94,7 +99,7 @@ def test_four_ok_runs_make_a_valid_day():
     assert quality.day_is_valid(row)
 
 
-def test_four_ok_runs_valid_on_first_day_of_service():
+def test_all_slots_ok_valid_on_first_day_of_service():
     """Sans succès antérieur, aucun écart n'est compté avant le premier passage."""
     row = aggregate(good_day(), now=AFTER_DAY)
     assert row["calendar_gaps"] == 0
@@ -102,11 +107,12 @@ def test_four_ok_runs_valid_on_first_day_of_service():
 
 
 def test_nine_hour_gap_invalidates_day_with_reason():
-    runs = [run(at(-1, 18, 20)), run(at(0, 0, 20)), run(at(0, 6, 20)), run(at(0, 15, 20)), run(at(0, 18, 20))]
-    runs.append(run(at(1, 0, 20)))
+    """Deux créneaux consécutifs sans passage : écart 3 I = 9 h > COLLECT_MAX_GAP_H (7 h)."""
+    day = good_day()
+    runs = good_day(-1) + day[:2] + day[4:] + [run(at(1, 0, 20))]
     row = aggregate(runs)
-    assert row["runs_ok"] == 4
-    assert row["calendar_gaps"] == 1  # 06:20 → 15:20 = 9 h
+    assert row["runs_ok"] == N - 2
+    assert row["calendar_gaps"] == 1  # 03:22 → 12:22 = 9 h
     assert row["is_valid"] is False
     assert any(r.startswith("COLLECT_MAX_GAP_H:") for r in row["reasons"])
     assert not quality.day_is_valid(row)
@@ -114,7 +120,7 @@ def test_nine_hour_gap_invalidates_day_with_reason():
 
 def test_slot_without_run_within_tolerance_is_missed():
     runs = good_day(-1) + good_day() + [run(at(1, 0, 20))]
-    runs[5] = run(SLOTS[1] + timedelta(minutes=config.COLLECT_SLOT_TOLERANCE_MIN + 1))  # 06:17 + 121 min
+    runs[N + 1] = run(SLOTS[1] + TOL + timedelta(minutes=1))  # 03:17 + 61 min
     row = aggregate(runs)
     assert row["slots_missed"] == 1
 
@@ -141,23 +147,24 @@ def test_main_writes_one_quality_daily_row(tmp_path, capsys):
 
 
 def test_missed_slot_at_2317_caught_up_after_midnight():
-    starts = [s + timedelta(minutes=5) for s in SLOTS[:3]] + [at(1, 0, 40)]
-    # 18:17 → fenêtre [18:17, 20:17] : 00:40 n'en fait pas partie.
+    starts = [s + timedelta(minutes=5) for s in SLOTS[:-1]] + [at(1, 0, 40)]
+    # 21:17 → fenêtre [21:17, 22:17] : 00:40 n'en fait pas partie.
     assert quality.missed_slots(DAY, starts, AFTER_DAY + timedelta(hours=3)) == 1
     cron = "17 23 * * *"
-    assert quality.missed_slots(DAY, [at(1, 1, 0)], at(1, 3), cron=cron) == 0  # 23:17 rattrapé à 01:00
-    assert quality.missed_slots(DAY, [at(1, 1, 30)], at(1, 3), cron=cron) == 1  # au-delà de 01:17
+    slot = at(0, 23, 17)
+    assert quality.missed_slots(DAY, [slot + TOL], at(1, 3), cron=cron) == 0  # 23:17 rattrapé à 00:17
+    assert quality.missed_slots(DAY, [slot + TOL + timedelta(seconds=1)], at(1, 3), cron=cron) == 1
 
 
 def test_slot_window_still_open_is_not_missed():
-    now = SLOTS[3] + timedelta(minutes=30)  # 18:47, aucun passage pour 18:17 encore
-    starts = [s + timedelta(minutes=5) for s in SLOTS[:3]]
+    now = SLOTS[-1] + timedelta(minutes=30)  # 21:47, aucun passage pour 21:17 encore
+    starts = [s + timedelta(minutes=5) for s in SLOTS[:-1]]
     assert quality.missed_slots(DAY, starts, now) == 0
-    assert quality.missed_slots(DAY, starts, SLOTS[3] + timedelta(minutes=121)) == 1
+    assert quality.missed_slots(DAY, starts, SLOTS[-1] + TOL + timedelta(minutes=1)) == 1
 
 
 def test_gap_across_midnight_counts_for_both_days():
-    successes = [at(0, 6), at(0, 12), at(0, 20), at(1, 5), at(1, 11), at(1, 17), at(1, 23)]
+    successes = [at(0, h) for h in range(2, 21, 3)] + [at(1, h) for h in range(5, 24, 3)]
     now = at(2, 0)
     assert quality.calendar_gaps(DAY, successes, now) == 1  # 20:00 → 05:00 = 9 h
     assert quality.calendar_gaps(DAY + timedelta(days=1), successes, now) == 1
@@ -169,22 +176,24 @@ def test_gap_from_previous_day_counts():
 
 
 def test_open_gap_until_now_counts():
-    successes = [at(0, 0, 20), at(0, 6, 20), at(0, 12, 20)]
-    assert quality.calendar_gaps(DAY, successes, at(0, 20, 0)) == 0  # 7 h 40 en cours
-    assert quality.calendar_gaps(DAY, successes, at(0, 20, 21)) == 1  # 8 h 01
+    successes = [at(0, 0, 20), at(0, 3, 20), at(0, 6, 20)]
+    assert quality.calendar_gaps(DAY, successes, at(0, 6, 20) + MAX_GAP) == 0  # 7 h en cours
+    assert quality.calendar_gaps(DAY, successes, at(0, 6, 21) + MAX_GAP) == 1  # 7 h 01
 
 
 def test_gap_exactly_max_is_not_a_gap():
-    successes = [at(0, 0), at(0, 8), at(0, 16), at(1, 0)]
-    assert quality.calendar_gaps(DAY, successes, at(1, 1)) == 0
+    successes = [at(0, 0) + k * MAX_GAP for k in range(5)]  # 00:00, 07:00, 14:00, 21:00, 04:00
+    assert quality.calendar_gaps(DAY, successes, successes[-1] + timedelta(hours=1)) == 0
+    late = successes[:3] + [successes[3] + timedelta(seconds=1)]
+    assert quality.calendar_gaps(DAY, late, late[-1]) == 1
 
 
 def test_failed_runs_do_not_close_a_gap():
     runs = good_day(-1) + good_day() + [run(at(1, 0, 20))]
-    runs[5] = run(runs[5].started_at, RunStatus.FAILED)
-    runs[6] = run(runs[6].started_at, RunStatus.FAILED)  # 00:22 → 18:22 sans succès
+    runs[N + 1] = run(runs[N + 1].started_at, RunStatus.FAILED)
+    runs[N + 2] = run(runs[N + 2].started_at, RunStatus.FAILED)  # 00:22 → 09:22 sans succès
     row = aggregate(runs)
-    assert row["runs_failed"] == 2 and row["runs_ok"] == 2
+    assert row["runs_failed"] == 2 and row["runs_ok"] == N - 2
     assert row["calendar_gaps"] == 1
     assert row["slots_missed"] == 0  # un passage `failed` a bien démarré dans le créneau
 
@@ -214,12 +223,12 @@ def test_status_counts_and_collect_day_battles():
 
 def test_coverage_min_and_avg_over_ok_and_degraded_runs():
     runs = good_day(-1) + good_day()
-    runs[4] = run(runs[4].started_at, RunStatus.DEGRADED, players_ok=890)
+    runs[N] = run(runs[N].started_at, RunStatus.DEGRADED, players_ok=890)
     runs.append(run(at(0, 20), RunStatus.FAILED, players_ok=0))  # exclu de la couverture
     row = aggregate(runs + [run(at(1, 0, 20))])
     assert row["coverage_min"] == pytest.approx(0.89)
-    assert row["coverage_avg"] == pytest.approx((0.89 + 3 * 1.0) / 4)
-    assert row["runs_ok"] == 3
+    assert row["coverage_avg"] == pytest.approx((0.89 + (N - 1) * 1.0) / N)
+    assert row["runs_ok"] == N - 1
     assert any(r.startswith("COVERAGE_MIN:") for r in row["reasons"])
 
 
@@ -228,9 +237,9 @@ def test_gap_and_missed_rates_are_day_ratios():
         run(s + timedelta(minutes=5), players_ok=1000, gap=30, battles_new=1000, missed=20.0) for s in SLOTS
     ]
     row = aggregate(runs + [run(at(1, 0, 20))])
-    assert row["gap_player_rate"] == pytest.approx(120 / 4000)
-    assert row["missed_battles_est"] == pytest.approx(80.0)
-    assert row["missed_battle_rate"] == pytest.approx(80 / (4000 + 80))
+    assert row["gap_player_rate"] == pytest.approx(30 * N / (1000 * N))
+    assert row["missed_battles_est"] == pytest.approx(20.0 * N)
+    assert row["missed_battle_rate"] == pytest.approx(20 * N / (1000 * N + 20 * N))
     assert row["is_valid"] is True
 
 
@@ -273,12 +282,31 @@ def test_each_criterion_invalidates(override, key):
 
 def test_missed_slots_do_not_invalidate_by_themselves():
     """M26 ne liste pas les créneaux manqués parmi les critères : un rattrapage manuel suffit."""
-    runs = good_day(-1) + [run(at(0, 0, 20)), run(at(0, 3, 0)), run(at(0, 9, 0)), run(at(0, 14, 0))]
-    runs += [run(at(0, 20, 0)), run(at(1, 0, 20))]
-    row = aggregate(runs)
-    assert row["slots_missed"] == 1  # 06:17 (09:00 hors tolérance) ; 12:17 et 18:17 honorés
+    day = good_day()
+    day[2] = run(SLOTS[2] + TOL + timedelta(minutes=10))  # 07:27 : hors fenêtre de 06:17
+    row = aggregate(good_day(-1) + day + [run(at(1, 0, 20))])
+    assert row["slots_missed"] == 1  # 06:17 ; 07:27 n'honore aucun autre créneau
+    assert row["runs_ok"] == N
     assert row["calendar_gaps"] == 0
     assert row["is_valid"] is True
+
+
+def test_one_missed_slot_keeps_day_valid_two_do_not():
+    """D45 (1) : jour valide avec 7 passages `ok` sur 8 et aucun écart > 7 h ; un créneau sans
+    passage ouvre un écart 2 I = 6 h (toléré), deux créneaux consécutifs 3 I = 9 h (non)."""
+    day = good_day()
+    row = aggregate(good_day(-1) + day[:3] + day[4:] + [run(at(1, 0, 20))])
+    assert config.COLLECT_RUNS_PER_DAY_MIN == N - 1 == 7
+    assert (row["runs_ok"], row["slots_missed"], row["calendar_gaps"]) == (N - 1, 1, 0)
+    assert row["is_valid"] is True
+    # deux créneaux non consécutifs manqués : pas d'écart, mais 6 passages ok < 7
+    row = aggregate(good_day(-1) + day[:2] + day[3:5] + day[6:] + [run(at(1, 0, 20))])
+    assert (row["runs_ok"], row["calendar_gaps"]) == (N - 2, 0)
+    assert row["is_valid"] is False
+    assert [r.split(":")[0] for r in row["reasons"]] == ["COLLECT_RUNS_PER_DAY_MIN"]
+    # le dernier créneau du jour manqué : écart 21:22 → 03:22 = 6 h, pas d'écart non plus
+    row = aggregate(good_day(-1) + day[:-1] + [run(at(1, 0, 20))])
+    assert (row["runs_ok"], row["calendar_gaps"], row["is_valid"]) == (N - 1, 0, True)
 
 
 # --------------------------------------------------------------------------- M23 : minutes Actions
@@ -304,7 +332,7 @@ def test_actions_minutes_projected_over_seven_rolling_days():
     for d in range(-8, 1):  # 9 jours : seuls les 7 derniers (‑6 … 0) comptent
         runs += [run(s + timedelta(days=d, minutes=5), script_min=3.0, job_started_offset_min=-1.0) for s in SLOTS]
     row = aggregate(runs + [run(at(1, 0, 20))])
-    assert row["actions_minutes_projected"] == pytest.approx(7 * 4 * 4 * 30 / 7)
+    assert row["actions_minutes_projected"] == pytest.approx(7 * N * 4 * 30 / 7)
 
 
 # --------------------------------------------------------------------------- M25
@@ -407,9 +435,9 @@ def test_main_on_file_storage_end_to_end(tmp_path, capsys):
     )
     assert code == 0
     row = FileStorage(data).get_quality_daily(DAY)
-    assert row["runs_ok"] == 4
+    assert row["runs_ok"] == N
     assert row["battles_by_battle_day"] == 2
-    assert row["battles_by_collect_day"] == 400
+    assert row["battles_by_collect_day"] == 100 * N
     assert row["quasi_duplicates"] == 1  # 1 et 2 : même paire, mêmes decks, 60 s d'écart
     assert row["is_valid"] is False
     assert row["reasons"] == ["QUASI_DUPLICATES: quasi_duplicates=1 > 0"]

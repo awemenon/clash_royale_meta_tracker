@@ -1,8 +1,10 @@
 """Configuration unique du tracker (D12).
 
-Toutes les valeurs chiffrées de la spécification (`docs/GDD.md`, spec v1.2) sont ici,
-sous le nom de clé exact de la spec. Les valeurs marquées [J0] sont des valeurs
-de départ, à confirmer par la sonde puis reprises en spec v2.
+Toutes les valeurs chiffrées de la spécification (`docs/GDD.md`, spec v2.0) sont ici,
+sous le nom de clé exact de la spec. Les valeurs marquées [J0] sont à confirmer par
+la sonde ; les valeurs [PROV] (D44) sont provisoires, à confirmer en revue J0.
+Les valeurs dérivées de la cadence (spec §4.7) sont **calculées** depuis
+`COLLECT_INTERVAL_H` : changer la cadence les déplace toutes ensemble.
 
 La section « Clés d'architecture » regroupe ce que la spec ne fixe pas
 (chemins d'API, noms de releases, variables d'environnement). Elles ne sont pas
@@ -33,10 +35,12 @@ RANKING_MIN_SIZE = 900
 # M2 — Segments emboîtés (rang max inclus)
 SEGMENT_BOUNDS = (100, 500, 1000)
 
-# M3 — Calendrier
-COLLECT_CRON = "17 */6 * * *"
-COLLECT_INTERVAL_H = 6
-COLLECT_RUNS_PER_DAY_MIN = 4
+# M3 — Calendrier. Cadence [PROV] (D44) ; tout le reste du bloc en dérive (§4.7).
+# COLLECT_CRON est la grille de référence des créneaux (scheduled_at, M22). Ce n'est pas la
+# ligne `cron:` de collect.yml : le cron GitHub de secours reste à 6 h (D45 (3), D36), voir
+# COLLECT_BACKUP_CRON.
+COLLECT_INTERVAL_H = 3  # [PROV]
+COLLECT_CRON = f"17 */{COLLECT_INTERVAL_H} * * *"  # [PROV] = "17 */3 * * *"
 
 # M4 — Débit et concurrence
 MAX_CONCURRENCY = 8
@@ -68,7 +72,7 @@ BATTLE_ID_VERSION = 1
 BATTLE_ID_BYTES = 8
 
 # M11 — Tolérance de déduplication
-DEDUP_TIME_TOLERANCE_S = 0  # [J0]
+DEDUP_TIME_TOLERANCE_S = 2  # D39 ; appliquée par la collecte à partir de L33 (TASKS T22)
 
 # M12 — Quasi-doublons
 QUASI_DUP_WINDOW_S = 120
@@ -102,9 +106,19 @@ MISSED_BATTLE_RATE_MAX = 0.03
 
 RUN_TIMEOUT_MIN = 30
 
-CRON_DELAY_WARN_MIN = 60
-COLLECT_SLOT_TOLERANCE_MIN = 120
-COLLECT_MAX_GAP_H = 8
+# M22, M26 — valeurs dérivées de la cadence (§4.7, D11), jour valide assoupli (D45 (1)).
+# Nom d'architecture : nombre de créneaux du jour (`runs_expected` de M26, « passages attendus »).
+COLLECT_SLOTS_PER_DAY = 24 // COLLECT_INTERVAL_H  # 8
+# Nom d'architecture (D45 (1), question 8 de la spec) : créneaux manqués tolérés par jour valide.
+COLLECT_SLOTS_MISSED_TOLERATED = 1
+COLLECT_RUNS_PER_DAY_MIN = COLLECT_SLOTS_PER_DAY - COLLECT_SLOTS_MISSED_TOLERATED  # 7 (§4.7 strict : 8)
+COLLECT_SLOT_TOLERANCE_MIN = COLLECT_INTERVAL_H * 60 // 3  # 60
+# Un créneau manqué toléré ouvre un écart de 2 I + retard : (1 + tolérés) × I + tolérance.
+# Avec 0 toléré, c'est la formule stricte de §4.7 (I + tolérance = 4 h).
+COLLECT_MAX_GAP_H = (
+    (1 + COLLECT_SLOTS_MISSED_TOLERATED) * COLLECT_INTERVAL_H + COLLECT_SLOT_TOLERANCE_MIN / 60
+)  # 7 h (§4.7 strict : 4 h)
+CRON_DELAY_WARN_MIN = COLLECT_SLOT_TOLERANCE_MIN // 2  # 30
 
 RUN_DURATION_WARN_MIN = 15
 ACTIONS_MINUTES_MONTHLY_BUDGET = 2000
@@ -120,6 +134,10 @@ DB_DAYS_TO_WARN_MIN = 30
 ROLLING_DAYS = 7
 DAYS_PER_MONTH = 30
 
+# M27 — Conservation en base (D31, D44, D45 (4), D46)
+RETENTION_DAYS = 35  # [PROV] D46 : une saison CR (≈ 1 mois) + marge pour l'archivage de fin de saison
+RETENTION_TARGET_RATIO = 0.60  # §5.2 : R_max = ⌊(ratio × quota − S_fixe) / S_jour⌋
+
 # ---------------------------------------------------------------------------
 # Clés d'architecture (hors spec, pas des valeurs d'équilibrage)
 # ---------------------------------------------------------------------------
@@ -127,6 +145,9 @@ API_BASE_URL_DEFAULT = "https://proxy.royaleapi.dev/v1"
 RANKING_PATH = "/locations/global/pathoflegend/players"  # [J0] chemin exact à confirmer
 BATTLELOG_PATH = "/players/{tag}/battlelog"  # tag encodé %23…
 
+# D45 (3) : cron GitHub de secours de collect.yml, laissé à 6 h (aucune ligne `cron:` modifiée,
+# D36). Ses créneaux sont un sous-ensemble de ceux de COLLECT_CRON (vérifié par test_config).
+COLLECT_BACKUP_CRON = "17 */6 * * *"
 PROBE_CRON = "17 * * * *"  # D10 : sonde horaire 48 h, retirée en fin de J0
 J0_RELEASE_TAG = "j0-probe"  # assets : archive brute de chaque passage de sonde
 J0_RESULTS_BRANCH = "j0-results"  # fichiers de mesures lisibles sans secret

@@ -354,10 +354,10 @@ def run_hourly_campaign(root: Path, interval_s: int, n_runs: int = 7) -> Path:
 @pytest.mark.parametrize(
     ("interval_s", "passing", "verdict", "retained"),
     [
-        # 4 combats/h : 24 combats en 6 h → le log de 30 recouvre toujours → go à 6 h
+        # 4 combats/h : 24 combats en 6 h → le log de 30 recouvre toujours → go, cadence retenue 6 h
         (900, {1, 2, 3, 4, 6}, pa.VERDICT_GO, 6),
-        # 8 combats/h : 24 en 3 h (recouvrement), 32 en 4 h (trou) → go sous condition à 3 h
-        (450, {1, 2, 3}, pa.VERDICT_CONDITIONAL, 3),
+        # 8 combats/h : 24 en 3 h (recouvrement), 32 en 4 h (trou) → go à 3 h (spec v2 §8 J0-4)
+        (450, {1, 2, 3}, pa.VERDICT_GO, 3),
         # 15 combats/h : 30 en 2 h → trou même à 2 h → no-go
         (240, {1}, pa.VERDICT_NO_GO, 1),
     ],
@@ -406,16 +406,19 @@ def test_cadence_observed_misses_and_m16_archive(tmp_path):
     assert report["measures"]["J0-5"]["verdict"] == pa.VERDICT_ARBITRATE  # < 2 jours complets
 
 
-def test_rotation_per_6h_slice(tmp_path):
+def test_rotation_per_collect_interval_slice(tmp_path):
+    """J0-12 v2 : rotation par tranche de COLLECT_INTERVAL_H (3 h [PROV])."""
     first = at(0, 17)
     battles = regular_battles(900, [P1, P2, P3, P4], first, 7)
     for h in range(7):
         ranking = [P1, P2, P3] if h < 6 else [P1, P4]  # à 6:17, P2 et P3 sortent, P4 entre
         probe_at(tmp_path, first + timedelta(hours=h), ranking, battles)
     rotation = pa.analyze(tmp_path / "runs")["metrics"]["M24_rotation"]
-    assert rotation["per_6h"]["intervals"] == 1
-    assert rotation["per_6h"]["items"][0]["entered"] == 1
-    assert rotation["per_6h"]["items"][0]["left"] == 2
+    sliced = rotation["per_interval"]
+    assert sliced["interval_h"] == config.COLLECT_INTERVAL_H == 3
+    assert sliced["intervals"] == 4  # séries 0:17/3:17/6:17, 1:17/4:17, 2:17/5:17
+    moved = [i for i in sliced["items"] if i["entered"] or i["left"]]
+    assert len(moved) == 1 and (moved[0]["entered"], moved[0]["left"]) == (1, 2)  # 3:17 → 6:17
     assert rotation["consecutive_runs"]["intervals"] == 6
     assert rotation["consecutive_runs"]["left"]["max"] == 2
 
