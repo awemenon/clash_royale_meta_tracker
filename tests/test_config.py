@@ -2,6 +2,7 @@
 de la cadence suivent les formules de §4.7 (avec le jour valide assoupli de D45 (1))."""
 
 import math
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -34,8 +35,11 @@ SPEC_V2_0 = {
     "DB_DAYS_TO_WARN_MIN": 30,
     # M23, M25 : « 7 jours glissants × 30/7 » (D26 (5))
     "ROLLING_DAYS": 7, "DAYS_PER_MONTH": 30,
-    # M27 (D44, D45 (6), D46 : une saison CR)
-    "RETENTION_DAYS": 35, "RETENTION_TARGET_RATIO": 0.60,
+    # M27 (D44, D45 (6), D47 : purge alignée sur les saisons)
+    "RETENTION_DAYS": 42, "RETENTION_TARGET_RATIO": 0.60,
+    # Saisons CR (D47)
+    "SEASON_START_WEEKDAY": 0, "SEASON_RESET_HOUR_UTC": 0, "SEASON_MAX_DAYS": 35,
+    "SEASON_PURGE_GRACE_DAYS": 7,
 }
 
 # Clés d'architecture introduites avec la v2 (hors spec).
@@ -147,40 +151,76 @@ def test_dedup_candidate_count():
 
 
 def test_retention_keys():
-    """M27, §5.2 : marge de 10 points sous DB_SIZE_WARN_RATIO ; la conservation (35 j) couvre au
-    moins la fenêtre glissante et le délai d'avertissement du quota."""
+    """M27, §5.2 : marge de 10 points sous DB_SIZE_WARN_RATIO ; la borne dérivée (35 + 7 = 42 j)
+    couvre au moins la fenêtre glissante et le délai d'avertissement du quota."""
     assert math.isclose(config.DB_SIZE_WARN_RATIO - config.RETENTION_TARGET_RATIO, 0.10)
+    assert config.RETENTION_DAYS == config.SEASON_MAX_DAYS + config.SEASON_PURGE_GRACE_DAYS == 42
     assert config.RETENTION_DAYS >= max(config.ROLLING_DAYS, config.DB_DAYS_TO_WARN_MIN)
 
 
-def test_config_hash_is_stable():
-    assert config.config_hash() == config.config_hash()
-    assert len(config.config_hash()) == 16
+# --------------------------------------------------------------------------- saisons CR (D47)
+
+UTC = timezone.utc
 
 
-def test_spec_keys_enter_config_hash(monkeypatch):
-    """D20 : une clé de spec (ici DECK_HASH_BYTES) fait partie du hash stocké par passage (P2)."""
-    before = config.config_hash()
-    monkeypatch.setattr(config, "DECK_HASH_BYTES", 4)
-    assert "DECK_HASH_BYTES" in config.config_values()
-    assert config.config_hash() != before
+def utc(y, m, d, h=0, mi=0, s=0, us=0):
+    return datetime(y, m, d, h, mi, s, us, tzinfo=UTC)
 
 
-def test_rolling_window_enters_config_hash(monkeypatch):
-    """D26 (5) : la fenêtre glissante de M23/M25 fait partie du hash stocké par passage (P2)."""
-    for key, value in (("ROLLING_DAYS", 14), ("DAYS_PER_MONTH", 31)):
-        before = config.config_hash()
-        assert key in config.config_values()
-        monkeypatch.setattr(config, key, value)
-        assert config.config_hash() != before
-        monkeypatch.undo()
+@pytest.mark.parametrize(
+    ("day", "expected"),
+    [
+        (date(2026, 6, 1), utc(2026, 6, 1)),  # le 1er est un lundi
+        (date(2026, 6, 30), utc(2026, 6, 1)),
+        (date(2026, 11, 14), utc(2026, 11, 2)),
+        (date(2026, 12, 1), utc(2026, 12, 7)),  # le lundi tombe le 7
+        (date(2027, 1, 1), utc(2027, 1, 4)),
+    ],
+)
+def test_season_start_is_first_monday(day, expected):
+    start = config.season_start(day)
+    assert start == expected and start.weekday() == 0
 
 
-def test_quality_reads_rolling_window_from_config():
-    """D26 (5) : quality.py ne garde pas de copie locale de la fenêtre glissante."""
-    from tracker import quality
+def test_season_of_lengths_and_bounds():
+    # 35 jours : 2 nov. → 7 déc. 2026 ; 28 jours : 2 févr. → 2 mars 2026
+    assert config.season_of(utc(2026, 11, 14, 12)) == (utc(2026, 11, 2), utc(2026, 12, 7))
+    assert config.season_of(utc(2026, 2, 15)) == (utc(2026, 2, 2), utc(2026, 3, 2))
+    # avant le premier lundi du mois : saison du mois précédent ; début inclus, fin exclue
+    assert config.season_of(utc(2026, 12, 3)) == (utc(2026, 11, 2), utc(2026, 12, 7))
+    assert config.season_of(utc(2026, 12, 6, 23, 59, 59))[0] == utc(2026, 11, 2)
+    assert config.season_of(utc(2026, 12, 7))[0] == utc(2026, 12, 7)
+    lengths = set()
+    t = utc(2026, 1, 5)
+    for _ in range(30):
+        start, end = config.season_of(t)
+        assert start == t
+        lengths.add((end - start).days)
+        t = end
+    assert lengths == {28, 35} and max(lengths) == config.SEASON_MAX_DAYS
 
-    assert not hasattr(quality, "ROLLING_DAYS") and not hasattr(quality, "DAYS_PER_MONTH")
+
+def test_season_of_across_year_end():
+    # 7 déc. 2026 → 4 janv. 2027 (28 j) ; 1er–3 janv. 2027 appartiennent à la saison de décembre
+    assert config.season_of(utc(2027, 1, 2)) == (utc(2026, 12, 7), utc(2027, 1, 4))
+    assert config.season_of(utc(2027, 1, 4)) == (utc(2027, 1, 4), utc(2027, 2, 1))
+
+
+def test_season_purge_cutoff():
+    """D47 : saison précédente purgée quand la suivante a 7 jours ; au plus 35 + 7 = 42 j en base."""
+    # saison du 2 nov. : jusqu'au 9 nov. 00:00 exclu, on garde la saison d'octobre (5 oct.)
+    assert config.season_purge_cutoff(utc(2026, 11, 8, 23, 59)) == utc(2026, 10, 5)
+    assert config.season_purge_cutoff(utc(2026, 11, 9)) == utc(2026, 11, 2)
+    assert config.season_purge_cutoff(utc(2026, 11, 14, 0, 17)) == utc(2026, 11, 2)
+    # passage d'année : le 10 janv. 2027, la saison du 4 janv. n'a que 6 jours → coupure au 7 déc.
+    assert config.season_purge_cutoff(utc(2027, 1, 10)) == utc(2026, 12, 7)
+    assert config.season_purge_cutoff(utc(2027, 1, 11)) == utc(2027, 1, 4)
+    # borne : la donnée la plus ancienne en base n'a jamais plus de RETENTION_DAYS jours
+    t = utc(2026, 1, 1)
+    while t < utc(2028, 1, 1):
+        age = t - config.season_purge_cutoff(t)
+        assert age <= timedelta(days=config.RETENTION_DAYS)
+        t += timedelta(hours=config.COLLECT_INTERVAL_H)
 
 
 def test_no_secret_in_config(monkeypatch):

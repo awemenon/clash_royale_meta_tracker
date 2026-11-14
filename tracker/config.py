@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from datetime import date, datetime, timedelta, timezone
 
 # ---------------------------------------------------------------------------
 # Conventions
@@ -134,8 +135,18 @@ DB_DAYS_TO_WARN_MIN = 30
 ROLLING_DAYS = 7
 DAYS_PER_MONTH = 30
 
-# M27 — Conservation en base (D31, D44, D45 (4), D46)
-RETENTION_DAYS = 35  # [PROV] D46 : une saison CR (≈ 1 mois) + marge pour l'archivage de fin de saison
+# M27 — Conservation en base alignée sur les saisons CR (D31, D44, D45 (4), D47).
+# Une saison commence le premier lundi du mois (D47) et dure 28 ou 35 jours. Les combats et les
+# `player_rankings` d'une saison sont purgés quand la saison suivante a SEASON_PURGE_GRACE_DAYS
+# jours (délai laissé à l'archivage de fin de saison, v0.2.1). En base : la saison en cours et au
+# plus SEASON_PURGE_GRACE_DAYS jours de la précédente. Voir `season_start`, `season_of`,
+# `season_purge_cutoff` en bas de module.
+SEASON_START_WEEKDAY = 0  # lundi (datetime.weekday)
+SEASON_RESET_HOUR_UTC = 0  # [PROV] heure exacte du reset de saison à confirmer
+SEASON_MAX_DAYS = 35  # 5 semaines (28 sinon)
+SEASON_PURGE_GRACE_DAYS = 7  # D47
+# Borne dérivée (plus la règle de purge) : âge maximal d'un combat en base = 35 + 7 = 42 jours.
+RETENTION_DAYS = SEASON_MAX_DAYS + SEASON_PURGE_GRACE_DAYS
 RETENTION_TARGET_RATIO = 0.60  # §5.2 : R_max = ⌊(ratio × quota − S_fixe) / S_jour⌋
 
 # ---------------------------------------------------------------------------
@@ -192,3 +203,43 @@ def config_hash() -> str:
     """Hash stable des valeurs de config, stocké dans `collection_runs.config_hash` (P2)."""
     payload = json.dumps(config_values(), sort_keys=True, separators=(",", ":"), default=list)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+# ---------------------------------------------------------------------------
+# Saisons CR (M27, D47) — fonctions pures
+# ---------------------------------------------------------------------------
+
+
+def season_start(d: date) -> datetime:
+    """Début de la saison qui commence dans le mois de `d` : premier lundi du mois, à
+    SEASON_RESET_HOUR_UTC heures UTC [PROV]. Ce n'est la saison de `d` que si `d` est après ce
+    lundi ; pour la saison qui contient un instant, voir `season_of`."""
+    first = date(d.year, d.month, 1)
+    monday = first + timedelta(days=(SEASON_START_WEEKDAY - first.weekday()) % 7)
+    return datetime(monday.year, monday.month, monday.day, SEASON_RESET_HOUR_UTC, tzinfo=timezone.utc)
+
+
+def _next_month(d: date) -> date:
+    return date(d.year + d.month // 12, d.month % 12 + 1, 1)
+
+
+def _previous_month(d: date) -> date:
+    return date(d.year - (d.month == 1), (d.month - 2) % 12 + 1, 1)
+
+
+def season_of(t: datetime) -> tuple[datetime, datetime]:
+    """Saison CR contenant l'instant `t` (aware) : `[début, début de la suivante)`."""
+    t = t.astimezone(timezone.utc)
+    start = season_start(t.date())
+    if t < start:
+        start = season_start(_previous_month(t.date()))
+    return start, season_start(_next_month(start.date()))
+
+
+def season_purge_cutoff(now: datetime) -> datetime:
+    """Coupure M27 (D47) : on supprime ce qui est antérieur au résultat. Début de la saison en cours
+    si elle a au moins SEASON_PURGE_GRACE_DAYS jours, sinon début de la saison précédente."""
+    start, _ = season_of(now)
+    if now >= start + timedelta(days=SEASON_PURGE_GRACE_DAYS):
+        return start
+    return season_of(start - timedelta(microseconds=1))[0]

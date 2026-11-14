@@ -208,7 +208,8 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Fin : `tests/test_config.py` fige les valeurs v2 ; tous les tests verts sur les nouvelles fixtures.
   - Fait (L37) : `COLLECT_INTERVAL_H = 3` [PROV] et valeurs dérivées calculées par formule (§4.7) avec le
     jour valide assoupli D45 (1) (`COLLECT_RUNS_PER_DAY_MIN = 7`, `COLLECT_MAX_GAP_H = 7`) ;
-    `DEDUP_TIME_TOLERANCE_S = 2` ; `RETENTION_DAYS = 35` [PROV] (D46, au lieu de 60) ; `RETENTION_TARGET_RATIO = 0.60` ; clés
+    `DEDUP_TIME_TOLERANCE_S = 2` ; purge alignée sur les saisons CR (D47 : `SEASON_*`, `RETENTION_DAYS = 35 + 7 = 42` borne dérivée, fonctions
+    pures `season_start`, `season_of`, `season_purge_cutoff` testées) ; `RETENTION_TARGET_RATIO = 0.60` ; clés
     d'architecture `COLLECT_SLOTS_PER_DAY`, `COLLECT_SLOTS_MISSED_TOLERATED`, `COLLECT_BACKUP_CRON` (secours
     6 h, D45 (3)). Tests de formules dans `tests/test_config.py` ; tests de calendrier et de collecte réécrits
     sur la grille de 3 h. **Reporté** : les fixtures réelles anonymisées (après T12, avec le rapport J0).
@@ -282,8 +283,8 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     archive complète → valeurs reprises. La migration accepte `null` pour ces colonnes (vérifié par le test
     de contrat Postgres).
 
-- [ ] **T26 — Conservation et purge** · M27, M25, M26 · §9.2 (dernier critère) · D31, D44, D45 (4), D46
-  - Fichiers : `tracker/retention.py` (nouveau : `retention_cutoff`, `main`), `tracker/storage/base.py`,
+- [ ] **T26 — Conservation et purge** · M27, M25, M26 · §9.2 (dernier critère) · D31, D44, D45 (4), D47
+  - Fichiers : `tracker/retention.py` (nouveau : `main`, coupure = `config.season_purge_cutoff`, déjà fait en L37), `tracker/storage/base.py`,
     `files.py`, `postgres.py` (`purge_before`, `merge_run_notes`), `tracker/collect.py` (observations
     `< C` ignorées), `tracker/quality.py` (jour `< C` figé), `.github/workflows/collect.yml` (étape
     `Conservation (M27)` après `Qualité (M26)`, avant `Fin du job` ; **aucune ligne `cron:`**),
@@ -292,7 +293,8 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Détail : ARCHITECTURE §5.2. Une purge par jour UTC, au premier passage après 00:00 UTC qui atteint
     l'étape, tracée dans `notes.retention` du passage.
   - Fin (tests sur stockage simulé, variante Postgres du contrat comprise) :
-    `retention_cutoff(2026-11-14T00:17Z)` = `2026-10-10T00:00Z` (35 j) ; une ligne `battles` à `C − 1 s` est
+    à `now = 2026-11-08T23:59Z`, `C = 2026-10-05T00:00Z` (saison de novembre < 7 j : octobre gardé) ; à
+    `now = 2026-11-09T00:17Z`, `C = 2026-11-02T00:00Z` et toute la saison d'octobre part d'un bloc ; une ligne `battles` à `C − 1 s` est
     supprimée, une ligne à `C` exactement est gardée ; les `player_rankings` des passages `started_at < C`
     sont supprimés, les autres gardés ; `collection_runs`, `quality_daily` et `players` sont intactes ; une
     ligne dont le passage créateur n'a pas d'`archive_ref` n'est pas supprimée, est comptée dans
@@ -310,7 +312,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     seulement, ≤ 1 500 min ; la branche est aujourd'hui inatteignable), J0-6 go sur « Δt = 0 dans 99,9 % »
     (v2 : p99,9 de |Δt| ≤ `DEDUP_TIME_TOLERANCE_S`, combats uniques recalculés avec M11), J0-9 (v2 : go si
     p95 ≤ 30 min et 0 créneau manqué ; sous condition si p95 > 30 min ou taux ≤ 5 %), J0-10 (v2 : `R_max`
-    ≥ `RETENTION_DAYS` (35) au lieu de `days_to_warn` ≥ 90). D32 (4) : les seuils `J0_*` passent dans la config.
+    ≥ `RETENTION_DAYS` (42 = 35 + 7, D47) au lieu de `days_to_warn` ≥ 90). D32 (4) : les seuils `J0_*` passent dans la config.
   - Fin : un test par verdict v2 de J0-4, J0-6, J0-9 et J0-10 (go, sous condition, no-go) ; `R_max` calculé
     par la formule de §5.2 avec `RETENTION_TARGET_RATIO` ; deux exécutions donnent un JSON identique.
 

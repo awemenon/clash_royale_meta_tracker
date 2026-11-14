@@ -5,7 +5,7 @@
 > Les jalons v0.2+ ne sont qu'anticipés (§10), pas construits.
 >
 > **v2 (lot L37)** : cadence 3 h [PROV] et seuils dérivés par formule (§9), jour valide assoupli
-> (D45 (1)), déduplication tolérante ±2 s (§3.1), conservation 35 j [PROV] (une saison, D46) et purge quotidienne (§5.2),
+> (D45 (1)), déduplication tolérante ±2 s (§3.1), conservation alignée sur les saisons CR (D47 : saison en cours + 7 j de la précédente, ≤ 42 j) et purge quotidienne (§5.2),
 > arrêt d'un passage dont le créneau est déjà honoré (§3, étape 0), cron GitHub de secours resté à 6 h
 > (§7). Ce qui est marqué **[L33]** ou **[M27]** est décrit ici mais pas encore codé (TASKS T22–T27).
 
@@ -50,7 +50,7 @@ tracker/
   fetch.py                     passage de lecture commun : classement + battlelogs (M1, M4, M17)     [T5, T6]
   archive.py                   ArchiveWriter jsonl.gz, read_archive, release_tag_for (M16)          [T7]
   quality.py                   métriques pures M17–M25 + `python -m tracker.quality` (M26)          [T8, T16]
-  retention.py                 coupure et purge M27 : `retention_cutoff` (pur), `python -m tracker.retention` [T26]
+  retention.py                 purge M27 : `python -m tracker.retention` (coupure : `config.season_purge_cutoff`) [T26]
   probe.py                     `python -m tracker.probe run|analyze` (J0)                           [T9, T11]
   probe_analyze.py             analyses inter-passages J0 (cadences simulées, Δt…)                  [T11]
   collect.py                   `python -m tracker.collect` (MVP)                                    [T15, T17]
@@ -92,7 +92,7 @@ supabase/migrations/20261112000000_mvp_schema.sql
 ### Séparation logique pure / effets
 - **Pur, testé hors réseau** : `ids`, `normalize`, `quality` (fonctions), `probe_analyze`, la dédup
   (regroupement intra-passage, identifiants candidats, choix de la ligne la plus proche),
-  `retention_cutoff`, l'affectation des passages aux créneaux (M22) et le calcul des compteurs dans
+  `config.season_of` / `season_purge_cutoff`, l'affectation des passages aux créneaux (M22) et le calcul des compteurs dans
   `collect`. Entrées = dicts JSON des fixtures.
 - **Effets** : `api` (réseau, transport injectable), `storage.*` (fichiers ou Postgres), `archive` (disque).
 - Le stockage n'a **aucune** logique métier hormis la sémantique d'upsert M10 et les requêtes M12/M25.
@@ -112,7 +112,7 @@ supabase/migrations/20261112000000_mvp_schema.sql
 3. `run_fetch` : classement (illisible → `failed`), puis battlelogs. `ForbiddenError` ou `CircuitOpenError` → `failed`.
 4. Par log : `classify_entry` (compteurs `rejected_*`, répartition par `type` dans `notes`), puis
    `normalize_battle` avec le rang du passage (M15) et le côté observateur (`seen_by_*`).
-   **Conservation (M27)** [M27] : une observation retenue dont `battle_time < retention_cutoff(now)` est
+   **Conservation (M27)** [M27] : une observation retenue dont `battle_time < season_purge_cutoff(now)` est
    écartée ici (ni insérée ni fusionnée), comptée dans `notes.retention_skipped` ; elle reste dans
    `retained_seen` et dans le manifeste de l'archive.
 5. **Dédup tolérante (M11, §3.1)** [L33] : regroupement intra-passage par clé `(type, tag_a, tag_b)` à
@@ -202,17 +202,27 @@ inter-passages (M19 `dup_prev_runs`, M20, M22, M24, cadences simulées) sont cal
 `tracker.probe analyze` sur l'ensemble des passages publiés. C'est plus simple et c'est la seule façon de
 simuler les cadences 2/3/4/6 h sur les mêmes données (§8 de la spec).
 
-### 5.2 Conservation et purge (M27, D31, D44, D45 (4)) [M27]
+### 5.2 Conservation et purge (M27, D31, D44, D45 (4), D47) [M27]
 
-- **Coupure** : `retention_cutoff(now) = 00:00 UTC du jour (now.date() − RETENTION_DAYS)` (pur, dans
-  `tracker/retention.py`, utilisé aussi par `collect` à l'étape 4 et par `quality`).
+- **Saisons (D47)** : une saison CR commence le **premier lundi du mois**, à `SEASON_RESET_HOUR_UTC` = 00:00 UTC
+  [PROV] (heure exacte du reset à confirmer), et dure 28 ou 35 jours. Fonctions pures de `tracker/config.py`
+  (déjà codées et testées, L37) : `season_start(d)` (premier lundi du mois de `d`), `season_of(t)`
+  (`[début, début suivant)` de la saison contenant `t`), `season_purge_cutoff(now)`.
+- **Coupure** `C = season_purge_cutoff(now)` : début de la saison en cours si elle a au moins
+  `SEASON_PURGE_GRACE_DAYS` = 7 jours, sinon début de la saison précédente. Une saison est donc purgée
+  d'un bloc quand la suivante a 7 jours (délai laissé à l'archivage de fin de saison, v0.2.1). En base :
+  la saison en cours et au plus 7 jours de la précédente, soit au plus `RETENTION_DAYS` = 35 + 7 = **42 j**
+  (borne dérivée, utilisée pour le dimensionnement du quota, §5.2 de la spec). Utilisée aussi par
+  `collect` à l'étape 4 et par `quality`.
 - **Où** : nouvelle étape `Conservation (M27)` de `collect.yml`, **après** `Qualité (M26)` et avant
   `Fin du job` (qui reste la dernière), `if: always() && steps.collect.outputs.skipped != 'true'` :
   `python -m tracker.retention --storage postgres --gh-run-id "$GH_RUN_ID" --gh-run-attempt "$GH_RUN_ATTEMPT"`.
   Pas de workflow ni de cron dédiés (aucune ligne `cron:` à ajouter, D36).
 - **Quand** : une fois par jour UTC, au **premier passage après 00:00 UTC qui atteint l'étape** (en régime
-  normal, celui de 00:17). Le script lit les passages du jour (`list_runs(00:00, now)`) : si l'un d'eux
-  porte déjà `notes.retention.cutoff` égal à la coupure du jour, il s'arrête (code 0). Sinon il purge et
+  normal, celui de 00:17). La coupure ne change qu'une fois par saison (le 7e jour, à 00:00) ; les autres
+  jours la purge ne trouve presque rien, mais l'exécution quotidienne rattrape d'elle-même un passage
+  manqué et coûte une requête indexée. Le script lit les passages du jour (`list_runs(00:00, now)`) : si
+  l'un d'eux porte déjà `notes.retention`, il s'arrête (code 0). Sinon il purge et
   écrit `notes.retention = {"cutoff", "battles_deleted", "rankings_deleted", "kept_no_archive"}` sur la
   ligne du passage courant (`merge_run_notes`, retrouvée par `gh_run_id`/`gh_run_attempt` comme
   `--finalize-job`). Si le passage de 00:17 tombe avant l'étape, le suivant fait la purge. La purge est
@@ -229,8 +239,6 @@ simuler les cadences 2/3/4/6 h sur les mêmes données (§8 de la spec).
 - **Effets ailleurs** : `tracker.quality` ne recalcule plus un jour `< coupure.date()` (ligne figée, M26) ;
   `--day` sur un tel jour → message et code 0 sans écriture. `days_to_warn` est vide si la croissance est
   ≤ 0 (M25). FileStorage implémente la même sémantique pour les tests de contrat.
-- **Durée (D46)** : `RETENTION_DAYS = 35` [PROV] = une saison CR (≈ 1 mois) plus une marge laissant
-  le temps d'agréger la saison close avant que ses combats ne sortent de la base.
 - **Rejeu** : un rejeu local ne purge pas ; il applique la coupure de son `now` (horloge injectable,
   comme aujourd'hui pour les tests).
 
@@ -374,7 +382,7 @@ Si le qa-tester ne peut pas lire la release, la vérification de déterminisme (
   spec §5.3). Marge : × 4 sur le nombre. À 2 h : 372 ; à 1 h : 744, encore sous la limite. Un passage
   arrêté à l'étape 0 ne produit pas d'asset. `tests/test_config.py` vérifie `COLLECT_SLOTS_PER_DAY × 31 < 1 000`.
 - **Conservation** : l'archive n'est **jamais** purgée ; elle seule permet de reconstruire l'historique au-delà
-  des `RETENTION_DAYS` jours en base (M27, D9). La purge exige `archive_ref` sur le passage créateur (§5.2).
+  de la saison en cours et des 7 premiers jours de la suivante (M27, D9, D47). La purge exige `archive_ref` sur le passage créateur (§5.2).
 - Échec d'upload → étape en échec → workflow en échec (signalé, M21). Copie de secours en artefact (14 jours)
   uniquement dans ce cas.
 
@@ -412,7 +420,9 @@ Si le qa-tester ne peut pas lire la release, la vérification de déterminisme (
   `RUN_TIMEOUT_MIN < 40 < I × 60`.
 - `DEDUP_TIME_TOLERANCE_S = 2` est en config dès la v2 mais n'est **appliquée** par la collecte qu'à partir
   de L33 (T22). Aucun passage de production n'a lieu avant T20, qui dépend de L33 : aucun `config_hash`
-  stocké ne décrit une tolérance non appliquée. `RETENTION_DAYS = 35` [PROV] (D46 : une saison CR + marge), `RETENTION_TARGET_RATIO = 0.60`
+  stocké ne décrit une tolérance non appliquée. Conservation (D47) : `SEASON_START_WEEKDAY = 0` (lundi), `SEASON_RESET_HOUR_UTC = 0` [PROV],
+  `SEASON_MAX_DAYS = 35`, `SEASON_PURGE_GRACE_DAYS = 7`, `RETENTION_DAYS = 35 + 7 = 42` (borne dérivée),
+  `RETENTION_TARGET_RATIO = 0.60`
   (M27, spec §5.2 : `R_max` est calculé par le rapport J0, pas par le code).
 - `COLLECT_BACKUP_CRON = "17 */6 * * *"` (architecture) : copie de la ligne `cron:` de `collect.yml`,
   vérifiée par test ; elle ne sert qu'à ce contrôle (le calendrier se juge sur `COLLECT_CRON`).
@@ -426,6 +436,6 @@ issu de `quality_daily` (jour valide ou non, couverture, trous) pour que le rapp
 données sont incomplètes. Le MVP ne crée ni `analyze` ni le dossier `data/snapshots/`.
 
 **Évolution prévue (v0.2.1, non spécifiée ici)** : un archivage de fin de saison (résumé compact des
-résultats de chaque saison CR, D44, D46). La conservation de 35 jours en base (M27) est dimensionnée pour
-qu'il puisse tourner avant la purge ; l'archive brute M16 permet de toute façon de le recalculer après coup.
+résultats de chaque saison CR, D44, D47). La purge alignée sur les saisons (M27) laisse 7 jours après la
+fin d'une saison pour qu'il tourne avant la suppression de ses combats ; l'archive brute M16 permet de toute façon de le recalculer après coup.
 Rien n'est construit au MVP.
