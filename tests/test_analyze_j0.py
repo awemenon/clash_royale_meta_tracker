@@ -7,6 +7,7 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+import jsonschema
 from test_demo_aggregates import A, B, C, DECK_1, DECK_2, X, _entry, _fixture, _write_run
 from tracker import analyze, config
 from tracker import demo_aggregates as demo
@@ -14,6 +15,7 @@ from tracker import demo_aggregates as demo
 NOW = datetime(2026, 11, 16, 4, 0, tzinfo=timezone.utc)
 TAG_RE = re.compile(r"#[0289PYLQGRJCUV]{3,}")
 ROOT = Path(__file__).resolve().parent.parent
+SCHEMA = json.loads((ROOT / "docs" / "snapshot.schema.json").read_text())
 
 
 def utc(*args) -> datetime:
@@ -69,7 +71,9 @@ def test_j0_snapshot(tmp_path):
     text = snap_path.read_text()
     snap = json.loads(text)
     assert snap["source"] == "j0_probe" and snap["certified"] is False and snap["D"] == "2026-11-14"
-    assert snap["schema"] == analyze.SNAPSHOT_SCHEMA and snap["provisional"] is True
+    assert snap["schema"] == analyze.SNAPSHOT_SCHEMA == "card_snapshot/1" and "provisional" not in snap
+    jsonschema.validate(snap, SCHEMA)  # T30 : snapshot conforme au schéma de T31
+    assert snap["windows"] == ["1", "3", "7", "14", "season"]
     assert snap["day_valid"] is True and snap["reasons"] == [] and snap["signals"] == []
     assert snap["git_sha"] == "abc123" and snap["config_hash"] == config.config_hash()
     assert snap["last_run_at"] == "2026-11-15T01:17:18Z" and snap["computed_at"] == "2026-11-16T04:00:00Z"
@@ -87,6 +91,16 @@ def test_j0_snapshot(tmp_path):
     first = next(c for c in top1000["cards"] if c["card_id"] == DECK_1[0])
     assert first["appearances"] == 4 and first["usage"] == round(4 / 6, analyze.RATIO_DIGITS)
     assert snap["cards"][str(DECK_1[0])]["name"] == f"Carte {DECK_1[0]}"
+    assert first["display"] == {"usage": "insufficient", "winrate": "hidden", "winrate_in": "hidden"}
+    assert first["delta"] is None and first["usage_ci"] is not None and "wr_rel" in first
+    # une seule journée exploitable : fenêtre 1 complète ; 3, 7, 14 incomplètes (13 et 12/11 exclus)
+    w = snap["segments"]["1000"]["windows"]
+    assert w["1"]["window"] == {"length": 1, "start": "2026-11-14", "end": "2026-11-14", "complete": True,
+                                "days_used": 1, "days_invalid": []}
+    assert w["3"]["window"]["complete"] is False and w["3"]["window"]["days_invalid"] == ["2026-11-12", "2026-11-13"]
+    assert w["season"]["window"]["start"] == "2026-11-02" and w["season"]["totals"]["decks"] == 6
+    ref = w["1"]["reference"]
+    assert (ref["ref_wr"], ref["ref_wr_n"]) == (0.4, 5) and ref["stratified"] is False
 
     cal = snap["calibration"]["days"]["2026-11-14"]
     assert cal["battles"] == 4
@@ -95,9 +109,17 @@ def test_j0_snapshot(tmp_path):
     assert seg["capped_share"] == 0 and seg["draw_rate"] == round(1 / 6, analyze.RATIO_DIGITS)
     assert seg["variant_known_share"] == 1.0 and seg["cards_winrate_min_games"] == 0
     assert set(seg) >= {"mirror_rate", "unranked_share", "wins_opp_out", "losses_opp_out"}
+    assert set(seg) >= {"ref_wr", "ref_wr_in", "ref_wr_out", "cards_ref_global", "wr_rel_median",
+                        "cards_wr_rel_excludes_zero", "winrate_minus_half_median"}
+    assert seg["ref_wr"] == 0.4  # strates sous REF_STRATUM_MIN_GAMES : toutes les cartes jouées en repli
+    assert seg["cards_ref_global"] == sum(1 for c in w["1"]["cards"] if c["games_wr"]) > 0
 
     series = json.loads((root / config.DATA_SITE_DIR / "series-2026-11.json").read_text())
+    jsonschema.validate(series, SCHEMA)
+    assert series["schema"] == analyze.SERIES_SCHEMA and series["until"] == "2026-11-14"
     assert {r["day"] for r in series["totals"]} == {"2026-11-14"}
+    assert all(r["usage_7"] is None for r in series["cards"])  # fenêtre de 7 j incomplète
+    assert [d["valid"] for d in series["days"]].count(True) == 1 and len(series["days"]) == 13
     assert analyze.check_invariants(
         [{**r, "day": date.fromisoformat(r["day"])} for r in series["cards"]],
         [{**r, "day": date.fromisoformat(r["day"])} for r in series["totals"]]) == []

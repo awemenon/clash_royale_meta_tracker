@@ -167,6 +167,38 @@ USAGE_MIN_DECKS = 200  # [CAL]
 WINRATE_MIN_GAMES = 100  # [CAL]
 WINRATE_CONFIDENT_GAMES = 400  # [CAL]
 
+# M35 — fenêtres (rapport des sommes, jamais à cheval sur un reset de saison) et jours invalides tolérés.
+CARD_WINDOWS_DAYS = (3, 7, 14)
+WINDOW_MAX_INVALID_DAYS = {1: 0, 3: 0, 7: 1, 14: 2}
+# M37 — intervalle de Wilson (95 %)
+CI_Z = 1.96
+# M43, M44 — winrate de référence par strate d'adversaire et repli sur la référence globale
+CARD_WR_REFERENCE = "stratified"
+REF_STRATUM_MIN_GAMES = 400  # [CAL]
+# M39 — RISING / FALLING (usage seul)
+SIGNAL_WINDOWS_DAYS = (3, 7)
+SIGNAL_MIN_DECKS = 1000  # [CAL]
+SIGNAL_MIN_APPEARANCES = 100  # [CAL]
+SIGNAL_Z_MIN = 3.0  # [CAL]
+SIGNAL_MIN_ABS_DELTA = 0.01  # [CAL] 1 point
+SIGNAL_MIN_REL_DELTA = 0.20  # [CAL]
+# M40 — ANOMALY (rupture d'un jour de l'usage)
+ANOMALY_MIN_DECKS = 500  # [CAL]
+ANOMALY_Z_MIN = 4.0  # [CAL]
+ANOMALY_MIN_ABS_DELTA = 0.02  # [CAL]
+ANOMALY_MIN_REL_DELTA = 0.50  # [CAL]
+ANOMALY_NEW_CARD_MIN_APPEARANCES = 30  # [CAL]
+# M40 : référence `p0 = usage_7(D − 1)`. Nom d'architecture, la spec fixe la valeur (7 j).
+ANOMALY_BASELINE_DAYS = 7
+# S3 / ARCHITECTURE §11.1 : usage glissant des séries (`usage_7`). Nom d'architecture, valeur de la spec.
+SERIES_ROLLING_USAGE_DAYS = 7
+# M42, §10.8 — site
+SITE_STALE_AFTER_H = 30
+SITE_SIGNALS_MAX = 10
+SITE_TOP_CARDS = 10
+SITE_DEFAULT_SEGMENT = 1000
+SITE_DEFAULT_WINDOW = 7
+
 # ---------------------------------------------------------------------------
 # J0 — seuils du tableau de §8 et tailles unitaires de §5.2 (D32 (4)), lus par `probe analyze`.
 # Noms d'architecture : la spec fixe les valeurs, pas les noms.

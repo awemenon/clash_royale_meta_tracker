@@ -373,6 +373,15 @@ SPEC_V2_5_CARDS = {
     "CARD_WINRATE_EXCLUDES_MIRRORS": True, "CARD_WINRATE_EXCLUDES_DRAWS": True,
     "CARD_DAY_CLOSE_LAG_H": 3, "CARD_STATS_RECOMPUTE_DAYS": 2,
     "USAGE_MIN_DECKS": 200, "WINRATE_MIN_GAMES": 100, "WINRATE_CONFIDENT_GAMES": 400,
+    # M35–M44, M42, §10.8 (T31)
+    "CARD_WINDOWS_DAYS": (3, 7, 14), "WINDOW_MAX_INVALID_DAYS": {1: 0, 3: 0, 7: 1, 14: 2},
+    "CI_Z": 1.96, "CARD_WR_REFERENCE": "stratified", "REF_STRATUM_MIN_GAMES": 400,
+    "SIGNAL_WINDOWS_DAYS": (3, 7), "SIGNAL_MIN_DECKS": 1000, "SIGNAL_MIN_APPEARANCES": 100,
+    "SIGNAL_Z_MIN": 3.0, "SIGNAL_MIN_ABS_DELTA": 0.01, "SIGNAL_MIN_REL_DELTA": 0.20,
+    "ANOMALY_MIN_DECKS": 500, "ANOMALY_Z_MIN": 4.0, "ANOMALY_MIN_ABS_DELTA": 0.02,
+    "ANOMALY_MIN_REL_DELTA": 0.50, "ANOMALY_NEW_CARD_MIN_APPEARANCES": 30,
+    "SITE_STALE_AFTER_H": 30, "SITE_SIGNALS_MAX": 10, "SITE_TOP_CARDS": 10,
+    "SITE_DEFAULT_SEGMENT": 1000, "SITE_DEFAULT_WINDOW": 7,
 }
 
 
@@ -384,3 +393,8 @@ def test_card_stats_values():
     assert config.CARD_DAY_CLOSE_LAG_H == config.COLLECT_INTERVAL_H
     assert config.J0_CARD_DAY_CLOSE_LAG_H == 1  # M41 : 1 h en mode J0 (sonde horaire)
     assert (config.DATA_SNAPSHOTS_DIR, config.DATA_SITE_DIR) == ("data/snapshots", "data/site")
+    # noms d'architecture (valeurs de la spec) : p0 = usage_7(D − 1) (M40), usage 7 j des séries (S3)
+    assert config.ANOMALY_BASELINE_DAYS == 7 and config.SERIES_ROLLING_USAGE_DAYS == 7
+    assert set(config.WINDOW_MAX_INVALID_DAYS) == {1, *config.CARD_WINDOWS_DAYS}
+    assert config.SITE_DEFAULT_SEGMENT in config.SEGMENT_BOUNDS
+    assert config.SITE_DEFAULT_WINDOW in config.CARD_WINDOWS_DAYS
