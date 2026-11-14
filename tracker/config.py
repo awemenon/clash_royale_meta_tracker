@@ -136,13 +136,13 @@ ROLLING_DAYS = 7
 DAYS_PER_MONTH = 30
 
 # M27 — Conservation en base alignée sur les saisons CR (D31, D44, D45 (4), D47).
-# Une saison commence le premier lundi du mois (D47) et dure 28 ou 35 jours. Les combats et les
+# Une saison commence le premier lundi du mois à 08:00 UTC (D47, D49) et dure 28 ou 35 jours. Les combats et les
 # `player_rankings` d'une saison sont purgés quand la saison suivante a SEASON_PURGE_GRACE_DAYS
 # jours (délai laissé à l'archivage de fin de saison, v0.2.1). En base : la saison en cours et au
 # plus SEASON_PURGE_GRACE_DAYS jours de la précédente. Voir `season_start`, `season_of`,
 # `season_purge_cutoff` en bas de module.
 SEASON_START_WEEKDAY = 0  # lundi (datetime.weekday)
-SEASON_RESET_HOUR_UTC = 0  # [PROV] heure exacte du reset de saison à confirmer
+SEASON_RESET_HOUR_UTC = 8  # D49 : reset à 08:00 UTC le premier lundi du mois
 SEASON_MAX_DAYS = 35  # 5 semaines (28 sinon)
 SEASON_PURGE_GRACE_DAYS = 7  # D47
 # Borne dérivée (plus la règle de purge) : âge maximal d'un combat en base = 35 + 7 = 42 jours.
@@ -212,8 +212,8 @@ def config_hash() -> str:
 
 def season_start(d: date) -> datetime:
     """Début de la saison qui commence dans le mois de `d` : premier lundi du mois, à
-    SEASON_RESET_HOUR_UTC heures UTC [PROV]. Ce n'est la saison de `d` que si `d` est après ce
-    lundi ; pour la saison qui contient un instant, voir `season_of`."""
+    SEASON_RESET_HOUR_UTC (08:00) UTC (D49). Un instant de ce lundi avant 08:00 appartient encore à
+    la saison précédente : pour la saison qui contient un instant, voir `season_of`."""
     first = date(d.year, d.month, 1)
     monday = first + timedelta(days=(SEASON_START_WEEKDAY - first.weekday()) % 7)
     return datetime(monday.year, monday.month, monday.day, SEASON_RESET_HOUR_UTC, tzinfo=timezone.utc)

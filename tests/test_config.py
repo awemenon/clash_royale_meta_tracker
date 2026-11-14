@@ -37,8 +37,8 @@ SPEC_V2_0 = {
     "ROLLING_DAYS": 7, "DAYS_PER_MONTH": 30,
     # M27 (D44, D45 (6), D47 : purge alignée sur les saisons)
     "RETENTION_DAYS": 42, "RETENTION_TARGET_RATIO": 0.60,
-    # Saisons CR (D47)
-    "SEASON_START_WEEKDAY": 0, "SEASON_RESET_HOUR_UTC": 0, "SEASON_MAX_DAYS": 35,
+    # Saisons CR (D47, D49)
+    "SEASON_START_WEEKDAY": 0, "SEASON_RESET_HOUR_UTC": 8, "SEASON_MAX_DAYS": 35,
     "SEASON_PURGE_GRACE_DAYS": 7,
 }
 
@@ -158,7 +158,7 @@ def test_retention_keys():
     assert config.RETENTION_DAYS >= max(config.ROLLING_DAYS, config.DB_DAYS_TO_WARN_MIN)
 
 
-# --------------------------------------------------------------------------- saisons CR (D47)
+# --------------------------------------------------------------------------- saisons CR (D47, D49)
 
 UTC = timezone.utc
 
@@ -167,31 +167,35 @@ def utc(y, m, d, h=0, mi=0, s=0, us=0):
     return datetime(y, m, d, h, mi, s, us, tzinfo=UTC)
 
 
+def reset(y, m, d):
+    """Reset de saison : 08:00 UTC (D49)."""
+    return utc(y, m, d, 8)
+
+
 @pytest.mark.parametrize(
     ("day", "expected"),
     [
-        (date(2026, 6, 1), utc(2026, 6, 1)),  # le 1er est un lundi
-        (date(2026, 6, 30), utc(2026, 6, 1)),
-        (date(2026, 11, 14), utc(2026, 11, 2)),
-        (date(2026, 12, 1), utc(2026, 12, 7)),  # le lundi tombe le 7
-        (date(2027, 1, 1), utc(2027, 1, 4)),
+        (date(2026, 6, 1), reset(2026, 6, 1)),  # le 1er est un lundi
+        (date(2026, 6, 30), reset(2026, 6, 1)),
+        (date(2026, 11, 14), reset(2026, 11, 2)),
+        (date(2026, 12, 1), reset(2026, 12, 7)),  # le lundi tombe le 7
+        (date(2027, 1, 1), reset(2027, 1, 4)),
     ],
 )
-def test_season_start_is_first_monday(day, expected):
+def test_season_start_is_first_monday_at_0800(day, expected):
     start = config.season_start(day)
-    assert start == expected and start.weekday() == 0
+    assert start == expected and start.weekday() == 0 and start.hour == 8
 
 
 def test_season_of_lengths_and_bounds():
     # 35 jours : 2 nov. → 7 déc. 2026 ; 28 jours : 2 févr. → 2 mars 2026
-    assert config.season_of(utc(2026, 11, 14, 12)) == (utc(2026, 11, 2), utc(2026, 12, 7))
-    assert config.season_of(utc(2026, 2, 15)) == (utc(2026, 2, 2), utc(2026, 3, 2))
+    assert config.season_of(utc(2026, 11, 14, 12)) == (reset(2026, 11, 2), reset(2026, 12, 7))
+    assert config.season_of(utc(2026, 2, 15)) == (reset(2026, 2, 2), reset(2026, 3, 2))
     # avant le premier lundi du mois : saison du mois précédent ; début inclus, fin exclue
-    assert config.season_of(utc(2026, 12, 3)) == (utc(2026, 11, 2), utc(2026, 12, 7))
-    assert config.season_of(utc(2026, 12, 6, 23, 59, 59))[0] == utc(2026, 11, 2)
-    assert config.season_of(utc(2026, 12, 7))[0] == utc(2026, 12, 7)
+    assert config.season_of(utc(2026, 12, 3)) == (reset(2026, 11, 2), reset(2026, 12, 7))
+    assert config.season_of(reset(2026, 12, 7))[0] == reset(2026, 12, 7)
     lengths = set()
-    t = utc(2026, 1, 5)
+    t = reset(2026, 1, 5)
     for _ in range(30):
         start, end = config.season_of(t)
         assert start == t
@@ -200,27 +204,38 @@ def test_season_of_lengths_and_bounds():
     assert lengths == {28, 35} and max(lengths) == config.SEASON_MAX_DAYS
 
 
+def test_first_monday_before_0800_belongs_to_previous_season():
+    """D49 : un combat du premier lundi avant 08:00 UTC est de la saison précédente."""
+    assert config.season_of(utc(2026, 12, 7, 0, 0))[0] == reset(2026, 11, 2)
+    assert config.season_of(utc(2026, 12, 7, 7, 59, 59))[0] == reset(2026, 11, 2)
+    assert config.season_of(utc(2026, 12, 7, 8, 0, 0))[0] == reset(2026, 12, 7)
+    # 1er du mois = lundi : avant 08:00, encore la saison du mois précédent (4 mai 2026)
+    assert config.season_of(utc(2026, 6, 1, 7, 59))[0] == reset(2026, 5, 4)
+    assert config.season_of(utc(2026, 6, 1, 8))[0] == reset(2026, 6, 1)
+
+
 def test_season_of_across_year_end():
-    # 7 déc. 2026 → 4 janv. 2027 (28 j) ; 1er–3 janv. 2027 appartiennent à la saison de décembre
-    assert config.season_of(utc(2027, 1, 2)) == (utc(2026, 12, 7), utc(2027, 1, 4))
-    assert config.season_of(utc(2027, 1, 4)) == (utc(2027, 1, 4), utc(2027, 2, 1))
+    # 7 déc. 2026 → 4 janv. 2027 (28 j) ; du 1er au 4 janv. 07:59, saison de décembre
+    assert config.season_of(utc(2027, 1, 2)) == (reset(2026, 12, 7), reset(2027, 1, 4))
+    assert config.season_of(utc(2027, 1, 4, 7, 59))[0] == reset(2026, 12, 7)
+    assert config.season_of(reset(2027, 1, 4)) == (reset(2027, 1, 4), reset(2027, 2, 1))
 
 
 def test_season_purge_cutoff():
     """D47 : saison précédente purgée quand la suivante a 7 jours ; au plus 35 + 7 = 42 j en base."""
-    # saison du 2 nov. : jusqu'au 9 nov. 00:00 exclu, on garde la saison d'octobre (5 oct.)
-    assert config.season_purge_cutoff(utc(2026, 11, 8, 23, 59)) == utc(2026, 10, 5)
-    assert config.season_purge_cutoff(utc(2026, 11, 9)) == utc(2026, 11, 2)
-    assert config.season_purge_cutoff(utc(2026, 11, 14, 0, 17)) == utc(2026, 11, 2)
-    # passage d'année : le 10 janv. 2027, la saison du 4 janv. n'a que 6 jours → coupure au 7 déc.
-    assert config.season_purge_cutoff(utc(2027, 1, 10)) == utc(2026, 12, 7)
-    assert config.season_purge_cutoff(utc(2027, 1, 11)) == utc(2027, 1, 4)
+    # saison du 2 nov. 08:00 : jusqu'au 9 nov. 08:00 exclu, on garde la saison d'octobre (5 oct.)
+    assert config.season_purge_cutoff(utc(2026, 11, 9, 7, 59)) == reset(2026, 10, 5)
+    assert config.season_purge_cutoff(reset(2026, 11, 9)) == reset(2026, 11, 2)
+    assert config.season_purge_cutoff(utc(2026, 11, 14, 0, 17)) == reset(2026, 11, 2)
+    # passage d'année : saison du 4 janv. 2027 08:00, grâce jusqu'au 11 janv. 08:00
+    assert config.season_purge_cutoff(utc(2027, 1, 11, 7, 59)) == reset(2026, 12, 7)
+    assert config.season_purge_cutoff(reset(2027, 1, 11)) == reset(2027, 1, 4)
     # borne : la donnée la plus ancienne en base n'a jamais plus de RETENTION_DAYS jours
     t = utc(2026, 1, 1)
     while t < utc(2028, 1, 1):
         age = t - config.season_purge_cutoff(t)
         assert age <= timedelta(days=config.RETENTION_DAYS)
-        t += timedelta(hours=config.COLLECT_INTERVAL_H)
+        t += timedelta(minutes=17)
 
 
 def test_no_secret_in_config(monkeypatch):

@@ -204,9 +204,10 @@ simuler les cadences 2/3/4/6 h sur les mêmes données (§8 de la spec).
 
 ### 5.2 Conservation et purge (M27, D31, D44, D45 (4), D47) [M27]
 
-- **Saisons (D47)** : une saison CR commence le **premier lundi du mois**, à `SEASON_RESET_HOUR_UTC` = 00:00 UTC
-  [PROV] (heure exacte du reset à confirmer), et dure 28 ou 35 jours. Fonctions pures de `tracker/config.py`
-  (déjà codées et testées, L37) : `season_start(d)` (premier lundi du mois de `d`), `season_of(t)`
+- **Saisons (D47, D49)** : une saison CR commence le **premier lundi du mois à 08:00 UTC**
+  (`SEASON_RESET_HOUR_UTC = 8`) et dure 28 ou 35 jours ; un combat du premier lundi avant 08:00 UTC
+  appartient à la saison précédente. Fonctions pures de `tracker/config.py`
+  (déjà codées et testées, L37) : `season_start(d)` (premier lundi du mois de `d`, 08:00 UTC), `season_of(t)`
   (`[début, début suivant)` de la saison contenant `t`), `season_purge_cutoff(now)`.
 - **Coupure** `C = season_purge_cutoff(now)` : début de la saison en cours si elle a au moins
   `SEASON_PURGE_GRACE_DAYS` = 7 jours, sinon début de la saison précédente. Une saison est donc purgée
@@ -219,10 +220,12 @@ simuler les cadences 2/3/4/6 h sur les mêmes données (§8 de la spec).
   `python -m tracker.retention --storage postgres --gh-run-id "$GH_RUN_ID" --gh-run-attempt "$GH_RUN_ATTEMPT"`.
   Pas de workflow ni de cron dédiés (aucune ligne `cron:` à ajouter, D36).
 - **Quand** : une fois par jour UTC, au **premier passage après 00:00 UTC qui atteint l'étape** (en régime
-  normal, celui de 00:17). La coupure ne change qu'une fois par saison (le 7e jour, à 00:00) ; les autres
-  jours la purge ne trouve presque rien, mais l'exécution quotidienne rattrape d'elle-même un passage
+  normal, celui de 00:17), **et de nouveau au premier passage qui suit un changement de coupure** : la
+  coupure ne change qu'une fois par saison, le lundi qui suit le reset, à 08:00 UTC ; le passage de 09:17
+  ce jour-là purge la saison close (âge maximal en base : 42 j plus au plus un intervalle de collecte). Les
+  autres jours la purge ne trouve presque rien, mais l'exécution quotidienne rattrape d'elle-même un passage
   manqué et coûte une requête indexée. Le script lit les passages du jour (`list_runs(00:00, now)`) : si
-  l'un d'eux porte déjà `notes.retention`, il s'arrête (code 0). Sinon il purge et
+  l'un d'eux porte déjà `notes.retention.cutoff` égal à la coupure courante, il s'arrête (code 0). Sinon il purge et
   écrit `notes.retention = {"cutoff", "battles_deleted", "rankings_deleted", "kept_no_archive"}` sur la
   ligne du passage courant (`merge_run_notes`, retrouvée par `gh_run_id`/`gh_run_attempt` comme
   `--finalize-job`). Si le passage de 00:17 tombe avant l'étape, le suivant fait la purge. La purge est
@@ -420,7 +423,7 @@ Si le qa-tester ne peut pas lire la release, la vérification de déterminisme (
   `RUN_TIMEOUT_MIN < 40 < I × 60`.
 - `DEDUP_TIME_TOLERANCE_S = 2` est en config dès la v2 mais n'est **appliquée** par la collecte qu'à partir
   de L33 (T22). Aucun passage de production n'a lieu avant T20, qui dépend de L33 : aucun `config_hash`
-  stocké ne décrit une tolérance non appliquée. Conservation (D47) : `SEASON_START_WEEKDAY = 0` (lundi), `SEASON_RESET_HOUR_UTC = 0` [PROV],
+  stocké ne décrit une tolérance non appliquée. Conservation (D47) : `SEASON_START_WEEKDAY = 0` (lundi), `SEASON_RESET_HOUR_UTC = 8` (D49),
   `SEASON_MAX_DAYS = 35`, `SEASON_PURGE_GRACE_DAYS = 7`, `RETENTION_DAYS = 35 + 7 = 42` (borne dérivée),
   `RETENTION_TARGET_RATIO = 0.60`
   (M27, spec §5.2 : `R_max` est calculé par le rapport J0, pas par le code).
