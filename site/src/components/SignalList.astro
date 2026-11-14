@@ -1,0 +1,47 @@
+---
+import CardName from './CardName.astro';
+import { winrateCell, wrRelCell } from '../lib/display';
+import { int, pct, points, segmentLabel, windowLabel } from '../lib/format';
+import { SIGNAL_LABELS, topSignals } from '../lib/signals';
+import { cardName, iconMap, nameMap } from '../lib/table';
+import type { SignalType, Snapshot } from '../lib/types';
+
+interface Props { snapshot: Snapshot; type: SignalType }
+const { snapshot, type } = Astro.props;
+const max = Number(snapshot.thresholds.SITE_SIGNALS_MAX);
+const all = snapshot.signals.filter((s) => s.type === type);
+const shown = topSignals(snapshot.signals, type, max);
+const names = nameMap(snapshot);
+const icons = iconMap(snapshot);
+const label = SIGNAL_LABELS[type];
+const headingId = `signaux-${type.toLowerCase()}`;
+---
+<section aria-labelledby={headingId}>
+  <h3 id={headingId}><span aria-hidden="true">{label.symbol}</span> {type} <span class="muted small">({label.text})</span></h3>
+  {shown.length === 0 ? (
+    <p>Aucun signal au-dessus des seuils aujourd'hui</p>
+  ) : (
+    <ul class="signals">
+      {shown.map((s) => {
+        const rel = wrRelCell({ ...s, display: s.winrate_display });
+        const raw = winrateCell({ ...s, display: s.winrate_display });
+        return (
+          <li>
+            <CardName id={s.card_id} name={cardName(names, s.card_id)} icon={icons.get(s.card_id) ?? null} />
+            {s.top100_lead && <span class="badge">Top 100 d'abord</span>}
+            <div class="small">
+              {segmentLabel(s.segment)} · {windowLabel(s.window)} · {pct(s.u0)} → {pct(s.u1)} · {points(s.delta)} · n = {int(s.a1)} / {int(s.n1)}
+            </div>
+            <div class="small">
+              Écart à la référence : {rel.main} {rel.detail}{rel.note && <span class="note">{rel.note}</span>}
+              <span class="muted"> · winrate brut : {raw.main} {raw.detail}</span>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  )}
+  {all.length > 0 && (
+    <p class="small"><a href={`/cartes?signal=${type}`}>Liste complète des {type} ({int(all.length)})</a></p>
+  )}
+</section>

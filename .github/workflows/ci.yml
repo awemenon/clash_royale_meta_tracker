@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    # §11.4 : les commits de données (bot de site-data.yml) ne relancent pas la CI.
+    paths-ignore: ['data/**']
   pull_request:
   workflow_dispatch:
 
@@ -67,3 +69,29 @@ jobs:
         run: python -m pytest tests/test_storage_contract.py -rs
       - name: Suite complète avec la base
         run: python -m pytest
+
+  # T33 : site Astro statique (ARCHITECTURE §11.2, §11.4). Hors réseau, sans secret ; build sur le
+  # snapshot de fixture tant que data/snapshots/ est vide (bandeau « données synthétiques »).
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: site
+    env:
+      ASTRO_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22.x"
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Installer
+        run: npm ci
+      - name: Tests (vitest)
+        run: npm test
+      - name: Build (astro check + astro build)
+        run: npm run build
+      - name: Contrôle de dist/ (aucun tag, mention Supercell, aucun script externe)
+        run: npm run check:dist

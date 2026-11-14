@@ -1,0 +1,62 @@
+---
+// S4 (version de base) : définitions en clair et seuils lus dans le snapshot, jamais recopiés.
+import Layout from '../components/Layout.astro';
+import { loadSnapshot } from '../lib/data';
+import { referenceText } from '../lib/display';
+import { pct, segmentLabel, windowLabel } from '../lib/format';
+
+const { snapshot } = loadSnapshot();
+const thresholds = Object.entries(snapshot.thresholds).sort(([a], [b]) => a.localeCompare(b));
+const show = (v: unknown) => (typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v));
+const refWindow = String(snapshot.thresholds.SITE_DEFAULT_WINDOW);
+---
+<Layout title="Méthode">
+  <h1>Méthode</h1>
+  <h2>Ce qui est compté</h2>
+  <ul>
+    <li><strong>Deck compté</strong> : le deck d'un joueur classé dans le segment, en Path of Legends. Son adversaire peut être hors classement.</li>
+    <li><strong>Segments</strong> : {snapshot.segment_order.map(segmentLabel).join(', ')}, emboîtés.</li>
+    <li><strong>Plafond</strong> : au plus <code>PER_PLAYER_DAILY_CAP</code> combats par joueur et par jour.</li>
+    <li><strong>Miroirs</strong> : comptés dans l'usage, exclus du winrate. Les égalités sont exclues du winrate.</li>
+    <li><strong>Variantes</strong> : évolutions et héros comptent avec la carte de base.</li>
+    <li><strong>Fenêtres</strong> : {snapshot.window_order.map(windowLabel).join(', ')} ; rapport des sommes, sans franchir un reset de saison.</li>
+    <li><strong>Intervalles</strong> : intervalle de Wilson à <code>CI_Z</code>.</li>
+    <li><strong>Signaux</strong> : RISING, FALLING (fenêtres <code>SIGNAL_WINDOWS_DAYS</code>) et ANOMALY (rupture d'un jour).</li>
+  </ul>
+
+  <h2 id="reference">Pourquoi un écart à la référence</h2>
+  <p>Un deck compté affronte souvent un joueur hors classement, plus faible : le winrate brut de presque toutes les cartes est donc élevé. L'écart compare la carte à un deck moyen <em>face aux mêmes adversaires</em>.</p>
+  <dl class="facts">
+    {snapshot.segment_order.map((s) => {
+      const w = snapshot.segments[s]!.windows[refWindow]!;
+      return (
+        <>
+          <dt>{segmentLabel(s)}, {windowLabel(refWindow)}</dt>
+          <dd>référence {referenceText(w)} ; {w.unranked_share === null ? 'part hors segment non publiée' : `${pct(w.unranked_share)} des decks face à un adversaire hors segment`}</dd>
+        </>
+      );
+    })}
+  </dl>
+
+  <h2>Seuils en vigueur</h2>
+  <p class="small muted">Valeurs lues dans le snapshot du {snapshot.D} (<code>config_hash</code> {snapshot.config_hash}).</p>
+  <div class="table-scroll" tabindex="0" role="region" aria-labelledby="seuils-cap">
+    <table>
+      <caption id="seuils-cap">Seuils et paramètres</caption>
+      <thead><tr><th scope="col">Clé</th><th scope="col">Valeur</th></tr></thead>
+      <tbody>
+        {thresholds.map(([key, value]) => (
+          <tr><th scope="row"><code>{key}</code></th><td>{show(value)}</td></tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Limites connues</h2>
+  <ul>
+    <li>Le rang d'un joueur est connu à l'intervalle de collecte près.</li>
+    <li>Les joueurs sortis du Top 1000 ne sont plus suivis.</li>
+    <li>Des faux signaux restent possibles malgré les seuils.</li>
+    <li>L'écart à la référence néglige l'incertitude de la référence ; une carte très jouée pèse dans sa propre référence.</li>
+  </ul>
+</Layout>

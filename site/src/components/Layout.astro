@@ -1,0 +1,46 @@
+---
+import '../styles/global.css';
+import Footer from './Footer.astro';
+import Freshness from './Freshness.astro';
+
+interface Props { title: string; description?: string }
+const { title, description = 'Méta des cartes Clash Royale du Top 1000 Path of Legends : usage, écart à la référence, signaux.' } = Astro.props;
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const links = [
+  { href: '/', label: 'Accueil' },
+  { href: '/cartes', label: 'Cartes' },
+  { href: '/methode', label: 'Méthode' },
+  { href: '/mentions', label: 'Mentions' },
+];
+const current = (href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="robots" content="index, follow" />
+    <title>{title} · Méta des cartes (site de fan)</title>
+  </head>
+  <body>
+    <a class="skip" href="#contenu">Aller au contenu</a>
+    <header class="site">
+      <div class="wrap">
+        <a class="brand" href="/">Méta des cartes</a>
+        <nav aria-label="Navigation principale">
+          <ul>
+            {links.map((l) => (
+              <li><a href={l.href} aria-current={current(l.href) ? 'page' : undefined}>{l.label}</a></li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </header>
+    <main id="contenu" class="wrap" tabindex="-1">
+      <Freshness />
+      <slot />
+    </main>
+    <Footer />
+  </body>
+</html>

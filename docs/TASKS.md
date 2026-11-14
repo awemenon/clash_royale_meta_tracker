@@ -424,7 +424,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     - aucune icône copiée (décision du director) ;
     - le jeton ne paraît dans aucune sortie.
 
-- [ ] **T33 — Squelette du site (premier affichage)** · S1, S5, M42
+- [x] **T33 — Squelette du site (premier affichage)** · S1, S5, M42
   - Fichiers : `site/` (Astro, TypeScript, `package-lock.json`, `engines.node = 22.x`),
     `site/test/fixtures/` (snapshot synthétique au schéma de T31, ou provisoire tiré de la sortie de T28a),
     `.github/workflows/ci.yml` (job `site` ; `paths-ignore: ['data/**']` sur `push`)
@@ -437,6 +437,11 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     - `vitest` vert ;
     - CI verte ;
     - une preview Vercel s'ouvre après l'import (T36, étape 1).
+  - Fait (L48) : Astro 7.4.4 + TypeScript, S1–S5 en version de base (S3 sans courbes), îlot S2 (URL,
+    tri, filtre `signal`), colonne « écart à la référence » (`wr_rel`, M44) vide dans la fixture,
+    fixtures `snapshot-j0.json` / `snapshot-collect.json` (générateur `generate.mjs`, schéma provisoire
+    `src/lib/types.ts` en attendant T31), job CI `site`, contrôle `npm run check:dist`.
+  - Reste : CI verte après push ; preview Vercel (T36) ; aligner `types.ts` sur `docs/snapshot.schema.json` (T31).
 
 - [ ] **T34 — Pages S1–S5 complètes** · S1–S5, M38, M42 · **[v2.4]**
   - Fichiers : `site/src/**`

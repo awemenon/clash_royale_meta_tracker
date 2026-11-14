@@ -1,0 +1,12 @@
+---
+import { FAN_CONTENT_POLICY_TEXT, FAN_CONTENT_POLICY_URL, FAN_SITE_NOTICE_PARTS, SUPERCELL_NOTICE } from '../lib/legal';
+// S5 : texte de la politique de contenu de fans recopié mot pour mot ; seul le lien est balisé.
+const [before, after] = SUPERCELL_NOTICE.split(FAN_CONTENT_POLICY_TEXT);
+---
+<footer class="site">
+  <div class="wrap">
+    <p lang="en">{before}<a href={FAN_CONTENT_POLICY_URL} rel="noopener">{FAN_CONTENT_POLICY_TEXT}</a>{after}</p>
+    <p>{FAN_SITE_NOTICE_PARTS.map((p) => (p.strong ? <strong>{p.text}</strong> : p.text))}</p>
+    <p><a href="/mentions">Mentions</a></p>
+  </div>
+</footer>

@@ -1,0 +1,106 @@
+---
+// S1 : accueil, méta du jour (GDD §10.8).
+import Layout from '../components/Layout.astro';
+import CardName from '../components/CardName.astro';
+import SignalList from '../components/SignalList.astro';
+import { loadSnapshot } from '../lib/data';
+import { referenceText, usageCell, winrateCell, wrRelCell } from '../lib/display';
+import { day, segmentLabel, windowLabel } from '../lib/format';
+import { SIGNAL_TYPES } from '../lib/signals';
+import { sortBy } from '../lib/sort';
+import { cardName, iconMap, nameMap } from '../lib/table';
+import { defaultView } from '../lib/view';
+
+const { snapshot } = loadSnapshot();
+const view = defaultView(snapshot);
+const topWindow = String(snapshot.thresholds.SITE_DEFAULT_WINDOW);
+const topCount = Number(snapshot.thresholds.SITE_TOP_CARDS);
+const names = nameMap(snapshot);
+const icons = iconMap(snapshot);
+const tops = snapshot.segment_order.map((segment) => {
+  const window = snapshot.segments[segment]!.windows[topWindow]!;
+  const rows = sortBy(
+    window.rows.filter((r) => r.appearances > 0),
+    (r) => r.appearances,
+    'desc',
+    (r) => cardName(names, r.card_id),
+  ).slice(0, topCount);
+  return { segment, window, rows };
+});
+---
+<Layout title="Méta du jour">
+  <h1>Méta du {day(snapshot.D)}</h1>
+
+  <section aria-labelledby="signaux">
+    <h2 id="signaux">Signaux du jour</h2>
+    <p class="small muted">Tous segments. Un signal n'est publié qu'au-dessus des seuils de volume et d'écart (voir <a href="/methode">Méthode</a>).</p>
+    {SIGNAL_TYPES.map((type) => <SignalList snapshot={snapshot} type={type} />)}
+  </section>
+
+  <section aria-labelledby="top-cartes" data-top-cards>
+    <h2 id="top-cartes">Les {topCount} cartes les plus jouées ({windowLabel(topWindow)})</h2>
+    <div class="controls">
+      <label>Segment
+        <select data-segment-select>
+          {snapshot.segment_order.map((s) => <option value={s} selected={s === view.segment}>{segmentLabel(s)}</option>)}
+        </select>
+      </label>
+    </div>
+    {tops.map(({ segment, window, rows }) => (
+      <div data-segment={segment} hidden={segment !== view.segment}>
+        <p class="small">Référence du segment : {referenceText(window)}</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby={`top-cap-${segment}`}>
+          <table>
+            <caption id={`top-cap-${segment}`}>Cartes les plus jouées, {segmentLabel(segment)}, {windowLabel(topWindow)}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Carte</th>
+                <th scope="col">Usage</th>
+                <th scope="col">Écart à la référence</th>
+                <th scope="col">Winrate brut</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const usage = usageCell(row, window);
+                const rel = wrRelCell({ ...row, display: row.display.winrate });
+                const raw = winrateCell({ ...row, display: row.display.winrate });
+                return (
+                  <tr>
+                    <th scope="row"><CardName id={row.card_id} name={cardName(names, row.card_id)} icon={icons.get(row.card_id) ?? null} /></th>
+                    <td>{usage.main}{usage.detail && <span class="detail">{usage.detail}</span>}{usage.note && <span class="note">{usage.note}</span>}</td>
+                    <td>{rel.main}{rel.detail && <span class="detail">{rel.detail}</span>}{rel.note && <span class="note">{rel.note}</span>}</td>
+                    <td class="muted">{raw.main}{raw.detail && <span class="detail">{raw.detail}</span>}{raw.note && <span class="note">{raw.note}</span>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p class="small"><a href={`/cartes?segment=${segment}&window=${topWindow}`}>Toutes les cartes du {segmentLabel(segment)}</a></p>
+      </div>
+    ))}
+  </section>
+</Layout>
+
+<script>
+  // Sélecteur de segment de S1, porté dans l'URL (`?segment=`). Sans JS : vue par défaut.
+  const root = document.querySelector<HTMLElement>('[data-top-cards]');
+  const select = root?.querySelector<HTMLSelectElement>('[data-segment-select]');
+  if (root && select) {
+    const panels = [...root.querySelectorAll<HTMLElement>('[data-segment]')];
+    const show = (segment: string) => {
+      if (!panels.some((p) => p.dataset.segment === segment)) return;
+      for (const p of panels) p.hidden = p.dataset.segment !== segment;
+      select.value = segment;
+    };
+    const fromUrl = new URLSearchParams(location.search).get('segment');
+    if (fromUrl) show(fromUrl);
+    select.addEventListener('change', () => {
+      show(select.value);
+      const url = new URL(location.href);
+      url.searchParams.set('segment', select.value);
+      history.replaceState(null, '', url);
+    });
+  }
+</script>

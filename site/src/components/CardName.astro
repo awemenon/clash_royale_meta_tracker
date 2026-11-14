@@ -1,0 +1,9 @@
+---
+// Icône (URL de l'API, jamais copiée, §11.3) et nom anglais ; l'alt est le nom de la carte.
+interface Props { id: number; name: string; icon: string | null; link?: boolean }
+const { id, name, icon, link = true } = Astro.props;
+---
+<span class="card">
+  {icon && <img src={icon} alt={name} width="48" height="58" loading="lazy" decoding="async" />}
+  {link ? <a href={`/cartes/${id}`}>{name}</a> : <span>{name}</span>}
+</span>

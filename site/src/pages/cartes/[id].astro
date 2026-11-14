@@ -1,0 +1,74 @@
+---
+// S3 (version de base) : icône, nom et tableau segment × fenêtre. Les courbes de la saison,
+// l'historique des signaux et le sélecteur de saison arrivent avec T34.
+import Layout from '../../components/Layout.astro';
+import CardName from '../../components/CardName.astro';
+import CellContent from '../../components/CellContent.astro';
+import { loadSnapshot } from '../../lib/data';
+import { usageCell, winrateCell, wrRelCell } from '../../lib/display';
+import { int, pct, points, segmentLabel, windowLabel } from '../../lib/format';
+import { cardName, iconMap, nameMap } from '../../lib/table';
+import type { Snapshot } from '../../lib/types';
+
+export function getStaticPaths() {
+  const { snapshot } = loadSnapshot();
+  const present = new Set<number>();
+  for (const seg of Object.values(snapshot.segments)) {
+    for (const win of Object.values(seg.windows)) for (const row of win.rows) present.add(row.card_id);
+  }
+  return [...present].sort((a, b) => a - b).map((id) => ({ params: { id: String(id) } }));
+}
+
+const { snapshot } = loadSnapshot() as { snapshot: Snapshot };
+const id = Number(Astro.params.id);
+const name = cardName(nameMap(snapshot), id);
+const icon = iconMap(snapshot).get(id) ?? null;
+---
+<Layout title={name} description={`Usage et écart à la référence de ${name} par segment et par fenêtre.`}>
+  <h1><CardName id={id} name={name} icon={icon} link={false} /></h1>
+  {snapshot.segment_order.map((segment) => (
+    <section aria-labelledby={`seg-${segment}`}>
+      <h2 id={`seg-${segment}`}>{segmentLabel(segment)}</h2>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby={`cap-${segment}`}>
+        <table>
+          <caption id={`cap-${segment}`}>{name}, {segmentLabel(segment)}, par fenêtre</caption>
+          <thead>
+            <tr>
+              <th scope="col">Fenêtre</th>
+              <th scope="col">Usage</th>
+              <th scope="col">Écart à la référence</th>
+              <th scope="col">Référence de la carte</th>
+              <th scope="col">Winrate brut</th>
+              <th scope="col">n (apparitions / decks)</th>
+              <th scope="col">Delta</th>
+            </tr>
+          </thead>
+          <tbody>
+            {snapshot.window_order.map((w) => {
+              const win = snapshot.segments[segment]!.windows[w]!;
+              const row = win.rows.find((r) => r.card_id === id);
+              return (
+                <tr>
+                  <th scope="row">{windowLabel(w)}{!win.complete && <span class="note">incomplète ({win.days_used} j)</span>}</th>
+                  {row ? (
+                    <>
+                      <td><CellContent cell={usageCell(row, win)} /></td>
+                      <td><CellContent cell={wrRelCell({ ...row, display: row.display.winrate })} /></td>
+                      <td>{row.display.winrate === 'hidden' ? '—' : pct(row.ref_c)}</td>
+                      <td class="muted"><CellContent cell={winrateCell({ ...row, display: row.display.winrate })} /></td>
+                      <td>{int(row.appearances)} / {int(win.decks)}</td>
+                      <td>{points(row.delta)}</td>
+                    </>
+                  ) : (
+                    <td colspan="6" class="muted">aucune apparition</td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  ))}
+  <p class="small muted">Courbes de la saison et historique des signaux : à venir.</p>
+</Layout>

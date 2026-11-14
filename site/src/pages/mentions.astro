@@ -1,0 +1,16 @@
+---
+// S5 : mentions. Le texte obligatoire est aussi dans le pied de page de chaque page.
+import Layout from '../components/Layout.astro';
+import { FAN_CONTENT_POLICY_TEXT, FAN_CONTENT_POLICY_URL, FAN_SITE_NOTICE_PARTS, SUPERCELL_NOTICE } from '../lib/legal';
+const [before, after] = SUPERCELL_NOTICE.split(FAN_CONTENT_POLICY_TEXT);
+---
+<Layout title="Mentions">
+  <h1>Mentions</h1>
+  <h2>Politique de contenu de fans de Supercell</h2>
+  <p lang="en">{before}<a href={FAN_CONTENT_POLICY_URL} rel="noopener">{FAN_CONTENT_POLICY_TEXT}</a>{after}</p>
+  <p>{FAN_SITE_NOTICE_PARTS.map((p) => (p.strong ? <strong>{p.text}</strong> : p.text))}</p>
+  <h2>Visuels</h2>
+  <p>Le logo de Supercell ou du jeu n'est pas utilisé comme logo du site. Les visuels de cartes, affichés depuis les adresses de l'API officielle, ne servent qu'à les illustrer.</p>
+  <h2>Vie privée</h2>
+  <p>Aucun compte, aucun cookie, aucun traceur ni publicité. Aucune donnée de joueur (tag, nom, rang) n'est publiée : seuls des agrégats par carte.</p>
+</Layout>
