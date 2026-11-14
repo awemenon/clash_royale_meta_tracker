@@ -69,3 +69,4 @@
 | 2026-11-14 12:10 | L37 terminé (3541785) : config v2 (formules §4.7, D45 (1)), ARCHITECTURE v2 (§3.1 dédup, étape 0, §5.2 purge), T22–T27 dans TASKS ; 594 tests verts. D48. L'architecte reprend pour D47 (saisons). |
 | 2026-11-14 12:20 | D49 (humain) : reset de saison à 08:00 UTC ; transmis à L37 et L39. |
 | 2026-11-14 12:40 | L37 complété (ef1d678, 4ee358d) : saisons dans config (`season_start`, `season_of`, `season_purge_cutoff`, reset 08:00 UTC), purge par saison dans ARCHITECTURE et T26 ; 599 tests verts. Purge aussi au premier passage après un changement de coupure (transmis à L39). |
+| 2026-11-14 13:20 | L39 terminé : spec v2.2 (purge par saison D47/D49, jour valide D45, passages redondants D48). Pic à 42 j : 52 % du quota au préliminaire, 67 % au scénario haut (> cible 60 %, < 70 %) ; leviers listés (Q9 de la spec), à trancher en revue J0. Tour : plaques de nom d'étage sur mobile. |
