@@ -8,7 +8,7 @@
     "node": "22.x"
   },
   "scripts": {
-    "dev": "astro dev",
+    "dev": "SITE_ALLOW_FIXTURE=1 astro dev",
     "check": "astro check",
     "build": "astro check && astro build",
     "test": "vitest run",

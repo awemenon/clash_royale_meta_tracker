@@ -55,18 +55,28 @@ describe('données synthétiques au schéma card_snapshot/1', () => {
 });
 
 describe('dossier de données du build', () => {
-  it('SITE_DATA_DIR, puis ../data s’il a un snapshot, puis la fixture', () => {
+  it('SITE_DATA_DIR, puis ../data s’il a un snapshot, puis la fixture si SITE_ALLOW_FIXTURE=1', () => {
     const root = mkdtempSync(join(tmpdir(), 'site-'));
     const site = join(root, 'site');
     mkdirSync(site);
-    expect(locateData(site, undefined)).toEqual({ dir: resolve(site, FIXTURE_DIR), origin: 'fixture' });
+    expect(locateData(site, undefined, '1')).toEqual({ dir: resolve(site, FIXTURE_DIR), origin: 'fixture' });
     const dir = join(root, 'data', 'snapshots');
     mkdirSync(dir, { recursive: true });
-    expect(locateData(site, undefined).origin).toBe('fixture');
+    expect(locateData(site, undefined, '1').origin).toBe('fixture');
     for (const name of ['2026-11-19.json', '2026-11-20.json', 'notes.json']) writeFileSync(join(dir, name), '{}');
     expect(locateData(site, undefined)).toEqual({ dir: join(root, 'data'), origin: 'data' });
     expect(latestSnapshotFile(join(root, 'data'))).toBe(join(dir, '2026-11-20.json'));
     expect(locateData(site, 'x')).toEqual({ dir: resolve(site, 'x'), origin: 'env' });
+  });
+  it('D63 (2) : sans data/ ni SITE_ALLOW_FIXTURE=1, le build est refusé (production Vercel)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'site-'));
+    const site = join(root, 'site');
+    mkdirSync(site);
+    expect(() => locateData(site, undefined)).toThrow(/build refusé.*SITE_ALLOW_FIXTURE=1/s);
+    for (const value of ['', '0', 'true', 'yes']) expect(() => locateData(site, undefined, value)).toThrow(/build refusé/);
+    // data/ présent mais sans snapshot : même refus.
+    mkdirSync(join(root, 'data', 'snapshots'), { recursive: true });
+    expect(() => locateData(site, undefined)).toThrow(/aucun snapshot/);
   });
   it('historique des signaux : 14 jours, du plus récent au plus ancien', () => {
     const h = signalHistory(COLLECT_DIR, '2026-11-20');

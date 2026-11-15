@@ -80,6 +80,9 @@ jobs:
         working-directory: site
     env:
       ASTRO_TELEMETRY_DISABLED: "1"
+      # D63 (2) : la CI construit sur la fixture synthétique ; sans cette variable (Vercel), un
+      # build sans data/ échoue.
+      SITE_ALLOW_FIXTURE: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6

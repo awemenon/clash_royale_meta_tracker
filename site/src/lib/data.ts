@@ -6,7 +6,9 @@
  * Ordre de recherche du dossier :
  * 1. `SITE_DATA_DIR` (relatif au dossier `site/`) ;
  * 2. `../data`, s'il contient au moins un snapshot ;
- * 3. à défaut, les données synthétiques `test/fixtures/collect`, signalées par un bandeau.
+ * 3. à défaut, les données synthétiques `test/fixtures/collect`, signalées par un bandeau,
+ *    **seulement** si `SITE_ALLOW_FIXTURE=1` (développement, CI). Sans cette variable (build de
+ *    production sur Vercel), l'absence de données fait échouer le build (D63 (2)).
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -15,6 +17,8 @@ import type { Series, SeriesCard, Signal, Snapshot } from './types';
 export const DATA_DIR = '../data';
 export const FIXTURE_DIR = 'test/fixtures/collect';
 export const SNAPSHOT_SCHEMA = 'card_snapshot/1';
+/** Variable qui autorise le repli sur la fixture synthétique (dev, CI ; jamais sur Vercel). */
+export const ALLOW_FIXTURE_ENV = 'SITE_ALLOW_FIXTURE';
 export const SERIES_SCHEMA = 'card_series/1';
 const SNAPSHOT_NAME = /^\d{4}-\d{2}-\d{2}\.json$/;
 const SERIES_NAME = /^series-(\d{4}-\d{2})\.json$/;
@@ -81,11 +85,20 @@ export function readSeries(path: string): Series {
   return validateSeries(JSON.parse(readFileSync(path, 'utf-8')));
 }
 
-export function locateData(root: string, env: string | undefined): { dir: string; origin: Origin } {
+export function locateData(
+  root: string,
+  env: string | undefined,
+  allowFixture: string | undefined = undefined,
+): { dir: string; origin: Origin } {
   if (env) return { dir: resolve(root, env), origin: 'env' };
   const data = resolve(root, DATA_DIR);
   if (latestSnapshotFile(data)) return { dir: data, origin: 'data' };
-  return { dir: resolve(root, FIXTURE_DIR), origin: 'fixture' };
+  if (allowFixture === '1') return { dir: resolve(root, FIXTURE_DIR), origin: 'fixture' };
+  throw new Error(
+    `aucun snapshot dans ${data}/snapshots : build refusé, pour ne pas publier de données synthétiques. ` +
+      `En production, le dossier data/ doit être commité (site-data.yml). En développement ou en CI, ` +
+      `poser ${ALLOW_FIXTURE_ENV}=1 pour construire sur la fixture ${FIXTURE_DIR}, ou SITE_DATA_DIR=<dossier>.`,
+  );
 }
 
 /** Saisons dont un fichier de séries existe, par ordre chronologique. */
@@ -112,7 +125,7 @@ let cache: Loaded | null = null;
 /** Snapshot du build (mis en cache : toutes les pages lisent le même fichier). */
 export function loadSnapshot(): Loaded {
   if (!cache) {
-    const { dir, origin } = locateData(process.cwd(), process.env.SITE_DATA_DIR);
+    const { dir, origin } = locateData(process.cwd(), process.env.SITE_DATA_DIR, process.env[ALLOW_FIXTURE_ENV]);
     const path = latestSnapshotFile(dir);
     if (!path) throw new Error(`aucun snapshot dans ${dir}/snapshots`);
     cache = { snapshot: readSnapshot(path), origin, dir, path };
