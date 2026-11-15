@@ -30,8 +30,8 @@ function cardNode(id: number, name: string, icon: string | null): HTMLElement {
   wrap.className = 'card';
   if (icon) {
     const img = document.createElement('img');
-    // B8 : alt vide, le nom est écrit juste à côté (même rendu que CardName.astro).
-    Object.assign(img, { src: icon, alt: '', width: 48, height: 58, loading: 'lazy', decoding: 'async' });
+    // B8 : alt vide, le nom est écrit juste à côté ; aucun référent envoyé (S5, D68 (4)) : même rendu que CardName.astro.
+    Object.assign(img, { src: icon, alt: '', width: 48, height: 58, loading: 'lazy', decoding: 'async', referrerPolicy: 'no-referrer' });
     wrap.append(img);
   }
   const link = document.createElement('a');

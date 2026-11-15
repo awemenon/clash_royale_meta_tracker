@@ -6,7 +6,7 @@ import { loadSnapshot } from '../lib/data';
 import { referenceText, unrankedText } from '../lib/display';
 import { day, pct, points, segmentLabel, windowLabel } from '../lib/format';
 import { segmentOrder } from '../lib/view';
-import { rankLimitText, REFERENCE_LIMITS } from '../lib/method';
+import { LEVEL_ARCHETYPE_LIMIT, RANK_LIMIT_DETAIL, rankLimitText, REFERENCE_LIMITS } from '../lib/method';
 
 const { snapshot } = loadSnapshot();
 const t = snapshot.thresholds;
@@ -77,7 +77,7 @@ const smallest = segments[0]!;
 
   <h2 id="limites">Limites connues</h2>
   <ul>
-    <li data-limit="rank">{rankLimitText(snapshot)}</li>
+    <li data-limit="rank">{rankLimitText(snapshot)}. {RANK_LIMIT_DETAIL}</li>
     <li>Les joueurs sortis du Top 1000 ne sont plus suivis : leurs combats suivants ne sont pas comptés.</li>
     <li>Des faux signaux restent possibles malgré les seuils, surtout sur les petits segments.</li>
     <li data-limit="reference">Limites de l'écart à la référence :
@@ -85,5 +85,6 @@ const smallest = segments[0]!;
         {REFERENCE_LIMITS.map((text) => <li>{text}</li>)}
       </ul>
     </li>
+    <li data-limit="level">{LEVEL_ARCHETYPE_LIMIT}</li>
   </ul>
 </Layout>
