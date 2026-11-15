@@ -87,3 +87,14 @@ export function windowStatus(window: WindowStats): string {
 export function shownOrNull(value: number | null, display: CardDisplay['winrate']): number | null {
   return winrateShown(display) ? value : null;
 }
+
+/**
+ * E6 (M35, M38) : sur S1, une fenêtre incomplète est signalée avec le nombre de jours utilisés ;
+ * `null` si la fenêtre est complète. Ses valeurs restent affichées, mais ne portent ni delta ni signal.
+ */
+export function incompleteWindowNote(window: WindowStats): string | null {
+  const { complete, days_used: used, length } = window.window;
+  if (complete) return null;
+  const of = length > 0 ? ` sur ${length}` : '';
+  return `Fenêtre incomplète : ${used} jour${used > 1 ? 's' : ''} de données${of} ; ni delta ni signal sur cette fenêtre.`;
+}

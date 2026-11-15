@@ -78,3 +78,19 @@ export function viewQuery(view: View, snapshot: Snapshot): string {
   const text = params.toString();
   return text ? `?${text}` : '';
 }
+
+/**
+ * S1 (`?segment=`) : segment demandé par l'URL s'il existe, sinon `fallback` (le défaut du snapshot).
+ * Sert au chargement et au retour arrière (`popstate`, D64 (4)).
+ */
+export function segmentFromSearch(search: string, segments: readonly string[], fallback: string): string {
+  const segment = new URLSearchParams(search).get('segment');
+  return segment && segments.includes(segment) ? segment : fallback;
+}
+
+/** S1 : chaîne de requête après un choix de segment (les autres paramètres sont gardés). */
+export function withSegment(search: string, segment: string): string {
+  const params = new URLSearchParams(search);
+  params.set('segment', segment);
+  return `?${params.toString()}`;
+}

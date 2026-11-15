@@ -4,7 +4,7 @@ import Layout from '../components/Layout.astro';
 import CardName from '../components/CardName.astro';
 import SignalList from '../components/SignalList.astro';
 import { loadSnapshot } from '../lib/data';
-import { referenceText, unrankedText, usageCell, winrateCell, wrRelCell } from '../lib/display';
+import { incompleteWindowNote, referenceText, unrankedText, usageCell, winrateCell, wrRelCell } from '../lib/display';
 import { day, segmentLabel, windowLabel } from '../lib/format';
 import { SIGNAL_TYPES } from '../lib/signals';
 import { sortBy } from '../lib/sort';
@@ -26,7 +26,7 @@ const tops = segmentOrder(snapshot).map((segment) => {
     'desc',
     (r) => cardName(names, r.card_id),
   ).slice(0, topCount);
-  return { segment, window, rows };
+  return { segment, window, rows, incomplete: incompleteWindowNote(window) };
 });
 ---
 <Layout title={SITE_NAME}>
@@ -38,7 +38,7 @@ const tops = segmentOrder(snapshot).map((segment) => {
     {SIGNAL_TYPES.map((type) => <SignalList snapshot={snapshot} type={type} />)}
   </section>
 
-  <section aria-labelledby="top-cartes" data-top-cards>
+  <section aria-labelledby="top-cartes" data-top-cards data-default-segment={view.segment}>
     <h2 id="top-cartes">Les {topCount} cartes les plus jouées ({windowLabel(topWindow)})</h2>
     <div class="controls">
       <label>Segment
@@ -47,9 +47,10 @@ const tops = segmentOrder(snapshot).map((segment) => {
         </select>
       </label>
     </div>
-    {tops.map(({ segment, window, rows }) => (
+    {tops.map(({ segment, window, rows, incomplete }) => (
       <div data-segment={segment} hidden={segment !== view.segment}>
         <p class="small">Référence du segment : {referenceText(window.reference)} · {unrankedText(window)}</p>
+        {incomplete && <p class="small" data-window-incomplete>{incomplete}</p>}
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby={`top-cap-${segment}`}>
           <table>
             <caption id={`top-cap-${segment}`}>Cartes les plus jouées, {segmentLabel(segment)}, {windowLabel(topWindow)}</caption>
@@ -85,23 +86,26 @@ const tops = segmentOrder(snapshot).map((segment) => {
 </Layout>
 
 <script>
-  // Sélecteur de segment de S1, porté dans l'URL (`?segment=`). Sans JS : vue par défaut.
+  import { segmentFromSearch, withSegment } from '../lib/view';
+  // Sélecteur de segment de S1, porté dans l'URL (`?segment=`) et empilé dans l'historique comme
+  // sur S2 (D64 (4)) : le retour arrière revient au segment précédent. Sans JS : vue par défaut.
   const root = document.querySelector<HTMLElement>('[data-top-cards]');
   const select = root?.querySelector<HTMLSelectElement>('[data-segment-select]');
   if (root && select) {
     const panels = [...root.querySelectorAll<HTMLElement>('[data-segment]')];
+    const segments = panels.map((p) => p.dataset.segment ?? '');
+    const fallback = root.dataset.defaultSegment ?? select.value;
     const show = (segment: string) => {
-      if (!panels.some((p) => p.dataset.segment === segment)) return;
       for (const p of panels) p.hidden = p.dataset.segment !== segment;
       select.value = segment;
     };
-    const fromUrl = new URLSearchParams(location.search).get('segment');
-    if (fromUrl) show(fromUrl);
+    const fromUrl = () => segmentFromSearch(location.search, segments, fallback);
+    show(fromUrl());
     select.addEventListener('change', () => {
       show(select.value);
-      const url = new URL(location.href);
-      url.searchParams.set('segment', select.value);
-      history.replaceState(null, '', url);
+      const search = withSegment(location.search, select.value);
+      if (search !== location.search) history.pushState(null, '', `${location.pathname}${search}${location.hash}`);
     });
+    window.addEventListener('popstate', () => show(fromUrl()));
   }
 </script>
