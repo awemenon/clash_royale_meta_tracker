@@ -398,3 +398,249 @@ def test_card_stats_values():
     assert set(config.WINDOW_MAX_INVALID_DAYS) == {1, *config.CARD_WINDOWS_DAYS}
     assert config.SITE_DEFAULT_SEGMENT in config.SEGMENT_BOUNDS
     assert config.SITE_DEFAULT_WINDOW in config.CARD_WINDOWS_DAYS
+
+
+# --------------------------------------------------------------------------- site-data.yml (T35)
+
+SITE_DATA = "site-data.yml"
+SITE_DATA_TIMEOUT_MIN = 20  # T35
+# secret → étape qui a le droit de le lire (T35 : « chaque secret n'est exposé qu'à son étape »)
+SITE_DATA_SECRETS = {
+    "CR_API_TOKEN": "Référentiel des cartes (tracker.cards)",
+    "SUPABASE_DB_URL": "Agrégats de cartes (tracker.analyze)",
+    "VERCEL_DEPLOY_HOOK_URL": "Déploiement Vercel (Deploy Hook)",
+}
+BOT_NAME = "github-actions[bot]"
+BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
+
+
+def _code_lines(workflow: str) -> list[str]:
+    """Lignes du workflow sans les commentaires (lignes entières ou fin de ligne ` # …`)."""
+    import re
+
+    lines = (WORKFLOWS / workflow).read_text().splitlines()
+    return [re.sub(r"\s+# .*$", "", line) for line in lines if not line.lstrip().startswith("#")]
+
+
+def _named_steps(workflow: str) -> dict[str, str]:
+    return {step.splitlines()[0].removeprefix("- name: ").strip(): step
+            for step in _steps(workflow) if step.startswith("- name:")}
+
+
+def _run_script(step: str) -> str:
+    """Script d'une étape : `run: <commande>` ou bloc `run: |` (désindenté), sans les commentaires
+    YAML qui suivent l'étape."""
+    import textwrap
+
+    lines = step.splitlines()
+    index = next(i for i, line in enumerate(lines) if line.strip().startswith("run:"))
+    inline = lines[index].strip().removeprefix("run:").strip()
+    if inline != "|":
+        return inline + "\n"
+    indent = len(lines[index]) - len(lines[index].lstrip())
+    block = []
+    for line in lines[index + 1:]:
+        if line.strip() and len(line) - len(line.lstrip()) <= indent:
+            break
+        block.append(line)
+    return textwrap.dedent("\n".join(block)).strip() + "\n"
+
+
+def test_site_data_dispatch_only_no_schedule():
+    """T35, D36 : `workflow_dispatch` seul (déclenché par cron-job.org, D38), aucune planification
+    GitHub, nulle part dans le fichier (commentaires compris pour `cron:`)."""
+    import re
+
+    text = (WORKFLOWS / SITE_DATA).read_text()
+    assert "cron:" not in text
+    assert not re.search(r"^\s*-?\s*schedule\b", text, flags=re.MULTILINE)
+    code = "\n".join(_code_lines(SITE_DATA))
+    assert "schedule" not in code
+    on_block = code[code.index("\non:\n"):code.index("\npermissions:")]
+    assert [line.strip() for line in on_block.splitlines() if line.strip()] == ["on:", "workflow_dispatch:"]
+
+
+def test_site_data_guard_timeout_concurrency_permissions():
+    """T35 : garde `vars.SITE_DATA_ENABLED` sur le seul job, sans contournement (pas de `||`) ;
+    `timeout-minutes: 20` ; concurrence `site-data` sans annulation ; `contents: write` seul."""
+    code = "\n".join(_code_lines(SITE_DATA))
+    assert _job_timeouts(SITE_DATA) == {"publish": SITE_DATA_TIMEOUT_MIN}
+    guards = [line for line in code.splitlines() if line.startswith("    if:")]
+    assert len(guards) == 1
+    assert "vars.SITE_DATA_ENABLED == 'true'" in guards[0] and "||" not in guards[0]
+    assert "github.ref == 'refs/heads/main'" in guards[0]  # §11.1 : data/ est commité sur main
+    assert code.index("\n  publish:\n") < code.index(guards[0]) < code.index("\n    steps:\n")
+    assert "\nconcurrency:\n  group: site-data\n  cancel-in-progress: false\n" in code
+    assert "\npermissions:\n  contents: write\n\n" in code
+    assert code.count("permissions:") == 1
+    assert "actions/checkout@v7" in code and "actions/setup-python@v7" in code
+
+
+def test_site_data_step_order_and_commands():
+    """T35 : cards → analyze (postgres, écrit data/ sous la racine) → commit du bot seulement s'il
+    y a un changement → Deploy Hook, seulement après un push."""
+    steps = _named_steps(SITE_DATA)
+    names = list(steps)
+    cards, analyze_, commit, deploy = SITE_DATA_SECRETS["CR_API_TOKEN"], SITE_DATA_SECRETS["SUPABASE_DB_URL"], \
+        "Commit de data/", SITE_DATA_SECRETS["VERCEL_DEPLOY_HOOK_URL"]
+    assert names.index(cards) < names.index(analyze_) < names.index(commit) < names.index(deploy)
+    assert names[-1] == deploy
+    assert _run_script(steps[cards]).strip() == "python -m tracker.cards"
+    script = _run_script(steps[analyze_]).strip()
+    assert script == 'python -m tracker.analyze --storage postgres --root . --git-sha "$CODE_SHA"'
+    assert names.index("Commit du code (hors data/)") < names.index(analyze_)
+    assert "id: commit" in steps[commit]
+    commit_script = _run_script(steps[commit])
+    assert f'git config user.name "{BOT_NAME}"' in commit_script
+    assert f'git config user.email "{BOT_EMAIL}"' in commit_script
+    assert "git add data\n" in commit_script
+    assert commit_script.index("git diff --cached --quiet") < commit_script.index("git commit")
+    assert "if: steps.commit.outputs.pushed == 'true'" in steps[deploy]
+    assert 'curl -X POST "$VERCEL_DEPLOY_HOOK_URL"' in _run_script(steps[deploy])
+    # aucune étape ne tourne sur un échec précédent : un calcul en échec ne commite ni ne déploie
+    assert "always()" not in "\n".join(_code_lines(SITE_DATA))
+    assert "continue-on-error" not in "\n".join(_code_lines(SITE_DATA))
+
+
+def test_site_data_each_secret_only_in_its_step():
+    """T35 : chaque secret est lu une seule fois, dans le bloc `env:` de son étape ; aucun secret
+    au niveau du job ou du workflow, ni dans une commande (`run:`), ni dans une autre étape."""
+    import re
+
+    code_lines = _code_lines(SITE_DATA)
+    code = "\n".join(code_lines)
+    assert sorted(re.findall(r"secrets\.([A-Za-z0-9_]+)", code)) == sorted(SITE_DATA_SECRETS)
+    assert "github.token" not in code and "GITHUB_TOKEN" not in code and "toJSON(secrets" not in code
+    # pas de bloc `env:` au niveau du workflow (0 espace) ni du job (4 espaces)
+    assert not [line for line in code_lines if re.match(r"^( {0}| {4})env:", line)]
+    steps = _named_steps(SITE_DATA)
+    for secret, owner in SITE_DATA_SECRETS.items():
+        for name, step in _steps_without_comments(SITE_DATA).items():
+            if name == owner:
+                assert f"          {secret}: ${{{{ secrets.{secret} }}}}" in step.splitlines(), secret
+            else:
+                assert secret not in step, (secret, name)
+        assert owner in steps
+
+
+def _steps_without_comments(workflow: str) -> dict[str, str]:
+    """Étapes (nommées ou `uses:`) sans les lignes de commentaire, indexées par leur première ligne."""
+    out = {}
+    for step in _steps(workflow):
+        lines = [line for line in step.splitlines() if not line.lstrip().startswith("#")]
+        out[lines[0].removeprefix("- name: ").strip()] = "\n".join(lines)
+    return out
+
+
+def test_site_data_no_secret_in_logs():
+    """Aucune commande n'affiche un secret : pas de trace shell, pas de curl bavard, pas d'`echo`
+    d'une variable secrète ; la réponse du Deploy Hook n'est pas journalisée ; aucune expression
+    `${{ … }}` n'est interpolée dans un script."""
+    import re
+
+    for name, step in _named_steps(SITE_DATA).items():
+        script = _run_script(step)
+        assert "${{" not in script, name
+        assert "set -x" not in script and "xtrace" not in script and "printenv" not in script, name
+        assert not re.search(r"^\s*env\s*$", script, flags=re.MULTILINE), name
+        for line in script.splitlines():
+            if re.match(r"\s*(echo|printf)\b", line):
+                for secret in SITE_DATA_SECRETS:
+                    assert f"${secret}" not in line and f"${{{secret}" not in line, (name, line)
+    deploy = _run_script(_named_steps(SITE_DATA)[SITE_DATA_SECRETS["VERCEL_DEPLOY_HOOK_URL"]])
+    assert "--output /dev/null" in deploy and "--silent" in deploy and "--fail" in deploy
+    assert not re.search(r"(^|\s)(-v|--verbose|--trace\S*)(\s|$)", deploy)
+
+
+def _git(cwd, *args, env):
+    import subprocess
+
+    return subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout
+
+
+def test_site_data_commit_script_is_idempotent(tmp_path):
+    """T35 : le script de l'étape `Commit de data/`, lancé tel quel dans un dépôt jetable, pousse un
+    commit du bot quand data/ change, et **aucun** à la 2e exécution ; le commit de données ne
+    change pas le `CODE_SHA` passé à `tracker.analyze` (sinon `git_sha` ferait réécrire le snapshot)."""
+    import os
+    import shutil
+    import subprocess
+
+    if not (shutil.which("git") and shutil.which("bash")):
+        pytest.skip("git et bash requis")
+    steps = _named_steps(SITE_DATA)
+    commit_script = _run_script(steps["Commit de data/"])
+    sha_script = _run_script(steps["Commit du code (hors data/)"])
+    home = tmp_path / "home"
+    home.mkdir()
+    env = {"PATH": os.environ["PATH"], "HOME": str(home), "GIT_CONFIG_GLOBAL": os.devnull,
+           "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
+    author = {"GIT_AUTHOR_NAME": "dev", "GIT_AUTHOR_EMAIL": "dev@example.invalid",
+              "GIT_COMMITTER_NAME": "dev", "GIT_COMMITTER_EMAIL": "dev@example.invalid"}
+    remote, repo = tmp_path / "remote.git", tmp_path / "repo"
+    _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(remote), env=env)
+    _git(tmp_path, "init", "-q", "-b", "main", str(repo), env=env)
+    (repo / "tracker.txt").write_text("code\n")
+    _git(repo, "add", ".", env=env)
+    _git(repo, "commit", "-q", "-m", "code", env={**env, **author})
+    _git(repo, "remote", "add", "origin", str(remote), env=env)
+    _git(repo, "push", "-q", "origin", "main", env=env)
+    code_sha = _git(repo, "rev-parse", "HEAD", env=env).strip()
+
+    def run(script: str) -> dict[str, str]:
+        """Lance un script d'étape comme le runner (`bash -e`) ; rend GITHUB_OUTPUT et GITHUB_ENV."""
+        files = {"GITHUB_OUTPUT": tmp_path / "output", "GITHUB_ENV": tmp_path / "env"}
+        for path in files.values():
+            path.write_text("")
+        step_env = {**env, **{k: str(v) for k, v in files.items()}, "GITHUB_REF_NAME": "main",
+                    "GITHUB_RUN_ID": "42", "GITHUB_SHA": _git(repo, "rev-parse", "HEAD", env=env).strip()}
+        subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], cwd=repo, env=step_env, check=True,
+                       capture_output=True, text=True)
+        return dict(line.split("=", 1) for path in files.values() for line in path.read_text().splitlines())
+
+    def remote_log() -> list[str]:
+        return _git(remote, "log", "--format=%an <%ae>|%s", "main", env=env).splitlines()
+
+    # aucun dossier data/ (aucun jour clos, catalogue absent) : rien à commiter, pas d'erreur
+    assert run(commit_script) == {} and len(remote_log()) == 1
+    assert run(sha_script) == {"CODE_SHA": code_sha}
+
+    # 1re exécution : data/ change → un commit du bot, poussé
+    (repo / "data" / "snapshots").mkdir(parents=True)
+    (repo / "data" / "snapshots" / "2026-11-15.json").write_text("{}\n")
+    assert run(commit_script) == {"pushed": "true"}
+    log = remote_log()
+    assert len(log) == 2 and log[0] == f"{BOT_NAME} <{BOT_EMAIL}>|data: publication quotidienne (run 42)"
+    assert _git(remote, "show", "--stat", "--format=", "main", env=env).split()[0] == "data/snapshots/2026-11-15.json"
+
+    # 2e exécution immédiate : mêmes fichiers → aucun commit, pas de déploiement (pushed absent)
+    assert run(commit_script) == {} and remote_log() == log
+    # GITHUB_SHA est maintenant le commit de données, mais le commit du code n'a pas bougé
+    assert _git(repo, "rev-parse", "HEAD", env=env).strip() != code_sha
+    assert run(sha_script) == {"CODE_SHA": code_sha}
+
+    # un fichier hors data/ n'est jamais embarqué dans le commit de données
+    (repo / "out.txt").write_text("x\n")
+    assert run(commit_script) == {} and remote_log() == log
+
+
+def test_site_data_second_run_writes_nothing(tmp_path):
+    """T35 : 2e exécution immédiate de `tracker.analyze` (autre `computed_at`, même commit du code) :
+    aucun fichier réécrit, donc rien à commiter. Un autre `git_sha` (nouveau code) réécrit le snapshot."""
+    from dataclasses import replace
+
+    from tracker import analyze
+    from tracker.models import RunMetrics, RunStatus
+    from tracker.storage.files import FileStorage
+
+    store = FileStorage(tmp_path / "db")
+    m = RunMetrics(started_at=utc(2026, 11, 16, 3, 17), trigger="schedule")
+    store.finish_run(replace(m, run_id=store.begin_run(m), status=RunStatus.OK))
+    root = tmp_path / "repo"
+    first = analyze.run_collect(store, utc(2026, 11, 16, 3, 50), root, "code-sha")
+    assert first["reference_day"] == "2026-11-15" and first["written"]
+    before = {p: p.read_bytes() for p in root.rglob("*.json")}
+    again = analyze.run_collect(store, utc(2026, 11, 16, 3, 55), root, "code-sha")
+    assert again["written"] == [] and {p: p.read_bytes() for p in root.rglob("*.json")} == before
+    changed = analyze.run_collect(store, utc(2026, 11, 16, 3, 58), root, "autre-sha")
+    assert [Path(p).name for p in changed["written"]] == ["2026-11-15.json"]

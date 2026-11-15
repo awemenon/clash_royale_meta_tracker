@@ -1,0 +1,93 @@
+# Publication quotidienne des données du site v1 (T35, M41, M42 ; ARCHITECTURE §11.1, §11.3, §11.5).
+# Référentiel /cards → agrégats de cartes (jours D − 2 … D, snapshot de D, séries de la saison) →
+# commit de data/ sur main → déploiement Vercel par Deploy Hook.
+# Déclenchement : workflow_dispatch SEULEMENT (D36 : aucune planification GitHub dans ce fichier).
+# cron-job.org appelle l'API workflow_dispatch une fois par jour à 03:50 UTC (D38, D40), corps
+# {"ref": "main"} ; un lancement à la main (onglet Actions) fait exactement la même chose.
+# Activation : variable de dépôt SITE_DATA_ENABLED=true (T36). Sans elle, ou hors de main, le job
+# est sauté : elle coupe le workflow sans commit, pour cron-job.org comme pour un lancement manuel.
+# Secrets : chacun n'est exposé qu'à l'étape qui en a besoin, jamais au job entier.
+name: Site data
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write  # push du commit de data/ sur main avec GITHUB_TOKEN
+
+concurrency:
+  group: site-data
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: vars.SITE_DATA_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # commit du code (étape suivante) et rebase possible avant le push
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Installer
+        run: pip install ".[postgres]"
+
+      # `git_sha` du snapshot = dernier commit qui touche autre chose que data/. Avec GITHUB_SHA, le
+      # commit de données de la veille changerait `git_sha` à lui seul, et chaque exécution
+      # réécrirait le snapshot : une 2e exécution immédiate doit ne rien commiter (T35).
+      - name: Commit du code (hors data/)
+        run: |
+          CODE_SHA=$(git log -1 --format=%H -- . ':(exclude)data')
+          echo "CODE_SHA=${CODE_SHA:-$GITHUB_SHA}" >> "$GITHUB_ENV"
+
+      # §11.3 : API en échec = catalogue précédent gardé, `::warning::`, code 0. Écrit seulement si
+      # le contenu change.
+      - name: Référentiel des cartes (tracker.cards)
+        env:
+          CR_API_TOKEN: ${{ secrets.CR_API_TOKEN }}
+          CR_API_BASE_URL: ${{ vars.CR_API_BASE_URL }}
+        run: python -m tracker.cards
+
+      # M41 : tables card_daily_stats / card_daily_totals pour D − 2 … D, puis data/snapshots/<D>.json
+      # et data/site/series-<saison>.json, réécrits seulement si un champ autre que `computed_at` change.
+      - name: Agrégats de cartes (tracker.analyze)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: python -m tracker.analyze --storage postgres --root . --git-sha "$CODE_SHA"
+
+      - name: Commit de data/
+        id: commit
+        run: |
+          if [ ! -d data ]; then echo "aucun fichier de données"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then echo "données inchangées : aucun commit"; exit 0; fi
+          git commit -q -m "data: publication quotidienne (run $GITHUB_RUN_ID)"
+          for i in 1 2 3; do
+            if git push -q origin "HEAD:$GITHUB_REF_NAME"; then
+              echo "pushed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            git pull -q --rebase origin "$GITHUB_REF_NAME"
+          done
+          exit 1
+
+      # §11.5 : le Deploy Hook lance le build de production sans dépendre de l'auteur du commit.
+      # Appelé seulement si un commit vient d'être poussé. L'URL est un secret : elle n'est jamais
+      # affichée, et la réponse de Vercel n'est pas journalisée.
+      - name: Déploiement Vercel (Deploy Hook)
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$VERCEL_DEPLOY_HOOK_URL" ]; then
+            echo "::error::secret VERCEL_DEPLOY_HOOK_URL absent (T36) : données commitées, déploiement non lancé"
+            exit 1
+          fi
+          curl -X POST "$VERCEL_DEPLOY_HOOK_URL" --fail --silent --show-error --output /dev/null \
+            --max-time 30 --retry 3
+          echo "déploiement de production demandé"
