@@ -25,7 +25,7 @@
 | L15 | Vague 2c : T16 agrégat quotidien M26 | gameplay-developer | fait | 37 tests verts ; D26 |
 | L4 | Accès API depuis GitHub Actions (clé, proxy RoyaleAPI, secret `CR_API_TOKEN`) | humain (guidé par director) | fait (non vérifié) | Secret ajouté par l'humain le 2026-11-14 ; vérification au premier passage réel (T10) |
 | L5 | Script + workflow de faisabilité (`workflow_dispatch`), mesures | gameplay-developer | fait | couvert par L20 (T9), L21 (`probe.yml`) et L24 (T10) |
-| L6 | Rapport de faisabilité | qa-tester | à faire (après T12, le 16/11) | `docs/qa/FAISABILITE.md` ; préliminaire : `docs/qa/J0_PRELIMINAIRE.md` |
+| L6 | Rapport de faisabilité | director (à la place du QA) | fait | `docs/qa/FAISABILITE.md` : go sous conditions (2 h ; grâce 3 j + classements 7 j) |
 | L7 | Projet Supabase + schéma (MVP) | humain + game-architect | fait | projet créé, secret `SUPABASE_DB_URL` ajouté, 5 tables créées par l'humain. Connexion depuis GitHub Actions à vérifier au premier passage MVP (T20) |
 | L8 | Tâche planifiée Claude du rapport quotidien | director | à faire (v0.2) | |
 | L17 | Vague 3 : T5 classement, T6 battlelogs en parallèle (chemin critique J0) | gameplay-developer | fait | 22 tests `test_fetch` verts, suite verte ; D27 |
@@ -39,7 +39,7 @@
 | L26 | PR #2 vers `main` (T11, L25) | director | fait | fusionnée (`63d1268`), CI verte sur la tête |
 | L24 | T10 : premier passage réel (`probe.yml` lancé à la main) | director + humain | fait | 2e essai (run 43464546779) `ok` : 1 000/1 000 logs, 18 946 combats distincts, 112 s ; D33. 1er essai : run 43452787448 : `failed` / `missing_token`, le secret `CR_API_TOKEN` arrive vide dans le workflow. Le chemin d'échec a fonctionné (summary publié sur `j0-results`, code 1). En attente de l'humain |
 | L27 | `BATTLELOG_CAPACITY = 30` (D33) | gameplay-developer | fait | 497 tests verts ; logs de 30 à 40 entrées comptés pleins |
-| L28 | T12 : sonde horaire 48 h | cron-job.org → `workflow_dispatch` | en cours | déclencheur externe validé le 2026-11-14 à 08:15 UTC (204, run #5) ; un passage par heure à la minute 17 ; fin prévue le 2026-11-16 vers 08:17 UTC. Jeton à grain fin limité au dépôt, expire le 2027-02-12 |
+| L28 | T12 : sonde horaire 48 h | cron-job.org → `workflow_dispatch` | fait (close à 24 h) | déclencheur externe validé le 2026-11-14 à 08:15 UTC (204, run #5) ; un passage par heure à la minute 17 ; fin prévue le 2026-11-16 vers 08:17 UTC. Jeton à grain fin limité au dépôt, expire le 2027-02-12 |
 | L29 | Prérequis T15 : `job_finished_at` dans les stockages, `finish_job`, `deadline` de `run_fetch` | gameplay-developer | fait | 515 tests verts sans base, 555 avec Postgres 16 ; contrat d'interface respecté |
 | L30 | T15 : pipeline de collecte MVP (`tracker.collect`) | gameplay-developer | fait | 545 tests verts, 30 tests de collecte (trou provoqué, garde de taille, échéance, non-fuite des secrets) ; D34 |
 | L31 | T17 : rejeu depuis l'archive | gameplay-developer | fait | 564 tests verts ; rejeu sur base vide = mêmes tables, sur base remplie = 0 insertion ; D35 |
@@ -73,6 +73,8 @@
 6. Fusion sur `main` avec l'accord de l'humain, puis job cron-job.org pour `collect.yml` (T20).
 
 ## En attente de l'humain
+- **Revue J0** : valider la cadence de 2 h, la grâce de 3 j et les classements gardés 7 j, puis la fusion sur `main`.
+- Désactiver le job cron-job.org de la sonde.
 - Vercel : compte prêt et relié au dépôt. **Ne pas cliquer Import** avant la fusion de `site/` sur `main` ; à l'import, nom de projet `cr-meta-tracker` (D58), Root Directory `site`, preset Astro.
 - Accord pour la fusion sur `main` après la sonde (T20).
 - Création du job cron-job.org de la collecte, avec le corps `{"ref":"main","inputs":{"trigger":"schedule"}}` (D40).
