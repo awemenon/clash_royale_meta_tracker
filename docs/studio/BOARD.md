@@ -75,7 +75,7 @@
 | L59b | ARCHITECTURE, TASKS, README : `season_cutoff`, 3e migration, colonne `runs_degraded_m20`, D61 (1), D64 (3), T35 | game-architect | fait | `59b7c59`, `efbc3bb`, `ccfa8db` : 861 tests verts sans base, 932 avec Postgres 16 (agent) ; migration 20261115 relue et testée ; procédure de rejeu (§11.8) ; actions humaines ordonnées (§11.9) ; D72 |
 
 ## Prochaines étapes
-1. PR vers `main` (accord D60), fusion après CI verte.
+1. ~~PR #3 vers `main`~~ fusionnée (`212d5d6`), CI verte.
 2. Mise en service par l'humain : ARCHITECTURE §11.9 (migrations, premier passage manuel, cron-job.org, `COLLECT_ENABLED`, Vercel).
 3. Jalon MVP : 7 jours consécutifs valides, vérifiés par le QA. Pendant le MVP : type `unknown`, J0-5 et J0-10 remesurés, Q14 avant le 2026-12-10.
 4. Session neuve du studio à l'ouverture du MVP (D72 (2)).

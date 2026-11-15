@@ -110,3 +110,4 @@
 | 2026-11-15 17:10 | L59a terminé : spec v2.8 relue et acceptée ; D71. Procédure de rejeu d'un jour sans ligne confiée à L59b. |
 | 2026-11-15 17:20 | L59b arrêté par la limite d'utilisation (renouvellement à 18:20 UTC), travail partiel conservé (`docs/ARCHITECTURE.md` en cours). Reprise prévue après 18:20. |
 | 2026-11-15 18:45 | L59b terminé : ARCHITECTURE, TASKS, README à jour ; migration relue. D72. PR vers `main` ouverte. |
+| 2026-11-15 18:40 | PR #3 fusionnée sur `main` (D73). En attente de l'humain : migrations Supabase, puis premier passage manuel de la collecte. |
