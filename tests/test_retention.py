@@ -15,7 +15,7 @@ import pytest
 from conftest import TAG_A, TAG_B, TAG_D
 from test_collect import FIXTURES, run as collect_run
 from test_storage_contract import STORAGE_FACTORIES, battle, run_metrics
-from tracker import config, quality, retention
+from tracker import analyze, config, quality, retention
 from tracker.models import RankingEntry, RunStatus
 from tracker.normalize import classify_entry, normalize_battle
 from tracker.storage.files import FileStorage
@@ -217,3 +217,148 @@ def test_quality_day_before_cutoff_writes_nothing(tmp_path, capsys):
 ])
 def test_frozen_day_starts_before_cutoff(day, cutoff, frozen):
     assert quality.is_frozen_day(day, cutoff) is frozen
+
+
+# --------------------------------------------------------------------------- gel avant purge (L54, D62)
+#
+# Calendrier réel : la saison de novembre finit au reset du lundi 2026-12-07 08:00 UTC ; avec
+# SEASON_PURGE_GRACE_DAYS = 3, la coupure passe au 2026-12-07T08:00Z le jeudi 2026-12-10 à 08:00 et le
+# premier passage qui suit (08:17 sur la grille de 2 h) purge la saison. Les derniers jours de la saison
+# (le 6 et le jour du reset, le 7) doivent avoir leurs lignes `card_daily_stats` / `card_daily_totals`
+# (M41) et `quality_daily` (M26) calculées sur des combats complets, puis figées, avant cette purge.
+#
+# Simulation (stockage fichiers, horloge injectée, aucune fonction remplacée) : un passage `ok` à chaque
+# créneau de COLLECT_CRON du 4/12 00:17 au 11/12 10:17 (sauf un créneau manqué selon le cas), un combat
+# par heure vu au premier passage qui suit, deux combats tardifs (joueurs peu actifs) vus deux jours plus
+# tard ; chaque passage enchaîne collecte (combats < C ignorés, M27), `tracker.quality` (`main`) et
+# `tracker.retention` ; `tracker.analyze` (`run_collect`) tourne chaque jour à 03:50 (site-data.yml).
+
+RESET_DEC = datetime(2026, 12, 7, 8, tzinfo=UTC)
+PURGE_AT = datetime(2026, 12, 10, 8, tzinfo=UTC)
+SIM_START = datetime(2026, 12, 4, 0, 17, tzinfo=UTC)
+SIM_END = datetime(2026, 12, 11, 10, 17, tzinfo=UTC)
+LAST_DAYS = (date(2026, 12, 6), date(2026, 12, 7))  # derniers jours de la saison de novembre
+# combats tardifs : (heure du combat, passage qui le voit)
+LATE = ((datetime(2026, 12, 6, 22, 30, tzinfo=UTC), datetime(2026, 12, 8, 14, 17, tzinfo=UTC)),
+        (datetime(2026, 12, 7, 7, 30, tzinfo=UTC), datetime(2026, 12, 9, 12, 17, tzinfo=UTC)))
+
+
+def _sim_battles():
+    """Un combat par heure du 3/12 au 11/12 (paires toutes distinctes : aucun quasi-doublon), plus LATE."""
+    from test_analyze_daily import DECK_1, DECK_2, mk, tag
+
+    out = []
+    t, n = datetime(2026, 12, 3, 23, 30, tzinfo=UTC), 0
+    late_times = {b for b, _ in LATE}
+    while t < SIM_END:
+        if t not in late_times:
+            out.append((t, None, mk(t, (tag(2 * n + 1), 10 + n % 80, DECK_1), (tag(2 * n + 2), 600, DECK_2))))
+            n += 1
+        t += timedelta(hours=1)
+    for k, (t, seen_at) in enumerate(LATE):
+        out.append((t, seen_at, mk(t, (tag(10_000 + 2 * k), 20, DECK_2), (tag(10_001 + 2 * k), 700, DECK_1),
+                                   False)))
+    return out
+
+
+def _simulate(tmp_path, missed: frozenset[datetime]):
+    from test_quality_daily import run as quality_run
+
+    data = tmp_path / "db"
+    battles = _sim_battles()
+    slots = []
+    t = SIM_START
+    while t <= SIM_END:
+        slots.append(t)
+        t += timedelta(hours=config.COLLECT_INTERVAL_H)
+    assert set(missed) <= set(slots)
+    passes = [s for s in slots if s not in missed]
+    # 1er passage dont le départ suit l'heure du combat (ou passage imposé pour un combat tardif)
+    seen_at = {b.battle_id: forced or next(p for p in passes if p > t) for t, forced, b in battles}
+    analyze_times = [datetime(2026, 12, d, 3, 50, tzinfo=UTC) for d in range(5, 12)]
+    events = sorted([(p, "pass") for p in passes] + [(a, "analyze") for a in analyze_times])
+    before_purge = None
+    purge_run = None
+    for at, kind in events:
+        store = FileStorage(data)
+        if kind == "analyze":
+            analyze.run_collect(store, at)
+            store.close()
+            continue
+        if before_purge is None and at >= PURGE_AT:
+            before_purge = _frozen_rows(store)  # état juste avant le premier passage qui peut purger
+        cutoff = config.season_purge_cutoff(at)
+        m = replace(quality_run(at + timedelta(minutes=1)), archive_ref=f"archive-{at:%Y-%m}/run.jsonl.gz",
+                    gh_run_id=int(at.strftime("%m%d%H")), gh_run_attempt=1)
+        run_id = store.begin_run(m)
+        store.finish_run(replace(m, run_id=run_id, status=RunStatus.OK))
+        rows = [b for _, _, b in battles if seen_at[b.battle_id] == at and b.battle_time >= cutoff]  # M27
+        for b in rows:
+            b.first_run_id = run_id
+        store.upsert_battles(rows)
+        store.close()
+        assert quality.main(["--storage", "files", "--data-dir", str(data)], now=at + timedelta(minutes=4)) == 0
+        store = FileStorage(data)
+        outcome = retention.run_retention(store, at + timedelta(minutes=5), m.gh_run_id, 1)
+        if outcome.ran and outcome.cutoff == RESET_DEC and outcome.result.battles_deleted:
+            purge_run = at
+        store.close()
+    return battles, seen_at, before_purge, purge_run
+
+
+def _frozen_rows(store):
+    stats, totals = store.get_card_daily(LAST_DAYS[0], LAST_DAYS[-1] + timedelta(days=1))
+    quality_rows = {d: store.get_quality_daily(d) for d in LAST_DAYS}
+    return stats, totals, quality_rows
+
+
+def _strip(rows):
+    """Lignes comparables : sans `computed_at`, jour en texte (le stockage fichiers rend des chaînes)."""
+    out = [{k: str(v) if k == "day" else v for k, v in r.items() if k != "computed_at"} for r in rows]
+    return sorted(out, key=lambda r: json.dumps(r, sort_keys=True, default=str))
+
+
+@pytest.mark.parametrize("missed", [
+    frozenset(),
+    frozenset({datetime(2026, 12, 7, 8, 17, tzinfo=UTC)}),  # passage manqué juste après le reset
+    frozenset({datetime(2026, 12, 10, 2, 17, tzinfo=UTC)}),  # celui qui clôt le 9/12 avant 03:50
+    frozenset({datetime(2026, 12, 10, 8, 17, tzinfo=UTC)}),  # 1er après le changement de coupure
+], ids=["nominal", "missed-0817-after-reset", "missed-0217-purge-day", "missed-0817-purge-day"])
+def test_last_season_days_frozen_before_purge(tmp_path, missed):
+    assert config.SEASON_PURGE_GRACE_DAYS == 3 and config.season_of(PURGE_AT)[0] == RESET_DEC
+    assert config.season_purge_cutoff(PURGE_AT - timedelta(microseconds=1)) == C_NOV
+    assert config.season_purge_cutoff(PURGE_AT) == RESET_DEC
+    battles, seen_at, before, purge_run = _simulate(tmp_path, missed)
+    store = FileStorage(tmp_path / "db")
+
+    # la purge a bien eu lieu, au premier passage après 08:00 le 10/12
+    expected_purge = (datetime(2026, 12, 10, 10, 17, tzinfo=UTC) if datetime(2026, 12, 10, 8, 17, tzinfo=UTC)
+                      in missed else datetime(2026, 12, 10, 8, 17, tzinfo=UTC))
+    assert purge_run == expected_purge
+    assert min(b.battle_time for b in store.all_battles()) >= RESET_DEC
+
+    # M41 : lignes des derniers jours = calcul sur tous leurs combats (combats tardifs compris), figées
+    stats, totals, quality_rows = _frozen_rows(store)
+    days = set(LAST_DAYS)
+    truth_battles = [b for t, _, b in battles if t.date() in days]
+    t_stats, t_totals = analyze.daily_rows(analyze.compute_daily(truth_battles), config.config_hash(), RESET_DEC)
+    assert _strip(stats) == _strip(t_stats) and _strip(totals) == _strip(t_totals)
+    assert {(r["season_id"], str(r["day"])) for r in totals} == {
+        ("2026-11", "2026-12-06"), ("2026-11", "2026-12-07"), ("2026-12", "2026-12-07")}
+    assert (stats, totals) == before[:2]  # rien n'a bougé depuis la veille de la purge
+
+    # M26 : lignes `quality_daily` des derniers jours calculées avant la purge, puis inchangées
+    assert quality_rows == before[2]
+    for d in LAST_DAYS:
+        row = quality_rows[d]
+        assert row is not None and row["is_valid"] is True, (d, row and row["reasons"])
+        seen_by_end_of_next_day = [b for t, _, b in battles
+                                   if t.date() == d and seen_at[b.battle_id] < analyze.day_start(d + timedelta(days=2))]
+        assert row["battles_by_battle_day"] == len(seen_by_end_of_next_day)
+    assert quality_rows[RESET_DEC.date()]["runs_ok"] == config.COLLECT_SLOTS_PER_DAY - len(
+        [m for m in missed if m.date() == RESET_DEC.date()])
+
+    # après la purge, un recalcul explicite du 7 est refusé (jour figé), la ligne reste la même
+    assert quality.main(["--storage", "files", "--data-dir", str(tmp_path / "db"), "--day", "2026-12-07"],
+                        now=SIM_END + timedelta(minutes=30)) == 0
+    assert FileStorage(tmp_path / "db").get_quality_daily(RESET_DEC.date()) == quality_rows[RESET_DEC.date()]
