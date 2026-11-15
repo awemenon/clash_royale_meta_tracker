@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GLOBAL_REFERENCE, incompleteWindowNote, LOW_CONFIDENCE, referenceText, unrankedText, usageCell, windowStatus, winrateCell, wrRelCell } from './display';
+import { GLOBAL_REFERENCE, LOW_CONFIDENCE, referenceText, unrankedText, usageCell, windowStatus, windowStatusLine, winrateCell, wrRelCell } from './display';
 import type { CardRow, Reference, WindowStats } from './types';
 
 const N = '\u202f';
@@ -62,11 +62,8 @@ describe('M38 : décisions d’affichage lues dans le snapshot', () => {
       'complète (6 jours), 1 jour invalide exclu (15/11/2026)',
     );
   });
-  it('E6 : fenêtre incomplète signalée avec les jours utilisés (M35), rien si complète', () => {
-    expect(incompleteWindowNote(win())).toBeNull();
-    expect(incompleteWindowNote(win(1000, { complete: false, days_used: 1 }))).toBe(
-      'Fenêtre incomplète : 1 jour de données sur 7 ; ni delta ni signal sur cette fenêtre.',
-    );
-    expect(incompleteWindowNote(win(1000, { complete: false, days_used: 3 }))).toMatch(/^Fenêtre incomplète : 3 jours de données sur 7/);
+  it('E6 : S1 affiche toujours le statut de la fenêtre (texte commun M35)', () => {
+    expect(windowStatusLine(win())).toBe('Fenêtre : complète (7 jours)');
+    expect(windowStatusLine(win(1000, { complete: false, days_used: 1 }))).toBe('Fenêtre : incomplète (1 jour disponible)');
   });
 });

@@ -35,38 +35,43 @@ export function hoursText(hours: number): string {
   return `${String(hours).replace('.', ',')} h`;
 }
 
-/** M41 : mention des jours J0, traités comme valides mais non certifiés. */
-export const J0_UNCERTIFIED = 'jours non certifiés';
+/** M41, M42 (v2.7) : les jours J0 sont traités comme valides mais « non certifiés ». */
+export const J0_SOURCE = 'sonde J0, non certifiée';
 
-/** M42 : « collecte (Top 1000, toutes les 2 h) » ; M41 : jours J0 « non certifiés ». */
+/** M42 : « collecte (Top 1000, toutes les 2 h) », « , non certifiée » si `certified = false`. */
 export function sourceText(snapshot: Snapshot): string {
-  if (snapshot.source === 'j0_probe') {
-    const days = snapshot.j0?.days_exploitable;
-    return days?.length
-      ? `sonde J0, ${J0_UNCERTIFIED} : ${days.map(day).join(', ')}`
-      : `sonde J0, ${J0_UNCERTIFIED}`;
-  }
+  if (snapshot.source === 'j0_probe') return J0_SOURCE;
   const top = snapshot.thresholds.RANKING_TARGET_SIZE;
   const interval = collectIntervalH(snapshot);
   const cadence = interval === null ? '' : `, toutes les ${hoursText(interval)}`;
   return `collecte (Top ${String(top)}${cadence})${snapshot.certified ? '' : ', non certifiée'}`;
 }
 
+/** M42 (v2.7) : `last_run_at` absent ou illisible. */
+export const UNKNOWN_LAST_RUN = 'dernière collecte inconnue';
+
+const readable = (iso: string | null | undefined): iso is string => !!iso && !Number.isNaN(Date.parse(iso));
+
 export function freshnessText(snapshot: Snapshot): string {
   return [
     `Données jusqu'au ${day(snapshot.D)} 23:59 UTC`,
-    snapshot.computed_at ? `calculées le ${dateTimeUtc(snapshot.computed_at)}` : UNKNOWN_COMPUTED_AT,
-    `dernière collecte ${dateTimeUtc(snapshot.last_run_at)}`,
+    readable(snapshot.computed_at) ? `calculées le ${dateTimeUtc(snapshot.computed_at)}` : UNKNOWN_COMPUTED_AT,
+    readable(snapshot.last_run_at) ? `dernière collecte ${dateTimeUtc(snapshot.last_run_at)}` : UNKNOWN_LAST_RUN,
     `source : ${sourceText(snapshot)}`,
   ].join(' · ');
 }
 
-/** Bandeau permanent du mode J0 (M42, remplace le bandeau de retard) ; dates lues dans le snapshot. */
+/**
+ * Bandeau permanent du mode J0 (M42 v2.7, remplace le bandeau de retard) : dates et jours lus dans le
+ * snapshot, aucune durée écrite.
+ */
 export function j0Banner(snapshot: Snapshot): string | null {
   if (snapshot.source !== 'j0_probe') return null;
   const from = snapshot.j0?.first_run_at ? dateTimeUtc(snapshot.j0.first_run_at) : '…';
   const to = snapshot.j0?.last_run_at ? dateTimeUtc(snapshot.j0.last_run_at) : '…';
-  return `Données de démonstration : sonde de faisabilité du ${from} au ${to}, pas de tendance calculable`;
+  const days = snapshot.j0?.days_exploitable;
+  const list = days?.length ? days.map(day).join(', ') : 'aucun';
+  return `Données de démonstration : sonde de faisabilité du ${from} au ${to} ; jours exploitables, non certifiés : ${list} ; pas de tendance calculable`;
 }
 
 /** Bandeau « Jour D incomplet » avec les raisons (M26), ou `null`. */

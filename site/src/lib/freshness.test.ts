@@ -8,6 +8,7 @@ import {
   j0Banner,
   sourceText,
   UNKNOWN_COMPUTED_AT,
+  UNKNOWN_LAST_RUN,
 } from './freshness';
 import { readSnapshot } from './data';
 import { COLLECT_SNAPSHOT, J0_SNAPSHOT } from './fixtures';
@@ -53,15 +54,22 @@ describe('M42', () => {
     expect(sourceText({ ...collect, certified: false })).toBe('collecte (Top 1000, toutes les 2 h), non certifiée');
     expect(hoursText(2)).toBe('2 h');
   });
-  it('E3 : en mode J0, jours « non certifiés » (M41)', () => {
-    expect(freshnessText(j0)).toMatch(/source : sonde J0, jours non certifiés : 14\/11\/2026$/);
-    expect(sourceText({ ...j0, j0: null })).toBe('sonde J0, jours non certifiés');
+  it('E3 : en mode J0, source « sonde J0, non certifiée » (M41, M42 v2.7)', () => {
+    expect(freshnessText(j0)).toMatch(/ · source : sonde J0, non certifiée$/);
+    expect(freshnessText(j0)).not.toContain('toutes les');
   });
-  it('E2 : bandeau J0 permanent au libellé de M42 (campagne close à 24 h), absent en collecte', () => {
+  it('E2 : bandeau J0 au texte de M42 (dates et jours lus dans le snapshot, aucune durée)', () => {
     expect(j0Banner(j0)).toBe(
-      'Données de démonstration : sonde de faisabilité du 13/11/2026 15:27 UTC au 15/11/2026 07:17 UTC, pas de tendance calculable',
+      'Données de démonstration : sonde de faisabilité du 13/11/2026 15:27 UTC au 15/11/2026 07:17 UTC ; jours exploitables, non certifiés : 14/11/2026 ; pas de tendance calculable',
     );
+    expect(j0Banner({ ...j0, j0: { ...j0.j0, days_exploitable: [] } })).toContain('jours exploitables, non certifiés : aucun ;');
+    expect(j0Banner(j0)).not.toMatch(/\d+ h\b/);
     expect(j0Banner(collect)).toBeNull();
+  });
+  it('M42 v2.7 : dernière collecte inconnue', () => {
+    expect(freshnessText({ ...collect, last_run_at: null })).toContain(` · ${UNKNOWN_LAST_RUN} · `);
+    expect(UNKNOWN_LAST_RUN).toBe('dernière collecte inconnue');
+    expect(freshnessText({ ...collect, computed_at: 'pas une date' })).toContain(` · ${UNKNOWN_COMPUTED_AT} · `);
   });
   it('jour invalide', () => {
     expect(invalidDayBanner(collect)).toBeNull();

@@ -4,7 +4,7 @@ import Layout from '../components/Layout.astro';
 import CardName from '../components/CardName.astro';
 import SignalList from '../components/SignalList.astro';
 import { loadSnapshot } from '../lib/data';
-import { incompleteWindowNote, referenceText, unrankedText, usageCell, winrateCell, wrRelCell } from '../lib/display';
+import { referenceText, unrankedText, usageCell, winrateCell, windowStatusLine, wrRelCell } from '../lib/display';
 import { day, segmentLabel, windowLabel } from '../lib/format';
 import { SIGNAL_TYPES } from '../lib/signals';
 import { sortBy } from '../lib/sort';
@@ -26,7 +26,7 @@ const tops = segmentOrder(snapshot).map((segment) => {
     'desc',
     (r) => cardName(names, r.card_id),
   ).slice(0, topCount);
-  return { segment, window, rows, incomplete: incompleteWindowNote(window) };
+  return { segment, window, rows };
 });
 ---
 <Layout title={SITE_NAME}>
@@ -47,10 +47,9 @@ const tops = segmentOrder(snapshot).map((segment) => {
         </select>
       </label>
     </div>
-    {tops.map(({ segment, window, rows, incomplete }) => (
+    {tops.map(({ segment, window, rows }) => (
       <div data-segment={segment} hidden={segment !== view.segment}>
-        <p class="small">Référence du segment : {referenceText(window.reference)} · {unrankedText(window)}</p>
-        {incomplete && <p class="small" data-window-incomplete>{incomplete}</p>}
+        <p class="small">Référence du segment : {referenceText(window.reference)} · {unrankedText(window)} · <span data-window-status>{windowStatusLine(window)}</span></p>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby={`top-cap-${segment}`}>
           <table>
             <caption id={`top-cap-${segment}`}>Cartes les plus jouées, {segmentLabel(segment)}, {windowLabel(topWindow)}</caption>
