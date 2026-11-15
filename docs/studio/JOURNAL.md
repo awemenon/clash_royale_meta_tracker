@@ -102,3 +102,4 @@
 | 2026-11-15 15:00 | L54 terminé : config à 2 h et grâce 3 j, sonde retirée (T21), gel avant purge vérifié ; 814 tests verts. D66 : aucun jour J0 exploitable, le site sera publié sur les données de collecte. Délégation L57 → gameplay-developer (garde de gel). |
 | 2026-11-15 15:30 | L56b terminé (5 commits) : site aligné sur la spec v2.7 en cours ; 77 tests vitest verts. D67 ; compléments envoyés à L57 (cadence dans le snapshot) et L56a (limite de M44). |
 | 2026-11-15 15:45 | L56a terminé : spec v2.7 relue et acceptée ; D68. Q25 transmise à L57 ; derniers écarts du site confiés à L58. |
+| 2026-11-15 15:55 | Compléments D67 intégrés à la spec v2.7 (cadence dans `thresholds`, limite « niveau des cartes, archétypes » ajoutée à M44, texte de la limite de rang). Q29 et Q30 tranchées en D68, à fermer dans la spec à la prochaine révision. |
