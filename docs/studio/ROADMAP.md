@@ -5,8 +5,8 @@
 
 | Jalon | Objectif | Contenu | Critère de sortie | Statut |
 |-------|----------|---------|-------------------|--------|
-| J0 — Faisabilité | Prouver qu'une session cloud peut lire l'API | clé API + proxy, classement Path of Legends, 1 battlelog, mesure du volume réel | Rapport `docs/qa/FAISABILITE.md` avec des chiffres mesurés : nb de combats par joueur et par jour, taux de doublons, durée d'une collecte | en cours (sonde 48 h jusqu'au 16/11) |
-| MVP — Collecte fiable | Constituer l'historique (P1) | workflow GitHub Actions 4×/jour, déduplication, tables Supabase, rapport de qualité de collecte | **7 jours consécutifs** collectés, sans trou ni doublon, couverture ≥ 90 % des joueurs visés, vérifiés par le QA | à venir |
+| J0 — Faisabilité | Prouver qu'une session cloud peut lire l'API | clé API + proxy, classement Path of Legends, 1 battlelog, mesure du volume réel | Rapport `docs/qa/FAISABILITE.md` avec des chiffres mesurés : nb de combats par joueur et par jour, taux de doublons, durée d'une collecte | **fait** (revue du 2026-11-15) |
+| MVP — Collecte fiable | Constituer l'historique (P1) | workflow GitHub Actions toutes les 2 h (D62), déduplication, tables Supabase, rapport de qualité de collecte | **7 jours consécutifs** collectés, sans trou ni doublon, couverture ≥ 90 % des joueurs visés, vérifiés par le QA | **en cours** |
 | v0.2 — Rapport quotidien | Premier « qu'est-ce qui bouge » | usage et winrate par carte, segments Top 100/500/1000, moyennes 3/7/14 j, deltas, signaux RISING/FALLING/ANOMALY, snapshot JSON, rapport par tâche planifiée Claude | 7 rapports consécutifs, tous les chiffres du rapport retrouvés dans le snapshot | à venir |
 | v0.2.1 — Archivage de saison | Garder l'essentiel de chaque saison après la purge des combats (D46) | à la fin de chaque saison CR : export compact des données essentielles (à définir : usage et winrate par carte et par deck, segments, tendances), versionné ; la purge ne supprime jamais une saison non archivée | 1 saison archivée et relue, retrouvable sans la base | à venir |
 | v0.3 — Decks et synergies | Méta au-delà des cartes | hash de deck canonique, archétypes et variantes, co-occurrence P(B\|A) et son évolution, NEW_DECK_EMERGING, alertes (webhook Discord) | décisions de seuils validées sur ≥ 14 j de données | à venir |
@@ -14,7 +14,7 @@
 | v1 — Prédiction | Anticiper J+7 | modèle simple (régression/momentum), score de confiance, backtest | backtest sur ≥ 4 semaines | à venir |
 
 ## Jalon en cours
-**J0 — Faisabilité.** Le risque n°1 du document source est la disponibilité et la qualité des données. On le lève avant d'écrire la moindre statistique.
+**MVP — Collecte fiable.** J0 a levé le risque n°1 (accès et qualité des données). Reste à prouver la régularité : 7 jours consécutifs valides, vérifiés par le QA.
 
 ## Orientation technique retenue (D5, remplace D2 ; à détailler par game-architect)
 
@@ -65,4 +65,10 @@ Points durs à vérifier en J0 :
 - **Vercel Hobby** : réservé à un usage non commercial.
 
 ## Revues de jalon
-_(aucune pour l'instant)_
+
+### J0 — Faisabilité (revue du 2026-11-15)
+- **Livré :** sonde horaire de 24 h (28 passages exploités, campagne close à 24 h au lieu de 48 h à la demande de l'humain), analyse `probe analyze`, rapport `docs/qa/FAISABILITE.md`. En avance sur la roadmap : pipeline de collecte MVP, rejeu, purge par saison, agrégats de cartes et site v1 (D53).
+- **Ce que les mesures ont montré :** accès API fiable (99,98 % de 2xx), 1 000 joueurs à chaque passage, déduplication sans conflit de deck, passage en moins de 2 min. Une collecte toutes les 6 h (hypothèse de départ) aurait manqué ≈ 19 % des combats ; 3 h en manque 4,5 % ; 2 h, 0,26 %. Volume ≈ 7,9 Mo par jour, plus du double de l'estimation initiale.
+- **Écarts à la vision :** aucun. P1 (historique fiable) impose la cadence de 2 h ; P4 (coût nul) tient : ≈ 930 min Actions par mois sur 2 000, offre Supabase gratuite.
+- **Décision de l'humain (D62) :** go pour la mise en production, collecte toutes les **2 h**, délai de grâce de purge de **3 jours**. Pic estimé de la base : 322 Mo, 64,3 % du quota (zone « sous condition », sous le seuil d'alerte de 70 %).
+- **Reporté :** conservation des classements à 7 jours (levier pour passer sous 60 %, Q14), à décider sur les mesures des premiers jours du MVP et avant le premier pic (purge de la saison de novembre le 2026-12-10) ; type de combat `unknown` (9,8 %) à identifier sur l'archive brute après la fusion ; J0-3 et J0-11 non mesurés ; J0-5 et J0-10 à remesurer sur deux jours complets pendant le MVP.

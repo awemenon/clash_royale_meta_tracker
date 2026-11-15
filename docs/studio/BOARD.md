@@ -1,12 +1,12 @@
 # Tableau de bord du studio
 
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
-- **Jalon en cours :** J0 — Faisabilité (voir `ROADMAP.md`)
-- **Phase :** revue de jalon J0 en attente de l'humain (campagne close à 24 h) ; site v1 en vérification
+- **Jalon en cours :** MVP — Collecte fiable (J0 clos le 2026-11-15, voir `ROADMAP.md`)
+- **Phase :** préparation de la mise en service (spec v2.6, config, retrait de la sonde), puis PR vers `main`
 - **Version de la spec (`docs/GDD.md`) :** v2.5
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
-- **Dernière mise à jour :** 2026-11-15 08:55 UTC
+- **Dernière mise à jour :** 2026-11-15 10:00 UTC
 
 ## Lots
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
@@ -64,18 +64,21 @@
 | L50 | T34 : site aligné sur `card_snapshot/1`, titre « CR Meta Tracker » (D58), courbes de la page carte S3, pages S1–S5 complètes | gameplay-developer (2) | fait | `e2edbe5`, `a02a994` : build vert, 59 tests vitest ; D59 |
 | L51 | T37 : vérification QA du site v1 sur les données J0 (§10.9) | qa-tester | en cours | |
 | L52 | T35 : workflow `site-data.yml` (écriture et tests, sans exécution) | gameplay-developer | fait (écriture) | `5903ae0` : 809 tests verts (57 Postgres sautés sans base), 8 tests du workflow ; exécution réelle sur GitHub à faire après T20 ; D61 |
+| L53 | Spec v2.6 : revue J0 appliquée (2 h, grâce 3 j), §5.2 recalculé, règles dérivées de la cadence, gel avant purge (M41), reports D57, D59, D61 | game-designer | en cours | |
+| L54 | Config à 2 h et grâce 3 j, T21 retrait de la sonde, test « jours figés avant la purge » | game-architect | en cours | |
 
 ## Prochaines étapes
-1. L51 (QA du site v1) et L52 (T35) en cours ; ils ne dépendent pas de la cadence.
-2. **Revue du jalon J0** : en attente de la décision de l'humain (Q12). Ensuite : spec v2.6 (cadence, grâce de purge, classements), config, T21 (retrait de la sonde).
-3. PR vers `main` quand la spec v2.6, la config et la CI sont prêtes (accord donné, D60), puis T20 (collecte en service) et T36 (import Vercel).
-4. Après la fusion : identifier le type `unknown` sur l'archive brute ; mesurer J0-5 et J0-10 sur deux jours complets pendant le MVP.
+1. L53 (spec v2.6) et L54 (config, retrait de la sonde) en cours ; L51 (QA du site v1) en cours.
+2. Relecture de la spec v2.6, alignement de la config sur ses valeurs dérivées, CI verte.
+3. PR vers `main` (accord donné, D60, D62), puis T20 : premier passage de collecte manuel, job cron-job.org `17 */2 * * *`, `COLLECT_ENABLED = true`. Le MVP court ensuite 7 jours.
+4. T36 : import Vercel et mise en ligne du site ; `j0-aggregates.yml` puis `site-data.yml`.
+5. Après la fusion : identifier le type `unknown` ; mesurer J0-5 et J0-10 sur deux jours complets ; trancher Q14 avant le 2026-12-10.
 
 ## En attente de l'humain
-- **Q12 — Revue J0** : cadence (2 h recommandé), grâce de purge (3 j) et classements gardés (7 j). Décision différée par l'humain le 2026-11-15 ; rien de ce qui en dépend n'est lancé.
-- Désactiver le job cron-job.org de la sonde (campagne close).
-- Ne plus lancer de lots depuis l'ancienne session (branche `ccr-2455afad-oxsmjr`) : le pilotage est ici (D60).
-- Vercel : **ne pas cliquer Import** avant la fusion de `site/` sur `main` ; à l'import, nom de projet `cr-meta-tracker` (D58), Root Directory `site`, preset Astro.
-- Après la fusion : job cron-job.org de la collecte, avec le corps `{"ref":"main","inputs":{"trigger":"schedule"}}` (D40).
+- Désactiver le job cron-job.org de la sonde (campagne close ; le workflow de sonde est retiré par L54).
+- Après la fusion sur `main` : créer le job cron-job.org de la collecte en `17 */2 * * *` (UTC), corps `{"ref":"main","inputs":{"trigger":"schedule"}}` (D40).
+- Vercel : **ne pas cliquer Import** avant la fusion ; à l'import, nom de projet `cr-meta-tracker` (D58), Root Directory `site`, preset Astro.
+- Q14 : classements gardés 7 jours ? (hypothèse par défaut : non pour l'instant, à décider sur mesures avant le 2026-12-10).
+- Ne plus lancer de lots depuis l'ancienne session (D60).
 - Renouveler le jeton cron-job.org avant le 2027-02-12.
 - Q1, Q3, Q4 : hypothèses par défaut appliquées tant que tu ne réponds pas.

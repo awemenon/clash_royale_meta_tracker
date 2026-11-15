@@ -53,6 +53,11 @@ Réponse : proposition validée : « CR Meta Tracker », `cr-meta-tracker.vercel
 ## Q12 — Revue J0 : cadence et empreinte en base (bloque la spec v2.6 et la mise en service)
 Le rapport `docs/qa/FAISABILITE.md` conclut « go MVP » sous deux conditions. À 3 h, 4,5 % de combats manqués (seuil 3 %) ; à 2 h, 0,26 %. Pic de la base à 70,7 % du quota en l'état ; 58,4 % avec une grâce de purge de 3 j et des classements gardés 7 j.
 Hypothèse par défaut : **2 h, grâce 3 j, classements 7 j** (recommandation du rapport). Elle n'est pas appliquée tant que tu n'as pas répondu : l'humain a choisi de décider plus tard (2026-11-15).
+Réponse : go pour la mise en production, 2 h entre les collectes et grâce de 3 jours (2026-11-15). → D62. Les classements gardés 7 jours ne sont pas mentionnés : voir Q14.
 
 ## Q13 — Fusion sur `main` après J0
 Réponse : oui, par une PR quand c'est prêt (2026-11-15). → D60
+
+## Q14 — Garder les classements (`player_rankings`) seulement 7 jours ?
+Avec 2 h et une grâce de 3 j (D62), le pic estimé est de 322 Mo, 64,3 % du quota : sous l'alerte de 70 %, au-dessus de la cible de 60 %. Ne garder que 7 jours de classements le ramènerait à 292 Mo, 58,4 %.
+Hypothèse par défaut : **non pour l'instant**. On mesure la taille réelle pendant les premiers jours du MVP et on décide avant le premier pic (purge de la saison de novembre le 2026-12-10).
