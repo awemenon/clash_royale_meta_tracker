@@ -4,6 +4,7 @@ Réponds en ajoutant `Réponse : …` sous une question. Le travail continue ave
 
 ## Q1 — Valides-tu la vision (`VISION.md`) : intention, piliers P1–P4, anti-objectifs ? (bloquante)
 Hypothèse par défaut : oui, telle quelle.
+Réponse : vision validée telle quelle (2026-11-15). → D69
 
 ## Q2 — Qui fait les collectes toutes les 6 h ?
 - (a) Tout passe par des tâches planifiées Claude cloud : 4 sessions par jour, la dernière produit aussi le rapport. C'est ta demande, et c'est le plus simple à configurer.
@@ -12,9 +13,11 @@ Réponse : (b) hybride avec GitHub Actions, plus Supabase et Vercel (2026-11-12)
 
 ## Q3 — Quel classement suit-on ?
 Hypothèse par défaut : **Path of Legends global** (le classement du ladder compétitif actuel). On ne garde que les combats de ce mode, pour un méta homogène.
+Réponse : Path of Legends seulement (2026-11-15). → D69
 
 ## Q4 — « 10 combats les plus récents du jour par joueur » : on garde ce plafond ?
 Hypothèse par défaut : on collecte **tous** les combats du mode visé, puis on plafonne **au calcul** (paramètre de `src/config`). Les données brutes restent complètes (P1), et la règle peut changer sans recollecte.
+Réponse : on collecte tout ; le plafond s'applique au calcul (2026-11-15). → D69
 
 ## Q5 — Clé API (action de ta part, pas avant J0)
 Il faudra créer une clé sur developer.clashroyale.com, autorisée pour l'IP du proxy RoyaleAPI, puis l'ajouter toi-même comme secret GitHub `CR_API_TOKEN` (Settings → Secrets and variables → Actions). Ne la colle jamais dans le chat.

@@ -86,4 +86,3 @@
 - Q14 : classements gardés 7 jours ? (hypothèse par défaut : non pour l'instant, à décider sur mesures avant le 2026-12-10).
 - Ne plus lancer de lots depuis l'ancienne session (D60).
 - Renouveler le jeton cron-job.org avant le 2027-02-12.
-- Q1, Q3, Q4 : hypothèses par défaut appliquées tant que tu ne réponds pas.

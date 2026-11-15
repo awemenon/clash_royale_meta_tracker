@@ -1,7 +1,7 @@
 # Vision — Clash Royale Meta Tracker
 
 > Propriétaire : **director**. Toute modification demande l'accord de l'humain.
-> Statut : **amendée le 2026-11-12 à la demande de l'humain** (P4 et anti-objectifs : Supabase + Vercel + GitHub Actions, D5). Validation finale : Q1.
+> Statut : **amendée le 2026-11-12 à la demande de l'humain** (P4 et anti-objectifs : Supabase + Vercel + GitHub Actions, D5). **Validée par l'humain le 2026-11-15** (Q1, D69).
 > Document source : `docs/source/architecture_initiale.md`
 
 ## Intention
