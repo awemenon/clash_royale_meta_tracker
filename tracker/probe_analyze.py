@@ -897,7 +897,8 @@ def _rotation_list(series: Sequence[Run]) -> list[dict[str, Any]]:
 
 def rotation_report(runs: Sequence[Run]) -> dict[str, Any]:
     """M24, J0-12 : entrées / sorties entre passages consécutifs, et par tranche de
-    `COLLECT_INTERVAL_H` (3 h [PROV], spec v2 §8 J0-12)."""
+    `J0_GO_CADENCE_H` (3 h, grille historique de §8 J0-12, D66 (1) ; indépendante de la cadence de
+    production `COLLECT_INTERVAL_H` = 2 h, D62)."""
     exploited = [r for r in runs if r.exploited]
     hourly = _rotation_list(exploited)
     sliced = []
@@ -1335,12 +1336,14 @@ def _cadence_minutes(minutes_per_run: float | None, cadence_h: int) -> float | N
 
 
 def j0_4(cadences: dict[str, Any], minutes_per_run: float | None) -> tuple[dict[str, Any], int]:
-    """§8 v2 : go si les seuils sont atteints à `J0_GO_CADENCE_H` (3 h) ; sinon go sous condition
+    """§8 v2 : go si les seuils sont atteints à `J0_GO_CADENCE_H` (3 h, grille historique de la
+    campagne J0 close, D66 (1) : ce n'est pas la cadence de production) ; sinon go sous condition
     s'ils le sont à `J0_CONDITIONAL_CADENCE_H` (2 h) avec ≤ `J0_ACTIONS_MINUTES_GO` min Actions/mois
     projetées (cadence proposée : 2 h) ; à 2 h hors budget ou budget inconnu : décision de l'humain
     (`a_arbitrer`) ; seuils non atteints même à 2 h : no-go. Des seuils atteints aussi à 4 ou 6 h
-    sont signalés, la cadence reste 3 h. Rend la mesure et la cadence retenue (`J0_GO_CADENCE_H`,
-    ou 2 h au go sous condition). Le seuil des manqués porte sur l'estimation M20 (`missed_battle_rate`,
+    sont signalés, la cadence retenue reste `J0_GO_CADENCE_H`. Rend la mesure et la cadence retenue
+    (`J0_GO_CADENCE_H`, ou `J0_CONDITIONAL_CADENCE_H` au go sous condition : verdict final du rapport
+    J0, « go sous condition : 2 h », d'où `COLLECT_INTERVAL_H = 2`, D62). Le seuil des manqués porte sur l'estimation M20 (`missed_battle_rate`,
     D52 (2)) ; `missed_observed_rate` n'est qu'un repère, sans verdict."""
     def passes(c: int) -> bool | None:
         item = cadences.get(str(c))
@@ -1544,7 +1547,7 @@ def db_estimate(volume: dict[str, Any], runs: Sequence[Run], cadence_h: int) -> 
     `S_jour` = combats/jour × J0_BATTLE_ROW_BYTES + (24 / I) × taille du classement ×
     J0_RANKING_ROW_BYTES + J0_OTHER_TABLES_BYTES_PER_DAY ; `S_fixe` = J0_S_FIXE_BYTES (estimation,
     non mesurable sans Postgres) ; pic = S_fixe + (durée de saison + SEASON_PURGE_GRACE_DAYS) × S_jour,
-    au pire `RETENTION_DAYS` (42 j) ; `R_max` (RETENTION_TARGET_RATIO) et `R_70` (DB_SIZE_WARN_RATIO).
+    au pire `RETENTION_DAYS` (35 + 3 = 38 j, D62) ; `R_max` (RETENTION_TARGET_RATIO) et `R_70` (DB_SIZE_WARN_RATIO).
     Les saisons listées sont celle du dernier passage et les deux suivantes (calendrier M27).
     """
     per_day = volume["unique_battles_per_complete_day_mean"]

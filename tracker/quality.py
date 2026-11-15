@@ -441,9 +441,12 @@ def missed_slots(
     """M22 : créneaux du jour non honorés (affectation `assign_slots`) une fois leur fenêtre close.
 
     `starts` : `started_at` de **tous** les passages non-rejeux (tout statut, tout déclencheur), y
-    compris ceux de la veille et du lendemain : le créneau de 23 h 17 se rattrape jusqu'à 0 h 17,
-    et un passage n'honore qu'un créneau. Un créneau dont la fenêtre n'est pas encore close à
-    `now` n'est pas compté (il peut encore être honoré).
+    compris ceux de la veille et du lendemain : un passage n'honore qu'un créneau (`assign_slots`).
+    À 2 h, le dernier créneau du jour (22:17) se rattrape jusqu'à 22:57
+    (`COLLECT_SLOT_TOLERANCE_MIN` = 40 min) : aucune fenêtre ne chevauche minuit à cette cadence ;
+    les passages des jours voisins restent lus pour une cadence dont la tolérance le ferait. Un
+    créneau dont la fenêtre n'est pas encore close à `now` n'est pas compté (il peut encore être
+    honoré).
     """
     tolerance = timedelta(minutes=config.COLLECT_SLOT_TOLERANCE_MIN)
     honoured = honoured_slots(starts, cron)
