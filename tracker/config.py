@@ -163,7 +163,11 @@ CARD_STATS_RECOMPUTE_DAYS = 2  # M41 : recalcul de D − 2 … D
 # M41, mode J0 : la sonde passait toutes les heures (PROBE_CRON) ; nom d'architecture, valeur de la spec.
 J0_CARD_DAY_CLOSE_LAG_H = 1
 # M41, mode J0 : un jour est exploitable si un passage existe à d + 1 00:00 + J0_CARD_DAY_CLOSE_LAG_H ou
-# plus tard, et si aucun intervalle entre passages consécutifs recouvrant le jour ne dépasse COLLECT_MAX_GAP_H.
+# plus tard, et si aucun intervalle entre passages consécutifs recouvrant le jour ne dépasse J0_MAX_GAP_H.
+# D65 (3) : écart maximal propre au mode J0, figé à l'ancienne valeur de COLLECT_MAX_GAP_H à 3 h (7 h),
+# celle sous laquelle les agrégats J0 ont été conçus ; il ne suit plus la cadence de production (4 h 40 à
+# 2 h), sinon une relance de j0-aggregates.yml perdrait ses jours exploitables. Nom d'architecture.
+J0_MAX_GAP_H = 7.0
 # M38 — seuils d'affichage [CAL] (recopiés dans le snapshot ; mesure de calibration J0 de §10.9)
 USAGE_MIN_DECKS = 200  # [CAL]
 WINRATE_MIN_GAMES = 100  # [CAL]
@@ -206,8 +210,10 @@ SITE_DEFAULT_WINDOW = 7
 # Noms d'architecture : la spec fixe les valeurs, pas les noms.
 # ---------------------------------------------------------------------------
 J0_SIMULATED_CADENCES_H = (1, 2, 3, 4, 6)  # D10 : cadences simulées sur les passages horaires de la sonde
-# J0-4 go : seuils atteints à 3 h (règle de §8, campagne J0 close). Découplé de COLLECT_INTERVAL_H depuis
-# D62 : à 2 h, go et go sous condition se confondraient et `probe analyze` ne rejouerait plus le rapport J0.
+# J0-4 go : seuils atteints à 3 h (grille historique de §8, campagne J0 close). Constante historique,
+# découplée de COLLECT_INTERVAL_H (D65 (3)). Elle vaut 3 et non 2 : avec 2, go et go sous condition
+# (J0_CONDITIONAL_CADENCE_H) se confondraient, `probe analyze` rendrait « go » au lieu du verdict final
+# « go sous condition : 2 h » du rapport J0, et la rotation J0-12 serait tranchée par 2 h au lieu de 3 h.
 J0_GO_CADENCE_H = 3
 J0_CONDITIONAL_CADENCE_H = 2  # J0-4 go sous condition : seuils atteints seulement à 2 h
 J0_ACTIONS_MINUTES_GO = round(ACTIONS_MINUTES_WARN_RATIO * ACTIONS_MINUTES_MONTHLY_BUDGET)  # 1 500 (J0-4, J0-8)

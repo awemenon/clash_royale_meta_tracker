@@ -828,8 +828,10 @@ def test_rematch_with_other_decks_is_not_paired(tmp_path):
 
 def test_j0_thresholds_live_in_config():
     """D32 (4) : seuils de §8 et tailles unitaires de §5.2 en config, aux valeurs de la spec v2.2."""
-    # J0-4 : go à 3 h (§8), découplé de la cadence retenue en production (2 h, D62)
+    # J0-4 : go à 3 h (grille historique de §8), constante découplée de la cadence de production
+    # (2 h, D62, D65 (3)) ; le verdict final « go sous condition : 2 h » reste reproductible
     assert config.J0_GO_CADENCE_H == 3 and config.COLLECT_INTERVAL_H == 2
+    assert config.J0_GO_CADENCE_H != config.J0_CONDITIONAL_CADENCE_H
     assert config.J0_CONDITIONAL_CADENCE_H == 2
     assert config.J0_ACTIONS_MINUTES_GO == 1500
     assert config.J0_DT_P999_GO_MAX_S == config.DEDUP_TIME_TOLERANCE_S == 2

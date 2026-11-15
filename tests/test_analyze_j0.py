@@ -22,11 +22,9 @@ def utc(*args) -> datetime:
     return datetime(*args, tzinfo=timezone.utc)
 
 
-def _campaign(tmp_path, keys=("20261113T221718Z", "20261114T021718Z", "20261114T041718Z",
-                               "20261114T081718Z", "20261114T101718Z", "20261114T141718Z",
-                               "20261114T181718Z", "20261114T221718Z", "20261115T011718Z")):
-    """Passages espacés d'au plus 4 h (≤ COLLECT_MAX_GAP_H = 4 h 40 à 2 h, D62) couvrant le 14/11,
-    plus un après le 15/11 01:00."""
+def _campaign(tmp_path, keys=("20261113T221718Z", "20261114T041718Z", "20261114T101718Z",
+                               "20261114T161718Z", "20261114T221718Z", "20261115T011718Z")):
+    """Passages toutes les 6 h (≤ 7 h) couvrant le 14/11, plus un après le 15/11 01:00."""
     logs = {
         "20261114T041718Z": {A: [_entry("20261114T030000.000Z", A, DECK_1, 2, B, DECK_2, 1)],
                              B: [_entry("20261114T030001.000Z", B, DECK_2, 1, A, DECK_1, 2)]},
@@ -45,26 +43,33 @@ def _campaign(tmp_path, keys=("20261113T221718Z", "20261114T021718Z", "20261114T
 
 
 def test_exploitable_days_rules():
-    """L'écart de la nuit vaut exactement COLLECT_MAX_GAP_H (4 h 40 à 2 h) : toléré ; 1 min de plus,
-    le 14 est exclu."""
-    max_gap = timedelta(hours=config.COLLECT_MAX_GAP_H)
-    morning = utc(2026, 11, 14, 5, 17)
-    starts = [utc(2026, 11, 13, 16, 37), utc(2026, 11, 13, 21, 0), morning - max_gap] + [
-        morning + timedelta(hours=h) for h in range(0, 45)]
+    starts = [utc(2026, 11, 13, 16, 37), utc(2026, 11, 13, 22, 17)] + [
+        utc(2026, 11, 14, 5, 17) + timedelta(hours=h) for h in range(0, 45)]
     days, excluded = analyze.j0_exploitable_days(starts)
-    assert days == [date(2026, 11, 14), date(2026, 11, 15)]
+    assert days == [date(2026, 11, 14), date(2026, 11, 15)]  # écart de la nuit = 7 h, toléré
     assert set(excluded) == {"2026-11-13", "2026-11-16"}
-    starts[2] = morning - max_gap - timedelta(minutes=1)
+    starts[1] = utc(2026, 11, 13, 22, 16)  # écart de 7 h 01 → le 14 est exclu
     days, excluded = analyze.j0_exploitable_days(starts)
     assert days == [date(2026, 11, 15)] and "écart" in excluded["2026-11-14"]
-    # à 3 h (7 h d'écart toléré), l'ancienne nuit de 7 h passait ; à 2 h, elle exclut le jour
-    night = [utc(2026, 11, 13, 16, 37), utc(2026, 11, 13, 22, 17)] + starts[3:]
-    assert analyze.j0_exploitable_days(night, max_gap_h=7)[0] == [date(2026, 11, 14), date(2026, 11, 15)]
-    assert analyze.j0_exploitable_days(night)[0] == [date(2026, 11, 15)]
+
+
+def test_j0_max_gap_is_frozen_at_7h(tmp_path):
+    """D65 (3) : le mode J0 garde son propre écart maximal (7 h, ancienne valeur de COLLECT_MAX_GAP_H à
+    3 h) ; la cadence de production (2 h, écart 4 h 40) ne change pas les jours J0 exploitables."""
+    assert config.J0_MAX_GAP_H == 7.0 and config.COLLECT_MAX_GAP_H < config.J0_MAX_GAP_H
+    starts = [utc(2026, 11, 13, 16, 37), utc(2026, 11, 13, 22, 17)] + [
+        utc(2026, 11, 14, 5, 17) + timedelta(hours=h) for h in range(0, 45)]
+    assert analyze.j0_exploitable_days(starts) == analyze.j0_exploitable_days(starts, max_gap_h=7)
+    assert analyze.j0_exploitable_days(starts)[0] == [date(2026, 11, 14), date(2026, 11, 15)]
+    # avec l'écart de production, la nuit de 7 h exclurait le 14 (ce que D65 (3) évite)
+    assert analyze.j0_exploitable_days(starts, max_gap_h=config.COLLECT_MAX_GAP_H)[0] == [date(2026, 11, 15)]
+    # campagne de démonstration à 6 h : mêmes jours exploitables qu'avant L54
+    snap, _, errors = analyze.build_j0_outputs(demo.load_j0(_campaign(tmp_path)), NOW, None)
+    assert errors == [] and snap is not None and snap["D"] == "2026-11-14"
 
 
 def test_exploitable_day_needs_run_after_lag():
-    base = [utc(2026, 11, 13, 23)] + [utc(2026, 11, 14, h) for h in (3, 7, 11, 15, 19, 23)]
+    base = [utc(2026, 11, 13, 23), utc(2026, 11, 14, 6), utc(2026, 11, 14, 12), utc(2026, 11, 14, 18)]
     assert analyze.j0_exploitable_days(base + [utc(2026, 11, 15, 0, 59)])[0] == []
     assert analyze.j0_exploitable_days(base + [utc(2026, 11, 15, 1, 0)])[0] == [date(2026, 11, 14)]
 
@@ -158,10 +163,12 @@ def test_j0_deterministic_except_computed_at(tmp_path):
 def test_j0_cap_applies(tmp_path):
     """Le plafond M30 s'applique en mode J0 (contrairement à demo_aggregates)."""
     entries = [_entry(f"20261114T{10 + i:02d}0000.000Z", A, DECK_1, 1, X, DECK_2, 0) for i in range(12)]
-    for key in ("20261113T221718Z", "20261114T021718Z", "20261114T061718Z", "20261114T101718Z",
-                "20261114T141718Z", "20261114T181718Z", "20261115T011718Z"):  # écarts ≤ 4 h 40
-        _write_run(tmp_path, key, {})
+    _write_run(tmp_path, "20261113T221718Z", {})
+    _write_run(tmp_path, "20261114T041718Z", {})
+    _write_run(tmp_path, "20261114T101718Z", {})
+    _write_run(tmp_path, "20261114T161718Z", {})
     _write_run(tmp_path, "20261114T221718Z", {A: entries})
+    _write_run(tmp_path, "20261115T011718Z", {})
     snap, _, errors = analyze.build_j0_outputs(demo.load_j0(tmp_path / "runs"), NOW, None)
     assert errors == []
     totals = snap["segments"]["100"]["windows"]["1"]["totals"]

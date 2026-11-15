@@ -375,7 +375,7 @@ def recompute_days(
 
 def j0_exploitable_days(
     run_starts: Iterable[datetime],
-    max_gap_h: float = config.COLLECT_MAX_GAP_H,
+    max_gap_h: float = config.J0_MAX_GAP_H,
     lag_h: float = config.J0_CARD_DAY_CLOSE_LAG_H,
 ) -> tuple[list[date], dict[str, str]]:
     """M41, mode J0 : jour `d` exploitable si un passage a démarré à `d` 00:00 ou avant et un autre à

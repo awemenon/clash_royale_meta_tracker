@@ -7,7 +7,8 @@
 - **Quand** : le script lit les passages du jour UTC (`list_runs(00:00, now)`). Si l'un d'eux porte
   déjà `notes.retention.cutoff` égal à `C`, il s'arrête (code 0, rien d'écrit). Sinon il purge. Il
   tourne donc au premier passage après 00:00 UTC qui atteint l'étape, et de nouveau au premier
-  passage qui suit un changement de coupure (09:17 le lundi où la saison atteint 7 jours).
+  passage qui suit un changement de coupure : 3 jours après le reset (SEASON_PURGE_GRACE_DAYS, D62),
+  donc le jeudi, au premier passage après 08:00 UTC (08:17 sur la grille de 2 h).
 - **Quoi** : `Storage.purge_before(C)` (une transaction) ; garde P1 : les `battles` < C dont le
   passage créateur n'a pas d'`archive_ref` restent, comptées dans `kept_no_archive` avec un
   `::warning::M27`. Idempotente : rejouée à coupure égale, elle ne supprime rien.
