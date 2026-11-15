@@ -1,0 +1,79 @@
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  FIXTURE_DIR, latestSnapshotFile, locateData, readSeries, readSnapshot, seriesSeasons, signalHistory, snapshotFiles,
+  validateSeries, validateSnapshot,
+} from './data';
+import { COLLECT_DIR, COLLECT_SNAPSHOT, J0_DIR, J0_SNAPSHOT } from './fixtures';
+
+const TAG = /#[0289PYLQGRJCUV]{3,}/;
+// La conformité complète à docs/snapshot.schema.json est vérifiée par tests/test_site_fixtures.py
+// (jsonschema, côté Python) ; ici, la forme lue par le site.
+const ALL = [...snapshotFiles(COLLECT_DIR), ...snapshotFiles(J0_DIR)];
+
+describe('données synthétiques au schéma card_snapshot/1', () => {
+  for (const path of ALL) {
+    it(`${path} : forme, référentiel, invariants M33, aucun tag`, () => {
+      const s = readSnapshot(path);
+      expect(s.schema).toBe('card_snapshot/1');
+      expect(s.windows).toEqual(['1', '3', '7', '14', 'season']);
+      expect(path.endsWith(`${s.D}.json`)).toBe(true);
+      for (const seg of Object.values(s.segments)) {
+        for (const w of s.windows) {
+          const win = seg.windows[w]!;
+          expect(win.reference).toHaveProperty('ref_wr');
+          expect(win.totals).toHaveProperty('unranked_share');
+          for (const r of win.cards) {
+            expect(s.cards[String(r.card_id)]).toBeDefined();
+            expect(r.wins + r.losses + r.draws + r.mirror_appearances).toBe(r.appearances);
+            if (r.display.winrate !== 'hidden') expect(r.wr_rel).not.toBeNull();
+          }
+        }
+      }
+      expect(TAG.test(readFileSync(path, 'utf-8'))).toBe(false);
+    });
+  }
+  it('séries card_series/1 nommées par saison', () => {
+    expect(seriesSeasons(COLLECT_DIR)).toEqual(['2026-10', '2026-11']);
+    for (const season of seriesSeasons(COLLECT_DIR)) {
+      const s = readSeries(join(COLLECT_DIR, 'site', `series-${season}.json`));
+      expect(s.season_id).toBe(season);
+      expect(s.cards.length).toBeGreaterThan(0);
+    }
+  });
+  it('mode J0 : aucun signal', () => {
+    expect(readSnapshot(J0_SNAPSHOT).signals).toEqual([]);
+  });
+  it('rejette une forme inconnue', () => {
+    expect(() => validateSnapshot({ schema_version: 1 })).toThrow(/schema/);
+    expect(() => validateSnapshot({ ...readSnapshot(COLLECT_SNAPSHOT), cards: [] })).toThrow(/cards/);
+    expect(() => validateSnapshot(null)).toThrow();
+    expect(() => validateSeries({ schema: 'card_snapshot/1' })).toThrow(/card_series/);
+  });
+});
+
+describe('dossier de données du build', () => {
+  it('SITE_DATA_DIR, puis ../data s’il a un snapshot, puis la fixture', () => {
+    const root = mkdtempSync(join(tmpdir(), 'site-'));
+    const site = join(root, 'site');
+    mkdirSync(site);
+    expect(locateData(site, undefined)).toEqual({ dir: resolve(site, FIXTURE_DIR), origin: 'fixture' });
+    const dir = join(root, 'data', 'snapshots');
+    mkdirSync(dir, { recursive: true });
+    expect(locateData(site, undefined).origin).toBe('fixture');
+    for (const name of ['2026-11-19.json', '2026-11-20.json', 'notes.json']) writeFileSync(join(dir, name), '{}');
+    expect(locateData(site, undefined)).toEqual({ dir: join(root, 'data'), origin: 'data' });
+    expect(latestSnapshotFile(join(root, 'data'))).toBe(join(dir, '2026-11-20.json'));
+    expect(locateData(site, 'x')).toEqual({ dir: resolve(site, 'x'), origin: 'env' });
+  });
+  it('historique des signaux : 14 jours, du plus récent au plus ancien', () => {
+    const h = signalHistory(COLLECT_DIR, '2026-11-20');
+    expect(h.length).toBeGreaterThan(readSnapshot(COLLECT_SNAPSHOT).signals.length);
+    expect(h[0]!.day).toBe('2026-11-20');
+    expect(h.at(-1)!.day < '2026-11-20').toBe(true);
+    expect(signalHistory(COLLECT_DIR, '2026-11-20', 1).every((x) => x.day === '2026-11-20')).toBe(true);
+    expect(signalHistory(COLLECT_DIR, '2026-12-31')).toEqual([]); // hors des 14 jours
+  });
+});

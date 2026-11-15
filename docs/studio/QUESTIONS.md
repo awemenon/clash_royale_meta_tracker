@@ -33,9 +33,19 @@ Réponse : privé (2026-11-14). Budget `ACTIONS_MINUTES_MONTHLY_BUDGET = 2000` c
 
 ## Q8 — Création des comptes (action de ta part, pas avant le MVP)
 Projet Supabase (région UE), puis l'URL du pooler en mode session dans le secret GitHub `SUPABASE_DB_URL` (D16).
-Réponse : projet créé (2026-11-13). Restent : secret `SUPABASE_DB_URL` et application de la migration. Vercel en v0.4 seulement.
+Réponse : projet créé (2026-11-13). Secret `SUPABASE_DB_URL` créé (2026-11-13). Migration appliquée dans le SQL Editor par l'humain (2026-11-13) : 5 tables créées. Vercel en v0.4 seulement.
 
 ## Q9 — Fusion sur `main` avant J0 (action ou accord de ta part)
 Les cron GitHub ne tournent que sur la branche par défaut. Pour lancer la sonde J0, il faudra fusionner la branche de travail dans `main` (par une PR), puis créer la variable de dépôt `PROBE_ENABLED = true`.
 Hypothèse par défaut : je te propose la PR quand la sonde sera prête (après T9). Rien n'est fusionné sans ton accord.
 Réponse : fusion autorisée par l'humain (2026-11-13). PR #1 fusionnée sur `main` (commit `ed1bdf6`), CI verte. `PROBE_ENABLED` reste à créer après le premier passage manuel (T10).
+
+## Q10 — Archivage des saisons : que garder d'une saison terminée ?
+Idée de l'humain (D44) : un archivage très minimaliste des résultats d'une saison, une fois les combats bruts purgés (60 jours).
+Hypothèse par défaut : à la fin de chaque saison, un fichier JSON compact par saison (usage et winrate par carte et par deck du Top 1000, segments Top 100/500/1000), versionné dans le dépôt. À cadrer avec v0.2 (rapport quotidien), pas avant.
+Réponse : garder les combats le temps d'une saison, puis archiver l'essentiel à la fin de chaque saison, dans un jalon dédié plus tard (2026-11-14). → D46, jalon v0.2.1
+
+## Q11 — Nom et adresse du site public
+Le site v1 est public (D53). Il lui faut un nom affiché et une adresse. La politique de contenu de fans de Supercell autorise l'usage non commercial et non officiel ; un nom qui ne laisse pas croire à un site officiel est plus sûr.
+Hypothèse par défaut : nom « CR Meta Tracker », adresse gratuite `cr-meta-tracker.vercel.app` (sous-domaine Vercel), sans nom de domaine acheté.
+Réponse : proposition validée : « CR Meta Tracker », `cr-meta-tracker.vercel.app` (2026-11-14). → D58

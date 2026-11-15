@@ -14,6 +14,10 @@
 (M11 Δt, M19, M20 par cadence simulée 1/2/3/4/6 h, M22, M23, M24, estimation M16 et M25) en un
 JSON par mesure J0-x que le qa-tester reprend dans `docs/qa/FAISABILITE.md`. Déterministe (P2).
 Implémentation : `tracker/probe_analyze.py`.
+`--dispatch-as-schedule-since ISO8601` (D41) : les passages `manual` démarrés à partir de cette
+date UTC (déclenchés par cron-job.org via `workflow_dispatch`, D38) sont traités comme planifiés
+sur PROBE_CRON : `scheduled_at` = créneau ≤ départ, `cron_delay_s` calculé, créneaux sans passage
+comptés manqués depuis cette date (J0-9). Marqués `scheduled_inferred: true` dans `runs`.
 
 Passage (T9) : la sonde n'a **aucun état** entre deux passages (ARCHITECTURE §5). Elle ne
 calcule que ce qu'un passage peut mesurer seul : M1 (taille du classement), M7 (compteurs
@@ -531,6 +535,9 @@ def main(argv: list[str] | None = None) -> int:
     analyze.add_argument("--verify-ids", action="store_true",
                          help="recalcule les battle_id depuis les archives brutes et les compare (§9.1)")
     analyze.add_argument("--raw-dir", help="dossier des assets raw-<clé>.jsonl.gz de la release j0-probe")
+    analyze.add_argument("--dispatch-as-schedule-since", metavar="ISO8601",
+                         help="D41 : passages manual démarrés à partir de cette date UTC traités comme "
+                              "planifiés (créneaux de PROBE_CRON)")
     args = parser.parse_args(argv)
     if args.check:
         return cli.run_check(parser.prog)
@@ -542,9 +549,16 @@ def main(argv: list[str] | None = None) -> int:
     input_dir = args.input or args.input_opt
     if not input_dir:
         parser.error("analyze : dossier des passages manquant")
-    from tracker.probe_analyze import main_analyze  # import tardif : `run` n'en dépend pas
+    from tracker.probe_analyze import main_analyze, parse_utc  # import tardif : `run` n'en dépend pas
 
-    return main_analyze(input_dir, args.out, verify_ids=args.verify_ids, raw_dir=args.raw_dir)
+    since = None
+    if args.dispatch_as_schedule_since:
+        try:
+            since = parse_utc(args.dispatch_as_schedule_since)
+        except ValueError:
+            parser.error(f"--dispatch-as-schedule-since : date ISO 8601 invalide : {args.dispatch_as_schedule_since!r}")
+    return main_analyze(input_dir, args.out, verify_ids=args.verify_ids, raw_dir=args.raw_dir,
+                        dispatch_as_schedule_since=since)
 
 
 if __name__ == "__main__":

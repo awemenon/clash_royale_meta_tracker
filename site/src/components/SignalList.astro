@@ -1,0 +1,59 @@
+---
+// S1 : une liste de signaux du jour (M39, M40), triée par |z| décroissant, limitée à SITE_SIGNALS_MAX.
+import CardName from './CardName.astro';
+import { winrateCell, wrRelCell } from '../lib/display';
+import { int, pct, points, segmentLabel, windowLabel } from '../lib/format';
+import { SIGNAL_LABELS, signalDisplay, topSignals } from '../lib/signals';
+import { cardName, iconMap, nameMap } from '../lib/table';
+import type { SignalType, Snapshot } from '../lib/types';
+import { segmentOrder } from '../lib/view';
+
+interface Props { snapshot: Snapshot; type: SignalType }
+const { snapshot, type } = Astro.props;
+const max = Number(snapshot.thresholds.SITE_SIGNALS_MAX);
+const all = snapshot.signals.filter((s) => s.type === type);
+const shown = topSignals(snapshot.signals, type, max);
+const names = nameMap(snapshot);
+const icons = iconMap(snapshot);
+const label = SIGNAL_LABELS[type];
+const headingId = `signaux-${type.toLowerCase()}`;
+const perSegment = segmentOrder(snapshot)
+  .map((segment) => ({ segment, count: all.filter((s) => String(s.segment) === segment).length }))
+  .filter((x) => x.count > 0);
+---
+<section aria-labelledby={headingId}>
+  <h3 id={headingId}><span aria-hidden="true">{label.symbol}</span> {type} <span class="muted small">({label.text}, {int(all.length)})</span></h3>
+  {shown.length === 0 ? (
+    <p>Aucun signal au-dessus des seuils aujourd'hui</p>
+  ) : (
+    <ul class="signals">
+      {shown.map((s) => {
+        const display = signalDisplay(snapshot, s);
+        const rel = wrRelCell({ ...s, display });
+        const raw = winrateCell({ ...s, display });
+        return (
+          <li>
+            <div class="signal-head">
+              <CardName id={s.card_id} name={cardName(names, s.card_id)} icon={icons.get(s.card_id) ?? null} />
+              {s.top100_lead && <span class="badge">Top 100 d'abord</span>}
+            </div>
+            <div class="small">
+              {segmentLabel(String(s.segment))} · {windowLabel(s.window)} · {pct(s.u0)} → {pct(s.u1)} · {points(s.delta)} · n = {int(s.a1)} / {int(s.n1)}
+            </div>
+            <div class="small">
+              Écart à la référence : <strong>{rel.main}</strong> {rel.detail}{rel.note && <span class="note">{rel.note}</span>}
+              <span class="muted"> · winrate brut : {raw.main} {raw.main !== '—' && raw.detail}</span>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  )}
+  {perSegment.length > 0 && (
+    <p class="small">Liste complète :{' '}
+      {perSegment.map(({ segment, count }, i) => (
+        <>{i > 0 && ' · '}<a href={`/cartes?segment=${segment}&signal=${type}`}>{segmentLabel(segment)} ({int(count)})</a></>
+      ))}
+    </p>
+  )}
+</section>

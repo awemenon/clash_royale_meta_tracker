@@ -1,0 +1,84 @@
+---
+// S4 : méthode (GDD §10.8). Toutes les valeurs de seuils sont lues dans le snapshot du build,
+// jamais recopiées à la main ; la référence et la part hors segment sont celles du jour.
+import Layout from '../components/Layout.astro';
+import { loadSnapshot } from '../lib/data';
+import { referenceText, unrankedText } from '../lib/display';
+import { day, pct, points, segmentLabel, windowLabel } from '../lib/format';
+import { segmentOrder } from '../lib/view';
+
+const { snapshot } = loadSnapshot();
+const t = snapshot.thresholds;
+const thresholds = Object.entries(t).sort(([a], [b]) => a.localeCompare(b));
+const show = (v: unknown) => (typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v));
+/** Valeur d'un seuil telle que publiée, avec sa clé (traçable dans le tableau plus bas). */
+const v = (key: string) => (key in t ? show(t[key]) : '—');
+const asPct = (key: string) => (typeof t[key] === 'number' ? pct(t[key] as number) : '—');
+const asPts = (key: string) => (typeof t[key] === 'number' ? points(t[key] as number) : '—');
+const segments = segmentOrder(snapshot);
+const refWindow = String(t.SITE_DEFAULT_WINDOW);
+const largest = segments.at(-1)!;
+const smallest = segments[0]!;
+---
+<Layout title="Méthode">
+  <h1>Méthode</h1>
+  <p>Tous les chiffres du site sont calculés une fois par jour par un programme déterministe, puis publiés tels quels. Le site ne fait que les afficher, les trier et les filtrer. Les valeurs ci-dessous sont lues dans le snapshot du {day(snapshot.D)}.</p>
+
+  <h2 id="comptage">Ce qui est compté</h2>
+  <ul>
+    <li><strong>Deck compté</strong> : le deck d'un joueur classé dans le segment, en Path of Legends (<code>CARD_STATS_BATTLE_TYPES</code> = {v('CARD_STATS_BATTLE_TYPES')}). Son adversaire peut être hors classement : il reste l'adversaire, mais son deck n'est pas compté.</li>
+    <li><strong>Segments</strong> : {segments.map(segmentLabel).join(', ')}, emboîtés (un joueur du Top 100 est aussi dans le Top 500 et le Top 1000).</li>
+    <li><strong>Plafond</strong> : au plus {v('PER_PLAYER_DAILY_CAP')} combats comptés par joueur et par jour (<code>PER_PLAYER_DAILY_CAP</code>, actif : {v('PER_PLAYER_DAILY_CAP_ENABLED')}), les plus récents.</li>
+    <li><strong>Usage</strong> : part des decks comptés qui contiennent la carte. Affiché à partir de {v('USAGE_MIN_DECKS')} decks (<code>USAGE_MIN_DECKS</code>), sinon « volume insuffisant ».</li>
+    <li><strong>Miroirs et égalités</strong> : un miroir (les deux decks ont la carte) compte dans l'usage, pas dans le winrate. Les égalités sont exclues du winrate.</li>
+    <li><strong>Winrate</strong> : masqué sous {v('WINRATE_MIN_GAMES')} parties (<code>WINRATE_MIN_GAMES</code>), marqué « faible confiance » sous {v('WINRATE_CONFIDENT_GAMES')} (<code>WINRATE_CONFIDENT_GAMES</code>).</li>
+    <li><strong>Variantes</strong> : évolutions et héros comptent avec la carte de base ; leur part est affichée à côté.</li>
+    <li><strong>Fenêtres</strong> : {snapshot.windows.map(windowLabel).join(', ')}. Rapport des sommes des jours, sans franchir un reset de saison. Une fenêtre tolère au plus {v('WINDOW_MAX_INVALID_DAYS')} jours invalides selon sa longueur (<code>WINDOW_MAX_INVALID_DAYS</code>), sinon elle est « incomplète ». Le delta compare la fenêtre à la précédente de même longueur.</li>
+    <li><strong>Intervalles</strong> : intervalle de Wilson à z = {v('CI_Z')} (<code>CI_Z</code>), affiché « [a – b] ».</li>
+  </ul>
+
+  <h2 id="signaux">Signaux</h2>
+  <ul>
+    <li><strong>RISING</strong> (monte) et <strong>FALLING</strong> (chute) : usage d'une fenêtre de {v('SIGNAL_WINDOWS_DAYS')} jours (<code>SIGNAL_WINDOWS_DAYS</code>) comparé à la fenêtre précédente. Il faut au moins {v('SIGNAL_MIN_DECKS')} decks dans chaque fenêtre, {v('SIGNAL_MIN_APPEARANCES')} apparitions en tout, |z| ≥ {v('SIGNAL_Z_MIN')}, un écart d'au moins {asPts('SIGNAL_MIN_ABS_DELTA')} et une variation relative d'au moins {asPct('SIGNAL_MIN_REL_DELTA')}.</li>
+    <li><strong>ANOMALY</strong> (rupture d'un jour) : usage du jour comparé aux {v('ANOMALY_BASELINE_DAYS')} jours précédents, avec au moins {v('ANOMALY_MIN_DECKS')} decks le jour même, |z| ≥ {v('ANOMALY_Z_MIN')}, un écart d'au moins {asPts('ANOMALY_MIN_ABS_DELTA')} et une variation relative d'au moins {asPct('ANOMALY_MIN_REL_DELTA')} ; une carte nouvelle demande {v('ANOMALY_NEW_CARD_MIN_APPEARANCES')} apparitions. Jamais un jour de reset.</li>
+    <li><strong>« Top 100 d'abord »</strong> : le signal apparaît dans le {segmentLabel(smallest)} sans signal de même type, même sens et même fenêtre dans le {segmentLabel(largest)}. Les meilleurs joueurs adoptent ou abandonnent la carte avant les autres.</li>
+    <li>Aucun signal n'est publié pour un jour invalide. Seuls les signaux utilisent les mots « monte » et « chute » ; ailleurs, aucune flèche ni couleur de tendance.</li>
+  </ul>
+
+  <h2 id="reference">Pourquoi un écart à la référence</h2>
+  <p>Un deck compté affronte souvent un joueur hors classement, en moyenne plus faible. Le winrate brut est donc élevé, de 55 à 59 % pour presque toutes les cartes sur les premières données, et il ne dit pas si la carte est forte. L'<strong>écart à la référence</strong> compare la carte à un deck moyen du segment <em>face aux mêmes adversaires</em> : la référence de la carte pondère le winrate moyen du segment face aux adversaires du segment et face aux adversaires hors segment, selon les parties de la carte dans chaque cas. Un écart de 0 signifie « comme un deck moyen ». Chaque strate doit compter au moins {v('REF_STRATUM_MIN_GAMES')} parties (<code>REF_STRATUM_MIN_GAMES</code>), sinon la référence globale du segment sert de repli (« référence globale »).</p>
+  <p class="small">Référence et part hors segment du jour, fenêtre de {windowLabel(refWindow)} :</p>
+  <dl class="facts">
+    {segments.map((s) => {
+      const w = snapshot.segments[s]!.windows[refWindow]!;
+      return (
+        <>
+          <dt>{segmentLabel(s)}</dt>
+          <dd>winrate moyen d'un deck : {referenceText(w.reference)} ; {unrankedText(w)}</dd>
+        </>
+      );
+    })}
+  </dl>
+
+  <h2 id="seuils">Seuils en vigueur</h2>
+  <p class="small muted">Valeurs lues dans le snapshot du {day(snapshot.D)} (<code>config_hash</code> {snapshot.config_hash}). Les seuils de volume et de signaux sont provisoires et seront recalibrés sur les données réelles.</p>
+  <div class="table-scroll" tabindex="0" role="region" aria-labelledby="seuils-cap">
+    <table>
+      <caption id="seuils-cap">Seuils et paramètres</caption>
+      <thead><tr><th scope="col">Clé</th><th scope="col">Valeur</th></tr></thead>
+      <tbody>
+        {thresholds.map(([key, value]) => (
+          <tr><th scope="row"><code>{key}</code></th><td data-threshold={key}>{show(value)}</td></tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="limites">Limites connues</h2>
+  <ul>
+    <li>Le rang d'un joueur n'est connu qu'à l'intervalle de collecte près : un joueur qui entre ou sort du segment entre deux relevés peut être mal classé.</li>
+    <li>Les joueurs sortis du Top 1000 ne sont plus suivis : leurs combats suivants ne sont pas comptés.</li>
+    <li>Des faux signaux restent possibles malgré les seuils, surtout sur les petits segments.</li>
+    <li>L'écart à la référence néglige l'incertitude de la référence elle-même, et une carte très jouée pèse dans sa propre référence ; il ne tient pas compte du niveau des cartes ni des archétypes.</li>
+  </ul>
+</Layout>

@@ -28,5 +28,10 @@ def gh_warning(message: str) -> None:
     print(f"::warning::{message}")
 
 
+def gh_notice(message: str) -> None:
+    """Annotation `::notice::` (information, ni avertissement ni échec)."""
+    print(f"::notice::{message}")
+
+
 def gh_error(message: str) -> None:
     print(f"::error::{message}")

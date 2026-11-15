@@ -1,0 +1,55 @@
+{
+  "items": [
+    {
+      "name": "Fireball",
+      "id": 28000000,
+      "maxLevel": 11,
+      "elixirCost": 4,
+      "iconUrls": {"medium": "https://api-assets.clashroyale.com/cards/300/fixture-fireball.png"},
+      "rarity": "rare"
+    },
+    {
+      "name": "Knight",
+      "id": 26000000,
+      "maxLevel": 14,
+      "maxEvolutionLevel": 1,
+      "elixirCost": 3,
+      "iconUrls": {
+        "medium": "https://api-assets.clashroyale.com/cards/300/fixture-knight.png",
+        "evolutionMedium": "https://api-assets.clashroyale.com/cardevolutions/300/fixture-knight.png",
+        "heroMedium": "https://api-assets.clashroyale.com/cardheroes/300/fixture-knight.png"
+      },
+      "rarity": "common"
+    },
+    {
+      "name": "Hog Rider",
+      "id": 26000021,
+      "maxLevel": 11,
+      "elixirCost": 4,
+      "iconUrls": {"medium": "https://api-assets.clashroyale.com/cards/300/fixture-hog-rider.png"},
+      "rarity": "rare"
+    },
+    {
+      "name": "Archers",
+      "id": 26000001,
+      "maxLevel": 14,
+      "maxEvolutionLevel": 1,
+      "elixirCost": 3,
+      "iconUrls": {
+        "medium": "https://api-assets.clashroyale.com/cards/300/fixture-archers.png",
+        "evolutionMedium": "https://api-assets.clashroyale.com/cardevolutions/300/fixture-archers.png"
+      },
+      "rarity": "common"
+    },
+    {"name": "Synthetic broken entry", "id": "not-an-int", "iconUrls": {}}
+  ],
+  "supportItems": [
+    {
+      "name": "Tower Princess",
+      "id": 159000000,
+      "maxLevel": 14,
+      "iconUrls": {"medium": "https://api-assets.clashroyale.com/cards/300/fixture-tower-princess.png"},
+      "rarity": "common"
+    }
+  ]
+}

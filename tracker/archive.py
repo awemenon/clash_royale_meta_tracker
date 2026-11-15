@@ -1,7 +1,12 @@
 """Archive brute d'un passage, au format `ARCHIVE_FORMAT` = jsonl.gz (M16, D9).
 
 Une ligne JSON par enregistrement, chacune avec un champ `kind` :
-- `{"kind": "meta", ...}`            : run_id, started_at, git_sha, config_hash, trigger
+- `{"kind": "meta", ...}`            : run_id, started_at, git_sha, config_hash, trigger,
+                                       gh_run_id, gh_run_attempt, fatal ; depuis D35 (2) aussi
+                                       `http` (colonnes requests_total, http_attempts, http_429,
+                                       http_5xx, http_timeout, retries_total de `collection_runs`
+                                       et `requests_failed`) et `merge_conflicts_intra_run`.
+                                       Archives antérieures sans ces champs : toujours lisibles.
 - `{"kind": "ranking_page", "page": n, "body": {...}}`
 - `{"kind": "battle", "observer": tag, "body": {...}}`   (MVP : combats retenus nouveaux ;
                                                          J0 : voir `kind: battlelog`)

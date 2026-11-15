@@ -1,8 +1,10 @@
 """Configuration unique du tracker (D12).
 
-Toutes les valeurs chiffrées de la spécification (`docs/GDD.md`, spec v1.2) sont ici,
-sous le nom de clé exact de la spec. Les valeurs marquées [J0] sont des valeurs
-de départ, à confirmer par la sonde puis reprises en spec v2.
+Toutes les valeurs chiffrées de la spécification (`docs/GDD.md`, spec v2.0) sont ici,
+sous le nom de clé exact de la spec. Les valeurs marquées [J0] sont à confirmer par
+la sonde ; les valeurs [PROV] (D44) sont provisoires, à confirmer en revue J0.
+Les valeurs dérivées de la cadence (spec §4.7) sont **calculées** depuis
+`COLLECT_INTERVAL_H` : changer la cadence les déplace toutes ensemble.
 
 La section « Clés d'architecture » regroupe ce que la spec ne fixe pas
 (chemins d'API, noms de releases, variables d'environnement). Elles ne sont pas
@@ -17,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from datetime import date, datetime, timedelta, timezone
 
 # ---------------------------------------------------------------------------
 # Conventions
@@ -33,10 +36,12 @@ RANKING_MIN_SIZE = 900
 # M2 — Segments emboîtés (rang max inclus)
 SEGMENT_BOUNDS = (100, 500, 1000)
 
-# M3 — Calendrier
-COLLECT_CRON = "17 */6 * * *"
-COLLECT_INTERVAL_H = 6
-COLLECT_RUNS_PER_DAY_MIN = 4
+# M3 — Calendrier. Cadence [PROV] (D44) ; tout le reste du bloc en dérive (§4.7).
+# COLLECT_CRON est la grille de référence des créneaux (scheduled_at, M22). Ce n'est pas la
+# ligne `cron:` de collect.yml : le cron GitHub de secours reste à 6 h (D45 (3), D36), voir
+# COLLECT_BACKUP_CRON.
+COLLECT_INTERVAL_H = 3  # [PROV]
+COLLECT_CRON = f"17 */{COLLECT_INTERVAL_H} * * *"  # [PROV] = "17 */3 * * *"
 
 # M4 — Débit et concurrence
 MAX_CONCURRENCY = 8
@@ -68,7 +73,7 @@ BATTLE_ID_VERSION = 1
 BATTLE_ID_BYTES = 8
 
 # M11 — Tolérance de déduplication
-DEDUP_TIME_TOLERANCE_S = 0  # [J0]
+DEDUP_TIME_TOLERANCE_S = 2  # D39 ; appliquée par la collecte à partir de L33 (TASKS T22)
 
 # M12 — Quasi-doublons
 QUASI_DUP_WINDOW_S = 120
@@ -96,15 +101,25 @@ API_ERROR_RATE_WARN = 0.02
 API_ERROR_RATE_MAX = 0.10
 HTTP_429_RATE_WARN = 0.01
 
-BATTLELOG_CAPACITY = 25  # [J0]
+BATTLELOG_CAPACITY = 30  # [J0] D33 : 30 entrées observées (jusqu'à 40) ; plein = n ≥ 30
 GAP_PLAYER_RATE_MAX = 0.05
 MISSED_BATTLE_RATE_MAX = 0.03
 
 RUN_TIMEOUT_MIN = 30
 
-CRON_DELAY_WARN_MIN = 60
-COLLECT_SLOT_TOLERANCE_MIN = 120
-COLLECT_MAX_GAP_H = 8
+# M22, M26 — valeurs dérivées de la cadence (§4.7, D11), jour valide assoupli (D45 (1)).
+# Nom d'architecture : nombre de créneaux du jour (`runs_expected` de M26, « passages attendus »).
+COLLECT_SLOTS_PER_DAY = 24 // COLLECT_INTERVAL_H  # 8
+# Nom d'architecture (D45 (1), question 8 de la spec) : créneaux manqués tolérés par jour valide.
+COLLECT_SLOTS_MISSED_TOLERATED = 1
+COLLECT_RUNS_PER_DAY_MIN = COLLECT_SLOTS_PER_DAY - COLLECT_SLOTS_MISSED_TOLERATED  # 7 (§4.7 strict : 8)
+COLLECT_SLOT_TOLERANCE_MIN = COLLECT_INTERVAL_H * 60 // 3  # 60
+# Un créneau manqué toléré ouvre un écart de 2 I + retard : (1 + tolérés) × I + tolérance.
+# Avec 0 toléré, c'est la formule stricte de §4.7 (I + tolérance = 4 h).
+COLLECT_MAX_GAP_H = (
+    (1 + COLLECT_SLOTS_MISSED_TOLERATED) * COLLECT_INTERVAL_H + COLLECT_SLOT_TOLERANCE_MIN / 60
+)  # 7 h (§4.7 strict : 4 h)
+CRON_DELAY_WARN_MIN = COLLECT_SLOT_TOLERANCE_MIN // 2  # 30
 
 RUN_DURATION_WARN_MIN = 15
 ACTIONS_MINUTES_MONTHLY_BUDGET = 2000
@@ -120,17 +135,119 @@ DB_DAYS_TO_WARN_MIN = 30
 ROLLING_DAYS = 7
 DAYS_PER_MONTH = 30
 
+# M27 — Conservation en base alignée sur les saisons CR (D31, D44, D45 (4), D47).
+# Une saison commence le premier lundi du mois à 08:00 UTC (D47, D49) et dure 28 ou 35 jours. Les combats et les
+# `player_rankings` d'une saison sont purgés quand la saison suivante a SEASON_PURGE_GRACE_DAYS
+# jours (délai laissé à l'archivage de fin de saison, v0.2.1). En base : la saison en cours et au
+# plus SEASON_PURGE_GRACE_DAYS jours de la précédente. Voir `season_start`, `season_of`,
+# `season_purge_cutoff` en bas de module.
+SEASON_START_WEEKDAY = 0  # lundi (datetime.weekday)
+SEASON_RESET_HOUR_UTC = 8  # D49 : reset à 08:00 UTC le premier lundi du mois
+SEASON_MAX_DAYS = 35  # 5 semaines (28 sinon)
+SEASON_PURGE_GRACE_DAYS = 7  # D47
+# Borne dérivée (plus la règle de purge) : âge maximal d'un combat en base = 35 + 7 = 42 jours.
+RETENTION_DAYS = SEASON_MAX_DAYS + SEASON_PURGE_GRACE_DAYS
+RETENTION_TARGET_RATIO = 0.60  # §5.2 : R_max = ⌊(ratio × quota − S_fixe) / S_jour⌋
+
+# ---------------------------------------------------------------------------
+# v0.2 — Agrégats de cartes (spec v2.4 §10, M28–M34, M38, M41), lus par `tracker.analyze`
+# ---------------------------------------------------------------------------
+CARD_STATS_BATTLE_TYPES = RETAINED_BATTLE_TYPES  # M28
+CARD_SPLIT_VARIANTS = False  # M31 : variantes fusionnées avec la carte de base (Q14)
+CARD_WINRATE_EXCLUDES_MIRRORS = True  # M34 (Q15)
+CARD_WINRATE_EXCLUDES_DRAWS = True  # M34 (Q15)
+CARD_DAY_CLOSE_LAG_H = COLLECT_INTERVAL_H  # M41 : 3 h
+CARD_STATS_RECOMPUTE_DAYS = 2  # M41 : recalcul de D − 2 … D
+# M41, mode J0 : la sonde passe toutes les heures (PROBE_CRON) ; nom d'architecture, valeur de la spec.
+J0_CARD_DAY_CLOSE_LAG_H = 1
+# M41, mode J0 : un jour est exploitable si un passage existe à d + 1 00:00 + J0_CARD_DAY_CLOSE_LAG_H ou
+# plus tard, et si aucun intervalle entre passages consécutifs recouvrant le jour ne dépasse COLLECT_MAX_GAP_H.
+# M38 — seuils d'affichage [CAL] (recopiés dans le snapshot ; mesure de calibration J0 de §10.9)
+USAGE_MIN_DECKS = 200  # [CAL]
+WINRATE_MIN_GAMES = 100  # [CAL]
+WINRATE_CONFIDENT_GAMES = 400  # [CAL]
+
+# M35 — fenêtres (rapport des sommes, jamais à cheval sur un reset de saison) et jours invalides tolérés.
+CARD_WINDOWS_DAYS = (3, 7, 14)
+WINDOW_MAX_INVALID_DAYS = {1: 0, 3: 0, 7: 1, 14: 2}
+# M37 — intervalle de Wilson (95 %)
+CI_Z = 1.96
+# M43, M44 — winrate de référence par strate d'adversaire et repli sur la référence globale
+CARD_WR_REFERENCE = "stratified"
+REF_STRATUM_MIN_GAMES = 400  # [CAL]
+# M39 — RISING / FALLING (usage seul)
+SIGNAL_WINDOWS_DAYS = (3, 7)
+SIGNAL_MIN_DECKS = 1000  # [CAL]
+SIGNAL_MIN_APPEARANCES = 100  # [CAL]
+SIGNAL_Z_MIN = 3.0  # [CAL]
+SIGNAL_MIN_ABS_DELTA = 0.01  # [CAL] 1 point
+SIGNAL_MIN_REL_DELTA = 0.20  # [CAL]
+# M40 — ANOMALY (rupture d'un jour de l'usage)
+ANOMALY_MIN_DECKS = 500  # [CAL]
+ANOMALY_Z_MIN = 4.0  # [CAL]
+ANOMALY_MIN_ABS_DELTA = 0.02  # [CAL]
+ANOMALY_MIN_REL_DELTA = 0.50  # [CAL]
+ANOMALY_NEW_CARD_MIN_APPEARANCES = 30  # [CAL]
+# M40 : référence `p0 = usage_7(D − 1)`. Nom d'architecture, la spec fixe la valeur (7 j).
+ANOMALY_BASELINE_DAYS = 7
+# S3 / ARCHITECTURE §11.1 : usage glissant des séries (`usage_7`). Nom d'architecture, valeur de la spec.
+SERIES_ROLLING_USAGE_DAYS = 7
+# M42, §10.8 — site
+SITE_STALE_AFTER_H = 30
+SITE_SIGNALS_MAX = 10
+SITE_TOP_CARDS = 10
+SITE_DEFAULT_SEGMENT = 1000
+SITE_DEFAULT_WINDOW = 7
+
+# ---------------------------------------------------------------------------
+# J0 — seuils du tableau de §8 et tailles unitaires de §5.2 (D32 (4)), lus par `probe analyze`.
+# Noms d'architecture : la spec fixe les valeurs, pas les noms.
+# ---------------------------------------------------------------------------
+J0_SIMULATED_CADENCES_H = (1, 2, 3, 4, 6)  # D10 : cadences simulées sur la sonde horaire
+J0_GO_CADENCE_H = COLLECT_INTERVAL_H  # J0-4 go : seuils atteints à 3 h [PROV]
+J0_CONDITIONAL_CADENCE_H = 2  # J0-4 go sous condition : seuils atteints seulement à 2 h
+J0_ACTIONS_MINUTES_GO = round(ACTIONS_MINUTES_WARN_RATIO * ACTIONS_MINUTES_MONTHLY_BUDGET)  # 1 500 (J0-4, J0-8)
+J0_API_2XX_RATE_GO = 0.99  # J0-1
+J0_API_2XX_RATE_MIN = 0.95  # J0-1 : en dessous, no-go
+J0_RANKING_MAX_CALLS = 10  # J0-2 : 1 000 joueurs en ≤ 10 appels
+J0_DT_PERCENTILE = 99.9  # J0-6 : p99,9 de |Δt|
+J0_DT_P999_GO_MAX_S = DEDUP_TIME_TOLERANCE_S  # J0-6 go : p99,9 ≤ 2 s
+J0_DT_P999_MAX_S = 60  # J0-6 go sous condition : p99,9 ≤ 60 s ; au-delà, no-go
+J0_DT_PAIR_WINDOW_S = QUASI_DUP_WINDOW_S  # J0-6 : fenêtre d'appariement des deux côtés (120 s)
+J0_JOB_P95_GO_MIN = 10  # J0-7 go ; go sous condition jusqu'à RUN_TIMEOUT_MIN (D32)
+J0_CRON_P95_GO_MIN = 30  # J0-9 go : p95 ≤ 30 min et 0 créneau manqué
+# J0-4 (L41) : un passage d'une série simulée à c h n'est évalué que si le précédent de la série a
+# démarré c h plus tôt, à ce retard toléré près (retard de cron acceptable de J0-9) ; sinon il ne sert
+# qu'à mettre l'état à jour (passages espacés d'avant le protocole horaire, créneau manqué).
+J0_CADENCE_INTERVAL_TOLERANCE_MIN = J0_CRON_P95_GO_MIN
+J0_SLOTS_MISSED_RATE_NO_GO = 0.05  # J0-9 : taux de créneaux manqués > 5 % → no-go
+J0_ARCHIVE_MB_GO = 5  # J0-11 go ; no-go au-delà de ARCHIVE_DAILY_WARN_MB
+J0_COMPLETE_DAYS_MIN = 2  # J0-5 : mesuré sur 2 jours complets
+J0_DURATION_PERCENTILES = (50, 95)  # J0-7, J0-9 : p50 / p95
+J0_BATTLE_ROW_BYTES = 343  # §5.2 : octets par combat (`battles`, index compris, D14)
+J0_RANKING_ROW_BYTES = 80  # §5.2 : `player_rankings`, par ligne (estimation)
+J0_OTHER_TABLES_BYTES_PER_DAY = 50_000  # §5.2 : ≈ 0,05 Mo/jour (autres tables)
+J0_S_FIXE_BYTES = 20_000_000  # §5.2 : S_fixe ≈ 20 Mo [J0] (schémas Supabase, tables sans purge)
+
 # ---------------------------------------------------------------------------
 # Clés d'architecture (hors spec, pas des valeurs d'équilibrage)
 # ---------------------------------------------------------------------------
 API_BASE_URL_DEFAULT = "https://proxy.royaleapi.dev/v1"
 RANKING_PATH = "/locations/global/pathoflegend/players"  # [J0] chemin exact à confirmer
 BATTLELOG_PATH = "/players/{tag}/battlelog"  # tag encodé %23…
+CARDS_PATH = "/cards"  # §11.3 : référentiel des cartes (T32)
+CARDS_CATALOG_FILE = "data/cards/catalog.json"  # §11.3, relatif à la racine du dépôt
 
+# D45 (3) : cron GitHub de secours de collect.yml, laissé à 6 h (aucune ligne `cron:` modifiée,
+# D36). Ses créneaux sont un sous-ensemble de ceux de COLLECT_CRON (vérifié par test_config).
+COLLECT_BACKUP_CRON = "17 */6 * * *"
 PROBE_CRON = "17 * * * *"  # D10 : sonde horaire 48 h, retirée en fin de J0
 J0_RELEASE_TAG = "j0-probe"  # assets : archive brute de chaque passage de sonde
 J0_RESULTS_BRANCH = "j0-results"  # fichiers de mesures lisibles sans secret
 ARCHIVE_RELEASE_PREFIX = "archive-"  # D9 : archive-AAAA-MM
+# ARCHITECTURE §11.1 (D55) : JSON publiés par `tracker.analyze`, lus par le site au build.
+DATA_SNAPSHOTS_DIR = "data/snapshots"  # AAAA-MM-JJ.json
+DATA_SITE_DIR = "data/site"  # series-<season_id>.json
 
 ENV_API_TOKEN = "CR_API_TOKEN"
 ENV_API_BASE_URL = "CR_API_BASE_URL"
@@ -171,3 +288,43 @@ def config_hash() -> str:
     """Hash stable des valeurs de config, stocké dans `collection_runs.config_hash` (P2)."""
     payload = json.dumps(config_values(), sort_keys=True, separators=(",", ":"), default=list)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+# ---------------------------------------------------------------------------
+# Saisons CR (M27, D47) — fonctions pures
+# ---------------------------------------------------------------------------
+
+
+def season_start(d: date) -> datetime:
+    """Début de la saison qui commence dans le mois de `d` : premier lundi du mois, à
+    SEASON_RESET_HOUR_UTC (08:00) UTC (D49). Un instant de ce lundi avant 08:00 appartient encore à
+    la saison précédente : pour la saison qui contient un instant, voir `season_of`."""
+    first = date(d.year, d.month, 1)
+    monday = first + timedelta(days=(SEASON_START_WEEKDAY - first.weekday()) % 7)
+    return datetime(monday.year, monday.month, monday.day, SEASON_RESET_HOUR_UTC, tzinfo=timezone.utc)
+
+
+def _next_month(d: date) -> date:
+    return date(d.year + d.month // 12, d.month % 12 + 1, 1)
+
+
+def _previous_month(d: date) -> date:
+    return date(d.year - (d.month == 1), (d.month - 2) % 12 + 1, 1)
+
+
+def season_of(t: datetime) -> tuple[datetime, datetime]:
+    """Saison CR contenant l'instant `t` (aware) : `[début, début de la suivante)`."""
+    t = t.astimezone(timezone.utc)
+    start = season_start(t.date())
+    if t < start:
+        start = season_start(_previous_month(t.date()))
+    return start, season_start(_next_month(start.date()))
+
+
+def season_purge_cutoff(now: datetime) -> datetime:
+    """Coupure M27 (D47) : on supprime ce qui est antérieur au résultat. Début de la saison en cours
+    si elle a au moins SEASON_PURGE_GRACE_DAYS jours, sinon début de la saison précédente."""
+    start, _ = season_of(now)
+    if now >= start + timedelta(days=SEASON_PURGE_GRACE_DAYS):
+        return start
+    return season_of(start - timedelta(microseconds=1))[0]

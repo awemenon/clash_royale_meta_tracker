@@ -14,7 +14,8 @@ dependencies = [
 [project.optional-dependencies]
 # MVP seulement : la sonde J0 n'en a pas besoin.
 postgres = ["psycopg[binary]>=3.2,<4"]
-dev = ["pytest>=8", "psycopg[binary]>=3.2,<4"]
+# jsonschema : validation des JSON publiés contre docs/snapshot.schema.json (T31).
+dev = ["pytest>=8", "psycopg[binary]>=3.2,<4", "jsonschema>=4.18,<5"]
 
 [tool.setuptools.packages.find]
 include = ["tracker*"]

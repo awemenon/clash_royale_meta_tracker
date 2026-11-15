@@ -1,8 +1,15 @@
 # Architecture — Clash Royale Meta Tracker (J0 et MVP)
 
-> Propriétaire : **game-architect**. Découle de `docs/GDD.md` spec v1.2 (spec fonctionnelle, M1–M26)
-> et des décisions D5–D13. Périmètre : J0 (Faisabilité) et MVP (Collecte fiable).
+> Propriétaire : **game-architect**. Découle de `docs/GDD.md` spec v2.0 (spec fonctionnelle, M1–M27)
+> et des décisions D5–D45. Périmètre : J0 (Faisabilité) et MVP (Collecte fiable).
 > Les jalons v0.2+ ne sont qu'anticipés (§10), pas construits.
+>
+> **v2 (lot L37)** : cadence 3 h [PROV] et seuils dérivés par formule (§9), jour valide assoupli
+> (D45 (1)), déduplication tolérante ±2 s (§3.1), conservation alignée sur les saisons CR (D47 : saison en cours + 7 j de la précédente, ≤ 42 j) et purge quotidienne (§5.2),
+> arrêt d'un passage dont le créneau est déjà honoré (§3, étape 0), cron GitHub de secours resté à 6 h
+> (§7). Ce qui est marqué **[L33]** ou **[M27]** est décrit ici mais pas encore codé (TASKS T22–T27).
+>
+> **Lot L45** : §11, site v1 et agrégats de cartes (spec v2.4 §10). TASKS T28–T37.
 
 ## 1. Stack et commandes
 
@@ -12,7 +19,7 @@
 | HTTP | `httpx` (`AsyncClient`) | Asynchrone natif pour 8 requêtes en vol, timeouts fins, `MockTransport` pour tester hors réseau sans dépendance de plus. |
 | Postgres (MVP) | `psycopg` 3 (`psycopg[binary]`), extra `postgres` | Il faut du SQL arbitraire : `ON CONFLICT … DO UPDATE` avec `OR`/`COALESCE` (M10), `RETURNING (xmax = 0)`, `pg_database_size()` (M25), jointure de quasi-doublons (M12), transactions. `supabase-py` passe par PostgREST : ces opérations demanderaient des fonctions RPC côté base, plus une clé service JWT. Un seul secret : `SUPABASE_DB_URL`. |
 | Tests | `pytest` | Aucun plugin : les tests async utilisent `asyncio.run`. |
-| Orchestration | GitHub Actions (cron) | Imposé (D5). Pas de FastAPI, Redis, Celery, Docker ni Kubernetes. |
+| Orchestration | GitHub Actions, déclenché par cron-job.org (`workflow_dispatch`, D38) ; cron GitHub en secours | Imposé (D5). Pas de FastAPI, Redis, Celery, Docker ni Kubernetes. Le cron GitHub seul est trop lacunaire (D38). |
 
 Dépendances d'exécution : **httpx** seulement pour J0 ; **+ psycopg** pour le MVP.
 
@@ -25,6 +32,7 @@ python -m tracker.probe run --offline tests/fixtures --out out/local   # (après
 python -m tracker.probe analyze --input <checkout j0-results>/runs --out out/j0.json   # (après T11)
 python -m tracker.collect --storage files --data-dir out/db            # (après T15) collecte locale
 python -m tracker.quality --storage files --data-dir out/db            # (après T16)
+python -m tracker.retention --storage files --data-dir out/db          # (après T26) purge M27
 ```
 
 Pas d'étape de build. « Démarrer » = `--check` (squelette) puis `run`.
@@ -44,8 +52,10 @@ tracker/
   fetch.py                     passage de lecture commun : classement + battlelogs (M1, M4, M17)     [T5, T6]
   archive.py                   ArchiveWriter jsonl.gz, read_archive, release_tag_for (M16)          [T7]
   quality.py                   métriques pures M17–M25 + `python -m tracker.quality` (M26)          [T8, T16]
+  retention.py                 purge M27 : `python -m tracker.retention` (coupure : `config.season_purge_cutoff`) [T26]
   probe.py                     `python -m tracker.probe run|analyze` (J0)                           [T9, T11]
   probe_analyze.py             analyses inter-passages J0 (cadences simulées, Δt…)                  [T11]
+  demo_aggregates.py           comptes bruts par carte depuis les archives J0 (site v1, §11)        [L45]
   collect.py                   `python -m tracker.collect` (MVP)                                    [T15, T17]
   cli.py                       --check, annotations ::warning:: / ::error::
   storage/
@@ -56,7 +66,7 @@ tests/
   conftest.py, test_ids.py, test_config.py, test_skeleton.py
   fixtures/                    classement paginé, 3 battlelogs, corps d'erreur ; voir fixtures/README.md
 supabase/migrations/20261112000000_mvp_schema.sql
-.github/workflows/ci.yml, probe.yml, collect.yml
+.github/workflows/ci.yml, probe.yml, collect.yml, j0-aggregates.yml (§11.6)
 ```
 
 ## 3. Flux de données
@@ -70,7 +80,7 @@ supabase/migrations/20261112000000_mvp_schema.sql
                                          │ FetchResult (réponses brutes + statuts)
                  ┌───────────────────────┴───────────────────────┐
                  ▼ J0 : tracker.probe run                         ▼ MVP : tracker.collect
-   summary.json + observations.jsonl.gz + raw.jsonl.gz    classify → normalize → dédup intra-passage
+   summary.json + observations.jsonl.gz + raw.jsonl.gz    classify → normalize → dédup ±2 s (§3.1)
                  │                                         → Storage.upsert_battles / save_rankings /
                  │                                           save_players → metrics → run_status
                  ▼                                                         │
@@ -79,23 +89,39 @@ supabase/migrations/20261112000000_mvp_schema.sql
                  │                                                         │
                  ▼                                                         ▼
    tracker.probe analyze → JSON → qa-tester           tracker.quality → quality_daily (M26)
-   → docs/qa/FAISABILITE.md
+   → docs/qa/FAISABILITE.md                           tracker.retention → purge M27 (1 fois / jour UTC)
 ```
 
 ### Séparation logique pure / effets
 - **Pur, testé hors réseau** : `ids`, `normalize`, `quality` (fonctions), `probe_analyze`, la dédup
-  intra-passage et le calcul des compteurs dans `collect`. Entrées = dicts JSON des fixtures.
+  (regroupement intra-passage, identifiants candidats, choix de la ligne la plus proche),
+  `config.season_of` / `season_purge_cutoff`, l'affectation des passages aux créneaux (M22) et le calcul des compteurs dans
+  `collect`. Entrées = dicts JSON des fixtures.
 - **Effets** : `api` (réseau, transport injectable), `storage.*` (fichiers ou Postgres), `archive` (disque).
 - Le stockage n'a **aucune** logique métier hormis la sémantique d'upsert M10 et les requêtes M12/M25.
 
 ### Pipeline d'un passage MVP (`tracker.collect`)
+0. **Créneau déjà honoré (D45 (3))** [L33] : pour `--trigger schedule` seulement, avant `begin_run` et
+   avant tout appel API, on calcule le créneau du passage (`last_cron_slot(COLLECT_CRON, now)`) et on lit
+   les passages non-rejeux depuis `créneau − COLLECT_SLOT_TOLERANCE_MIN`. Si ce créneau est **déjà
+   honoré au sens de M22** (même fonction d'affectation que `quality.missed_slots`, statut et déclencheur
+   quelconques), le passage s'arrête : aucune ligne `collection_runs`, aucun appel API, code 0,
+   `::notice::slot_already_honoured slot=… by_run_id=…`, et `skipped=true` dans `$GITHUB_OUTPUT` pour
+   que les étapes suivantes du workflow (archive, qualité, conservation, fin du job) soient sautées.
+   Cas visé : cron-job.org et le cron de secours qui tirent sur le même créneau (sérialisés par la
+   concurrence `collect`), ou une relance du dispatch. Un lancement `manual` n'est jamais arrêté.
 1. `begin_run` : ligne `running` **avant** tout appel ; toute ligne `running` antérieure → `abandoned` (M21).
 2. Garde quota M25 : si `db_size_pct ≥ DB_SIZE_FAIL_RATIO` → `failed` sans écrire de combat.
 3. `run_fetch` : classement (illisible → `failed`), puis battlelogs. `ForbiddenError` ou `CircuitOpenError` → `failed`.
 4. Par log : `classify_entry` (compteurs `rejected_*`, répartition par `type` dans `notes`), puis
    `normalize_battle` avec le rang du passage (M15) et le côté observateur (`seen_by_*`).
-5. Dédup intra-passage par `battle_id` : fusion `seen_by_a OR`, `seen_by_b OR`, rangs remplis ; un écart de
-   couronnes ou de decks → `merge_conflicts` (M10). Compte `battles_dup_intra_run`, `cross_seen`.
+   **Conservation (M27)** [M27] : une observation retenue dont `battle_time < season_purge_cutoff(now)` est
+   écartée ici (ni insérée ni fusionnée), comptée dans `notes.retention_skipped` ; elle reste dans
+   `retained_seen` et dans le manifeste de l'archive.
+5. **Dédup tolérante (M11, §3.1)** [L33] : regroupement intra-passage par clé `(type, tag_a, tag_b)` à
+   ±`DEDUP_TIME_TOLERANCE_S`, puis rattachement à la base par les identifiants candidats. Fusion
+   `seen_by_a OR`, `seen_by_b OR`, rangs remplis ; un écart de couronnes ou de decks → `merge_conflicts`
+   (M10). Compte `battles_dup_intra_run`, `cross_seen`, `notes.dedup`.
 6. `upsert_battles` (→ `battles_new`, `battles_dup_prev_runs`, `merge_conflicts`), `save_rankings`,
    M20 par joueur avec `players.last_battle_time_seen`, puis `save_players`, M24 avec `previous_ranking_tags`.
 7. `count_quasi_duplicates(since = min(battle_time) du passage − QUASI_DUP_WINDOW_S)` (M12).
@@ -104,6 +130,38 @@ supabase/migrations/20261112000000_mvp_schema.sql
 10. Le temps écoulé est vérifié entre les étapes : au-delà de `RUN_TIMEOUT_MIN` → `failed`.
 
 `--replay ARCHIVE` remplace l'étape 3 par la lecture d'une archive (idempotence, reconstruction P2, §9.2).
+L'étape 0 ne s'applique pas au rejeu (`trigger = manual`). Une archive antérieure à D35, sans `meta.http`
+ou `meta.merge_conflicts_intra_run`, donne des compteurs correspondants à **`null`** (jamais 0, D45 (2),
+cohérent avec D29) et la liste des champs absents dans `notes.replay_meta_missing` [L33].
+
+### 3.1 Déduplication tolérante ±2 s (M11, D39) [L33]
+
+Invariant (M9) : pour toute ligne, `battle_id = id(battle_time, battle_type, tag_a, tag_b)`.
+`battle_time` est l'**heure retenue** (ancre), jamais réécrite.
+
+1. **Regroupement dans le passage** (pur, indépendant de l'ordre de lecture des logs) : observations
+   retenues triées par `(type, tag_a, tag_b, battle_time)` ; pour chaque clé, la plus ancienne non
+   groupée ouvre un groupe (ancre), toute observation à `≤ ancre + DEDUP_TIME_TOLERANCE_S` y entre, la
+   suivante ouvre un nouveau groupe. Au sein d'un groupe, la première version (ancre) fait foi ; une
+   différence de couronnes ou de decks → `merge_conflicts` intra-passage.
+2. **Identifiants candidats** : pour chaque heure distincte `t` d'un groupe, les
+   `2 × DEDUP_TIME_TOLERANCE_S + 1` = **5** ids `id(t + k, …)`, k = −2…+2. Le passage entier fait **une
+   seule** lecture groupée `Storage.get_battles(ids)` (≈ 5 × 25 000 ids, en lots côté Postgres :
+   `WHERE battle_id = ANY(%s)` sur la clé primaire). Aucun index supplémentaire, aucune écriture avant la
+   fin de cette lecture.
+3. **Rattachement** : si au moins une ligne existe, le groupe se rattache à la plus proche (plus petit
+   `|Δt|` avec une observation du groupe ; à égalité, la plus petite `battle_time`) ; plusieurs lignes
+   distinctes trouvées → `notes.dedup.ambiguous += 1`. Le groupe devient une observation de cette ligne :
+   fusion M10 via `upsert_battles` avec **son** `battle_id` (donc `ON CONFLICT … DO UPDATE`, 0 insertion,
+   compté `battles_dup_prev_runs`). Sinon, nouvelle ligne `battle_time = ancre`, `battle_id = id(ancre, …)`.
+4. **Mesures** : `notes.dedup = {"time_shift_merges": n, "dt_hist": {"1": …, "2": …}, "ambiguous": n}` ;
+   une fusion avec `Δt ≠ 0` (intra-passage ou avec la base) incrémente `time_shift_merges`.
+5. **Archive** : si un combat nouveau a été vu dans le passage avec un contenu différent (heure décalée,
+   couronnes, decks), les JSON bruts des deux côtés sont archivés ; le manifeste joueur porte les
+   `battle_id` **rattachés** (après l'étape 3), ce qui rend le rejeu exact.
+
+`upsert_battles` garde sa sémantique M10 ; seule la construction des lignes change (le stockage ne
+porte aucune logique de tolérance). `ids.py` n'est pas modifié (`BATTLE_ID_VERSION = 1`).
 
 ## 4. Client API (M4, M5, M18)
 
@@ -130,6 +188,8 @@ Interface `tracker.storage.base.Storage` (Protocol) : `begin_run`, `finish_run`,
 `save_rankings`, `previous_ranking_tags`, `get_players`, `save_players`, `upsert_battles`,
 `get_battles(ids)`, `count_quasi_duplicates`, `battles_per_day`, `db_size_bytes`, `upsert_quality_daily`,
 `get_quality_daily(day)`, `close` (`get_battles` et `get_quality_daily` : D23 (1)).
+Ajouts M27 [T26] : `purge_before(cutoff) -> PurgeResult` et `merge_run_notes(gh_run_id, gh_run_attempt,
+notes)` (§5.2).
 
 | Implémentation | Usage | Détail |
 |---|---|---|
@@ -143,7 +203,53 @@ du runner `ubuntu-latest` (`sudo systemctl start postgresql`), sans conteneur (T
 **J0 n'utilise pas de stockage** : la sonde n'a pas d'état entre passages. Toutes les mesures
 inter-passages (M19 `dup_prev_runs`, M20, M22, M24, cadences simulées) sont calculées **après coup** par
 `tracker.probe analyze` sur l'ensemble des passages publiés. C'est plus simple et c'est la seule façon de
-simuler les cadences 2/3/4/6 h sur les mêmes données (§8 de la spec).
+simuler les cadences 2/3/4/6 h sur les mêmes données (§8 de la spec). Un passage d'une série simulée à c h
+n'est évalué que si le précédent de la série a démarré c h plus tôt (± `J0_CADENCE_INTERVAL_TOLERANCE_MIN`) ;
+sinon (passages espacés d'avant le protocole horaire, créneau manqué) il ne fait que mettre l'état à jour (L41).
+
+### 5.2 Conservation et purge (M27, D31, D44, D45 (4), D47) [M27]
+
+- **Saisons (D47, D49)** : une saison CR commence le **premier lundi du mois à 08:00 UTC**
+  (`SEASON_RESET_HOUR_UTC = 8`) et dure 28 ou 35 jours ; un combat du premier lundi avant 08:00 UTC
+  appartient à la saison précédente. Fonctions pures de `tracker/config.py`
+  (déjà codées et testées, L37) : `season_start(d)` (premier lundi du mois de `d`, 08:00 UTC), `season_of(t)`
+  (`[début, début suivant)` de la saison contenant `t`), `season_purge_cutoff(now)`.
+- **Coupure** `C = season_purge_cutoff(now)` : début de la saison en cours si elle a au moins
+  `SEASON_PURGE_GRACE_DAYS` = 7 jours, sinon début de la saison précédente. Une saison est donc purgée
+  d'un bloc quand la suivante a 7 jours (délai laissé à l'archivage de fin de saison, v0.2.1). En base :
+  la saison en cours et au plus 7 jours de la précédente, soit au plus `RETENTION_DAYS` = 35 + 7 = **42 j**
+  (borne dérivée, utilisée pour le dimensionnement du quota, §5.2 de la spec). Utilisée aussi par
+  `collect` à l'étape 4 et par `quality`.
+- **Où** : nouvelle étape `Conservation (M27)` de `collect.yml`, **après** `Qualité (M26)` et avant
+  `Fin du job` (qui reste la dernière), `if: always() && steps.collect.outputs.skipped != 'true'` :
+  `python -m tracker.retention --storage postgres --gh-run-id "$GH_RUN_ID" --gh-run-attempt "$GH_RUN_ATTEMPT"`.
+  Pas de workflow ni de cron dédiés (aucune ligne `cron:` à ajouter, D36).
+- **Quand** : une fois par jour UTC, au **premier passage après 00:00 UTC qui atteint l'étape** (en régime
+  normal, celui de 00:17), **et de nouveau au premier passage qui suit un changement de coupure** : la
+  coupure ne change qu'une fois par saison, le lundi qui suit le reset, à 08:00 UTC ; le passage de 09:17
+  ce jour-là purge la saison close (âge maximal en base : 42 j plus au plus un intervalle de collecte). Les
+  autres jours la purge ne trouve presque rien, mais l'exécution quotidienne rattrape d'elle-même un passage
+  manqué et coûte une requête indexée. Le script lit les passages du jour (`list_runs(00:00, now)`) : si
+  l'un d'eux porte déjà `notes.retention.cutoff` égal à la coupure courante, il s'arrête (code 0). Sinon il purge et
+  écrit `notes.retention = {"cutoff", "battles_deleted", "rankings_deleted", "kept_no_archive"}` sur la
+  ligne du passage courant (`merge_run_notes`, retrouvée par `gh_run_id`/`gh_run_attempt` comme
+  `--finalize-job`). Si le passage de 00:17 tombe avant l'étape, le suivant fait la purge. La purge est
+  idempotente : une seconde exécution à la même coupure ne supprime rien.
+- **Quoi** (une transaction Postgres) :
+  - `DELETE FROM battles b USING collection_runs r WHERE b.battle_time < %(c)s AND r.run_id = b.first_run_id
+    AND r.archive_ref IS NOT NULL` (index `battle_time`) ;
+  - garde P1 : nombre de lignes `battle_time < c` dont le passage créateur n'a pas d'`archive_ref` →
+    `kept_no_archive`, `::warning::M27 …` si > 0, suppression laissée à l'humain ;
+  - `DELETE FROM player_rankings pr USING collection_runs r WHERE pr.run_id = r.run_id AND r.started_at < %(c)s`
+    (même coupure, D45 (4)) ;
+  - **jamais purgés** : `collection_runs`, `quality_daily`, `players`. Pas de `VACUUM FULL` : l'autovacuum
+    réutilise l'espace.
+- **Effets ailleurs** : `tracker.quality` ne recalcule plus un jour dont le début (00:00 UTC) est `< coupure`,
+  jour du reset compris puisque ses combats de 00:00 à 08:00 sont purgés (ligne figée, M26, D51 (1)) ;
+  `--day` sur un tel jour → message et code 0 sans écriture. `days_to_warn` est vide si la croissance est
+  ≤ 0 (M25). FileStorage implémente la même sémantique pour les tests de contrat.
+- **Rejeu** : un rejeu local ne purge pas ; il applique la coupure de son `now` (horloge injectable,
+  comme aujourd'hui pour les tests).
 
 ## 6. Schéma SQL du MVP
 
@@ -182,10 +288,17 @@ création, contraintes, RLS, droits de `anon`).
 | Fichier | Déclencheurs | Concurrence | Rôle |
 |---|---|---|---|
 | `ci.yml` | push, pull_request, manuel | — | `pip install -e .[dev]`, `pytest`, `--check` des 3 entrées. Aucun secret. |
-| `probe.yml` | `workflow_dispatch` + cron `17 * * * *` (= `PROBE_CRON`) | `j0-probe`, sans annulation | Sonde J0 (D10). Le cron ne s'exécute que si la variable de dépôt `PROBE_ENABLED = true`. Timeout du job 40 min, au-delà de `RUN_TIMEOUT_MIN` = 30 (D29 (1)). |
-| `collect.yml` | `workflow_dispatch` + cron `17 */6 * * *` (= `COLLECT_CRON`) | `collect`, sans annulation | Collecte MVP puis `tracker.quality`. Cron actif seulement si `COLLECT_ENABLED = true`. Timeout du job 40 min. |
+| `probe.yml` | `workflow_dispatch` (cron-job.org, horaire, D38) + cron `17 * * * *` (= `PROBE_CRON`, secours) | `j0-probe`, sans annulation | Sonde J0 (D10). Le cron ne s'exécute que si la variable de dépôt `PROBE_ENABLED = true`. Timeout du job 40 min, au-delà de `RUN_TIMEOUT_MIN` = 30 (D29 (1)). |
+| `collect.yml` | `workflow_dispatch` (entrée `trigger`, cron-job.org **toutes les 3 h** = `COLLECT_CRON`, D38) + cron GitHub `17 */6 * * *` (= `COLLECT_BACKUP_CRON`, secours, D45 (3)) | `collect`, sans annulation | Collecte MVP, archive, `tracker.quality`, puis `tracker.retention` (M27, §5.2). Passages planifiés actifs seulement si `COLLECT_ENABLED = true`. Timeout du job 40 min (< `COLLECT_INTERVAL_H × 60` = 180). |
 
-- `tests/test_config.py` vérifie que les cron des YAML égalent `config.COLLECT_CRON` / `config.PROBE_CRON`.
+- **Grille ou ligne cron ?** `config.COLLECT_CRON` (`17 */3 * * *` [PROV]) est la **grille de référence**
+  des créneaux : `scheduled_at`, `cron_delay_s`, créneaux manqués et écarts (M22, M26) en dérivent. La
+  ligne `cron:` de `collect.yml` n'est qu'un filet de secours et **reste à 6 h** (D45 (3) ; seul l'humain
+  modifie une ligne `cron:`, D36). Ses créneaux (00:17, 06:17, 12:17, 18:17) sont un sous-ensemble de la
+  grille ; un passage du secours sur un créneau déjà honoré par cron-job.org s'arrête à l'étape 0 (§3).
+- `tests/test_config.py` vérifie que les cron des YAML égalent `config.COLLECT_BACKUP_CRON` /
+  `config.PROBE_CRON`, que `collect.yml` n'a qu'une ligne `cron:`, et que les créneaux du secours sont
+  inclus dans ceux de `COLLECT_CRON`.
 - `tests/test_config.py` vérifie aussi que le `timeout-minutes` de chaque job de sonde et de collecte est
   strictement supérieur à `RUN_TIMEOUT_MIN` : le script s'arrête de lui-même et laisse sa trace (D29 (1)).
 - Les cron GitHub ne tournent **que sur la branche par défaut** : les workflows doivent être fusionnés sur
@@ -202,6 +315,30 @@ création, contraintes, RLS, droits de `anon`).
   (job tombé avant `begin_run`) : `::warning::`, code 0. En J0, `job.json` porte `job_started_at` et
   `job_finished_at`, écrit par la dernière étape de `probe.yml`. `tests/test_config.py` vérifie les deux.
 - Le workflow `collect` passe `--trigger schedule|manual` (M3), `GH_RUN_ID`, `GH_RUN_ATTEMPT`.
+
+### 7.1 Déclencheur externe cron-job.org (D38)
+
+Le cron GitHub se déclenche de façon trop lacunaire (D38) : le déclencheur principal est **cron-job.org**,
+qui appelle `POST /repos/<dépôt>/actions/workflows/<fichier>/dispatches` avec un jeton à grain fin limité
+au dépôt (Actions : lecture et écriture ; expire le 2027-02-12, à renouveler). Les crons GitHub restent dans
+les YAML en filet de secours ; seul l'humain commite les lignes `cron:` (D36).
+
+- **Sonde J0** (`probe.yml`) : job cron-job.org horaire à la minute 17 (UTC), corps `{"ref": "main"}`.
+  Ces passages sont enregistrés `trigger = manual` (`event` dans `job.json`) ; `probe analyze` ne calcule
+  `cron_delay_s` que sur les passages `schedule` (voir écarts du lot L32b).
+- **Collecte MVP** (`collect.yml`) : job cron-job.org `17 */3 * * *` [PROV], **fuseau UTC**, mêmes créneaux
+  que `COLLECT_CRON` (réglé par l'humain sur cron-job.org avant T20, et changé en même temps que
+  `COLLECT_INTERVAL_H` si la revue J0 modifie la cadence), corps `{"ref": "main", "inputs": {"trigger": "schedule"}}`. Un tel passage se comporte
+  comme un passage du cron : `TRIGGER = schedule`, `scheduled_at` = dernier créneau de `COLLECT_CRON`
+  (M22, recalculé par `tracker.collect`), `cron_delay_s` renseigné, créneau honoré et écart fermé pour
+  M22/M26, et le job est sauté si `COLLECT_ENABLED` ≠ `true`. Un lancement à la main (onglet Actions,
+  entrée par défaut `manual`) reste `trigger = manual`, `scheduled_at` = `null` (D34 (1)), et tourne
+  quelle que soit la variable. Si cron-job.org et le cron de secours tirent sur le même créneau, la
+  concurrence `collect` les exécute l'un après l'autre ; le second constate que son créneau est déjà
+  honoré et s'arrête sans appel API ni ligne (étape 0, D45 (3)) [L33]. Coût : ≈ 1 min Actions par job
+  arrêté (installation), dans la marge de §4.7.
+- La sauvegarde en artefact (§8.2) n'est lancée que si l'étape d'upload (`id: upload`) a échoué
+  (`steps.upload.outcome == 'failure'`, D34). `GH_EVENT_SCHEDULE` n'est plus transmis à la collecte (D34).
 
 ## 8. Destinations des résultats
 
@@ -249,9 +386,12 @@ Si le qa-tester ne peut pas lire la release, la vérification de déterminisme (
   passage, publié par `gh release upload` avec `GITHUB_TOKEN` (`permissions: contents: write`).
 - `collection_runs.archive_ref` = `archive-AAAA-MM/<fichier>` ; `archive_bytes` = taille compressée.
 - **Limites GitHub (docs « About releases », vérifiées le 2026-11-13)** : au plus **1 000 assets par release**,
-  chaque fichier **< 2 Gio**, **aucune limite de taille totale** ni de bande passante. Besoin : 4 passages/jour
-  × 31 = 124 assets/mois de ≈ 1 Mo (≈ 3–5 Mo/jour, §5.3). Marge : × 8 sur le nombre, × 2 000 sur la taille.
-  Si J0 fixe une cadence de 1 h, 744 assets/mois : encore sous la limite.
+  chaque fichier **< 2 Gio**, **aucune limite de taille totale** ni de bande passante. Besoin à 3 h [PROV] :
+  8 passages/jour × 31 = **248 assets/mois** de ≈ 0,5–1 Mo (≈ 4,5–7,5 Mo/jour quelle que soit la cadence,
+  spec §5.3). Marge : × 4 sur le nombre. À 2 h : 372 ; à 1 h : 744, encore sous la limite. Un passage
+  arrêté à l'étape 0 ne produit pas d'asset. `tests/test_config.py` vérifie `COLLECT_SLOTS_PER_DAY × 31 < 1 000`.
+- **Conservation** : l'archive n'est **jamais** purgée ; elle seule permet de reconstruire l'historique au-delà
+  de la saison en cours et des 7 premiers jours de la suivante (M27, D9, D47). La purge exige `archive_ref` sur le passage créateur (§5.2).
 - Échec d'upload → étape en échec → workflow en échec (signalé, M21). Copie de secours en artefact (14 jours)
   uniquement dans ce cas.
 
@@ -270,8 +410,31 @@ Si le qa-tester ne peut pas lire la release, la vérification de déterminisme (
 - Aucun secret dans le code ni les fixtures. Les secrets ne sont exposés qu'à l'étape qui en a besoin (`env:`
   par étape). `tests/test_config.py` vérifie que `config_values()` ne contient aucune valeur d'environnement.
 - Config : `tracker/config.py` est l'emplacement unique (D12). Les noms de clé sont ceux de la spec ;
-  `tests/test_config.py` fige les valeurs v1.2. Les clés hors spec sont regroupées sous « Clés d'architecture ».
+  `tests/test_config.py` fige les valeurs v2.0. Les clés hors spec sont regroupées sous « Clés d'architecture ».
   `config_hash()` (16 hex) est stocké dans chaque passage (P2).
+- **Valeurs dérivées de la cadence (spec §4.7)** : seules `COLLECT_INTERVAL_H` (3 [PROV]) et
+  `COLLECT_SLOTS_MISSED_TOLERATED` (1, D45 (1)) sont saisies ; le reste est **calculé** dans `config.py` :
+
+  | Clé | Formule | Valeur à I = 3 h |
+  |---|---|---|
+  | `COLLECT_CRON` | `"17 */I * * *"` | `17 */3 * * *` |
+  | `COLLECT_SLOTS_PER_DAY` (architecture, `runs_expected`) | `24 // I` | 8 |
+  | `COLLECT_RUNS_PER_DAY_MIN` | `24 // I − COLLECT_SLOTS_MISSED_TOLERATED` | 7 (D45 (1) ; §4.7 strict : 8) |
+  | `COLLECT_SLOT_TOLERANCE_MIN` | `I × 60 // 3` | 60 |
+  | `COLLECT_MAX_GAP_H` | `(1 + tolérés) × I + COLLECT_SLOT_TOLERANCE_MIN / 60` | 7 (D45 (1) ; §4.7 strict, 0 toléré : 4) |
+  | `CRON_DELAY_WARN_MIN` | `COLLECT_SLOT_TOLERANCE_MIN // 2` | 30 |
+
+  `tests/test_config.py` vérifie ces formules, leur cohérence à 2, 4 et 6 h, le budget de minutes
+  (8 × 30 × 3 = 720 ≤ 1 500, pire cas avec le secours compris), le nombre d'assets et
+  `RUN_TIMEOUT_MIN < 40 < I × 60`.
+- `DEDUP_TIME_TOLERANCE_S = 2` est en config dès la v2 mais n'est **appliquée** par la collecte qu'à partir
+  de L33 (T22). Aucun passage de production n'a lieu avant T20, qui dépend de L33 : aucun `config_hash`
+  stocké ne décrit une tolérance non appliquée. Conservation (D47) : `SEASON_START_WEEKDAY = 0` (lundi), `SEASON_RESET_HOUR_UTC = 8` (D49),
+  `SEASON_MAX_DAYS = 35`, `SEASON_PURGE_GRACE_DAYS = 7`, `RETENTION_DAYS = 35 + 7 = 42` (borne dérivée),
+  `RETENTION_TARGET_RATIO = 0.60`
+  (M27, spec §5.2 : `R_max` est calculé par le rapport J0, pas par le code).
+- `COLLECT_BACKUP_CRON = "17 */6 * * *"` (architecture) : copie de la ligne `cron:` de `collect.yml`,
+  vérifiée par test ; elle ne sert qu'à ce contrôle (le calendrier se juge sur `COLLECT_CRON`).
 
 ## 10. Ce que lira la future tâche Claude (v0.2, anticipation seulement)
 
@@ -280,3 +443,309 @@ Rien de ce qui précède n'est lu par Claude. En v0.2, un workflow `analyze` quo
 lira ce **seul fichier** dans le repo, sans secret (D7). Il contiendra, entre autres, l'état de qualité du jour
 issu de `quality_daily` (jour valide ou non, couverture, trous) pour que le rapport puisse avertir quand les
 données sont incomplètes. Le MVP ne crée ni `analyze` ni le dossier `data/snapshots/`.
+
+**Évolution prévue (v0.2.1, non spécifiée ici)** : un archivage de fin de saison (résumé compact des
+résultats de chaque saison CR, D44, D47). La purge alignée sur les saisons (M27) laisse 7 jours après la
+fin d'une saison pour qu'il tourne avant la suppression de ses combats ; l'archive brute M16 permet de toute façon de le recalculer après coup.
+Rien n'est construit au MVP.
+
+## 11. Site v1 et agrégats de cartes (D53, spec v2.4 §10, lot L45)
+
+> Ce que le site v1 doit faire : un site **public**, en lecture seule, sur la **méta des cartes**. Il
+> montre les métriques M28–M42 et les pages S1–S5. Il est hébergé sur Vercel Hobby (usage non
+> commercial). Les données viennent de Supabase gratuit (500 Mo) ou, en attendant la collecte, de la
+> sonde J0.
+>
+> Décisions du director déjà prises :
+> - les variantes d'une carte (évolution, héros) comptent avec la carte de base (M31) ;
+> - les icônes sont affichées depuis les URL `iconUrls` de l'API, sans copie dans le dépôt ;
+> - le rôle anonyme de Supabase ne lit que des agrégats ;
+> - le segment affiché par défaut est le Top 1000 ;
+> - le site est en français, avec les noms de cartes en anglais.
+>
+> Aucun seuil n'est écrit dans le site ni dans les fichiers de comptes quotidiens. Les seuils
+> **[CAL]** (des valeurs à calibrer) vivent dans `tracker/config.py`, sont recopiés dans le snapshot
+> et sont relus par la page S4.
+
+### 11.1 Calcul des agrégats : où et quand
+
+Le calcul se fait toujours en Python, par `python -m tracker.analyze`. Ce programme est le seul qui
+calcule un chiffre (spec §10, principe P2). Les deux options ci-dessous diffèrent par la manière dont
+le **site** lit les résultats :
+
+- **A** : le site lit la table `card_daily_stats` dans Supabase, par PostgREST, avec la clé anon et la RLS.
+- **B** : le site lit des **snapshots JSON commités** dans le dépôt, au moment du build, et ne sert que
+  des fichiers statiques.
+
+| Critère | A : le site lit `card_daily_stats` | B : le site lit les snapshots JSON (recommandée) |
+|---|---|---|
+| Quota Supabase (500 Mo) | Table ≈ 375 lignes/jour, ≈ 15 Mo/an (≈ 3 %, M41). À cela s'ajoute l'egress des visiteurs (5 Go/mois en offre gratuite), qui dépend du trafic public et que l'on ne maîtrise pas. | Même table, écrite par `analyze` (M41 : jamais purgée). Egress : une lecture par jour par le workflow (`CARD_STATS_RECOMPUTE_DAYS + 1` = 3 jours de combats, ≈ 12 Mo/jour, ≈ 0,4 Go/mois), quel que soit le trafic. |
+| Sécurité | La clé anon est publiée dans le navigateur. Avant d'ouvrir le site, il faut une migration qui retire à `anon` la lecture de `battles`, `player_rankings` et `collection_runs` : la migration actuelle l'accorde (spec §5.1, Q20, critère §10.9). Les agrégats lisibles sont ensuite exposés à des requêtes arbitraires. | Le site n'a **aucune** clé et ne contacte jamais Supabase. Rien d'écrivable n'est exposé. La migration de retrait des droits `anon` se fait quand même (c'est une exigence de la spec), mais aucune page ne dépend de la RLS. |
+| Simplicité | Il faut un client Supabase, une stratégie de cache ou d'ISR, et une gestion d'erreurs quand l'API est en pause. Le site et la base sont alors couplés. | `analyze` écrit des fichiers et le site les lit. Tout se teste hors réseau (`pytest`, build du site sur des fixtures). |
+| Fraîcheur | Quotidienne : l'unité est le jour clos (M41), le site n'y gagne rien. | Quotidienne, avec un délai de build et de déploiement de ≈ 1–2 min. |
+| Vercel Hobby | Fonctions ou ISR comptées dans les quotas. Le site tombe si le projet Supabase est en pause ou en panne. | Fichiers statiques seulement : seule la bande passante compte (100 Go/mois). Si la collecte ou Supabase s'arrête, le site reste en ligne avec les dernières données, et le bandeau « Données en retard » (M42) s'affiche. |
+| Reprise | Recalcul depuis `battles` (saison en cours, M27) ou depuis l'archive M16. | Pareil. En plus, chaque snapshot reste dans l'historique git, et on peut reconstruire le site d'un jour passé à partir du commit de ce jour-là. |
+
+**Recommandation : B.** Les comptes quotidiens restent dans `card_daily_stats`, comme le demande M41,
+mais le site ne lit **que** les JSON commités. Cette option ne publie aucune clé et ne dépend pas de la
+disponibilité de Supabase. Elle ne consomme pas de quota pour les visites, et les chiffres affichés
+sont ceux d'un fichier versionné, ce qui facilite la traçabilité exigée en §10.9. Si v0.4 a besoin de
+requêtes dynamiques (decks), on pourra y faire lire `card_daily_stats` par la clé anon : la RLS sera
+déjà en place.
+
+**Ce que produit `analyze`** (forme physique, laissée au game-architect par M41) :
+
+| Fichier ou table | Contenu | Taille | Lu par |
+|---|---|---|---|
+| `card_daily_stats` (Supabase) | Une ligne par `(season_id, day, segment, card_id)` (M33) : `appearances`, `mirror_appearances`, `wins`, `losses`, `draws`, `wins_opp_out`, `losses_opp_out` (v2.5 : victoires et défaites non miroirs face à un adversaire hors segment), `evo_appearances`, `hero_appearances`, `variant_known`, `partial_day`, `hours`, `config_hash`, `computed_at`. Contraintes : `wins + losses + draws + mirror_appearances = appearances`, `wins_opp_out ≤ wins`, `losses_opp_out ≤ losses`. | ≈ 15 Mo/an | `analyze` (fenêtres), le QA |
+| `card_daily_totals` (Supabase) | Une ligne par `(season_id, day, segment)`, même à `decks = 0` dès qu'un combat retenu existe ce jour-là : `decks`, `sides_capped`, `sides_unranked` (v2.5 : côtés comptés de `S` face à un adversaire sans rang stocké ≤ `S`, égalités comprises, non emboîté), `wins`, `losses`, `draws` (tous les decks comptés, sans exclusion de miroir), `wins_opp_out`, `losses_opp_out` (comptes des références M43), `variant_known` (decks avec `variants_x` renseigné, mesure de calibration §10.9), `partial_day`, `hours`, `config_hash`, `computed_at`. Contraintes : `wins + losses + draws = decks`, `sides_unranked ≤ decks`, `wins_opp_out + losses_opp_out ≤ sides_unranked`. La spec parle de « ligne de totaux » : une table séparée évite les colonnes vides. | négligeable | idem |
+| `data/snapshots/AAAA-MM-JJ.json` | Contenu minimal de M41 : jour de référence `D`, horodatages, `source`, `day_valid`, fenêtres 1/3/7/14/saison par segment et par carte, signaux, seuils, référentiel des cartes. JSON compact, sans indentation. | ≈ 250 Ko (≈ 50 Ko gzip) | site (S1, S2, S4), tâche Claude (§10) |
+| `data/site/series-<season_id>.json` | Copie des lignes de `card_daily_stats` et `card_daily_totals` d'une saison, avec les intervalles de Wilson quotidiens et l'usage sur 7 j glissants déjà calculés (M37, M35). Réécrit chaque jour pour la saison en cours, figé ensuite. | ≈ 1 Mo par saison | site (S3 : courbes et choix de la saison) |
+| `data/cards/catalog.json` | Référentiel `/cards` (§11.3) | ≈ 30 Ko | `analyze` |
+
+Pour une saison close, `series-<season_id>.json` est aussi la matière de l'archivage v0.2.1. Les
+snapshots datés pèsent ≈ 20 Mo/an dans l'historique git une fois compressés. Si cela devient gênant,
+on pourra ne garder que le dernier snapshot de chaque saison.
+
+**Quand.** Un workflow `site-data.yml` tourne une fois par jour vers 01:05 UTC. Il est déclenché **en
+`workflow_dispatch` seulement**, par cron-job.org (D38), sans aucune ligne `cron:` (D36). Il tourne
+donc après le passage de 00:17 : avec `CARD_DAY_CLOSE_LAG_H` = 3 h, le jour J−1 n'est clos qu'au
+passage de 03:17, si bien que l'exécution de 01:05 publie J−2. Deux possibilités :
+- accepter ce délai ;
+- déclencher à 03:50 UTC.
+
+Je propose **03:50 UTC** : le snapshot porte alors sur J−1.
+
+À chaque exécution, le workflow :
+1. met à jour `/cards` (§11.3) ;
+2. recalcule `D − 2 … D` (M41 : jours figés, coupure `C`) ;
+3. écrit les tables, puis le snapshot et la série de la saison ;
+4. commite `data/` sur `main` avec `github-actions[bot]` ;
+5. déclenche le déploiement (§11.5).
+
+### 11.2 Stack du site
+
+| Élément | Choix | Pourquoi |
+|---|---|---|
+| Générateur | **Astro** (TypeScript), sortie statique (`output: 'static'`, dossier `dist/`). Preset Vercel « Astro » détecté automatiquement. | Les données changent une fois par jour : aucun serveur n'est utile. Astro produit du HTML sans JS par défaut, ce qui aide sur mobile à 360 px (§10.8). Il génère une page par carte (S3) avec `getStaticPaths`. Le JS se limite aux îlots qui en ont besoin. Next.js en export statique marcherait aussi, mais il chargerait React sur chaque page et ajouterait un routeur client sans usage ici (écart à D5, voir le rapport L45). |
+| Interactivité | **Un îlot** en TypeScript sans framework pour S2, de même que les sélecteurs de S1. Il lit `?segment=&window=&sort=&order=` (§10.8) et trie ou filtre les lignes du snapshot. **Aucun calcul de métrique** dans le navigateur : il ne fait que trier, filtrer et formater des valeurs déjà présentes. | L'URL porte la vue, comme l'exige §10.8. Sans JS, la page affiche la vue par défaut (Top 1000, 7 j, tri par usage), rendue au build. |
+| Graphiques (S3) | **SVG écrits à la main**, rendus au build : courbe d'usage avec bande de Wilson, usage 7 j, winrate avec bande, repères aux jours partiels. Un graphique par segment pour la saison en cours. Les autres saisons sont des pages générées : `/cartes/{id}/saison/{season_id}`. | Trois formes simples ne justifient pas une bibliothèque (Recharts ≈ 100 Ko plus React). Aucun JS, et le SVG produit est testable. Les points absents (M38 : `games_wr < WINRATE_MIN_GAMES`, fenêtre incomplète) ne sont pas tracés : les valeurs vides sont déjà dans les données. |
+| Données au build | `site/src/lib/data.ts` lit `../data/snapshots/` (le dernier fichier) et `../data/site/series-*.json`. Le build copie aussi le snapshot du jour dans `dist/data/snapshot.json`, pour l'îlot. | Le Root Directory de Vercel vaut `site`. L'option « Include files outside the root directory in the Build Step » est activée par défaut, donc `../data` est lisible. |
+| Tests | `vitest` pour `src/lib/` (formats §10.8, règles d'affichage M38, tri avec les valeurs vides en fin de liste). `astro check` et `astro build` en CI sur un snapshot de fixture. Une recherche du motif `#[0289PYLQGRJCUV]{3,}` dans `dist/` doit trouver 0 résultat. | Tests hors réseau, sans secret. |
+
+**Pages** : S1 `/`, S2 `/cartes`, S3 `/cartes/{card_id}`, S4 `/methode`, S5 `/mentions`. Toutes ont le
+bloc de fraîcheur (M42) et le pied de page de la politique de fans, recopié mot pour mot. Le bandeau
+« Données en retard » dépend de l'heure de **consultation** (`now − computed_at > SITE_STALE_AFTER_H`) :
+c'est une comparaison de dates, pas une métrique, et un petit script la fait dans le navigateur, avec
+le seuil lu dans le snapshot. Sans JS, le bloc de fraîcheur affiche quand même la date de calcul.
+
+**Accessibilité** :
+- chaque SVG a `role="img"`, un `aria-label` qui le résume (« usage de 12,0 % à 14,1 % sur la saison »)
+  et un tableau équivalent dans un `<details>` ;
+- un signal se lit par son texte (« RISING », « monte ») et son symbole, jamais par la seule couleur ;
+  conformément à M38, une carte sans signal n'a aucune couleur ;
+- contrastes AA, focus visible, en-têtes de tableau triables sous forme de `<button>` avec
+  `aria-sort`, `lang="fr"` ;
+- l'`alt` d'une icône est le nom de la carte.
+
+Objectif : Lighthouse accessibilité ≥ 95 sur mobile.
+
+**Mobile** : la mise en page part de 360 px. Le tableau S2 garde la colonne carte figée et défile
+horizontalement. Les sélecteurs sont des `<select>` natifs. Les icônes viennent de l'URL `medium` de
+l'API, affichées en 48–64 px avec `width`/`height` fixés et `loading="lazy"`.
+
+### 11.3 Données des cartes (`/cards`)
+
+- `python -m tracker.cards` est la première étape de `site-data.yml`. Il utilise le secret
+  `CR_API_TOKEN`, qui existe déjà.
+- Il appelle `GET /cards` via `ApiClient`, avec la même politique M4/M5 que la collecte.
+- Il écrit `data/cards/catalog.json`, trié par id : `id`, `name` (anglais, tel que l'API le donne),
+  `rarity`, `elixirCost`, `maxLevel`, `maxEvolutionLevel`, `iconUrls.medium`,
+  `iconUrls.evolutionMedium`, `iconUrls.heroMedium`. Le fichier n'est réécrit que si son contenu
+  change : c'est ce qui sert de cache.
+- **Icônes** : le site affiche directement les URL de l'API (décision du director), sans rien copier.
+  Si une image ne charge pas, le nom reste affiché, puisqu'il est dans le texte et l'`alt`.
+- **Échec de l'API** : `tracker.cards` garde le catalogue précédent et émet un `::warning::`, et le site
+  se construit quand même. Une carte présente dans les agrégats mais absente du catalogue est d'abord
+  complétée par les champs `name`/`iconUrls` d'un battlelog, s'il y en a un dans la fenêtre lue (M41).
+  Sinon elle s'affiche « Carte {id} ».
+- La session Claude n'a aucun secret (D7) : elle lit `catalog.json` dans le dépôt. En mode J0, le
+  référentiel vient des battlelogs bruts, ce qui n'oblige pas à appeler `/cards`.
+
+### 11.4 Arborescence : `site/` dans ce dépôt
+
+```text
+tracker/
+  demo_aggregates.py   comptes bruts par carte depuis les archives J0 (fait, L45)
+  analyze.py           M28–M41 : card_daily_stats, snapshot, séries (sources postgres | j0)       [T29–T31]
+  cards.py             référentiel /cards                                                       [T32]
+supabase/migrations/2026111xxxxxxx_card_stats.sql   tables d'agrégats + droits anon (§5.1)      [T28]
+data/
+  cards/catalog.json
+  snapshots/AAAA-MM-JJ.json
+  site/series-<season_id>.json
+site/                  projet Astro : squelette T33, pages S1–S5 T34 (package.json, astro.config.mjs, tsconfig.json)
+  src/pages/index.astro, cartes/index.astro, cartes/[id].astro, cartes/[id]/saison/[season].astro,
+            methode.astro, mentions.astro
+  src/components/      Freshness, Footer, SignalList, CardTable (îlot), UsageChart, WinrateChart
+  src/lib/             data.ts, format.ts, display.ts (M38), sort.ts (+ *.test.ts)
+  test/fixtures/       snapshot et série synthétiques (CI)
+.github/workflows/
+  j0-aggregates.yml    workflow_dispatch : comptes bruts J0 → branche j0-results (fait, L45)
+  site-data.yml        workflow_dispatch : cards → analyze → commit data/ → déploiement           [T35]
+  ci.yml               + job `site` (npm ci, vitest, astro check, astro build)                   [T33]
+```
+
+On garde le **même dépôt** pour quatre raisons :
+- l'application Vercel voit déjà ce dépôt privé ;
+- les données sont produites ici, et le site comme la tâche Claude les lisent ici ;
+- un changement de schéma du snapshot touche `analyze.py` et `site/` dans **une** PR, sous une seule
+  CI ;
+- un dépôt séparé demanderait un jeton inter-dépôts pour pousser les données.
+
+Les inconvénients sont mineurs et se règlent par configuration :
+- Vercel construirait à chaque push, d'où une *Ignored Build Step* (§11.5) ;
+- la CI ne doit pas tourner sur les commits de données, d'où un `paths-ignore: ['data/**']` sur `push`
+  dans `ci.yml`.
+
+### 11.5 Déploiement sur Vercel (import du dépôt)
+
+L'humain a déjà un compte Vercel relié à GitHub, et l'application voit
+`awemenon/clash_royale_meta_tracker`. Il faut **importer ce dépôt** (Dashboard → *Add New… → Project*
+→ *Import*) avec les réglages suivants :
+
+| Réglage | Valeur |
+|---|---|
+| Project Name | au choix (donne l'URL `<nom>.vercel.app`, Q18) |
+| Framework Preset | **Astro** |
+| Root Directory | **`site`** |
+| Include files outside the Root Directory in the Build Step | **activé** (valeur par défaut, nécessaire pour lire `../data`) |
+| Install Command | `npm ci` |
+| Build Command | `npm run build` (= `astro check && astro build`) |
+| Output Directory | `dist` |
+| Node.js Version (*Settings → Build and Deployment*) | 22.x (même valeur que `engines.node` de `site/package.json`) |
+| Environment Variables | **aucune**. Le site ne lit aucun secret ni aucune clé Supabase. |
+| Production Branch (*Settings → Environments → Production*) | `main` |
+| Ignored Build Step (*Settings → Git*) | commande `git diff --quiet HEAD^ HEAD -- . ../data` : aucun build si ni `site/` ni `data/` n'ont changé |
+| Deployment Protection | valeur par défaut (les previews demandent une connexion Vercel, la production est publique) |
+
+Ce que l'humain devra faire, dans l'ordre (T36) :
+1. Importer le dépôt avec ces réglages, **une fois que `site/` existe sur une branche poussée** (T33).
+2. Créer un *Deploy Hook* (*Settings → Git → Deploy Hooks*, branche `main`) et enregistrer son URL dans
+   le secret Actions `VERCEL_DEPLOY_HOOK_URL`. `site-data.yml` l'appelle après son commit de données.
+   **Pourquoi** : sur Hobby, pour un dépôt privé, Vercel peut refuser de déployer automatiquement un
+   commit dont l'auteur n'est pas le titulaire du compte, ce qui est le cas de `github-actions[bot]`.
+   Le hook déclenche le build sans dépendre de l'auteur du commit. À vérifier en T36 : si le push du
+   bot déploie déjà, le hook est redondant mais sans danger. Si le hook lui-même est refusé, on passe
+   par un déploiement CLI (`vercel deploy --prod`, secret `VERCEL_TOKEN`).
+3. Ajouter la variable Actions `SITE_DATA_ENABLED = true`, qui permet de couper le workflow sans commit.
+4. Vérifier que `main` accepte les pushes de `GITHUB_TOKEN` : `permissions: contents: write` dans
+   `site-data.yml`, et aucune règle de protection qui les bloque.
+5. Sur cron-job.org, créer le job quotidien de 03:50 UTC : `POST
+   /repos/awemenon/clash_royale_meta_tracker/actions/workflows/site-data.yml/dispatches`, corps
+   `{"ref": "main"}`, avec le jeton à grain fin existant (Actions en lecture et écriture).
+6. Valider le nom du site et le domaine (Q18).
+
+**Tant que le site n'est pas sur `main`** :
+- **Production.** `main` n'a pas de dossier `site/`. Le premier build de production, lancé par
+  l'import, échoue (« Root Directory "site" does not exist ») et `<nom>.vercel.app` reste sans
+  déploiement. C'est sans conséquence : rien n'est publié.
+- **Preview.** Chaque push sur la branche de travail qui modifie `site/` ou `data/` produit un
+  déploiement *Preview* (URL `…-git-<branche>-….vercel.app`). Il n'est visible qu'après connexion à
+  Vercel (protection par défaut), ce qui permet de valider le site avant de l'ouvrir au public.
+- **Mise en public.** Elle a lieu à la fusion sur `main` : le build de production part et le site
+  devient public. On peut aussi faire *Promote to Production* sur une preview. Il ne faut **pas**
+  changer la branche de production pour la branche de travail : le site deviendrait public avant la
+  revue.
+- Le Deploy Hook vise `main` : le déclencher avant la fusion échoue de la même façon, sans effet.
+  `SITE_DATA_ENABLED` reste à `false` jusqu'à la fusion.
+
+### 11.6 Développement sur les données J0 (Q13)
+
+`observations.jsonl.gz` (branche `j0-results`) ne contient que des `deck_hash`, **pas d'ids de
+cartes**. Les cartes ne figurent que dans les logs bruts : assets `raw-<clé>.jsonl.gz` de la release
+`j0-probe`, ≈ 16 Mo par passage.
+
+- **Voie normale : le workflow `j0-aggregates.yml`.**
+  - Il se lance uniquement en `workflow_dispatch` et n'utilise que `GITHUB_TOKEN`, avec
+    `contents: write` comme seule permission.
+  - Il télécharge les assets (`gh release download`) et lance `python -m tracker.demo_aggregates`.
+  - Il commite `aggregates/j0_cards.json` et `aggregates/j0_cards_rows.jsonl` sur `j0-results`. Ces
+    fichiers ne contiennent aucun tag joueur, et la session Claude les lit par `git fetch`, sans secret
+    (D7).
+  - Il partage le groupe de concurrence `j0-probe` pour ne pas se heurter aux pushes de la sonde.
+  - **À noter : le workflow doit être sur `main` pour être déclenchable.** Il faut donc le fusionner,
+    ou le faire commiter par l'humain.
+- **Constat du lot L45.** Dans cette session, `gh api` en REST (passant par le proxy de la session)
+  a pu lire et télécharger les assets de la release. C'est ce qui a permis de lancer le script sur les
+  vraies données. Je ne présente pas cette voie comme la voie normale : elle dépend de l'environnement
+  de la session, et D7 veut que la session n'ait accès à aucun secret. Le workflow reste la référence.
+- **Ce que fait `demo_aggregates`.**
+  - Il applique M7 et M8, le rang du passage (M15, M29), la déduplication de tous les passages
+    ensemble (`battle_id` strict, puis ±2 s par `collect.group_observations`), les variantes
+    fusionnées (M31), et les miroirs et égalités de M33/M34 (`wins + losses + draws + mirror =
+    appearances`).
+  - Il **n'applique pas** le plafond M30, ni les jours exploitables J0 de M41, ni les fenêtres, ni les
+    signaux : ces règles relèvent de `analyze --source j0` (T30).
+  - Sa sortie est déterministe.
+  - Résultat du 14/11 sur 10 passages : 222 066 observations donnent 33 955 combats et 123 cartes, en
+    ≈ 1 min 20 s.
+- **Lot L47 (T30).** `analyze --source j0` existe : il réutilise `demo_aggregates.load_j0` (lecture et
+  déduplication), applique le plafond M30 et les jours exploitables de M41, et écrit un snapshot au
+  schéma **provisoire** `card_snapshot/0` (fenêtre 1 seulement, comptes M33 et mesures de
+  calibration), en attendant le schéma de T31. Les migrations (`supabase/migrations/`) sont appliquées
+  dans l'ordre des noms ; `20261114000000_card_stats.sql` crée les deux tables et ferme les tables
+  brutes au rôle `anon`.
+- **Ensuite.** `analyze --source j0` produira, dans le même workflow, le snapshot et la série au format
+  de production (`source = "j0_probe"`, bandeau M42), commités dans `data/` sur `main`. Le site sera
+  alors identique en mode démo et en production. `demo_aggregates` restera un contrôle indépendant des
+  comptes `A`, `Mi`, `wins`, `losses` et `draws` (§10.9, contrôles QA).
+
+### 11.7 Schéma du snapshot `card_snapshot/1` et des séries `card_series/1` (T31, lot L49)
+
+Le schéma définitif est `docs/snapshot.schema.json` (JSON Schema 2020-12, `oneOf` snapshot ou séries,
+`additionalProperties: false` partout). Il remplace le schéma provisoire `card_snapshot/0` de L47. Les
+tests valident chaque JSON publié contre lui (`jsonschema`, dépendance `dev` seulement).
+
+**Règles communes.**
+- JSON compact, clés triées, tous les flottants arrondis à `RATIO_DIGITS` décimales, sans `-0.0`.
+- Un ratio ou un intervalle dont le dénominateur vaut 0 vaut `null`. Un intervalle est un couple
+  `[lo, hi]` (Wilson, `z = CI_Z`, M37).
+- Les écarts et les deltas sont des fractions (0,08 = +8,0 points) : le site les met en forme.
+- Aucun tag de joueur.
+- Fichier réécrit seulement si son contenu change hors `computed_at`.
+
+**Snapshot `data/snapshots/<D>.json`** (`schema = "card_snapshot/1"`) :
+- **En-tête** : `D`, `season_id` (le jour du reset, la saison qui commence), `computed_at`, `source`
+  (`collect` ou `j0_probe`), `certified`, `last_run_at`, `day_valid`, `reasons`, `partial_day`,
+  `config_hash`, `git_sha`, `j0` (période de la sonde, ou `null`), `thresholds` (clés de §10 en
+  vigueur), `windows` = `["1", "3", "7", "14", "season"]`, `calibration` (§10.9, ou `null`).
+- **`segments["100"|"500"|"1000"].windows[<w>]`** :
+  - `window` : `length`, `start`, `end`, `complete`, `days_used`, `days_invalid` (M35) ;
+  - `totals` : comptes sommés de `card_daily_totals`, plus `unranked_share` et `capped_share` ;
+  - `reference` (M43) : `ref_wr`, `ref_wr_in` et `ref_wr_out`, chacun avec `_n` et `_ci`, plus
+    `stratified` (les deux strates ≥ `REF_STRATUM_MIN_GAMES`) et `display` ;
+  - `cards[]` (cartes avec `appearances > 0`, triées par `card_id`) : les comptes, `decks`, `usage`,
+    `usage_ci`, `games_wr`, `winrate`, `winrate_ci`, `g_in`, `g_out`, `winrate_in`, `winrate_in_ci`,
+    `ref_c`, `ref_stratified`, `wr_rel`, `wr_rel_ci` (M44), `mirror_rate`, `evo_share`, `hero_share`,
+    les deltas M36 `delta`, `rel_delta`, `winrate_delta` et `wr_rel_delta` (toujours `null` pour
+    `season`), et `display` (M38).
+  - Les valeurs de `display` sont `shown`, `low_confidence`, `hidden` ou `insufficient`, pour `usage`,
+    `winrate` (règle commune au winrate et à `wr_rel`) et `winrate_in`.
+- **`signals[]`** (M39, M40 ; liste vide si `day_valid = false`) :
+  - champs : `card_id`, `segment`, `window` (1 pour ANOMALY), `type` (`RISING`, `FALLING`, `ANOMALY`),
+    `direction`, `u0`, `u1`, `delta`, `rel_delta`, `z` (`null` pour une carte nouvelle), `a0`, `a1`,
+    `n0`, `n1`, `top100_lead` ;
+  - contexte M44 (`games_wr`, `wr_rel`, `wr_rel_ci`, `ref_c`, `ref_stratified`, `winrate`,
+    `winrate_ci`), à `null` sous `WINRATE_MIN_GAMES` ;
+  - tri par (`type`, `segment`, `window`, `card_id`).
+- **`cards`** : référentiel `{card_id: {name, icon, rarity, elixirCost}}` des cartes présentes.
+
+**Séries `data/site/series-<season_id>.json`** (`schema = "card_series/1"`) :
+- **En-tête** : `season_id`, `until`, `source`, `certified`, `computed_at`, `config_hash`.
+- **`days[]`** : `day`, `valid`, `reasons`, `partial_day`.
+- **`totals[]`** : une entrée par (jour, segment), avec les comptes, `partial_day`, `hours`, les parts et
+  `reference` (M43 du jour).
+- **`cards[]`** : une entrée par (jour, segment, carte), avec les métriques du jour (mêmes champs que
+  `cards[]` du snapshot, sans deltas), `usage_7` et `usage_7_ci` (fenêtre glissante de
+  `SERIES_ROLLING_USAGE_DAYS` jours, `null` si elle est incomplète).

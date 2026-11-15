@@ -29,7 +29,12 @@ from conftest import TAG_A, TAG_B, TAG_D
 from tracker import config, quality
 from tracker.ids import battle_id, deck_hash
 from tracker.models import BattleRow, PlayerState, RankingEntry, RunMetrics, RunStatus
-from tracker.storage.base import QUALITY_DAILY_COLUMNS, Storage
+from tracker.storage.base import (
+    CARD_DAILY_STATS_COLUMNS,
+    CARD_DAILY_TOTALS_COLUMNS,
+    QUALITY_DAILY_COLUMNS,
+    Storage,
+)
 from tracker.storage.files import FileStorage
 
 T0 = datetime(2026, 11, 10, 18, 32, 45, tzinfo=timezone.utc)
@@ -55,8 +60,8 @@ def _postgres_storage(tmp_path: Path) -> Storage:
 
     with psycopg.connect(url, autocommit=True) as conn:
         conn.execute(
-            "TRUNCATE collection_runs, players, player_rankings, battles, quality_daily "
-            "RESTART IDENTITY CASCADE"
+            "TRUNCATE collection_runs, players, player_rankings, battles, quality_daily, "
+            "card_daily_stats, card_daily_totals RESTART IDENTITY CASCADE"
         )
     return PostgresStorage(url)
 
@@ -118,9 +123,10 @@ def battle(
     )
 
 
-def runs_by_id(storage: Storage) -> dict[int, RunMetrics]:
+def runs_by_id(storage: Storage, *, include_replays: bool = False) -> dict[int, RunMetrics]:
     window = timedelta(days=365)
-    return {r.run_id: r for r in storage.list_runs(T0 - window, T0 + window)}
+    runs = storage.list_runs(T0 - window, T0 + window, include_replays=include_replays)
+    return {r.run_id: r for r in runs}
 
 
 # --------------------------------------------------------------------------- M21 : cycle de vie
@@ -182,6 +188,18 @@ def test_list_runs_half_open_interval(storage):
     ids = [storage.begin_run(run_metrics(T0 + timedelta(hours=6 * i))) for i in range(3)]
     got = storage.list_runs(T0, T0 + timedelta(hours=12))
     assert [r.run_id for r in got] == ids[:2]
+
+
+def test_list_runs_excludes_replay_rows_by_default(storage):
+    """D35 (1) : les lignes `notes.replay_of` sont ignorées de M22 / M26 (lecture par défaut)."""
+    normal = storage.begin_run(run_metrics(T0))
+    rep = storage.begin_run(run_metrics(T0 + timedelta(hours=1), notes={"replay_of": {"run_id": 1}}))
+    other = storage.begin_run(run_metrics(T0 + timedelta(hours=2), notes={"calendar": {}}))
+    m = run_metrics(T0 + timedelta(hours=1), notes={"replay_of": {"run_id": 1}, "thresholds": []})
+    storage.finish_run(replace(m, run_id=rep, status=RunStatus.OK))  # aussi après finish_run
+    window = (T0 - timedelta(days=1), T0 + timedelta(days=1))
+    assert [r.run_id for r in storage.list_runs(*window)] == [normal, other]
+    assert [r.run_id for r in storage.list_runs(*window, include_replays=True)] == [normal, rep, other]
 
 
 # --------------------------------------------------------------------------- M1, M24 : classement
@@ -349,6 +367,19 @@ def test_quasi_duplicates_since_bound(storage):
     assert storage.count_quasi_duplicates(T0 + timedelta(seconds=91)) == 0
 
 
+def test_quasi_duplicates_until_bound(storage):
+    """D26 (1, 4) : paire rattachée à sa ligne la plus récente, comptée si celle-ci ∈ [since, until)."""
+    run_id = storage.begin_run(run_metrics())
+    later = T0 + timedelta(seconds=90)
+    storage.upsert_battles([battle(run_id), battle(run_id, at=later)])
+    since = T0 - timedelta(days=1)
+    assert storage.count_quasi_duplicates(since, None) == storage.count_quasi_duplicates(since) == 1
+    assert storage.count_quasi_duplicates(since, later + timedelta(seconds=1)) == 1
+    assert storage.count_quasi_duplicates(since, later) == 0  # borne haute exclue
+    assert storage.count_quasi_duplicates(T0, T0 + timedelta(seconds=1)) == 0  # seule la plus ancienne
+    assert storage.count_quasi_duplicates(later, later + timedelta(days=1)) == 1
+
+
 def test_quasi_duplicates_counts_pairs(storage):
     run_id = storage.begin_run(run_metrics())
     rows = [battle(run_id, at=T0 + timedelta(seconds=s)) for s in (0, 40, 80)]
@@ -465,6 +496,21 @@ def test_aggregate_day_row_fits_storage(storage):
         assert got[key] == (pytest.approx(value) if isinstance(value, float) else value), key
 
 
+def test_compute_day_ignores_replay_rows(storage):
+    """D35 (1) : un rejeu démarré sur un créneau ne l'honore pas et n'entre pas dans M26."""
+    day = T0.date()
+    slots = quality.cron_slots(day)
+    rep = storage.begin_run(run_metrics(slots[0], notes={"replay_of": {"run_id": 7}}))
+    storage.finish_run(replace(run_metrics(slots[0], notes={"replay_of": {"run_id": 7}}),
+                               run_id=rep, status=RunStatus.OK, players_targeted=10, players_ok=10,
+                               battles_new=5, merge_conflicts=2))
+    now = datetime.combine(day + timedelta(days=1), datetime.min.time(), timezone.utc) + timedelta(days=1)
+    row = quality.compute_day(storage, day, now)
+    assert row["runs_ok"] == 0 and row["slots_missed"] == len(slots)
+    assert row["battles_by_collect_day"] == 0 and row["merge_conflicts"] == 0
+    assert row["coverage_min"] is None
+
+
 MIGRATIONS = Path(__file__).resolve().parents[1] / "supabase" / "migrations"
 _TABLE_RE = re.compile(
     r"create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?quality_daily\s*\((.*?)\n\);", re.I | re.S
@@ -523,10 +569,93 @@ def test_run_metrics_roundtrip(storage):
         gh_run_id=9876543210,
         gh_run_attempt=2,
         job_started_at=T0 - timedelta(seconds=30),
+        job_finished_at=T0 + timedelta(minutes=6),
         notes={"k": [1, 2]},
     )
     storage.finish_run(final)
     assert runs_by_id(storage)[run_id] == final
+
+
+def test_replay_counters_accept_null(storage):
+    """T25, D45 (2) : compteurs HTTP et `merge_conflicts` non mesurés (rejeu d'une archive
+    ancienne) écrits et relus à `null`, jamais 0 (colonnes sans `not null` dans la migration)."""
+    m = run_metrics(T0)
+    run_id = storage.begin_run(m)
+    names = ("requests_total", "http_attempts", "http_429", "http_5xx", "http_timeout",
+             "retries_total", "merge_conflicts")
+    final = replace(m, run_id=run_id, status=RunStatus.OK, **{name: None for name in names},
+                    notes={"replay_of": {"run_id": 1}, "replay_meta_missing": ["http.requests_total"]})
+    storage.finish_run(final)
+    stored = runs_by_id(storage, include_replays=True)[run_id]
+    assert all(getattr(stored, name) is None for name in names)
+
+
+def test_begin_run_writes_job_finished_at(storage):
+    """D26 (1) : `job_finished_at` est écrit dès `begin_run` s'il est fourni, et relu en UTC."""
+    paris = timezone(timedelta(hours=1))
+    run_id = storage.begin_run(run_metrics(job_finished_at=(T0 + timedelta(minutes=7)).astimezone(paris)))
+    stored = runs_by_id(storage)[run_id].job_finished_at
+    assert stored == T0 + timedelta(minutes=7)
+    assert stored.utcoffset() == timedelta(0)
+    bare = storage.begin_run(run_metrics())
+    assert runs_by_id(storage)[bare].job_finished_at is None
+
+
+# --------------------------------------------------------------------------- D20 : finish_job
+
+
+def test_finish_job_writes_matching_row_only(storage):
+    run_id = storage.begin_run(run_metrics(gh_run_id=111, gh_run_attempt=1))
+    other = storage.begin_run(run_metrics(T0 + timedelta(hours=6), gh_run_id=222, gh_run_attempt=1))
+    before = runs_by_id(storage)
+    end = T0 + timedelta(minutes=4, seconds=1)
+    assert storage.finish_job(111, 1, end) is True
+    after = runs_by_id(storage)
+    assert after[run_id] == replace(before[run_id], job_finished_at=end)  # rien d'autre ne bouge
+    assert after[other] == before[other]
+
+
+def test_finish_job_without_matching_row(storage):
+    run_id = storage.begin_run(run_metrics(gh_run_id=111, gh_run_attempt=1))
+    before = runs_by_id(storage)
+    assert storage.finish_job(999, 1, T0) is False
+    assert storage.finish_job(111, 2, T0) is False
+    assert runs_by_id(storage) == before
+    assert before[run_id].job_finished_at is None
+
+
+def test_finish_job_on_empty_storage(storage):
+    assert storage.finish_job(111, 1, T0) is False
+
+
+def test_finish_job_touches_only_the_right_attempt(storage):
+    first = storage.begin_run(run_metrics(gh_run_id=111, gh_run_attempt=1))
+    second = storage.begin_run(run_metrics(T0 + timedelta(minutes=30), gh_run_id=111, gh_run_attempt=2))
+    end = T0 + timedelta(minutes=45)
+    assert storage.finish_job(111, 2, end) is True
+    runs = runs_by_id(storage)
+    assert runs[first].job_finished_at is None
+    assert runs[second].job_finished_at == end
+    assert runs[first].status == RunStatus.ABANDONED  # statut laissé à begin_run
+
+
+def test_finish_job_survives_finish_run(storage):
+    """`finish_run` écrit toutes les colonnes : il doit être appelé avant `finish_job` (le
+    workflow l'exécute en dernier) ; ce test fixe l'ordre attendu."""
+    m = run_metrics(gh_run_id=111, gh_run_attempt=1)
+    run_id = storage.begin_run(m)
+    storage.finish_run(replace(m, run_id=run_id, status=RunStatus.OK, finished_at=T0 + timedelta(minutes=3)))
+    end = T0 + timedelta(minutes=4)
+    assert storage.finish_job(111, 1, end) is True
+    run = runs_by_id(storage)[run_id]
+    assert (run.status, run.finished_at, run.job_finished_at) == (RunStatus.OK, T0 + timedelta(minutes=3), end)
+
+
+def test_finish_job_rejects_naive_datetime(storage):
+    run_id = storage.begin_run(run_metrics(gh_run_id=111, gh_run_attempt=1))
+    with pytest.raises(ValueError):
+        storage.finish_job(111, 1, datetime(2026, 11, 10, 18, 40))
+    assert runs_by_id(storage)[run_id].job_finished_at is None
 
 
 def test_finish_run_unknown_run_raises(storage):
@@ -590,3 +719,202 @@ def test_postgres_errors_never_contain_password(dsn):
     assert SECRET not in text
     assert SECRET not in str(info.value) and SECRET not in repr(info.value)
     assert info.value.__cause__ is None and info.value.__context__ is None
+
+
+# --------------------------------------------------------------------------- M27 : purge par saison (T26)
+
+C_NOV = datetime(2026, 11, 2, 8, tzinfo=timezone.utc)  # début de la saison de novembre (D49)
+
+
+def _run(storage: Storage, started_at: datetime, *, archived: bool, gh: int | None = None) -> int:
+    ref = f"archive-{started_at:%Y-%m}/run.jsonl.gz" if archived else None
+    m = run_metrics(started_at, archive_ref=ref, gh_run_id=gh, gh_run_attempt=1 if gh else None)
+    run_id = storage.begin_run(m)
+    storage.finish_run(replace(m, run_id=run_id, status=RunStatus.OK))
+    return run_id
+
+
+def _rank(storage: Storage, run_id: int) -> None:
+    storage.save_rankings(run_id, [RankingEntry(rank=1, tag=TAG_A, rating=3000),
+                                   RankingEntry(rank=2, tag=TAG_B, rating=2990)])
+
+
+def test_purge_before_removes_whole_season_with_guards(storage):
+    """M27 : `battles` < C supprimées si le passage créateur est archivé ; à C exactement gardée ;
+    sans `archive_ref` gardée et comptée ; `player_rankings` des passages `started_at < C`
+    supprimées ; `collection_runs`, `players`, `quality_daily` intactes ; idempotente."""
+    october = _run(storage, datetime(2026, 10, 20, 12, 17, tzinfo=timezone.utc), archived=True)
+    no_archive = _run(storage, datetime(2026, 10, 21, 12, 17, tzinfo=timezone.utc), archived=False)
+    november = _run(storage, datetime(2026, 11, 3, 12, 17, tzinfo=timezone.utc), archived=True)
+    for run_id in (october, no_archive, november):
+        _rank(storage, run_id)
+    one_s_before = battle(october, at=C_NOV - timedelta(seconds=1))
+    mid_october = battle(october, at=datetime(2026, 10, 15, 20, tzinfo=timezone.utc), tags=(TAG_A, TAG_D))
+    at_cutoff = battle(october, at=C_NOV, tags=(TAG_B, TAG_D) if TAG_B < TAG_D else (TAG_D, TAG_B))
+    unarchived = battle(no_archive, at=datetime(2026, 10, 21, 10, tzinfo=timezone.utc))
+    later = battle(november, at=datetime(2026, 11, 3, 11, tzinfo=timezone.utc))
+    storage.upsert_battles([one_s_before, mid_october, at_cutoff, unarchived, later])
+    storage.save_players([PlayerState(tag=TAG_A, last_battle_time_seen=C_NOV, last_fetch_run_id=october,
+                                      first_seen_run_id=october)])
+    storage.upsert_quality_daily(date(2026, 10, 20), quality_row(runs_ok=1))
+    runs_before = runs_by_id(storage)
+
+    result = storage.purge_before(C_NOV)
+    assert (result.battles_deleted, result.rankings_deleted, result.kept_no_archive) == (2, 4, 1)
+    ids = [one_s_before, mid_october, at_cutoff, unarchived, later]
+    kept = storage.get_battles(b.battle_id for b in ids)
+    assert set(kept) == {at_cutoff.battle_id, unarchived.battle_id, later.battle_id}
+    assert storage.previous_ranking_tags(november + 1) == {TAG_A, TAG_B}  # classement de novembre gardé
+    assert storage.previous_ranking_tags(november) == set()  # ceux d'octobre supprimés
+    assert runs_by_id(storage) == runs_before
+    assert set(storage.get_players([TAG_A])) == {TAG_A}
+    assert storage.get_quality_daily(date(2026, 10, 20))["runs_ok"] == 1
+
+    again = storage.purge_before(C_NOV)  # idempotente : rien de plus, la garde compte toujours
+    assert (again.battles_deleted, again.rankings_deleted, again.kept_no_archive) == (0, 0, 1)
+
+
+def test_purge_before_refuses_naive_cutoff(storage):
+    with pytest.raises(ValueError):
+        storage.purge_before(C_NOV.replace(tzinfo=None))
+
+
+def test_merge_run_notes_targets_one_run(storage):
+    """M27 : `notes.retention` fusionné dans les `notes` du passage (gh_run_id, gh_run_attempt)."""
+    mine = storage.begin_run(run_metrics(T0, gh_run_id=41, gh_run_attempt=2, notes={"calendar": {"x": 1}}))
+    other = storage.begin_run(run_metrics(T0 + timedelta(hours=3), gh_run_id=41, gh_run_attempt=1))
+    trace = {"retention": {"cutoff": "2026-11-02T08:00:00Z", "battles_deleted": 3, "rankings_deleted": 0,
+                           "kept_no_archive": 0}}
+    assert storage.merge_run_notes(41, 2, trace) is True
+    runs = runs_by_id(storage)
+    assert runs[mine].notes == {"calendar": {"x": 1}, **trace}
+    assert "retention" not in (runs[other].notes or {})
+    assert runs[mine].status == RunStatus.ABANDONED  # aucune autre colonne touchée
+    assert storage.merge_run_notes(99, 1, trace) is False
+
+
+# --------------------------------------------------------------------------- T28, T29 : agrégats de cartes
+
+
+def test_battles_between_half_open_and_sorted(storage):
+    run_id = storage.begin_run(run_metrics())
+    first = battle(run_id, at=T0)
+    second = battle(run_id, at=T0 + timedelta(hours=1), tags=(TAG_A, TAG_D))
+    at_end = battle(run_id, at=T0 + timedelta(hours=2))
+    storage.upsert_battles([at_end, second, first])
+    got = storage.battles_between(T0, T0 + timedelta(hours=2))
+    assert [b.battle_id for b in got] == [first.battle_id, second.battle_id]
+    assert got[0] == storage.get_battles([first.battle_id])[first.battle_id]
+    with pytest.raises(ValueError):
+        storage.battles_between(T0.replace(tzinfo=None), T0)
+
+
+def _card_rows(day: date, cards: tuple[int, ...] = (26000000, 26000001), segment: int = 100):
+    meta = {"partial_day": False, "hours": 24, "config_hash": "abc", "computed_at": T0}
+    stats = [{"season_id": "2026-11", "day": day, "segment": segment, "card_id": c, "appearances": 3,
+              "mirror_appearances": 1, "wins": 1, "losses": 1, "draws": 0, "wins_opp_out": 1,
+              "losses_opp_out": 0, "evo_appearances": 1, "hero_appearances": 0, "variant_known": 2, **meta}
+             for c in cards]
+    totals = [{"season_id": "2026-11", "day": day, "segment": segment, "decks": 3, "sides_capped": 0,
+               "sides_unranked": 1, "wins": 2, "losses": 1, "draws": 0, "wins_opp_out": 1,
+               "losses_opp_out": 0, "variant_known": 2, **meta}]
+    return stats, totals
+
+
+def test_upsert_card_daily_replaces_whole_days(storage):
+    d1, d2 = date(2026, 11, 13), date(2026, 11, 14)
+    s1, t1 = _card_rows(d1)
+    s2, t2 = _card_rows(d2)
+    storage.upsert_card_daily([d1, d2], s1 + s2, t1 + t2)
+    s2b, t2b = _card_rows(d2, cards=(26000005,))
+    storage.upsert_card_daily([d2], s2b, t2b)  # la carte 26000000 du 14 disparaît
+    stats, totals = storage.get_card_daily(d1, d2 + timedelta(days=1))
+    assert [(r["day"], r["card_id"]) for r in stats] == [
+        ("2026-11-13", 26000000), ("2026-11-13", 26000001), ("2026-11-14", 26000005)]
+    assert [r["day"] for r in totals] == ["2026-11-13", "2026-11-14"]
+    assert stats[0] == {**s1[0], "day": "2026-11-13", "computed_at": T0.isoformat()}
+    assert set(totals[0]) == set(CARD_DAILY_TOTALS_COLUMNS)
+    assert storage.get_card_daily(d2, d2 + timedelta(days=1))[0] == [stats[2]]
+    storage.upsert_card_daily([d2], [], [])  # jour vidé
+    assert storage.get_card_daily(d2, d2 + timedelta(days=1)) == ([], [])
+
+
+@pytest.mark.parametrize("bad", ["unknown_column", "missing_column", "day_outside"])
+def test_upsert_card_daily_rejects_bad_rows(storage, bad):
+    d1 = date(2026, 11, 13)
+    stats, totals = _card_rows(d1)
+    storage.upsert_card_daily([d1], stats, totals)
+    new_stats, new_totals = _card_rows(d1, cards=(26000009,))
+    if bad == "unknown_column":
+        new_stats[0]["usage"] = 0.5
+    elif bad == "missing_column":
+        del new_totals[0]["sides_unranked"]
+    days = [date(2026, 11, 14)] if bad == "day_outside" else [d1]
+    with pytest.raises(ValueError):
+        storage.upsert_card_daily(days, new_stats, new_totals)
+    got, _ = storage.get_card_daily(d1, d1 + timedelta(days=1))
+    assert [r["card_id"] for r in got] == [26000000, 26000001]  # rien n'a été écrit
+
+
+def _migration_columns(table: str) -> list[str]:
+    pattern = re.compile(
+        rf"create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?{table}\s*\((.*?)\n\);", re.I | re.S)
+    bodies = [m.group(1) for f in sorted(MIGRATIONS.glob("*.sql")) for m in pattern.finditer(f.read_text())]
+    assert len(bodies) == 1, f"{table} doit être créée par une seule migration"
+    columns = []
+    for line in bodies[0].splitlines():
+        line = line.split("--", 1)[0].strip()
+        if line and line.split()[0].strip('",').lower() not in _CONSTRAINT_WORDS and not line.startswith(")"):
+            if re.match(r"^[a-z_]+\s+(text|date|smallint|integer|boolean|timestamptz)\b", line):
+                columns.append(line.split()[0])
+    return columns
+
+
+def test_card_daily_columns_match_migration():
+    assert tuple(_migration_columns("card_daily_stats")) == CARD_DAILY_STATS_COLUMNS
+    assert tuple(_migration_columns("card_daily_totals")) == CARD_DAILY_TOTALS_COLUMNS
+
+
+def test_previous_migration_untouched():
+    """La migration MVP n'est pas modifiée : les droits `anon` changent dans une migration à part."""
+    text = (MIGRATIONS / "20261112000000_mvp_schema.sql").read_text()
+    assert "anon_read_battles" in text and "card_daily" not in text
+    later = [f for f in sorted(MIGRATIONS.glob("*.sql")) if "card_daily_stats" in f.read_text()]
+    assert len(later) == 1 and later[0].name > "20261112000000_mvp_schema.sql"
+
+
+ANON_READABLE = ("card_daily_stats", "card_daily_totals", "quality_daily")
+ANON_FORBIDDEN = ("battles", "players", "player_rankings", "collection_runs")
+
+
+def test_anon_reads_only_aggregates():
+    """§10.9, Q20 : en `set role anon`, lecture des agrégats seulement, aucune écriture."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL absent : droits anon non vérifiés")
+    import psycopg
+
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute("SET ROLE anon")
+        try:
+            for table in ANON_READABLE:
+                conn.execute(f"SELECT count(*) FROM {table}").fetchone()
+            for table in ANON_FORBIDDEN:
+                with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                    conn.execute(f"SELECT 1 FROM {table} LIMIT 1")
+            writes = [
+                "INSERT INTO card_daily_totals (season_id, day, segment, decks, sides_capped, sides_unranked, "
+                "wins, losses, draws, wins_opp_out, losses_opp_out, variant_known, partial_day, hours, "
+                "config_hash, computed_at) VALUES ('2026-11', '2026-11-13', 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, "
+                "false, 24, 'x', now())",
+                "UPDATE card_daily_stats SET wins = 0",
+                "DELETE FROM card_daily_totals",
+                "DELETE FROM quality_daily",
+                "INSERT INTO battles (battle_id) VALUES (1)",
+                "TRUNCATE card_daily_stats",
+            ]
+            for sql in writes:
+                with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                    conn.execute(sql)
+        finally:
+            conn.execute("RESET ROLE")
