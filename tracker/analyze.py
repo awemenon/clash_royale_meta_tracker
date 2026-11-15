@@ -55,9 +55,10 @@ SERIES_SCHEMA = "card_series/1"
 RATIO_DIGITS = 6  # arrondi des rapports publiés (déterminisme du JSON)
 _EXPLOITED = (RunStatus.OK, RunStatus.DEGRADED)
 
-# Seuils de §10 recopiés dans le snapshot (S4 les relit, ARCHITECTURE §11).
+# Seuils de §10 recopiés dans le snapshot (S4 les relit, ARCHITECTURE §11). `COLLECT_INTERVAL_H` :
+# cadence de collecte lue par M42 et S4 dans `thresholds` (D59 (3), D67 (1)).
 SNAPSHOT_THRESHOLD_KEYS = (
-    "SEGMENT_BOUNDS", "RANKING_TARGET_SIZE", "DECK_SIZE",
+    "COLLECT_INTERVAL_H", "SEGMENT_BOUNDS", "RANKING_TARGET_SIZE", "DECK_SIZE",
     "PER_PLAYER_DAILY_CAP", "PER_PLAYER_DAILY_CAP_ENABLED",
     "CARD_STATS_BATTLE_TYPES", "CARD_SPLIT_VARIANTS",
     "CARD_WINRATE_EXCLUDES_MIRRORS", "CARD_WINRATE_EXCLUDES_DRAWS",

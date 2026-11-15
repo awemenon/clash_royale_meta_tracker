@@ -393,6 +393,8 @@ def test_snapshot_schema_deterministic_and_tagless():
     assert snap["cards"][str(DECK_1[0])]["name"] == "Knight" and snap["cards"][str(DECK_2[0])]["name"] is None
     assert set(snap["thresholds"]) == set(analyze.SNAPSHOT_THRESHOLD_KEYS)
     assert snap["thresholds"]["WINDOW_MAX_INVALID_DAYS"] == {"1": 0, "3": 0, "7": 1, "14": 2}
+    # D59 (3), D67 (1) : cadence de collecte publiée dans le snapshot (lue par M42 et S4)
+    assert snap["thresholds"]["COLLECT_INTERVAL_H"] == config.COLLECT_INTERVAL_H == 2
     assert snap["segments"]["1000"]["windows"]["7"]["window"]["complete"] is True
     assert snap["segments"]["1000"]["windows"]["14"]["window"]["complete"] is False
     snap2, series2 = _snapshot_from_battles(NOW + timedelta(hours=3), days)
