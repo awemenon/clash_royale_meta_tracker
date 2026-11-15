@@ -518,6 +518,10 @@ _TABLE_RE = re.compile(
 _CONSTRAINT_WORDS = {"primary", "unique", "check", "constraint", "foreign", "exclude"}
 
 
+_ADD_COLUMN_RE = re.compile(
+    r"alter\s+table\s+(?:public\.)?quality_daily\s+add\s+column\s+(?:if\s+not\s+exists\s+)?([a-z_0-9]+)", re.I)
+
+
 def migration_quality_columns() -> set[str]:
     """Colonnes de `quality_daily` déclarées dans les migrations (une colonne par ligne)."""
     bodies = [m.group(1) for f in sorted(MIGRATIONS.glob("*.sql")) for m in _TABLE_RE.finditer(f.read_text())]
@@ -530,7 +534,20 @@ def migration_quality_columns() -> set[str]:
         name = line.split()[0].strip('",').lower()
         if name not in _CONSTRAINT_WORDS:
             columns.add(name)
+    # colonnes ajoutées par une migration ultérieure (v2.7 : `runs_degraded_m20`), jamais en modifiant
+    # la migration de création
+    for f in sorted(MIGRATIONS.glob("*.sql")):
+        columns.update(m.lower() for m in _ADD_COLUMN_RE.findall(f.read_text()))
     return columns
+
+
+def test_runs_degraded_m20_added_by_a_later_migration():
+    """v2.7 (D65 (2)) : `runs_degraded_m20` vient d'une migration postérieure à la migration MVP."""
+    mvp = (MIGRATIONS / "20261112000000_mvp_schema.sql").read_text()
+    assert "runs_degraded_m20" not in mvp
+    files = [f.name for f in sorted(MIGRATIONS.glob("*.sql")) if _ADD_COLUMN_RE.search(f.read_text())]
+    assert files == ["20261115000000_quality_daily_runs_degraded_m20.sql"]
+    assert "runs_degraded_m20" in QUALITY_DAILY_COLUMNS
 
 
 def test_quality_daily_columns_match_migration():

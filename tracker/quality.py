@@ -6,7 +6,8 @@
 une donnée, pas une panne) ; non nul seulement si le calcul lui-même échoue.
 
 Implémenté : T8 (fonctions pures M17–M25), T16 (agrégat quotidien M26 et main), T23 (affectation
-des créneaux `assign_slots`, écarts fermés par les seuls passages `schedule` réussis).
+des créneaux `assign_slots`, écarts fermés par les seuls passages `schedule` réussis), L57 (Q25,
+v2.7 : passages `degraded` par les seules bornes M20 comptés pour le jour valide, `runs_degraded_m20`).
 """
 
 from __future__ import annotations
@@ -256,6 +257,16 @@ WARNING_KEYS = (
 )
 # Causes d'échec (M1, M5, M21, M25).
 FAILING_KEYS = ("FATAL", "RUN_TIMEOUT_MIN", "DB_SIZE_FAIL_RATIO")
+# M26 v2.7 (D65 (2)) : bornes `degraded` de M20, les seules qui laissent un passage `degraded` compter
+# pour le jour valide (`runs_degraded_m20`).
+M20_DEGRADING_KEYS = ("GAP_PLAYER_RATE_MAX", "MISSED_BATTLE_RATE_MAX")
+# Codes d'avertissement du second tableau de §4.6 (sans effet sur le statut ni sur `runs_degraded_m20`) :
+# ceux de `run_status` et ceux qu'un passage pourrait aussi noter (M16, M23, M25).
+THRESHOLD_WARNING_CODES = WARNING_KEYS + (
+    "ACTIONS_MINUTES_WARN_RATIO",
+    "DB_DAYS_TO_WARN_MIN",
+    "ARCHIVE_DAILY_WARN_MB",
+)
 
 
 def run_status(m: RunMetrics, fatal: str | None = None) -> tuple[RunStatus, list[str]]:
@@ -343,6 +354,30 @@ def run_status(m: RunMetrics, fatal: str | None = None) -> tuple[RunStatus, list
 # ---------------------------------------------------------------------------
 # M26 — Agrégat de qualité quotidien (T16)
 # ---------------------------------------------------------------------------
+
+def threshold_codes(m: RunMetrics) -> list[str] | None:
+    """Codes de `notes.thresholds` (partie avant `:` de chaque élément), `None` si la liste manque
+    ou n'est pas une liste de textes."""
+    items = (m.notes or {}).get("thresholds") if isinstance(m.notes, dict) else None
+    if not isinstance(items, list) or not all(isinstance(i, str) for i in items):
+        return None
+    return [i.split(":", 1)[0].strip() for i in items]
+
+
+def degraded_by_m20_only(m: RunMetrics) -> bool:
+    """M26 v2.7 (D65 (2)) : passage `degraded`, hors rejeu, dont **chaque** code de borne `degraded`
+    de `notes.thresholds` est `GAP_PLAYER_RATE_MAX` ou `MISSED_BATTLE_RATE_MAX` ; les codes
+    d'avertissement (§4.6) sont ignorés. Règle prudente (P1) : sans liste, sans code de borne
+    `degraded`, ou avec un code inconnu (ou d'échec), le passage n'est pas compté."""
+    if m.status != RunStatus.DEGRADED or is_replay(m):
+        return False
+    codes = threshold_codes(m)
+    if codes is None:
+        return False
+    degrading = [c for c in codes if c in DEGRADING_KEYS]
+    unknown = [c for c in codes if c not in DEGRADING_KEYS and c not in THRESHOLD_WARNING_CODES]
+    return bool(degrading) and not unknown and all(c in M20_DEGRADING_KEYS for c in degrading)
+
 
 # Passages dont les compteurs décrivent une lecture complète (couverture, trous, manqués).
 # Les passages `failed` et `abandoned` sont comptés à part (runs_failed, runs_abandoned) ;
@@ -565,6 +600,7 @@ def aggregate_day(
         "runs_expected": runs_expected(),
         "runs_ok": count(RunStatus.OK),
         "runs_degraded": count(RunStatus.DEGRADED),
+        "runs_degraded_m20": sum(1 for r in of_day if degraded_by_m20_only(r)),
         "runs_failed": count(RunStatus.FAILED),
         "runs_abandoned": count(RunStatus.ABANDONED),
         "slots_missed": missed_slots(day, (r.started_at for r in all_runs), now),
@@ -592,14 +628,17 @@ def aggregate_day(
 def day_reasons(day_row: dict[str, object]) -> list[str]:
     """M26, D11, D23 : critères de validité non remplis, au format `CLÉ: détail`.
 
-    Bornes (D23) : `runs_ok < COLLECT_RUNS_PER_DAY_MIN`, `calendar_gaps > 0`,
+    Bornes (D23) : `runs_ok + runs_degraded_m20 < COLLECT_RUNS_PER_DAY_MIN` (v2.7, D65 (2) :
+    passages `ok` et passages `degraded` par les seules bornes M20), `calendar_gaps > 0`,
     `coverage_min < COVERAGE_MIN` (ou aucun passage exploité), taux `> …_MAX`,
     `quasi_duplicates > 0`.
     """
     reasons: list[str] = []
     runs_ok = int(day_row.get("runs_ok") or 0)  # type: ignore[call-overload]
-    if runs_ok < config.COLLECT_RUNS_PER_DAY_MIN:
-        reasons.append(f"COLLECT_RUNS_PER_DAY_MIN: runs_ok={runs_ok} < {config.COLLECT_RUNS_PER_DAY_MIN}")
+    runs_m20 = int(day_row.get("runs_degraded_m20") or 0)  # type: ignore[call-overload]
+    if runs_ok + runs_m20 < config.COLLECT_RUNS_PER_DAY_MIN:
+        reasons.append(f"COLLECT_RUNS_PER_DAY_MIN: runs_ok + runs_degraded_m20 = {runs_ok + runs_m20} "
+                       f"< {config.COLLECT_RUNS_PER_DAY_MIN}")
     gaps = int(day_row.get("calendar_gaps") or 0)  # type: ignore[call-overload]
     if gaps > 0:
         reasons.append(f"COLLECT_MAX_GAP_H: calendar_gaps={gaps} (écart > {config.COLLECT_MAX_GAP_H} h)")
@@ -664,6 +703,7 @@ def _report(day: date, row: dict[str, object]) -> None:
     status = "valide" if row["is_valid"] else "invalide"
     print(
         f"quality_daily {day.isoformat()} : {status} — ok={row['runs_ok']}/{row['runs_expected']} "
+        f"degraded_m20={row.get('runs_degraded_m20', 0)} "
         f"slots_missed={row['slots_missed']} calendar_gaps={row['calendar_gaps']}"
     )
     for reason in row["reasons"]:  # type: ignore[attr-defined]

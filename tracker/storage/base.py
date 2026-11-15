@@ -18,6 +18,7 @@ QUALITY_DAILY_COLUMNS: frozenset[str] = frozenset(
         "runs_expected",
         "runs_ok",
         "runs_degraded",
+        "runs_degraded_m20",  # v2.7 (D65 (2)), migration 20261115000000_quality_daily_runs_degraded_m20.sql
         "runs_failed",
         "runs_abandoned",
         "slots_missed",
@@ -82,6 +83,11 @@ def quality_daily_data(row: dict[str, object]) -> dict[str, object]:
     unknown = sorted(set(data) - QUALITY_DAILY_COLUMNS)
     if unknown:
         raise ValueError(f"colonnes quality_daily inconnues : {unknown}")
+    m20 = data.get("runs_degraded_m20")
+    if m20 is not None:  # v2.7 : même contrainte que la migration, même refus sur les deux stockages
+        degraded = data.get("runs_degraded")
+        if int(m20) < 0 or (degraded is not None and int(m20) > int(degraded)):  # type: ignore[call-overload]
+            raise ValueError(f"runs_degraded_m20={m20} hors de [0, runs_degraded={degraded}]")
     return data
 
 
