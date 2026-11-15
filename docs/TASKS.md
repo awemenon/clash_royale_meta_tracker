@@ -214,6 +214,10 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     d'architecture `COLLECT_SLOTS_PER_DAY`, `COLLECT_SLOTS_MISSED_TOLERATED`, `COLLECT_BACKUP_CRON` (secours
     6 h, D45 (3)). Tests de formules dans `tests/test_config.py` ; tests de calendrier et de collecte réécrits
     sur la grille de 3 h. **Reporté** : les fixtures réelles anonymisées (après T12, avec le rapport J0).
+  - **Remplacé (L54, D62)** : cadence 2 h et grâce 3 j, valeurs définitives (plus de [PROV]) :
+    `COLLECT_INTERVAL_H = 2`, 12 créneaux, `COLLECT_RUNS_PER_DAY_MIN = 11`, tolérance 40 min,
+    `COLLECT_MAX_GAP_H` = 4 h 40, `CRON_DELAY_WARN_MIN = 20`, `SEASON_PURGE_GRACE_DAYS = 3`,
+    `RETENTION_DAYS = 38`. Les valeurs ci-dessus (3 h, 7, 7 h, 42) sont celles de L37, plus en vigueur.
 
 ### Lot L33 et M27 — avant la mise en service (spec v2.0)
 
@@ -294,8 +298,8 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Détail : ARCHITECTURE §5.2. Une purge par jour UTC, au premier passage après 00:00 UTC qui atteint
     l'étape, tracée dans `notes.retention` du passage.
   - Fin (tests sur stockage simulé, variante Postgres du contrat comprise) :
-    à `now = 2026-11-09T00:17Z`, `C = 2026-10-05T08:00Z` (saison de novembre < 7 j : octobre gardé) ; à
-    `now = 2026-11-09T09:17Z`, `C = 2026-11-02T08:00Z` et toute la saison d'octobre part d'un bloc, dans
+    à `now = 2026-11-05T00:17Z`, `C = 2026-10-05T08:00Z` (saison de novembre < 3 j, D62 : octobre gardé) ; à
+    `now = 2026-11-05T08:17Z`, `C = 2026-11-02T08:00Z` et toute la saison d'octobre part d'un bloc, dans
     une 2e purge du même jour (coupure changée) ; une ligne `battles` à `C − 1 s` est
     supprimée, une ligne à `C` exactement est gardée ; les `player_rankings` des passages `started_at < C`
     sont supprimés, les autres gardés ; `collection_runs`, `quality_daily` et `players` sont intactes ; une
@@ -306,6 +310,9 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     jour du reset compris (D51 (1) : le 02/11 est figé pour `C = 2026-11-02T08:00Z`) ;
     `tests/test_config.py` vérifie l'ordre des étapes (`Conservation (M27)` après `Qualité (M26)`,
     `Fin du job` dernière).
+  - L54 (D62) : exemple réécrit pour la grâce de 3 j et la grille de 2 h ; ajout du test de gel avant purge
+    sur le calendrier réel (`test_last_season_days_frozen_before_purge` : reset du 2026-12-07 08:00,
+    purge le 2026-12-10 à 08:17 ; nominal et trois passages manqués).
 
 - [x] **T27 — `probe analyze` aligné sur §8 v2** · §8 (J0-4, J0-6, J0-9, J0-10, J0-12), D32 (4)
   - Fichiers : `tracker/probe_analyze.py`, `tests/test_probe_analyze.py`, `tracker/config.py` (seuils J0)
@@ -315,7 +322,8 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     seulement, ≤ 1 500 min ; la branche est aujourd'hui inatteignable), J0-6 go sur « Δt = 0 dans 99,9 % »
     (v2 : p99,9 de |Δt| ≤ `DEDUP_TIME_TOLERANCE_S`, combats uniques recalculés avec M11), J0-9 (v2 : go si
     p95 ≤ 30 min et 0 créneau manqué ; sous condition si p95 > 30 min ou taux ≤ 5 %), J0-10 (v2 : `R_max`
-    ≥ `RETENTION_DAYS` (42 = 35 + 7, D47) au lieu de `days_to_warn` ≥ 90). D32 (4) : les seuils `J0_*` passent dans la config.
+    ≥ `RETENTION_DAYS` (42 = 35 + 7 en L37 ; 38 = 35 + 3 depuis D62) au lieu de `days_to_warn` ≥ 90). D32 (4) : les seuils `J0_*` passent dans la config.
+    L54 : `J0_GO_CADENCE_H` figé à 3 (règle J0-4), il ne suit plus `COLLECT_INTERVAL_H` (2 h).
   - Fin : un test par verdict v2 de J0-4, J0-6, J0-9 et J0-10 (go, sous condition, no-go) ; `R_max` calculé
     par la formule de §5.2 avec `RETENTION_TARGET_RATIO` ; deux exécutions donnent un JSON identique.
 
@@ -325,17 +333,26 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Fin : migration appliquée ; `select count(*) from battles` répond via la clé anon et un `insert` est refusé.
 
 - [ ] **T20 — Mise en service de la collecte** · M3, M21, M26, M27, §9.2 · *dev + director + humain*
-  - Fichiers : `.github/workflows/collect.yml` (corrections éventuelles)
+  - Fichiers : `.github/workflows/collect.yml` (corrections éventuelles ; commentaires alignés sur 2 h en L54)
   - Dépend de : T14, T15, T16, T19, T22–T26 ; job cron-job.org de la collecte réglé par l'humain sur
-    `17 */3 * * *` (UTC) = `COLLECT_CRON`
+    `17 */2 * * *` (UTC) = `COLLECT_CRON` (D62), corps `{"ref": "main", "inputs": {"trigger": "schedule"}}` ;
+    cron GitHub de secours inchangé (`17 */6 * * *`, D45 (3), D36)
   - Fin : un `workflow_dispatch` vert (ligne `collection_runs` `ok`, asset dans `archive-AAAA-MM`, ligne
     `quality_daily`) ; un 2e passage manuel immédiat n'insère que les combats réellement nouveaux ;
     puis `COLLECT_ENABLED = true`. Le jalon MVP court ensuite 7 jours (vérification qa-tester).
 
-- [ ] **T21 — Retrait de la sonde** · D10
+- [x] **T21 — Retrait de la sonde** · D10, D62 · *lot L54*
   - Fichiers : `.github/workflows/probe.yml` (suppression), `tests/test_config.py`, `tracker/config.py` (`PROBE_CRON`)
-  - Dépend de : T12 et rapport J0 validé
+  - Dépend de : T12 et rapport J0 validé (D62)
   - Fin : plus aucun cron de sonde ; `pytest` vert ; branche `j0-results` conservée jusqu'à la revue du jalon.
+  - Fait (L54) : `probe.yml` supprimé ; tests du workflow de sonde retirés, remplacés par
+    `test_probe_workflow_removed` (pas de `probe.yml`, pas de `PROBE_ENABLED`, `collect.yml` porte la seule
+    ligne `cron:`). `PROBE_CRON` est **gardé** dans `config.py`, déplacé dans le bloc J0 : ce n'est plus la
+    ligne `cron:` d'aucun workflow, mais la grille horaire de la campagne close, lue par
+    `tracker/probe_analyze.py` (et donc par `demo_aggregates`, utilisé par `j0-aggregates.yml`) ; la
+    supprimer casserait `probe analyze` (renommage possible en `J0_PROBE_CRON` dans un lot de code).
+    Branche `j0-results` et release `j0-probe` non touchées. Reste pour l'humain : supprimer la variable
+    de dépôt `PROBE_ENABLED` (plus lue).
 
 ## Site v1 — méta des cartes (D53, spec v2.4 §10, ARCHITECTURE §11)
 
@@ -454,7 +471,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     - Lighthouse mobile : accessibilité ≥ 95 sur S1, S2 et S3 ;
     - lisible à 360 px.
 
-- [ ] **T35 — Workflow quotidien `site-data.yml`** · M41, M42
+- [ ] **T35 — Workflow quotidien `site-data.yml`** · M41, M42 · **écrit et testé (L52, D61), exécution à faire après T20**
   - Fichiers : `.github/workflows/site-data.yml` (nouveau : `workflow_dispatch` seul, **aucune ligne
     `cron:`**, garde `vars.SITE_DATA_ENABLED`, `permissions: contents: write`, concurrence `site-data`,
     `timeout-minutes: 20`), `tests/test_config.py`

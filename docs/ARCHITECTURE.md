@@ -4,12 +4,18 @@
 > et des décisions D5–D45. Périmètre : J0 (Faisabilité) et MVP (Collecte fiable).
 > Les jalons v0.2+ ne sont qu'anticipés (§10), pas construits.
 >
-> **v2 (lot L37)** : cadence 3 h [PROV] et seuils dérivés par formule (§9), jour valide assoupli
-> (D45 (1)), déduplication tolérante ±2 s (§3.1), conservation alignée sur les saisons CR (D47 : saison en cours + 7 j de la précédente, ≤ 42 j) et purge quotidienne (§5.2),
+> **v2 (lot L37)** : cadence et seuils dérivés par formule (§9), jour valide assoupli
+> (D45 (1)), déduplication tolérante ±2 s (§3.1), conservation alignée sur les saisons CR (D47) et purge quotidienne (§5.2),
 > arrêt d'un passage dont le créneau est déjà honoré (§3, étape 0), cron GitHub de secours resté à 6 h
 > (§7). Ce qui est marqué **[L33]** ou **[M27]** est décrit ici mais pas encore codé (TASKS T22–T27).
 >
 > **Lot L45** : §11, site v1 et agrégats de cartes (spec v2.4 §10). TASKS T28–T37.
+>
+> **Lot L54 (revue J0, D62)** : cadence **2 h** (`COLLECT_INTERVAL_H = 2`, 12 créneaux par jour) et délai
+> de grâce de purge **3 j** (`SEASON_PURGE_GRACE_DAYS = 3`, saison en cours + 3 j de la précédente,
+> ≤ 38 j) : valeurs définitives, plus de [PROV]. Sonde J0 retirée (T21) : plus de `probe.yml` ;
+> `tracker.probe analyze` et les modules J0 restent pour rejouer la campagne close et pour
+> `j0-aggregates.yml`.
 
 ## 1. Stack et commandes
 
@@ -28,8 +34,8 @@ python3.12 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"            # httpx + pytest + psycopg
 python -m pytest                   # tests hors réseau, aucun secret
 python -m tracker.probe --check    # idem collect / quality : vérifie l'installation et la config
-python -m tracker.probe run --offline tests/fixtures --out out/local   # (après T9) sonde sur fixtures
-python -m tracker.probe analyze --input <checkout j0-results>/runs --out out/j0.json   # (après T11)
+python -m tracker.probe run --offline tests/fixtures --out out/local   # sonde J0 sur fixtures (campagne close)
+python -m tracker.probe analyze --input <checkout j0-results>/runs --out out/j0.json   # rejoue le rapport J0
 python -m tracker.collect --storage files --data-dir out/db            # (après T15) collecte locale
 python -m tracker.quality --storage files --data-dir out/db            # (après T16)
 python -m tracker.retention --storage files --data-dir out/db          # (après T26) purge M27
@@ -53,7 +59,7 @@ tracker/
   archive.py                   ArchiveWriter jsonl.gz, read_archive, release_tag_for (M16)          [T7]
   quality.py                   métriques pures M17–M25 + `python -m tracker.quality` (M26)          [T8, T16]
   retention.py                 purge M27 : `python -m tracker.retention` (coupure : `config.season_purge_cutoff`) [T26]
-  probe.py                     `python -m tracker.probe run|analyze` (J0)                           [T9, T11]
+  probe.py                     `python -m tracker.probe run|analyze` (J0, campagne close ; plus de workflow, T21) [T9, T11]
   probe_analyze.py             analyses inter-passages J0 (cadences simulées, Δt…)                  [T11]
   demo_aggregates.py           comptes bruts par carte depuis les archives J0 (site v1, §11)        [L45]
   collect.py                   `python -m tracker.collect` (MVP)                                    [T15, T17]
@@ -66,7 +72,7 @@ tests/
   conftest.py, test_ids.py, test_config.py, test_skeleton.py
   fixtures/                    classement paginé, 3 battlelogs, corps d'erreur ; voir fixtures/README.md
 supabase/migrations/20261112000000_mvp_schema.sql
-.github/workflows/ci.yml, probe.yml, collect.yml, j0-aggregates.yml (§11.6)
+.github/workflows/ci.yml, collect.yml, j0-aggregates.yml (§11.6), site-data.yml (§11.1) ; probe.yml supprimé (T21)
 ```
 
 ## 3. Flux de données
@@ -203,11 +209,15 @@ du runner `ubuntu-latest` (`sudo systemctl start postgresql`), sans conteneur (T
 **J0 n'utilise pas de stockage** : la sonde n'a pas d'état entre passages. Toutes les mesures
 inter-passages (M19 `dup_prev_runs`, M20, M22, M24, cadences simulées) sont calculées **après coup** par
 `tracker.probe analyze` sur l'ensemble des passages publiés. C'est plus simple et c'est la seule façon de
-simuler les cadences 2/3/4/6 h sur les mêmes données (§8 de la spec). Un passage d'une série simulée à c h
+simuler les cadences 2/3/4/6 h sur les mêmes données (§8 de la spec). La campagne est close (rapport
+`docs/qa/FAISABILITE.md`, D62) ; ces analyses restent rejouables, avec la grille horaire `PROBE_CRON` et
+la cadence de référence de J0-4 `J0_GO_CADENCE_H = 3` (grille historique de §8, découplée de la cadence
+de production ; elle reproduit le verdict final « go sous condition : 2 h »). Le mode J0 de `analyze`
+juge ses jours exploitables avec `J0_MAX_GAP_H = 7` h (D65 (3)) et non avec `COLLECT_MAX_GAP_H`. Un passage d'une série simulée à c h
 n'est évalué que si le précédent de la série a démarré c h plus tôt (± `J0_CADENCE_INTERVAL_TOLERANCE_MIN`) ;
 sinon (passages espacés d'avant le protocole horaire, créneau manqué) il ne fait que mettre l'état à jour (L41).
 
-### 5.2 Conservation et purge (M27, D31, D44, D45 (4), D47) [M27]
+### 5.2 Conservation et purge (M27, D31, D44, D45 (4), D47, D62) [M27]
 
 - **Saisons (D47, D49)** : une saison CR commence le **premier lundi du mois à 08:00 UTC**
   (`SEASON_RESET_HOUR_UTC = 8`) et dure 28 ou 35 jours ; un combat du premier lundi avant 08:00 UTC
@@ -215,9 +225,10 @@ sinon (passages espacés d'avant le protocole horaire, créneau manqué) il ne f
   (déjà codées et testées, L37) : `season_start(d)` (premier lundi du mois de `d`, 08:00 UTC), `season_of(t)`
   (`[début, début suivant)` de la saison contenant `t`), `season_purge_cutoff(now)`.
 - **Coupure** `C = season_purge_cutoff(now)` : début de la saison en cours si elle a au moins
-  `SEASON_PURGE_GRACE_DAYS` = 7 jours, sinon début de la saison précédente. Une saison est donc purgée
-  d'un bloc quand la suivante a 7 jours (délai laissé à l'archivage de fin de saison, v0.2.1). En base :
-  la saison en cours et au plus 7 jours de la précédente, soit au plus `RETENTION_DAYS` = 35 + 7 = **42 j**
+  `SEASON_PURGE_GRACE_DAYS` = 3 jours (D62), sinon début de la saison précédente. Une saison est donc
+  purgée d'un bloc quand la suivante a 3 jours (le jeudi qui suit le reset, 08:00 UTC ; délai qui couvre
+  le recalcul M41 `D − 2 … D` et laisse une marge à l'archivage de fin de saison, v0.2.1). En base :
+  la saison en cours et au plus 3 jours de la précédente, soit au plus `RETENTION_DAYS` = 35 + 3 = **38 j**
   (borne dérivée, utilisée pour le dimensionnement du quota, §5.2 de la spec). Utilisée aussi par
   `collect` à l'étape 4 et par `quality`.
 - **Où** : nouvelle étape `Conservation (M27)` de `collect.yml`, **après** `Qualité (M26)` et avant
@@ -226,8 +237,10 @@ sinon (passages espacés d'avant le protocole horaire, créneau manqué) il ne f
   Pas de workflow ni de cron dédiés (aucune ligne `cron:` à ajouter, D36).
 - **Quand** : une fois par jour UTC, au **premier passage après 00:00 UTC qui atteint l'étape** (en régime
   normal, celui de 00:17), **et de nouveau au premier passage qui suit un changement de coupure** : la
-  coupure ne change qu'une fois par saison, le lundi qui suit le reset, à 08:00 UTC ; le passage de 09:17
-  ce jour-là purge la saison close (âge maximal en base : 42 j plus au plus un intervalle de collecte). Les
+  coupure ne change qu'une fois par saison, 3 jours après le reset, à 08:00 UTC ; le passage de 08:17
+  ce jour-là purge la saison close (âge maximal en base : 38 j plus au plus un intervalle de collecte).
+  Exemple réel : reset du lundi 2026-12-07 08:00, purge de la saison de novembre le jeudi 2026-12-10 au
+  passage de 08:17. Les
   autres jours la purge ne trouve presque rien, mais l'exécution quotidienne rattrape d'elle-même un passage
   manqué et coûte une requête indexée. Le script lit les passages du jour (`list_runs(00:00, now)`) : si
   l'un d'eux porte déjà `notes.retention.cutoff` égal à la coupure courante, il s'arrête (code 0). Sinon il purge et
@@ -244,6 +257,19 @@ sinon (passages espacés d'avant le protocole horaire, créneau manqué) il ne f
     (même coupure, D45 (4)) ;
   - **jamais purgés** : `collection_runs`, `quality_daily`, `players`. Pas de `VACUUM FULL` : l'autovacuum
     réutilise l'espace.
+- **Gel avant purge (M26, M41)** : un jour est figé dès que son 00:00 UTC est antérieur à la coupure, et la
+  purge n'efface que des combats antérieurs à cette même coupure : aucun jour encore recalculable ne perd
+  de combats. Le dernier jour d'une saison (jour du reset `d_r`) reste dans la fenêtre `D − 2 … D` de
+  `analyze` jusqu'à `D = d_r + 2`, jour clos dès `d_r + 3` 00:00 + `CARD_DAY_CLOSE_LAG_H` (02:00), soit
+  6 h avant la coupure de 08:00 : l'exécution de `site-data.yml` de 03:50 ce jour-là le recalcule une
+  dernière fois sur des combats complets, combats tardifs compris. `quality_daily` du jour du reset est
+  calculée pour la dernière fois au dernier passage du lendemain. Vérifié par
+  `tests/test_retention.py::test_last_season_days_frozen_before_purge` sur le calendrier réel (nominal et
+  trois passages manqués : 7/12 08:17, 10/12 02:17, 10/12 08:17). Cette garantie suppose que
+  `site-data.yml` tourne entre `d_r + 3` 02:17 et 08:00 (ou les deux jours d'avant) : si `analyze` ne tourne
+  pas, le calendrier seul purge quand même. La **garde de gel** de D65 (1) (la purge attend une analyse avec
+  `D ≥ d_r + CARD_STATS_RECOMPUTE_DAYS`, coupure effective partagée par `retention`, `quality`, `analyze`,
+  `collect`) est à implémenter au lot suivant, avant le reset du 2026-12-07.
 - **Effets ailleurs** : `tracker.quality` ne recalcule plus un jour dont le début (00:00 UTC) est `< coupure`,
   jour du reset compris puisque ses combats de 00:00 à 08:00 sont purgés (ligne figée, M26, D51 (1)) ;
   `--day` sur un tel jour → message et code 0 sans écriture. `days_to_warn` est vide si la croissance est
@@ -287,23 +313,28 @@ création, contraintes, RLS, droits de `anon`).
 
 | Fichier | Déclencheurs | Concurrence | Rôle |
 |---|---|---|---|
-| `ci.yml` | push, pull_request, manuel | — | `pip install -e .[dev]`, `pytest`, `--check` des 3 entrées. Aucun secret. |
-| `probe.yml` | `workflow_dispatch` (cron-job.org, horaire, D38) + cron `17 * * * *` (= `PROBE_CRON`, secours) | `j0-probe`, sans annulation | Sonde J0 (D10). Le cron ne s'exécute que si la variable de dépôt `PROBE_ENABLED = true`. Timeout du job 40 min, au-delà de `RUN_TIMEOUT_MIN` = 30 (D29 (1)). |
-| `collect.yml` | `workflow_dispatch` (entrée `trigger`, cron-job.org **toutes les 3 h** = `COLLECT_CRON`, D38) + cron GitHub `17 */6 * * *` (= `COLLECT_BACKUP_CRON`, secours, D45 (3)) | `collect`, sans annulation | Collecte MVP, archive, `tracker.quality`, puis `tracker.retention` (M27, §5.2). Passages planifiés actifs seulement si `COLLECT_ENABLED = true`. Timeout du job 40 min (< `COLLECT_INTERVAL_H × 60` = 180). |
+| `ci.yml` | push, pull_request, manuel | — | `pip install -e .[dev]`, `pytest`, `--check` des entrées. Aucun secret. |
+| ~~`probe.yml`~~ (supprimé, T21) | — | — | Ancienne sonde J0 horaire (D10), retirée après la revue J0 (D62). Aucun workflow ne lance plus `tracker.probe run`. |
+| `collect.yml` | `workflow_dispatch` (entrée `trigger`, cron-job.org **toutes les 2 h** = `COLLECT_CRON`, D38, D62) + cron GitHub `17 */6 * * *` (= `COLLECT_BACKUP_CRON`, secours, D45 (3)) | `collect`, sans annulation | Collecte MVP, archive, `tracker.quality`, puis `tracker.retention` (M27, §5.2). Passages planifiés actifs seulement si `COLLECT_ENABLED = true`. Timeout du job 40 min (< `COLLECT_INTERVAL_H × 60` = 120). |
+| `site-data.yml` | `workflow_dispatch` seul (cron-job.org, 03:50 UTC, §11.1) | `site-data`, sans annulation | `tracker.cards`, `tracker.analyze --storage postgres`, commit de `data/`, Deploy Hook (T35). Garde `SITE_DATA_ENABLED` et branche `main`. |
+| `j0-aggregates.yml` | `workflow_dispatch` seul | `j0-probe`, sans annulation | Agrégats de démonstration sur les archives J0 (§11.6). |
 
-- **Grille ou ligne cron ?** `config.COLLECT_CRON` (`17 */3 * * *` [PROV]) est la **grille de référence**
+- **Grille ou ligne cron ?** `config.COLLECT_CRON` (`17 */2 * * *`, D62) est la **grille de référence**
   des créneaux : `scheduled_at`, `cron_delay_s`, créneaux manqués et écarts (M22, M26) en dérivent. La
   ligne `cron:` de `collect.yml` n'est qu'un filet de secours et **reste à 6 h** (D45 (3) ; seul l'humain
-  modifie une ligne `cron:`, D36). Ses créneaux (00:17, 06:17, 12:17, 18:17) sont un sous-ensemble de la
+  modifie une ligne `cron:`, D36). Ses créneaux (00:17, 06:17, 12:17, 18:17) sont 4 des 12 créneaux de la
   grille ; un passage du secours sur un créneau déjà honoré par cron-job.org s'arrête à l'étape 0 (§3).
-- `tests/test_config.py` vérifie que les cron des YAML égalent `config.COLLECT_BACKUP_CRON` /
-  `config.PROBE_CRON`, que `collect.yml` n'a qu'une ligne `cron:`, et que les créneaux du secours sont
-  inclus dans ceux de `COLLECT_CRON`.
-- `tests/test_config.py` vérifie aussi que le `timeout-minutes` de chaque job de sonde et de collecte est
+- Sonde retirée (T21, D62) : `probe.yml` est supprimé, la variable `PROBE_ENABLED` n'est plus lue et
+  `collect.yml` porte la seule ligne `cron:` du dépôt. La branche `j0-results` et la release `j0-probe`
+  sont conservées (lues par `j0-aggregates.yml`).
+- `tests/test_config.py` vérifie que la ligne cron de `collect.yml` égale `config.COLLECT_BACKUP_CRON`,
+  que c'est la seule ligne `cron:` des workflows, que `probe.yml` n'existe plus, et que les créneaux du
+  secours sont inclus dans ceux de `COLLECT_CRON`.
+- `tests/test_config.py` vérifie aussi que le `timeout-minutes` du job de collecte est
   strictement supérieur à `RUN_TIMEOUT_MIN` : le script s'arrête de lui-même et laisse sa trace (D29 (1)).
 - Les cron GitHub ne tournent **que sur la branche par défaut** : les workflows doivent être fusionnés sur
   `main` avant J0. Le `workflow_dispatch` d'une autre branche reste possible depuis l'onglet Actions.
-- Les variables `PROBE_ENABLED` / `COLLECT_ENABLED` permettent d'arrêter un cron **sans commit**. Un job
+- Les variables `COLLECT_ENABLED` et `SITE_DATA_ENABLED` permettent d'arrêter un workflow **sans commit**. Un job
   sauté ne consomme aucune minute.
 - `cron_delay_s` (M22) : `scheduled_at` est recalculé depuis le cron ; `JOB_STARTED_AT` (première étape du job)
   est transmis pour distinguer le retard du cron du temps d'installation.
@@ -312,8 +343,9 @@ création, contraintes, RLS, droits de `anon`).
   `collection_runs.job_finished_at` sur la ligne (`gh_run_id`, `gh_run_attempt`) sans appeler l'API.
   Durée du job = `job_finished_at − job_started_at` ; les minutes facturables de M23 en sont l'arrondi à la
   minute supérieure (les post-étapes des actions, quelques secondes, ne sont pas comptées). Sans ligne
-  (job tombé avant `begin_run`) : `::warning::`, code 0. En J0, `job.json` porte `job_started_at` et
-  `job_finished_at`, écrit par la dernière étape de `probe.yml`. `tests/test_config.py` vérifie les deux.
+  (job tombé avant `begin_run`) : `::warning::`, code 0. En J0, `job.json` portait `job_started_at` et
+  `job_finished_at` (dernière étape de l'ancien `probe.yml`, lue par `probe analyze`).
+  `tests/test_config.py` vérifie l'étape finale de `collect.yml`.
 - Le workflow `collect` passe `--trigger schedule|manual` (M3), `GH_RUN_ID`, `GH_RUN_ATTEMPT`.
 
 ### 7.1 Déclencheur externe cron-job.org (D38)
@@ -323,12 +355,11 @@ qui appelle `POST /repos/<dépôt>/actions/workflows/<fichier>/dispatches` avec 
 au dépôt (Actions : lecture et écriture ; expire le 2027-02-12, à renouveler). Les crons GitHub restent dans
 les YAML en filet de secours ; seul l'humain commite les lignes `cron:` (D36).
 
-- **Sonde J0** (`probe.yml`) : job cron-job.org horaire à la minute 17 (UTC), corps `{"ref": "main"}`.
-  Ces passages sont enregistrés `trigger = manual` (`event` dans `job.json`) ; `probe analyze` ne calcule
-  `cron_delay_s` que sur les passages `schedule` (voir écarts du lot L32b).
-- **Collecte MVP** (`collect.yml`) : job cron-job.org `17 */3 * * *` [PROV], **fuseau UTC**, mêmes créneaux
-  que `COLLECT_CRON` (réglé par l'humain sur cron-job.org avant T20, et changé en même temps que
-  `COLLECT_INTERVAL_H` si la revue J0 modifie la cadence), corps `{"ref": "main", "inputs": {"trigger": "schedule"}}`. Un tel passage se comporte
+- **Sonde J0** (ancien `probe.yml`, retiré en T21) : le job cron-job.org horaire a été désactivé par
+  l'humain. Ses passages étaient enregistrés `trigger = manual` (`event` dans `job.json`) ; `probe analyze`
+  ne calcule `cron_delay_s` que sur les passages `schedule` (voir écarts du lot L32b).
+- **Collecte MVP** (`collect.yml`) : job cron-job.org `17 */2 * * *` (D62), **fuseau UTC**, mêmes créneaux
+  que `COLLECT_CRON` (réglé par l'humain sur cron-job.org en T20), corps `{"ref": "main", "inputs": {"trigger": "schedule"}}`. Un tel passage se comporte
   comme un passage du cron : `TRIGGER = schedule`, `scheduled_at` = dernier créneau de `COLLECT_CRON`
   (M22, recalculé par `tracker.collect`), `cron_delay_s` renseigné, créneau honoré et écart fermé pour
   M22/M26, et le job est sauté si `COLLECT_ENABLED` ≠ `true`. Un lancement à la main (onglet Actions,
@@ -343,6 +374,9 @@ les YAML en filet de secours ; seul l'humain commite les lignes `cron:` (D36).
 ## 8. Destinations des résultats
 
 ### 8.1 J0 (sans Supabase) — choix : **branche `j0-results` + release `j0-probe`**
+
+> Campagne close (D62). Le workflow de sonde est supprimé (T21) ; la branche et la release restent,
+> lues par `j0-aggregates.yml` et par `probe analyze`.
 
 | Quoi | Où | Taille | Lu par |
 |---|---|---|---|
@@ -386,12 +420,12 @@ Si le qa-tester ne peut pas lire la release, la vérification de déterminisme (
   passage, publié par `gh release upload` avec `GITHUB_TOKEN` (`permissions: contents: write`).
 - `collection_runs.archive_ref` = `archive-AAAA-MM/<fichier>` ; `archive_bytes` = taille compressée.
 - **Limites GitHub (docs « About releases », vérifiées le 2026-11-13)** : au plus **1 000 assets par release**,
-  chaque fichier **< 2 Gio**, **aucune limite de taille totale** ni de bande passante. Besoin à 3 h [PROV] :
-  8 passages/jour × 31 = **248 assets/mois** de ≈ 0,5–1 Mo (≈ 4,5–7,5 Mo/jour quelle que soit la cadence,
-  spec §5.3). Marge : × 4 sur le nombre. À 2 h : 372 ; à 1 h : 744, encore sous la limite. Un passage
+  chaque fichier **< 2 Gio**, **aucune limite de taille totale** ni de bande passante. Besoin à 2 h (D62) :
+  12 passages/jour × 31 = **372 assets/mois** de ≈ 0,5–1 Mo (≈ 4,5–7,5 Mo/jour quelle que soit la cadence,
+  spec §5.3). Marge : × 2,7 sur le nombre (à 1 h : 744, encore sous la limite). Un passage
   arrêté à l'étape 0 ne produit pas d'asset. `tests/test_config.py` vérifie `COLLECT_SLOTS_PER_DAY × 31 < 1 000`.
 - **Conservation** : l'archive n'est **jamais** purgée ; elle seule permet de reconstruire l'historique au-delà
-  de la saison en cours et des 7 premiers jours de la suivante (M27, D9, D47). La purge exige `archive_ref` sur le passage créateur (§5.2).
+  de la saison en cours et des 3 premiers jours de la suivante (M27, D9, D47, D62). La purge exige `archive_ref` sur le passage créateur (§5.2).
 - Échec d'upload → étape en échec → workflow en échec (signalé, M21). Copie de secours en artefact (14 jours)
   uniquement dans ce cas.
 
@@ -399,10 +433,11 @@ Si le qa-tester ne peut pas lire la release, la vérification de déterminisme (
 
 | Nom | Type | Utilisé par | Jalon |
 |---|---|---|---|
-| `CR_API_TOKEN` | secret Actions | probe, collect | J0 (L4, Q5) |
+| `CR_API_TOKEN` | secret Actions | collect, site-data (`tracker.cards`) ; probe jusqu'à T21 | J0 (L4, Q5) |
 | `SUPABASE_DB_URL` | secret Actions (URL du pooler session, mot de passe inclus) | collect, quality | MVP (L7, Q8) |
-| `CR_API_BASE_URL` | variable Actions (facultative) | probe, collect | J0 |
-| `PROBE_ENABLED`, `COLLECT_ENABLED` | variables Actions | cron | J0, MVP |
+| `CR_API_BASE_URL` | variable Actions (facultative) | collect, site-data | J0 |
+| `COLLECT_ENABLED`, `SITE_DATA_ENABLED` | variables Actions | collect, site-data | MVP, site v1 |
+| ~~`PROBE_ENABLED`~~ | variable Actions | plus lue (T21) : à supprimer des réglages du dépôt | J0 |
 | `GITHUB_TOKEN` | automatique | releases, branche `j0-results` | J0, MVP |
 
 - `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` **ne sont pas nécessaires** au MVP (psycopg). Ils le deviendront
@@ -412,25 +447,29 @@ Si le qa-tester ne peut pas lire la release, la vérification de déterminisme (
 - Config : `tracker/config.py` est l'emplacement unique (D12). Les noms de clé sont ceux de la spec ;
   `tests/test_config.py` fige les valeurs v2.0. Les clés hors spec sont regroupées sous « Clés d'architecture ».
   `config_hash()` (16 hex) est stocké dans chaque passage (P2).
-- **Valeurs dérivées de la cadence (spec §4.7)** : seules `COLLECT_INTERVAL_H` (3 [PROV]) et
+- **Valeurs dérivées de la cadence (spec §4.7)** : seules `COLLECT_INTERVAL_H` (2, D62) et
   `COLLECT_SLOTS_MISSED_TOLERATED` (1, D45 (1)) sont saisies ; le reste est **calculé** dans `config.py` :
 
-  | Clé | Formule | Valeur à I = 3 h |
+  | Clé | Formule | Valeur à I = 2 h |
   |---|---|---|
-  | `COLLECT_CRON` | `"17 */I * * *"` | `17 */3 * * *` |
-  | `COLLECT_SLOTS_PER_DAY` (architecture, `runs_expected`) | `24 // I` | 8 |
-  | `COLLECT_RUNS_PER_DAY_MIN` | `24 // I − COLLECT_SLOTS_MISSED_TOLERATED` | 7 (D45 (1) ; §4.7 strict : 8) |
-  | `COLLECT_SLOT_TOLERANCE_MIN` | `I × 60 // 3` | 60 |
-  | `COLLECT_MAX_GAP_H` | `(1 + tolérés) × I + COLLECT_SLOT_TOLERANCE_MIN / 60` | 7 (D45 (1) ; §4.7 strict, 0 toléré : 4) |
-  | `CRON_DELAY_WARN_MIN` | `COLLECT_SLOT_TOLERANCE_MIN // 2` | 30 |
+  | `COLLECT_CRON` | `"17 */I * * *"` | `17 */2 * * *` |
+  | `COLLECT_SLOTS_PER_DAY` (architecture, `runs_expected`) | `24 // I` | 12 |
+  | `COLLECT_RUNS_PER_DAY_MIN` | `24 // I − COLLECT_SLOTS_MISSED_TOLERATED` | 11 (D45 (1) ; §4.7 strict : 12) |
+  | `COLLECT_SLOT_TOLERANCE_MIN` | `I × 60 // 3` | 40 |
+  | `COLLECT_MAX_GAP_H` | `(1 + tolérés) × I + COLLECT_SLOT_TOLERANCE_MIN / 60` | 4 h 40 = 14/3 ≈ 4,667 (D45 (1) ; §4.7 strict, 0 toléré : 2 h 40) |
+  | `CRON_DELAY_WARN_MIN` | `COLLECT_SLOT_TOLERANCE_MIN // 2` | 20 |
+  | `CARD_DAY_CLOSE_LAG_H` (M41) | `I` | 2 |
 
-  `tests/test_config.py` vérifie ces formules, leur cohérence à 2, 4 et 6 h, le budget de minutes
-  (8 × 30 × 3 = 720 ≤ 1 500, pire cas avec le secours compris), le nombre d'assets et
-  `RUN_TIMEOUT_MIN < 40 < I × 60`.
+  `tests/test_config.py` vérifie ces formules, leur cohérence à 3, 4 et 6 h, le budget de minutes
+  (12 × 30 × 3 = 1 080 ≤ 1 500 ; 1 200 avec les 4 passages quotidiens du secours arrêtés à l'étape 0 ;
+  1 440 si chaque créneau avait un second job arrêté à l'étape 0 ; deux jobs **complets** par créneau,
+  2 160, dépasseraient le budget de 2 000), le nombre d'assets et `RUN_TIMEOUT_MIN < 40 < I × 60`.
+  `J0_GO_CADENCE_H` est figé à 3 (grille historique de J0-4) et `J0_MAX_GAP_H` à 7 h (mode J0 de M41,
+  D65 (3)) : ni l'un ni l'autre ne suit plus `COLLECT_INTERVAL_H`.
 - `DEDUP_TIME_TOLERANCE_S = 2` est en config dès la v2 mais n'est **appliquée** par la collecte qu'à partir
   de L33 (T22). Aucun passage de production n'a lieu avant T20, qui dépend de L33 : aucun `config_hash`
   stocké ne décrit une tolérance non appliquée. Conservation (D47) : `SEASON_START_WEEKDAY = 0` (lundi), `SEASON_RESET_HOUR_UTC = 8` (D49),
-  `SEASON_MAX_DAYS = 35`, `SEASON_PURGE_GRACE_DAYS = 7`, `RETENTION_DAYS = 35 + 7 = 42` (borne dérivée),
+  `SEASON_MAX_DAYS = 35`, `SEASON_PURGE_GRACE_DAYS = 3` (D62), `RETENTION_DAYS = 35 + 3 = 38` (borne dérivée),
   `RETENTION_TARGET_RATIO = 0.60`
   (M27, spec §5.2 : `R_max` est calculé par le rapport J0, pas par le code).
 - `COLLECT_BACKUP_CRON = "17 */6 * * *"` (architecture) : copie de la ligne `cron:` de `collect.yml`,
@@ -445,7 +484,7 @@ issu de `quality_daily` (jour valide ou non, couverture, trous) pour que le rapp
 données sont incomplètes. Le MVP ne crée ni `analyze` ni le dossier `data/snapshots/`.
 
 **Évolution prévue (v0.2.1, non spécifiée ici)** : un archivage de fin de saison (résumé compact des
-résultats de chaque saison CR, D44, D47). La purge alignée sur les saisons (M27) laisse 7 jours après la
+résultats de chaque saison CR, D44, D47). La purge alignée sur les saisons (M27) laisse 3 jours (D62) après la
 fin d'une saison pour qu'il tourne avant la suppression de ses combats ; l'archive brute M16 permet de toute façon de le recalculer après coup.
 Rien n'est construit au MVP.
 
@@ -507,14 +546,16 @@ Pour une saison close, `series-<season_id>.json` est aussi la matière de l'arch
 snapshots datés pèsent ≈ 20 Mo/an dans l'historique git une fois compressés. Si cela devient gênant,
 on pourra ne garder que le dernier snapshot de chaque saison.
 
-**Quand.** Un workflow `site-data.yml` tourne une fois par jour vers 01:05 UTC. Il est déclenché **en
-`workflow_dispatch` seulement**, par cron-job.org (D38), sans aucune ligne `cron:` (D36). Il tourne
-donc après le passage de 00:17 : avec `CARD_DAY_CLOSE_LAG_H` = 3 h, le jour J−1 n'est clos qu'au
-passage de 03:17, si bien que l'exécution de 01:05 publie J−2. Deux possibilités :
-- accepter ce délai ;
-- déclencher à 03:50 UTC.
+**Quand.** Le workflow `site-data.yml` (T35) tourne une fois par jour à **03:50 UTC**. Il est déclenché
+**en `workflow_dispatch` seulement**, par cron-job.org (D38), sans aucune ligne `cron:` (D36). Avec
+`CARD_DAY_CLOSE_LAG_H` = 2 h (D62), le jour J−1 est clos dès le passage de 02:17 : l'exécution de 03:50
+publie J−1, avec une marge d'un créneau (si 02:17 manque, `D` = J−2 ce jour-là et J−1 suit le lendemain).
 
-Je propose **03:50 UTC** : le snapshot porte alors sur J−1.
+**`git_sha` du snapshot (D61 (1)).** `site-data.yml` passe à `tracker.analyze --git-sha` le **dernier
+commit hors `data/`** (`git log -1 --format=%H -- . ':(exclude)data'`, checkout `fetch-depth: 0`), et non
+`GITHUB_SHA` : le commit de données du bot ne change pas ce SHA, donc une 2e exécution sans nouveau code
+ni nouvelle donnée ne réécrit aucun fichier et ne crée aucun commit. Un nouveau commit de code change
+`git_sha` et réécrit le snapshot du jour.
 
 À chaque exécution, le workflow :
 1. met à jour `/cards` (§11.3) ;
@@ -673,7 +714,9 @@ cartes**. Les cartes ne figurent que dans les logs bruts : assets `raw-<clé>.js
   - Il commite `aggregates/j0_cards.json` et `aggregates/j0_cards_rows.jsonl` sur `j0-results`. Ces
     fichiers ne contiennent aucun tag joueur, et la session Claude les lit par `git fetch`, sans secret
     (D7).
-  - Il partage le groupe de concurrence `j0-probe` pour ne pas se heurter aux pushes de la sonde.
+  - Il garde le groupe de concurrence `j0-probe`, hérité de la sonde (retirée en T21).
+  - Jours exploitables (M41, mode J0) : écarts entre passages ≤ `J0_MAX_GAP_H` = 7 h (D65 (3)), valeur
+    figée indépendante de la cadence de production, pour qu'une relance retrouve les mêmes jours.
   - **À noter : le workflow doit être sur `main` pour être déclenchable.** Il faut donc le fusionner,
     ou le faire commiter par l'humain.
 - **Constat du lot L45.** Dans cette session, `gh api` en REST (passant par le proxy de la session)
