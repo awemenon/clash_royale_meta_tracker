@@ -167,14 +167,8 @@ export interface Snapshot {
   git_sha: string | null;
   /** Mode J0 : période de la sonde (bandeau permanent M42). */
   j0: J0Info | null;
-  /** Clés de §10 en vigueur, recopiées par `analyze` (relues par S4 et par le site). */
+  /** Clés de §10 en vigueur, recopiées par `analyze` (relues par S4 et par le site), dont `COLLECT_INTERVAL_H` (D67). */
   thresholds: Record<string, Threshold>;
-  /**
-   * D59 (3) : intervalle de collecte (h), lu par M42 et S4. Absent du schéma `card_snapshot/1` à ce
-   * jour (premier niveau fermé) : la fixture le place dans `thresholds.COLLECT_INTERVAL_H` ; ce champ
-   * est lu en premier si `analyze` le publie au premier niveau (voir `collectIntervalH`).
-   */
-  COLLECT_INTERVAL_H?: number;
   windows: WindowKey[];
   segments: Record<SegmentKey, SegmentStats>;
   signals: Signal[];

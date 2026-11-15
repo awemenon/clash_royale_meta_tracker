@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   collectIntervalH,
@@ -5,6 +6,7 @@ import {
   hoursText,
   invalidDayBanner,
   isStale,
+  J0_SOURCE,
   j0Banner,
   sourceText,
   UNKNOWN_COMPUTED_AT,
@@ -46,7 +48,6 @@ describe('M42', () => {
   it('E1 : aucune cadence en dur, la valeur suit le snapshot', () => {
     const other = { ...collect, thresholds: { ...collect.thresholds, COLLECT_INTERVAL_H: 1.5 } };
     expect(sourceText(other)).toBe('collecte (Top 1000, toutes les 1,5 h)');
-    expect(sourceText({ ...collect, COLLECT_INTERVAL_H: 4 })).toBe('collecte (Top 1000, toutes les 4 h)');
     const without = { ...collect.thresholds };
     delete without.COLLECT_INTERVAL_H;
     expect(collectIntervalH({ ...collect, thresholds: without })).toBeNull();
@@ -76,5 +77,37 @@ describe('M42', () => {
     expect(invalidDayBanner({ ...collect, day_valid: false, reasons: ['M23 : écart de 7 h'] })).toBe(
       'Jour 20/11/2026 incomplet : M23 : écart de 7 h',
     );
+  });
+});
+
+describe('M42 : textes comparés à la spec v2.7 (docs/GDD.md)', () => {
+  const gdd = readFileSync('../docs/GDD.md', 'utf-8');
+  const m42 = gdd.split('\n').find((line) => line.startsWith('| M42 |'))!;
+  const quotes = [...m42.matchAll(/« (.+?) »/g)].map((m) => m[1]!);
+  it('source collecte, J0 et valeurs absentes', () => {
+    expect(quotes).toContain('collecte (Top 1000, toutes les 2 h)');
+    expect(sourceText(collect)).toBe('collecte (Top 1000, toutes les 2 h)');
+    expect(quotes).toContain(J0_SOURCE);
+    expect(quotes).toContain(UNKNOWN_COMPUTED_AT);
+    expect(quotes).toContain(UNKNOWN_LAST_RUN);
+    expect(quotes).toContain('Données en retard');
+  });
+  it('bandeau J0, modèle et cas « aucun »', () => {
+    // Le modèle contient des guillemets imbriqués (« , ») : on le découpe sur ses bornes.
+    const start = m42.indexOf('« Données de démonstration') + 2;
+    const model = m42.slice(start, m42.indexOf('pas de tendance calculable »', start) + 'pas de tendance calculable'.length);
+    expect(model).toBe(
+      'Données de démonstration : sonde de faisabilité du {premier passage} au {dernier passage} ; jours exploitables, non certifiés : {liste des jours, séparés par « , »} ; pas de tendance calculable',
+    );
+    const regex = new RegExp(
+      `^${model.replace(/\{liste[^}]+\}/, '{x}').replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{[^}]+\}/g, '.+')}$`,
+    );
+    expect(j0Banner(j0)).toMatch(regex);
+    expect(quotes).toContain('jours exploitables, non certifiés : aucun');
+    expect(j0Banner({ ...j0, j0: { ...j0.j0, days_exploitable: [] } })).toContain('jours exploitables, non certifiés : aucun');
+  });
+  it('S1 : « Fenêtre : {statut} »', () => {
+    const s1 = gdd.split('\n').find((line) => line.startsWith('| S1 |'))!;
+    expect(s1).toContain('« Fenêtre : {statut} »');
   });
 });

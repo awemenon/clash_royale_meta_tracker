@@ -20,13 +20,12 @@ export function isStale(nowMs: number, computedAt: string | null | undefined, st
 export const UNKNOWN_COMPUTED_AT = 'heure de calcul inconnue';
 
 /**
- * D59 (3) : intervalle de collecte en heures, recopié par `analyze` dans le snapshot (jamais écrit
- * dans le site). Lu dans `thresholds.COLLECT_INTERVAL_H` (objet libre du schéma), ou au premier
- * niveau si le snapshot l'y place. `null` si absent ou illisible : le site n'affiche alors aucune
- * cadence plutôt qu'une valeur supposée.
+ * D59 (3), D67 : intervalle de collecte en heures, lu dans `thresholds.COLLECT_INTERVAL_H` du snapshot
+ * (jamais écrit dans le site). `null` si absent ou illisible : le site n'affiche alors aucune cadence
+ * plutôt qu'une valeur supposée (M42).
  */
 export function collectIntervalH(snapshot: Snapshot): number | null {
-  const value = snapshot.COLLECT_INTERVAL_H ?? snapshot.thresholds.COLLECT_INTERVAL_H;
+  const value = snapshot.thresholds.COLLECT_INTERVAL_H;
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
 }
 
