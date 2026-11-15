@@ -72,14 +72,13 @@
 | L57 | Garde de gel (M27, D65 (1)), puis règle Q25 de `runs_ok` dès la spec v2.7 ; docstrings à 2 h | gameplay-developer | fait | `5ffda84`, `cf8e6d1`, `cdc7585`, `91d0e93` : 861 tests verts sans base (relancés par le director), 932 avec Postgres 16 (agent) ; garde de gel testée sur les deux stockages, cas (a)–(d) et analyse absente 3 jours ; migration `20261115000000` ; D70 |
 | L58 | Site : derniers écarts à la spec v2.7 (limite « niveau des cartes, archétypes », S4 sans cadence, Vie privée et icônes, `referrerpolicy`) | gameplay-developer | fait | `853a0b2`, `08878b8` : 83 tests vitest verts (relancés par le director), 35 contrôles Chromium ; textes comparés à la spec par les tests ; aucun écart connu avec la v2.7 |
 | L59a | Spec v2.8 : rattrapage du jour du reset (M41, M27), purge pendant un report, levée de la garde, chiffres des exemples A, C, F ; Q29, Q30 fermées | game-designer | fait | `docs/GDD.md` v2.8 relue : M41 (4) rattrapage, M27 purge à `C` pendant un report et levée de la garde, exemples recalculés (1,83 / 4,80 / 6,44 %), critères (a)–(f) ; textes du site inchangés |
-| L59b | ARCHITECTURE, TASKS, README : `season_cutoff`, 3e migration, colonne `runs_degraded_m20`, D61 (1), D64 (3), T35 | game-architect | en cours | |
+| L59b | ARCHITECTURE, TASKS, README : `season_cutoff`, 3e migration, colonne `runs_degraded_m20`, D61 (1), D64 (3), T35 | game-architect | fait | `59b7c59`, `efbc3bb`, `ccfa8db` : 861 tests verts sans base, 932 avec Postgres 16 (agent) ; migration 20261115 relue et testée ; procédure de rejeu (§11.8) ; actions humaines ordonnées (§11.9) ; D72 |
 
 ## Prochaines étapes
-1. L59a (spec v2.8) et L59b (documentation technique) en cours : la spec et l'architecture ne doivent pas rester fausses dans la PR. Ensuite : CI verte, PR vers `main`.
-2. Relecture de la spec v2.6, alignement de la config sur ses valeurs dérivées, CI verte.
-3. PR vers `main` (accord donné, D60, D62), puis T20 : premier passage de collecte manuel, job cron-job.org `17 */2 * * *`, `COLLECT_ENABLED = true`. Le MVP court ensuite 7 jours.
-4. T36 : import Vercel et mise en ligne du site ; `j0-aggregates.yml` puis `site-data.yml`.
-5. Après la fusion : identifier le type `unknown` ; mesurer J0-5 et J0-10 sur deux jours complets ; trancher Q14 avant le 2026-12-10.
+1. PR vers `main` (accord D60), fusion après CI verte.
+2. Mise en service par l'humain : ARCHITECTURE §11.9 (migrations, premier passage manuel, cron-job.org, `COLLECT_ENABLED`, Vercel).
+3. Jalon MVP : 7 jours consécutifs valides, vérifiés par le QA. Pendant le MVP : type `unknown`, J0-5 et J0-10 remesurés, Q14 avant le 2026-12-10.
+4. Session neuve du studio à l'ouverture du MVP (D72 (2)).
 
 ## En attente de l'humain
 - Après la fusion sur `main` : créer le job cron-job.org de la collecte en `17 */2 * * *` (UTC), corps `{"ref":"main","inputs":{"trigger":"schedule"}}` (D40).

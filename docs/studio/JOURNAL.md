@@ -109,3 +109,4 @@
 | 2026-11-15 16:50 | L57 terminé (4 commits) : garde de gel, cadence dans le snapshot, Q25 avec sa migration ; 861 tests verts sans base, 932 avec Postgres. D70. Délégations parallèles : L59a → game-designer (spec v2.8), L59b → game-architect (documentation technique). |
 | 2026-11-15 17:10 | L59a terminé : spec v2.8 relue et acceptée ; D71. Procédure de rejeu d'un jour sans ligne confiée à L59b. |
 | 2026-11-15 17:20 | L59b arrêté par la limite d'utilisation (renouvellement à 18:20 UTC), travail partiel conservé (`docs/ARCHITECTURE.md` en cours). Reprise prévue après 18:20. |
+| 2026-11-15 18:45 | L59b terminé : ARCHITECTURE, TASKS, README à jour ; migration relue. D72. PR vers `main` ouverte. |
