@@ -4,13 +4,20 @@ import type { Snapshot } from './types';
 
 const HOUR_MS = 3_600_000;
 
-/** Vrai si `now − computed_at > staleAfterH` heures. Faux si la date est illisible. */
-export function isStale(nowMs: number, computedAt: string | null, staleAfterH: number): boolean {
-  if (!computedAt) return false;
+/**
+ * Vrai si `now − computed_at > staleAfterH` heures. Une heure de calcul absente (`null`, permis par
+ * le schéma) ou illisible est traitée comme en retard (B7) : des données sans date ne doivent pas
+ * paraître fraîches.
+ */
+export function isStale(nowMs: number, computedAt: string | null | undefined, staleAfterH: number): boolean {
+  if (!computedAt) return true;
   const computed = Date.parse(computedAt);
-  if (Number.isNaN(computed)) return false;
+  if (Number.isNaN(computed)) return true;
   return nowMs - computed > staleAfterH * HOUR_MS;
 }
+
+/** B7 : texte du bloc de fraîcheur quand `computed_at` manque. */
+export const UNKNOWN_COMPUTED_AT = 'heure de calcul inconnue';
 
 export function sourceText(snapshot: Snapshot): string {
   if (snapshot.source === 'j0_probe') return 'sonde J0';
@@ -21,7 +28,7 @@ export function sourceText(snapshot: Snapshot): string {
 export function freshnessText(snapshot: Snapshot): string {
   return [
     `Données jusqu'au ${day(snapshot.D)} 23:59 UTC`,
-    `calculées le ${dateTimeUtc(snapshot.computed_at)}`,
+    snapshot.computed_at ? `calculées le ${dateTimeUtc(snapshot.computed_at)}` : UNKNOWN_COMPUTED_AT,
     `dernière collecte ${dateTimeUtc(snapshot.last_run_at)}`,
     `source : ${sourceText(snapshot)}`,
   ].join(' · ');

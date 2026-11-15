@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freshnessText, invalidDayBanner, isStale, j0Banner } from './freshness';
+import { freshnessText, invalidDayBanner, isStale, j0Banner, UNKNOWN_COMPUTED_AT } from './freshness';
 import { readSnapshot } from './data';
 import { COLLECT_SNAPSHOT, J0_SNAPSHOT } from './fixtures';
 
@@ -14,7 +14,18 @@ describe('M42', () => {
     expect(isStale(t0 + 31 * HOUR, collect.computed_at, limit)).toBe(true);
     expect(isStale(t0 + 29 * HOUR, collect.computed_at, limit)).toBe(false);
     expect(isStale(t0 + limit * HOUR, collect.computed_at, limit)).toBe(false);
-    expect(isStale(t0, 'pas une date', limit)).toBe(false);
+  });
+  it('B7 : computed_at absent ou illisible → en retard, « heure de calcul inconnue »', () => {
+    const limit = Number(collect.thresholds.SITE_STALE_AFTER_H);
+    const now = Date.parse(collect.computed_at!);
+    expect(isStale(now, null, limit)).toBe(true);
+    expect(isStale(now, '', limit)).toBe(true);
+    expect(isStale(now, undefined, limit)).toBe(true);
+    expect(isStale(now, 'pas une date', limit)).toBe(true);
+    const text = freshnessText({ ...collect, computed_at: null, last_run_at: null });
+    expect(text).toContain(` · ${UNKNOWN_COMPUTED_AT} · `);
+    expect(UNKNOWN_COMPUTED_AT).toBe('heure de calcul inconnue');
+    expect(text).not.toContain('calculées le');
   });
   it('bloc de fraîcheur', () => {
     expect(freshnessText(collect)).toBe(
