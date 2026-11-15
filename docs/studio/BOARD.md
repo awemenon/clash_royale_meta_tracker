@@ -69,11 +69,13 @@
 | L55 | Site : bugs B1–B8, astro 7.4.12, build de production refusé sans `data/` (D63) | gameplay-developer | fait | `f0521e4`…`f693233` : 69 tests vitest verts, 0 vulnérabilité npm, build refusé sans `data/` (code 1, vérifié par le director) ; chaque bug testé et revu dans Chromium ; D64 |
 | L56a | Spec v2.7 : Q25 (`runs_ok`), constantes J0, D63 (4), D64, textes du site | game-designer | fait | `docs/GDD.md` v2.7 relue : Q25 (`runs_degraded_m20`), `J0_MAX_GAP_H`, arrondi, textes exacts du site, Vie privée ; Q18, Q19, Q25–Q28 fermées ; Q29, Q30 tranchées en D68 |
 | L56b | Site conforme à la spec : cadence lue dans le snapshot, « non certifiés », fenêtre incomplète sur S1, historique de S1, fixtures à 2 h | gameplay-developer | fait | `303f8c8`…`e9ccbec` : 77 tests vitest verts (relancés par le director), builds collecte et J0 verts, 29 contrôles Chromium ; aucun « 3 h » ni « 48 h » ; D67 |
-| L57 | Garde de gel (M27, D65 (1)), puis règle Q25 de `runs_ok` dès la spec v2.7 ; docstrings à 2 h | gameplay-developer | en cours | |
+| L57 | Garde de gel (M27, D65 (1)), puis règle Q25 de `runs_ok` dès la spec v2.7 ; docstrings à 2 h | gameplay-developer | fait | `5ffda84`, `cf8e6d1`, `cdc7585`, `91d0e93` : 861 tests verts sans base (relancés par le director), 932 avec Postgres 16 (agent) ; garde de gel testée sur les deux stockages, cas (a)–(d) et analyse absente 3 jours ; migration `20261115000000` ; D70 |
 | L58 | Site : derniers écarts à la spec v2.7 (limite « niveau des cartes, archétypes », S4 sans cadence, Vie privée et icônes, `referrerpolicy`) | gameplay-developer | fait | `853a0b2`, `08878b8` : 83 tests vitest verts (relancés par le director), 35 contrôles Chromium ; textes comparés à la spec par les tests ; aucun écart connu avec la v2.7 |
+| L59a | Spec v2.8 : rattrapage du jour du reset (M41, M27), purge pendant un report, levée de la garde, chiffres des exemples A, C, F ; Q29, Q30 fermées | game-designer | en cours | |
+| L59b | ARCHITECTURE, TASKS, README : `season_cutoff`, 3e migration, colonne `runs_degraded_m20`, D61 (1), D64 (3), T35 | game-architect | en cours | |
 
 ## Prochaines étapes
-1. L57 (garde de gel, Q25, cadence dans le snapshot) en cours, dernier lot avant la PR. Ensuite : CI verte, PR vers `main`.
+1. L59a (spec v2.8) et L59b (documentation technique) en cours : la spec et l'architecture ne doivent pas rester fausses dans la PR. Ensuite : CI verte, PR vers `main`.
 2. Relecture de la spec v2.6, alignement de la config sur ses valeurs dérivées, CI verte.
 3. PR vers `main` (accord donné, D60, D62), puis T20 : premier passage de collecte manuel, job cron-job.org `17 */2 * * *`, `COLLECT_ENABLED = true`. Le MVP court ensuite 7 jours.
 4. T36 : import Vercel et mise en ligne du site ; `j0-aggregates.yml` puis `site-data.yml`.
