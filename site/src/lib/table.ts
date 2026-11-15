@@ -138,6 +138,18 @@ export function signalLinkCount(snapshot: Snapshot, segment: string, type: Signa
   return viewRows(snapshot, { ...defaultView(snapshot), segment, signal: type }).rows.length;
 }
 
+/** B3 : message affiché par S2 quand `/data/snapshot.json` ne se charge pas. */
+export function loadErrorText(view: View): string {
+  const sort = COLUMNS.find((c) => c.key === view.sort)?.label.toLowerCase() ?? view.sort;
+  const order = view.order === 'asc' ? 'croissant' : 'décroissant';
+  return (
+    `Les données du tableau n'ont pas pu être chargées : la vue affichée est la vue par défaut ` +
+    `(${segmentLabel(view.segment)}, fenêtre ${windowLabel(view.window)}, tri par ${sort} ${order}), ` +
+    `quelle que soit l'adresse. Le choix du segment, de la fenêtre et du tri est indisponible ; ` +
+    `rechargez la page pour réessayer.`
+  );
+}
+
 export function viewCaption(view: View): string {
   return `Cartes, ${segmentLabel(view.segment)}, fenêtre ${windowLabel(view.window)}`;
 }

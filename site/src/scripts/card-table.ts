@@ -30,7 +30,8 @@ function cardNode(id: number, name: string, icon: string | null): HTMLElement {
   wrap.className = 'card';
   if (icon) {
     const img = document.createElement('img');
-    Object.assign(img, { src: icon, alt: name, width: 48, height: 58, loading: 'lazy', decoding: 'async' });
+    // B8 : alt vide, le nom est écrit juste à côté (même rendu que CardName.astro).
+    Object.assign(img, { src: icon, alt: '', width: 48, height: 58, loading: 'lazy', decoding: 'async' });
     wrap.append(img);
   }
   const link = document.createElement('a');
@@ -89,16 +90,48 @@ function render(snapshot: Snapshot, view: View): void {
   }
 }
 
+/** Charge la copie du snapshot ; `null` si le réseau, le statut HTTP ou le JSON échoue (B3). */
+async function fetchSnapshot(): Promise<Snapshot | null> {
+  try {
+    const response = await fetch(SNAPSHOT_URL);
+    if (!response.ok) return null;
+    const data = (await response.json()) as Snapshot;
+    return data && typeof data === 'object' && data.segments ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * B3 : sans données, la vue par défaut rendue au build reste affichée ; un message visible le dit,
+ * et les sélecteurs et en-têtes de tri sont désactivés pour ne pas laisser croire à une autre vue.
+ */
+function showLoadError(): void {
+  const message = document.querySelector<HTMLElement>('[data-load-error]');
+  if (message) message.hidden = false;
+  for (const el of document.querySelectorAll<HTMLSelectElement | HTMLButtonElement>('[data-control], th[data-sort-key] button')) {
+    el.disabled = true;
+  }
+}
+
 export async function mountCardTable(): Promise<void> {
-  const response = await fetch(SNAPSHOT_URL);
-  if (!response.ok) return; // la vue par défaut, rendue au build, reste affichée
-  const snapshot = (await response.json()) as Snapshot;
+  const snapshot = await fetchSnapshot();
+  if (!snapshot) {
+    showLoadError();
+    return;
+  }
   let view = parseView(location.search, snapshot);
+  // B5 : chaque changement de vue est empilé dans l'historique ; Précédent revient à la vue d'avant.
   const apply = (next: View) => {
     view = next;
-    history.replaceState(null, '', `${location.pathname}${viewQuery(view, snapshot)}`);
+    const url = `${location.pathname}${viewQuery(view, snapshot)}`;
+    if (url !== `${location.pathname}${location.search}`) history.pushState(null, '', url);
     render(snapshot, view);
   };
+  window.addEventListener('popstate', () => {
+    view = parseView(location.search, snapshot);
+    render(snapshot, view);
+  });
   const initial = defaultView(snapshot);
   if (viewQuery(view, snapshot) !== viewQuery(initial, snapshot)) render(snapshot, view);
 

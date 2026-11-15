@@ -7,7 +7,7 @@ import CellContent from '../../components/CellContent.astro';
 import { loadSnapshot } from '../../lib/data';
 import { referenceText, unrankedText, windowStatus } from '../../lib/display';
 import { int, segmentLabel, windowLabel } from '../../lib/format';
-import { cardName, COLUMNS, iconMap, viewCaption, viewRows } from '../../lib/table';
+import { cardName, COLUMNS, iconMap, loadErrorText, viewCaption, viewRows } from '../../lib/table';
 import { defaultView, segmentOrder } from '../../lib/view';
 
 const { snapshot } = loadSnapshot();
@@ -18,6 +18,7 @@ const sortState = (key: string) => (key === view.sort ? (view.order === 'asc' ? 
 ---
 <Layout title="Tableau des cartes">
   <h1>Tableau des cartes</h1>
+  <p class="banner warn" role="alert" data-load-error hidden>{loadErrorText(view)}</p>
   <div class="controls" role="group" aria-label="Vue du tableau">
     <label>Segment
       <select name="segment" data-control="segment">

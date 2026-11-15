@@ -61,6 +61,7 @@ th[aria-sort] button::after { content: ' ↕'; color: var(--muted); }
 th[aria-sort='ascending'] button::after { content: ' ↑'; color: var(--text); }
 th[aria-sort='descending'] button::after { content: ' ↓'; color: var(--text); }
 th[aria-sort='none'] button::after { content: ' ↕'; }
+th button:disabled { color: var(--text); text-decoration: none; cursor: default; }
 .signals { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
 .signals li { border: 1px solid var(--line); border-radius: 4px; padding: .5rem .75rem; }
 .badge { display: inline-block; border: 1px solid var(--text); border-radius: 3px; padding: 0 .35rem; font-size: .8rem; font-weight: 600; }

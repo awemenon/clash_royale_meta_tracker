@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readSnapshot } from './data';
 import { COLLECT_SNAPSHOT } from './fixtures';
 import { SIGNAL_TYPES } from './signals';
-import { COLUMNS, signalLinkCount, viewRows } from './table';
+import { COLUMNS, loadErrorText, signalLinkCount, viewRows } from './table';
 import { defaultView, parseView, segmentOrder } from './view';
 
 const s = readSnapshot(COLLECT_SNAPSHOT);
@@ -85,5 +85,15 @@ describe('B6 : jour invalide, aucun signal même si la liste en contient', () =>
     // Jour valide : la colonne est remplie pour au moins une carte.
     const valid = viewRows(s, defaultView(s));
     expect(valid.rows.some((r) => signalColumn.cell(r, valid.ctx).main !== '')).toBe(true);
+  });
+});
+
+describe('B3 : échec de chargement de /data/snapshot.json', () => {
+  it('le message nomme la vue par défaut effectivement affichée', () => {
+    expect(loadErrorText(defaultView(s))).toBe(
+      "Les données du tableau n'ont pas pu être chargées : la vue affichée est la vue par défaut " +
+        "(Top 1000, fenêtre 7 j, tri par usage décroissant), quelle que soit l'adresse. Le choix du segment, " +
+        'de la fenêtre et du tri est indisponible ; rechargez la page pour réessayer.',
+    );
   });
 });

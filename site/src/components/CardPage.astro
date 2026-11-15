@@ -72,10 +72,12 @@ const charts = segments.map((segment) => {
 ---
 <h1><CardName id={id} name={name} icon={icon} link={false} /></h1>
 
+{/* B8 : chaque sous-section porte le titre de sa section et celui du segment, pour des noms de
+    régions uniques (« Courbes de la saison … Top 100 » ≠ « Par segment et par fenêtre … Top 100 »). */}
 <section aria-labelledby="fenetres">
   <h2 id="fenetres">Par segment et par fenêtre, au {day(snapshot.D)}</h2>
   {segments.map((segment) => (
-    <section aria-labelledby={`seg-${segment}`}>
+    <section aria-labelledby={`fenetres seg-${segment}`}>
       <h3 id={`seg-${segment}`}>{segmentLabel(segment)}</h3>
       <p class="small">Référence du segment ({windowLabel(String(snapshot.thresholds.SITE_DEFAULT_WINDOW))}) : {referenceText(snapshot.segments[segment]!.windows[String(snapshot.thresholds.SITE_DEFAULT_WINDOW)]!.reference)}</p>
       <div class="table-scroll" tabindex="0" role="region" aria-labelledby={`cap-${segment}`}>
@@ -142,7 +144,7 @@ const charts = segments.map((segment) => {
   <p class="small muted">Un point n'est tracé que si le jour est valide et le volume suffisant (voir <a href="/methode">Méthode</a>). Repère « reset » : jour partiel du changement de saison.</p>
   {!loaded && <p>Aucune série publiée pour cette saison.</p>}
   {charts.map((c) => c.cd && (
-    <section aria-labelledby={`courbes-${c.segment}`} class="chart-block">
+    <section aria-labelledby={`courbes courbes-${c.segment}`} class="chart-block">
       <h3 id={`courbes-${c.segment}`}>{segmentLabel(c.segment)}</h3>
       <div class="charts">
         <SeriesChart id={`u-${c.segment}`} title={`Usage quotidien, ${segmentLabel(c.segment)}`} summary={c.usageSummary} model={c.usage!}
