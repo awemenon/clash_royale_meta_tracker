@@ -14,12 +14,21 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-// Seuils tels que `tracker.analyze.thresholds()` les recopie (valeurs de départ du GDD §10).
+// Seuils tels que `tracker.analyze.thresholds()` les recopie (valeurs de `tracker/config.py`, GDD §10).
+// Cadence D62 : COLLECT_INTERVAL_H = 2 ; valeurs dérivées comme dans config.py.
+const COLLECT_INTERVAL_H = 2;
+const COLLECT_SLOTS_MISSED_TOLERATED = 1;
+const COLLECT_SLOT_TOLERANCE_MIN = (COLLECT_INTERVAL_H * 60) / 3; // 40 min
 const T = {
+  // D59 (3) : cadence recopiée dans le snapshot (lue par M42 et S4). Placée dans `thresholds` (objet
+  // libre du schéma `card_snapshot/1`) en attendant l'ajout côté `tracker.analyze`.
+  COLLECT_INTERVAL_H,
   SEGMENT_BOUNDS: [100, 500, 1000], RANKING_TARGET_SIZE: 1000, DECK_SIZE: 8, PER_PLAYER_DAILY_CAP: 10,
   PER_PLAYER_DAILY_CAP_ENABLED: true, CARD_STATS_BATTLE_TYPES: ['pathOfLegend'], CARD_SPLIT_VARIANTS: false,
-  CARD_WINRATE_EXCLUDES_MIRRORS: true, CARD_WINRATE_EXCLUDES_DRAWS: true, CARD_DAY_CLOSE_LAG_H: 3,
-  J0_CARD_DAY_CLOSE_LAG_H: 1, CARD_STATS_RECOMPUTE_DAYS: 2, COLLECT_MAX_GAP_H: 7.0, SEASON_RESET_HOUR_UTC: 8,
+  CARD_WINRATE_EXCLUDES_MIRRORS: true, CARD_WINRATE_EXCLUDES_DRAWS: true, CARD_DAY_CLOSE_LAG_H: COLLECT_INTERVAL_H,
+  J0_CARD_DAY_CLOSE_LAG_H: 1, CARD_STATS_RECOMPUTE_DAYS: 2, SEASON_RESET_HOUR_UTC: 8,
+  // 4 h 40 = 14/3 h, publié arrondi à 6 décimales (4,666667)
+  COLLECT_MAX_GAP_H: (1 + COLLECT_SLOTS_MISSED_TOLERATED) * COLLECT_INTERVAL_H + COLLECT_SLOT_TOLERANCE_MIN / 60,
   USAGE_MIN_DECKS: 200, WINRATE_MIN_GAMES: 100, WINRATE_CONFIDENT_GAMES: 400, CARD_WINDOWS_DAYS: [3, 7, 14],
   WINDOW_MAX_INVALID_DAYS: { 1: 0, 3: 0, 7: 1, 14: 2 }, CI_Z: 1.96, CARD_WR_REFERENCE: 'stratified',
   REF_STRATUM_MIN_GAMES: 400, SIGNAL_WINDOWS_DAYS: [3, 7], SIGNAL_MIN_DECKS: 1000, SIGNAL_MIN_APPEARANCES: 100,
@@ -445,19 +454,20 @@ function write(root, files) {
   });
 }
 
-// Sonde J0 : deux jours exploitables, aucun signal (fenêtres incomplètes).
+// Sonde J0 : calée sur la campagne réelle, close à 24 h (GDD §8 : 2026-11-13 15:27 → 2026-11-15 07:17 UTC).
+// Un seul jour exploitable (le 14/11), aucun signal (fenêtres incomplètes).
 {
-  const D = '2026-11-13';
-  const exploitable = ['2026-11-12', '2026-11-13'];
+  const D = '2026-11-14';
+  const exploitable = ['2026-11-14'];
   const status = new Map(exploitable.map((d) => [d, []]));
   const data = buildData(exploitable, status);
   data.reasons = (d) => status.get(d) ?? ['hors de la période de la sonde'];
   const j0 = {
-    first_run_at: '2026-11-12T00:00:00Z', last_run_at: '2026-11-14T13:17:00Z', days_exploitable: exploitable,
-    days_excluded: { '2026-11-14': 'jour non clos' }, runs_used: 10, runs_skipped: 0,
+    first_run_at: '2026-11-13T15:27:00Z', last_run_at: '2026-11-15T07:17:00Z', days_exploitable: exploitable,
+    days_excluded: { '2026-11-13': 'aucun passage à 00:00', '2026-11-15': 'jour non clos' }, runs_used: 28, runs_skipped: 1,
     observations_retained: 222066, battles_unique: 33955,
   };
-  const meta = { source: 'j0_probe', j0, computedAt: '2026-11-14T13:40:00Z', lastRunAt: '2026-11-14T13:17:00Z' };
+  const meta = { source: 'j0_probe', j0, computedAt: '2026-11-15T07:40:00Z', lastRunAt: '2026-11-15T07:17:00Z' };
   write('j0', {
     [`snapshots/${D}.json`]: snapshot(data, D, meta),
     'site/series-2026-11.json': series(data, '2026-11', D, meta),

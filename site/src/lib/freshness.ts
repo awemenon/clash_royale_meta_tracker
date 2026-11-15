@@ -19,10 +19,37 @@ export function isStale(nowMs: number, computedAt: string | null | undefined, st
 /** B7 : texte du bloc de fraîcheur quand `computed_at` manque. */
 export const UNKNOWN_COMPUTED_AT = 'heure de calcul inconnue';
 
+/**
+ * D59 (3) : intervalle de collecte en heures, recopié par `analyze` dans le snapshot (jamais écrit
+ * dans le site). Lu dans `thresholds.COLLECT_INTERVAL_H` (objet libre du schéma), ou au premier
+ * niveau si le snapshot l'y place. `null` si absent ou illisible : le site n'affiche alors aucune
+ * cadence plutôt qu'une valeur supposée.
+ */
+export function collectIntervalH(snapshot: Snapshot): number | null {
+  const value = snapshot.COLLECT_INTERVAL_H ?? snapshot.thresholds.COLLECT_INTERVAL_H;
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** « 2 h », « 1,5 h » : la valeur publiée, sans arrondi. */
+export function hoursText(hours: number): string {
+  return `${String(hours).replace('.', ',')} h`;
+}
+
+/** M41 : mention des jours J0, traités comme valides mais non certifiés. */
+export const J0_UNCERTIFIED = 'jours non certifiés';
+
+/** M42 : « collecte (Top 1000, toutes les 2 h) » ; M41 : jours J0 « non certifiés ». */
 export function sourceText(snapshot: Snapshot): string {
-  if (snapshot.source === 'j0_probe') return 'sonde J0';
+  if (snapshot.source === 'j0_probe') {
+    const days = snapshot.j0?.days_exploitable;
+    return days?.length
+      ? `sonde J0, ${J0_UNCERTIFIED} : ${days.map(day).join(', ')}`
+      : `sonde J0, ${J0_UNCERTIFIED}`;
+  }
   const top = snapshot.thresholds.RANKING_TARGET_SIZE;
-  return `collecte (Top ${String(top)})${snapshot.certified ? '' : ', non certifiée'}`;
+  const interval = collectIntervalH(snapshot);
+  const cadence = interval === null ? '' : `, toutes les ${hoursText(interval)}`;
+  return `collecte (Top ${String(top)}${cadence})${snapshot.certified ? '' : ', non certifiée'}`;
 }
 
 export function freshnessText(snapshot: Snapshot): string {
@@ -34,14 +61,12 @@ export function freshnessText(snapshot: Snapshot): string {
   ].join(' · ');
 }
 
-/** Bandeau permanent du mode J0 (remplace le bandeau de retard). */
+/** Bandeau permanent du mode J0 (M42, remplace le bandeau de retard) ; dates lues dans le snapshot. */
 export function j0Banner(snapshot: Snapshot): string | null {
   if (snapshot.source !== 'j0_probe') return null;
   const from = snapshot.j0?.first_run_at ? dateTimeUtc(snapshot.j0.first_run_at) : '…';
   const to = snapshot.j0?.last_run_at ? dateTimeUtc(snapshot.j0.last_run_at) : '…';
-  const days = snapshot.j0?.days_exploitable;
-  const used = days?.length ? ` ; jours exploitables : ${days.map(day).join(', ')}` : '';
-  return `Données de démonstration : sonde de faisabilité du ${from} au ${to}${used} ; pas de tendance calculable`;
+  return `Données de démonstration : sonde de faisabilité du ${from} au ${to}, pas de tendance calculable`;
 }
 
 /** Bandeau « Jour D incomplet » avec les raisons (M26), ou `null`. */
