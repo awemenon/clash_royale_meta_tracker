@@ -6,6 +6,7 @@ import { loadSnapshot } from '../lib/data';
 import { referenceText, unrankedText } from '../lib/display';
 import { day, pct, points, segmentLabel, windowLabel } from '../lib/format';
 import { segmentOrder } from '../lib/view';
+import { rankLimitText, REFERENCE_LIMITS } from '../lib/method';
 
 const { snapshot } = loadSnapshot();
 const t = snapshot.thresholds;
@@ -76,9 +77,13 @@ const smallest = segments[0]!;
 
   <h2 id="limites">Limites connues</h2>
   <ul>
-    <li>Le rang d'un joueur n'est connu qu'à l'intervalle de collecte près : un joueur qui entre ou sort du segment entre deux relevés peut être mal classé.</li>
+    <li data-limit="rank">{rankLimitText(snapshot)}</li>
     <li>Les joueurs sortis du Top 1000 ne sont plus suivis : leurs combats suivants ne sont pas comptés.</li>
     <li>Des faux signaux restent possibles malgré les seuils, surtout sur les petits segments.</li>
-    <li>L'écart à la référence néglige l'incertitude de la référence elle-même, et une carte très jouée pèse dans sa propre référence ; il ne tient pas compte du niveau des cartes ni des archétypes.</li>
+    <li data-limit="reference">Limites de l'écart à la référence :
+      <ul>
+        {REFERENCE_LIMITS.map((text) => <li>{text}</li>)}
+      </ul>
+    </li>
   </ul>
 </Layout>
