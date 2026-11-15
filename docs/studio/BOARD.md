@@ -63,7 +63,7 @@
 | L49 | T31 : fenêtres, Wilson, référence et winrate relatif (M43, M44), signaux RISING/FALLING/ANOMALY, schéma définitif du snapshot ; finir T30 | gameplay-developer | fait | `97dfd44`, `f108ee9` : snapshot `card_snapshot/1`, 794 tests verts |
 | L50 | T34 : site aligné sur `card_snapshot/1`, titre « CR Meta Tracker » (D58), courbes de la page carte S3, pages S1–S5 complètes | gameplay-developer (2) | fait | `e2edbe5`, `a02a994` : build vert, 59 tests vitest ; D59 |
 | L51 | T37 : vérification QA du site v1 sur les données J0 (§10.9) | qa-tester | en cours | |
-| L52 | T35 : workflow `site-data.yml` (écriture et tests, sans exécution) | gameplay-developer | en cours | |
+| L52 | T35 : workflow `site-data.yml` (écriture et tests, sans exécution) | gameplay-developer | fait (écriture) | `5903ae0` : 809 tests verts (57 Postgres sautés sans base), 8 tests du workflow ; exécution réelle sur GitHub à faire après T20 ; D61 |
 
 ## Prochaines étapes
 1. L51 (QA du site v1) et L52 (T35) en cours ; ils ne dépendent pas de la cadence.
