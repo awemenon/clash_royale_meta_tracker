@@ -2,11 +2,11 @@
 
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** J0 — Faisabilité (voir `ROADMAP.md`)
-- **Phase :** production (J0) — sonde de 48 h en cours ; site v1 en construction
+- **Phase :** revue de jalon J0 en attente de l'humain (campagne close à 24 h) ; site v1 en vérification
 - **Version de la spec (`docs/GDD.md`) :** v2.5
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
-- **Dernière mise à jour :** 2026-11-14 09:40
+- **Dernière mise à jour :** 2026-11-15 08:55 UTC
 
 ## Lots
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
@@ -62,21 +62,20 @@
 | L48 | T32 référentiel `/cards`, T33 squelette du site Astro et CI | gameplay-developer (2) | fait | `1c818b9`, `5ce6ca5` : build vert, 41 tests vitest ; CI à vérifier après push |
 | L49 | T31 : fenêtres, Wilson, référence et winrate relatif (M43, M44), signaux RISING/FALLING/ANOMALY, schéma définitif du snapshot ; finir T30 | gameplay-developer | fait | `97dfd44`, `f108ee9` : snapshot `card_snapshot/1`, 794 tests verts |
 | L50 | T34 : site aligné sur `card_snapshot/1`, titre « CR Meta Tracker » (D58), courbes de la page carte S3, pages S1–S5 complètes | gameplay-developer (2) | fait | `e2edbe5`, `a02a994` : build vert, 59 tests vitest ; D59 |
+| L51 | T37 : vérification QA du site v1 sur les données J0 (§10.9) | qa-tester | en cours | |
+| L52 | T35 : workflow `site-data.yml` (écriture et tests, sans exécution) | gameplay-developer | en cours | |
 
 ## Prochaines étapes
-0. Site v1 (D53, D55) : L46 (winrate de référence), L47 (agrégats), L48 (squelette du site) en cours.
-1. Fin de la sonde de 48 h (T12) : 2026-11-16 vers 08:17 UTC.
-2. Analyse finale J0 (`probe analyze --dispatch-as-schedule-since`) et rapport QA `docs/qa/FAISABILITE.md` (L6).
-3. Revue du jalon J0 : confirmer la cadence de 3 h (D44) et la purge par saison (D47) ; levier de quota si le scénario haut se confirme (spec Q9), durée de conservation (D31), type `unknown`.
-4. ~~Spec v2~~ faite (v2.0) : D26–D44, dont la déduplication à ±2 s (D39), cadence 3 h et conservation 60 jours provisoires (D44).
-5. ~~L33, L40, L41~~ faits ; L42 (spec v2.3) et L43 (code M20) avant l'analyse finale.
-6. Fusion sur `main` avec l'accord de l'humain, puis job cron-job.org pour `collect.yml` (T20).
+1. L51 (QA du site v1) et L52 (T35) en cours ; ils ne dépendent pas de la cadence.
+2. **Revue du jalon J0** : en attente de la décision de l'humain (Q12). Ensuite : spec v2.6 (cadence, grâce de purge, classements), config, T21 (retrait de la sonde).
+3. PR vers `main` quand la spec v2.6, la config et la CI sont prêtes (accord donné, D60), puis T20 (collecte en service) et T36 (import Vercel).
+4. Après la fusion : identifier le type `unknown` sur l'archive brute ; mesurer J0-5 et J0-10 sur deux jours complets pendant le MVP.
 
 ## En attente de l'humain
-- **Revue J0** : valider la cadence de 2 h, la grâce de 3 j et les classements gardés 7 j, puis la fusion sur `main`.
-- Désactiver le job cron-job.org de la sonde.
-- Vercel : compte prêt et relié au dépôt. **Ne pas cliquer Import** avant la fusion de `site/` sur `main` ; à l'import, nom de projet `cr-meta-tracker` (D58), Root Directory `site`, preset Astro.
-- Accord pour la fusion sur `main` après la sonde (T20).
-- Création du job cron-job.org de la collecte, avec le corps `{"ref":"main","inputs":{"trigger":"schedule"}}` (D40).
+- **Q12 — Revue J0** : cadence (2 h recommandé), grâce de purge (3 j) et classements gardés (7 j). Décision différée par l'humain le 2026-11-15 ; rien de ce qui en dépend n'est lancé.
+- Désactiver le job cron-job.org de la sonde (campagne close).
+- Ne plus lancer de lots depuis l'ancienne session (branche `ccr-2455afad-oxsmjr`) : le pilotage est ici (D60).
+- Vercel : **ne pas cliquer Import** avant la fusion de `site/` sur `main` ; à l'import, nom de projet `cr-meta-tracker` (D58), Root Directory `site`, preset Astro.
+- Après la fusion : job cron-job.org de la collecte, avec le corps `{"ref":"main","inputs":{"trigger":"schedule"}}` (D40).
 - Renouveler le jeton cron-job.org avant le 2027-02-12.
 - Q1, Q3, Q4 : hypothèses par défaut appliquées tant que tu ne réponds pas.

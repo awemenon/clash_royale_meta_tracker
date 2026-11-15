@@ -49,3 +49,10 @@ Réponse : garder les combats le temps d'une saison, puis archiver l'essentiel �
 Le site v1 est public (D53). Il lui faut un nom affiché et une adresse. La politique de contenu de fans de Supercell autorise l'usage non commercial et non officiel ; un nom qui ne laisse pas croire à un site officiel est plus sûr.
 Hypothèse par défaut : nom « CR Meta Tracker », adresse gratuite `cr-meta-tracker.vercel.app` (sous-domaine Vercel), sans nom de domaine acheté.
 Réponse : proposition validée : « CR Meta Tracker », `cr-meta-tracker.vercel.app` (2026-11-14). → D58
+
+## Q12 — Revue J0 : cadence et empreinte en base (bloque la spec v2.6 et la mise en service)
+Le rapport `docs/qa/FAISABILITE.md` conclut « go MVP » sous deux conditions. À 3 h, 4,5 % de combats manqués (seuil 3 %) ; à 2 h, 0,26 %. Pic de la base à 70,7 % du quota en l'état ; 58,4 % avec une grâce de purge de 3 j et des classements gardés 7 j.
+Hypothèse par défaut : **2 h, grâce 3 j, classements 7 j** (recommandation du rapport). Elle n'est pas appliquée tant que tu n'as pas répondu : l'humain a choisi de décider plus tard (2026-11-15).
+
+## Q13 — Fusion sur `main` après J0
+Réponse : oui, par une PR quand c'est prêt (2026-11-15). → D60
