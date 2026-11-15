@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateTimeUtc, day, int, interval, pct, points, pointsInterval, windowLabel } from './format';
+import { dateTimeUtc, day, int, interval, pct, points, pointsInterval, round, windowLabel } from './format';
 
 const N = ' ';
 
@@ -23,6 +23,20 @@ describe('formats §10.8', () => {
   it('intervalle signé de M44 (exemple carte A du §10.7)', () => {
     expect(`${points(0.08)} ${pointsInterval([0.037, 0.121])}`).toBe(`+8,0${N}pt [+3,7 ; +12,1]`);
     expect(pointsInterval([-0.008, 0.032])).toBe('[−0,8 ; +3,2]');
+  });
+  it('B2 : arrondi au demi-dixième décimal, en s’éloignant de zéro', () => {
+    // 0.6255 × 100 vaut 62,549999… en binaire : toFixed donnait « 62,5 ».
+    expect(pct(0.6255)).toBe(`62,6${N}%`);
+    expect(interval([0.540574, 0.6255])).toBe('[54,1 – 62,6]');
+    expect(points(0.6255)).toBe(`+62,6${N}pt`);
+    expect(points(-0.6255)).toBe(`−62,6${N}pt`);
+    expect(pointsInterval([-0.01255, 0.00045])).toBe('[−1,3 ; 0,0]');
+    for (const [v, text] of [[0.4515, '45,2'], [0.3115, '31,2'], [0.4765, '47,7'], [0.00005, '0,0'], [0.0005, '0,1'], [0.99949, '99,9'], [1, '100,0']] as const) {
+      expect(pct(v)).toBe(`${text}${N}%`);
+    }
+    expect(round(62.549999999999997)).toBe(62.6);
+    expect(round(62.54)).toBe(62.5);
+    expect(Object.is(round(-0.04), 0)).toBe(true);
   });
   it('effectifs entiers avec séparateur de milliers', () => {
     expect(int(21650)).toBe(`21${N}650`);

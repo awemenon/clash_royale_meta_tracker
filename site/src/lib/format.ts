@@ -12,15 +12,29 @@ const MINUS = '−';
 const PERCENT = 100; // fraction → pourcentage ou points
 const DECIMALS = 1;
 
+const STEP = 10 ** DECIMALS;
+/** Chiffres significatifs gardés avant l'arrondi : efface le bruit binaire (62,55 stocké 62,549999…). */
+const SIGNIFICANT = 12;
+
+/**
+ * Arrondi décimal à `DECIMALS` décimale, la moitié s'arrondissant en s'éloignant de zéro
+ * (0,6255 → 62,6 ; −0,6255 → −62,6). `toFixed` arrondit la valeur binaire, qui est souvent juste
+ * sous la moitié décimale (62,55 → « 62,5 », B2) : on arrondit donc la valeur décimale.
+ */
+export function round(value: number): number {
+  const scaled = Number((Math.abs(value) * STEP).toPrecision(SIGNIFICANT));
+  const rounded = Math.round(scaled) / STEP;
+  return rounded === 0 ? 0 : Math.sign(value) * rounded;
+}
+
 function fixed(value: number): string {
-  const text = value.toFixed(DECIMALS);
-  // « -0,0 » n'a pas de sens : un zéro arrondi s'affiche sans signe.
-  return (Number(text) === 0 ? (0).toFixed(DECIMALS) : text).replace('.', ',').replace('-', MINUS);
+  // « -0,0 » n'a pas de sens : un zéro arrondi s'affiche sans signe (round renvoie alors 0).
+  return round(value).toFixed(DECIMALS).replace('.', ',').replace('-', MINUS);
 }
 
 function signed(value: number): string {
   const text = fixed(value);
-  return Number(value.toFixed(DECIMALS)) > 0 ? `+${text}` : text;
+  return round(value) > 0 ? `+${text}` : text;
 }
 
 /** Fraction → « 12,3 % ». */
