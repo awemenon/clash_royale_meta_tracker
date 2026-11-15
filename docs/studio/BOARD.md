@@ -80,7 +80,6 @@
 5. Après la fusion : identifier le type `unknown` ; mesurer J0-5 et J0-10 sur deux jours complets ; trancher Q14 avant le 2026-12-10.
 
 ## En attente de l'humain
-- Supprimer la variable de dépôt `PROBE_ENABLED` (plus lue depuis le retrait de la sonde).
 - Après la fusion sur `main` : créer le job cron-job.org de la collecte en `17 */2 * * *` (UTC), corps `{"ref":"main","inputs":{"trigger":"schedule"}}` (D40).
 - Vercel : **ne pas cliquer Import** avant la fusion ; à l'import, nom de projet `cr-meta-tracker` (D58), Root Directory `site`, preset Astro.
 - Q14 : classements gardés 7 jours ? (hypothèse par défaut : non pour l'instant, à décider sur mesures avant le 2026-12-10).
