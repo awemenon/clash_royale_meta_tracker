@@ -1,9 +1,10 @@
 # Tâches — J0 (Faisabilité) puis MVP (Collecte fiable)
 
 > Propriétaire : **game-architect**. Exécutant : **gameplay-developer** (sauf mention humain / director).
-> Références : `docs/GDD.md` spec v2.0 (règles M…, critères §9.2 et §9.3), `docs/ARCHITECTURE.md`.
+> Références : `docs/GDD.md` (spec v2.8 au lot L59b ; règles M…, critères §9.2, §9.3, §10.9), `docs/ARCHITECTURE.md`.
 > Chaque tâche fait au plus une demi-journée. « Fin » = commande ou test vérifiable.
-> Tous les tests sont hors réseau et sans secret, sauf T10, T12 et T20 (exécutions réelles).
+> Tous les tests sont hors réseau et sans secret, sauf T10, T12, T19b, T20, T35 (exécution) et T36
+> (exécutions réelles). Mise en service : liste ordonnée des actions humaines en ARCHITECTURE §11.9.
 
 **Déjà fait (squelette, lot L3)** : `config.py` (toutes les clés v1), `ids.py` (M9, M13),
 `normalize_tag` / `parse_battle_time` (M8), modèles, interface `Storage`, entrées `--check`,
@@ -25,7 +26,7 @@ agents différents. Une vague commence quand ses dépendances sont faites.
 | 7 | **T18** (fait, L37) | config v2 |
 | 8 | **T22** (L33) ; **T23** ; **T25** ; **T27** en parallèle | collect.py (dédup) · quality.py (+ calendar_check) · collect.py (rejeu, après T22) · probe_analyze.py |
 | 9 | **T24** (après T23), **T26** (après T22) | collect.py + collect.yml · retention.py + storage + collect.yml |
-| 10 | **T19** → **T20** → **T21** | après le rapport J0 ; T20 attend T22–T26 |
+| 10 | **T19** → **T19b** → **T20** ; **T21** (fait) | après le rapport J0 ; T20 attend T22–T26, T26b, T16c |
 | 11 (site v1) | **T28**, **T29**, **T32**, **T33** en parallèle ; puis **T30**, **T31**, **T34** ; puis **T35** → **T36** → **T37** | migration · analyze.py · cards.py · site/ ; voir « Site v1 » |
 
 Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en vague 1 ; T11 avant la fin de T12).
@@ -129,11 +130,13 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Fin : sur 3 passages synthétiques fabriqués dans le test (dont un joueur avec trou), les chiffres
     attendus sont retrouvés à l'unité ; deux exécutions donnent un JSON identique octet pour octet.
 
-- [ ] **T12 — Campagne horaire 48 h** · §8 J0 · *director + humain*
+- [x] **T12 — Campagne de mesure J0** · §8 J0 · *director + humain* · **close (D62)**
   - Fichiers : aucun (variable de dépôt `PROBE_ENABLED = true`, puis `false`)
   - Dépend de : T10
   - Fin : 48 dossiers `runs/` sur `j0-results` (ou écart documenté) ; `probe analyze` exécuté ; JSON remis
     au qa-tester pour `docs/qa/FAISABILITE.md`.
+  - Fait : campagne close sur ≈ 40 h d'horloge (écart documenté dans `docs/qa/FAISABILITE.md`, D68 (2)) ;
+    revue J0 : go, cadence 2 h, grâce 3 j (D62). Sonde retirée (T21), `PROBE_ENABLED` supprimée.
 
 ## MVP — Collecte fiable
 
@@ -186,6 +189,16 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Fin : `upsert_quality_daily` avec une clé absente de la table `quality_daily` lève une erreur sur
     FileStorage comme sur PostgresStorage (test de contrat, deux variantes) ; aucune ligne écrite.
 
+- [x] **T16c — Jour valide : passages `degraded` par M20 seulement (Q25)** · M26 v2.7 · D65 (2), D68 (3), D70 (5) · *lot L57*
+  - Fichiers : `supabase/migrations/20261115000000_quality_daily_runs_degraded_m20.sql` (nouveau),
+    `tracker/quality.py` (`degraded_by_m20_only`, `day_reasons`), `tracker/storage/*`,
+    `tests/test_quality_m20.py`, `tests/test_storage_contract.py`
+  - Fin : colonne `runs_degraded_m20` (0 ≤ … ≤ `runs_degraded`, refusée hors bornes par les deux
+    stockages) ; jour valide si `runs_ok + runs_degraded_m20 ≥ COLLECT_RUNS_PER_DAY_MIN` ; un passage avec
+    une borne non M20, un code inconnu ou sans liste n'est pas compté. Migration relue par l'architecte
+    (L59b) : appliquée sur PostgreSQL 16 local sur une table peuplée, suite complète verte.
+  - Reste : application sur Supabase (T19b).
+
 - [x] **T17 — Rejeu et reconstruction depuis l'archive** · M10 (idempotence), M16, §9.2 (reproductibilité)
   - Fichiers : `tracker/collect.py` (`--replay`), `tests/test_replay.py`
   - Dépend de : T15
@@ -213,7 +226,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     pures `season_start` (premier lundi, 08:00 UTC, D49), `season_of`, `season_purge_cutoff` testées) ; `RETENTION_TARGET_RATIO = 0.60` ; clés
     d'architecture `COLLECT_SLOTS_PER_DAY`, `COLLECT_SLOTS_MISSED_TOLERATED`, `COLLECT_BACKUP_CRON` (secours
     6 h, D45 (3)). Tests de formules dans `tests/test_config.py` ; tests de calendrier et de collecte réécrits
-    sur la grille de 3 h. **Reporté** : les fixtures réelles anonymisées (après T12, avec le rapport J0).
+    sur la grille de 3 h (puis de 2 h en L54). **Reporté** : les fixtures réelles anonymisées (après T12, avec le rapport J0).
   - **Remplacé (L54, D62)** : cadence 2 h et grâce 3 j, valeurs définitives (plus de [PROV]) :
     `COLLECT_INTERVAL_H = 2`, 12 créneaux, `COLLECT_RUNS_PER_DAY_MIN = 11`, tolérance 40 min,
     `COLLECT_MAX_GAP_H` = 4 h 40, `CRON_DELAY_WARN_MIN = 20`, `SEASON_PURGE_GRACE_DAYS = 3`,
@@ -313,6 +326,19 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - L54 (D62) : exemple réécrit pour la grâce de 3 j et la grille de 2 h ; ajout du test de gel avant purge
     sur le calendrier réel (`test_last_season_days_frozen_before_purge` : reset du 2026-12-07 08:00,
     purge le 2026-12-10 à 08:17 ; nominal et trois passages manqués).
+  - Depuis L57 : la coupure n'est plus `config.season_purge_cutoff` seule mais la coupure effective (T26b).
+
+- [x] **T26b — Garde de gel : coupure effective partagée** · M27, M26, M41 · D65 (1), D70 (1)–(3), D71 (1) · *lot L57*
+  - Fichiers : `tracker/season_cutoff.py` (nouveau : `resolve`, `effective_cutoff`, `pending_reset_day`),
+    `tracker/retention.py`, `tracker/quality.py`, `tracker/analyze.py`, `tracker/collect.py`,
+    `tracker/storage/*` (`card_totals_last_day`), `tests/test_retention.py`, `tests/test_storage_contract.py`
+  - Détail : ARCHITECTURE §5.3. La garde s'applique s'il existe des lignes `card_daily_totals` de la
+    saison qui finit, et se lève à l'existence d'une ligne de la saison qui commence de jour
+    ≥ `d_R + 2` ; pendant un report, purge quotidienne à `C` (0 suppression), trace
+    `deferred = "freeze"`, `::warning::` à chaque passage ; `analyze` rattrape le jour du reset.
+  - Fin (fait) : cas A (report), B (levée puis purge), C (aucune ligne de la saison qui finit : calendrier),
+    garde seulement après le délai de grâce, rattrapage de `d_R`, états de `already_done`, contrat
+    `card_totals_last_day` sur les deux stockages ; livré avant le premier reset sous collecte (2026-12-07).
 
 - [x] **T27 — `probe analyze` aligné sur §8 v2** · §8 (J0-4, J0-6, J0-9, J0-10, J0-12), D32 (4)
   - Fichiers : `tracker/probe_analyze.py`, `tests/test_probe_analyze.py`, `tracker/config.py` (seuils J0)
@@ -327,19 +353,40 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Fin : un test par verdict v2 de J0-4, J0-6, J0-9 et J0-10 (go, sous condition, no-go) ; `R_max` calculé
     par la formule de §5.2 avec `RETENTION_TARGET_RATIO` ; deux exécutions donnent un JSON identique.
 
-- [ ] **T19 — Projet Supabase** · §5 · *humain + architecte*
+- [x] **T19 — Projet Supabase** · §5 · *humain + architecte*
   - Fichiers : `supabase/migrations/` (ajustements v2 éventuels)
   - Dépend de : T18, L7 (projet créé, secret `SUPABASE_DB_URL` = URL du pooler session)
-  - Fin : migration appliquée ; `select count(*) from battles` répond via la clé anon et un `insert` est refusé.
+  - Fin : migration MVP appliquée.
+  - Fait (2026-11-13, Q8) : projet créé, secret `SUPABASE_DB_URL`, migration `20261112000000_mvp_schema.sql`
+    appliquée dans le SQL Editor (5 tables). Les migrations suivantes : T19b.
+
+- [ ] **T19b — Appliquer les migrations 20261114 et 20261115 sur Supabase** · §5.1, M26, M41, Q20 · *humain* · rattachée à T19, prérequis de T20
+  - Fichiers : aucun (`supabase/migrations/20261114000000_card_stats.sql`, puis
+    `20261115000000_quality_daily_runs_degraded_m20.sql`)
+  - Dépend de : T19, T28, T16c ; fusion sur `main`
+  - Action : SQL Editor de Supabase, **dans cet ordre**, une fois chacune (chaque fichier est une
+    transaction ; une 2e application échoue sans rien changer, ARCHITECTURE §6).
+  - Fin : tables `card_daily_stats` et `card_daily_totals` présentes ; colonne
+    `quality_daily.runs_degraded_m20` présente (0 sur les lignes existantes) ; en `set role anon`,
+    `select count(*) from card_daily_totals` et `from quality_daily` répondent, `select … from battles`
+    et tout `insert` sont refusés (§10.9).
 
 - [ ] **T20 — Mise en service de la collecte** · M3, M21, M26, M27, §9.2 · *dev + director + humain*
   - Fichiers : `.github/workflows/collect.yml` (corrections éventuelles ; commentaires alignés sur 2 h en L54)
-  - Dépend de : T14, T15, T16, T19, T22–T26 ; job cron-job.org de la collecte réglé par l'humain sur
-    `17 */2 * * *` (UTC) = `COLLECT_CRON` (D62), corps `{"ref": "main", "inputs": {"trigger": "schedule"}}` ;
-    cron GitHub de secours inchangé (`17 */6 * * *`, D45 (3), D36)
+  - Dépend de : T14, T15, T16, T16c, T19, T19b, T22–T26, T26b ; fusion sur `main` ; cron GitHub de secours
+    inchangé (`17 */6 * * *`, D45 (3), D36)
+  - Actions humaines, dans l'ordre (ARCHITECTURE §11.9, étapes 3 à 5) :
+    1. onglet Actions, `collect.yml` sur `main`, entrée `manual` : vérifier la ligne `collection_runs`
+       `ok`, l'asset dans `archive-AAAA-MM`, la ligne `quality_daily` ; relancer aussitôt un 2e passage
+       manuel ;
+    2. cron-job.org : job `17 */2 * * *`, fuseau UTC (= `COLLECT_CRON`, D62), `POST
+       /repos/awemenon/clash_royale_meta_tracker/actions/workflows/collect.yml/dispatches`, corps
+       `{"ref":"main","inputs":{"trigger":"schedule"}}`, jeton à grain fin existant ;
+    3. variable Actions `COLLECT_ENABLED = true`.
   - Fin : un `workflow_dispatch` vert (ligne `collection_runs` `ok`, asset dans `archive-AAAA-MM`, ligne
-    `quality_daily`) ; un 2e passage manuel immédiat n'insère que les combats réellement nouveaux ;
-    puis `COLLECT_ENABLED = true`. Le jalon MVP court ensuite 7 jours (vérification qa-tester).
+    `quality_daily`) ; le 2e passage manuel immédiat n'insère que les combats réellement nouveaux ; les
+    passages `schedule` suivants honorent les créneaux de 2 h. Le jalon MVP court ensuite 7 jours
+    (vérification qa-tester, mesure de l'archive Q28).
 
 - [x] **T21 — Retrait de la sonde** · D10, D62 · *lot L54*
   - Fichiers : `.github/workflows/probe.yml` (suppression), `tests/test_config.py`, `tracker/config.py` (`PROBE_CRON`)
@@ -351,8 +398,8 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     ligne `cron:` d'aucun workflow, mais la grille horaire de la campagne close, lue par
     `tracker/probe_analyze.py` (et donc par `demo_aggregates`, utilisé par `j0-aggregates.yml`) ; la
     supprimer casserait `probe analyze` (renommage possible en `J0_PROBE_CRON` dans un lot de code).
-    Branche `j0-results` et release `j0-probe` non touchées. Reste pour l'humain : supprimer la variable
-    de dépôt `PROBE_ENABLED` (plus lue).
+    Branche `j0-results` et release `j0-probe` non touchées. La variable de dépôt `PROBE_ENABLED`
+    (plus lue) a été supprimée par l'humain.
 
 ## Site v1 — méta des cartes (D53, spec v2.4 §10, ARCHITECTURE §11)
 
@@ -401,7 +448,8 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     `cron:`**), `tests/test_analyze_j0.py`
   - Dépend de : T29, T31 ; T28a fusionné sur `main`
   - Fin :
-    - jours exploitables J0 selon M41 (écarts ≤ `COLLECT_MAX_GAP_H`, passage après `d + 1` 01:00),
+    - jours exploitables J0 selon M41, mode J0 (écarts ≤ `J0_MAX_GAP_H` = 7 h, D65 (3) ; passage après
+      `d + 1` 00:00 + `J0_CARD_DAY_CLOSE_LAG_H`),
       marqués « non certifiés » ;
     - `source = "j0_probe"` ;
     - sur la fixture de T28a : snapshot conforme au schéma de T31 ;
@@ -458,7 +506,9 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     tri, filtre `signal`), colonne « écart à la référence » (`wr_rel`, M44) vide dans la fixture,
     fixtures `snapshot-j0.json` / `snapshot-collect.json` (générateur `generate.mjs`, schéma provisoire
     `src/lib/types.ts` en attendant T31), job CI `site`, contrôle `npm run check:dist`.
-  - Reste : CI verte après push ; preview Vercel (T36) ; aligner `types.ts` sur `docs/snapshot.schema.json` (T31).
+  - Reste : premier déploiement Vercel (T36). `types.ts` aligné sur `docs/snapshot.schema.json` (T34).
+    Depuis L55 (D63 (2)) : sans `data/`, le build ne se replie sur la fixture qu'avec `SITE_ALLOW_FIXTURE=1`
+    (job `site` de la CI) ; sinon il est refusé.
 
 - [x] **T34 — Pages S1–S5 complètes** · S1–S5, M38, M42 · **[v2.4]**
   - Fichiers : `site/src/**`
@@ -470,39 +520,60 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
       de S4 égaux à ceux du snapshot, aucun tag dans `dist/`, aucun traceur ;
     - Lighthouse mobile : accessibilité ≥ 95 sur S1, S2 et S3 ;
     - lisible à 360 px.
+  - Fait (L48, L55, L56b, L58) : S1–S5 et courbes S3 ; B1–B8 du QA corrigés (D63 (1)) ; build de
+    production refusé sans `data/` (D63 (2)) ; icônes `alt=""` à côté du nom (D64 (3)) et
+    `referrerpolicy="no-referrer"` (D68 (4)) ; intervalle de collecte lu dans
+    `thresholds.COLLECT_INTERVAL_H` du snapshot (D67) ; 83 tests vitest ; aucun écart connu avec la v2.7.
 
 - [ ] **T35 — Workflow quotidien `site-data.yml`** · M41, M42 · **écrit et testé (L52, D61), exécution à faire après T20**
   - Fichiers : `.github/workflows/site-data.yml` (nouveau : `workflow_dispatch` seul, **aucune ligne
     `cron:`**, garde `vars.SITE_DATA_ENABLED`, `permissions: contents: write`, concurrence `site-data`,
     `timeout-minutes: 20`), `tests/test_config.py`
-  - Dépend de : T29, T31, T32, T20 (collecte en service)
+  - Dépend de : T29, T31, T32, T26b, T20 (collecte en service)
   - Étapes : `tracker.cards` (`CR_API_TOKEN`) → `tracker.analyze --storage postgres`
     (`SUPABASE_DB_URL`) → commit de `data/` par `github-actions[bot]` → `curl -X POST
     "$VERCEL_DEPLOY_HOOK_URL"`. Chaque secret n'est exposé qu'à son étape.
   - Fin :
     - une exécution manuelle verte : lignes `card_daily_stats` pour `D − 2 … D`, snapshot commité,
       déploiement de production lancé ;
-    - une 2e exécution immédiate ne crée aucun commit (données identiques hors `computed_at` :
-      `computed_at` n'est réécrit que si un autre champ change) ;
+    - une 2e exécution immédiate ne crée aucun commit (JSON identiques hors `computed_at` ; `git_sha` =
+      dernier commit hors `data/`, `fetch-depth: 0`, D61 (1) ; en base, `computed_at` est réécrit à chaque
+      exécution, D61 (5)) ;
     - `tests/test_config.py` vérifie l'absence de `schedule` et la garde.
+  - Fait (L52, L57) : workflow écrit et testé (garde `SITE_DATA_ENABLED` **et** `main`, D61 (2) ; Deploy
+    Hook seulement après un commit poussé, D61 (3) ; chaque secret à sa seule étape ; script de commit
+    idempotent testé) ; `COLLECT_INTERVAL_H` publié dans `thresholds` (D67). **Reste : l'exécution réelle,
+    après T20 et T36** (premier jour clos et valide, D66 (2)).
 
 - [ ] **T36 — Mise en ligne** · *humain + director* · ARCHITECTURE §11.5
-  - Dépend de : T33 poussé (import et preview), T35 fusionné sur `main` (production)
-  - Fin :
-    - dépôt importé dans Vercel avec les réglages de §11.5 (Root Directory `site`, preset Astro,
-      `npm ci`, `npm run build`, sortie `dist`, aucune variable, branche de production `main`, Ignored
-      Build Step) ;
-    - secret `VERCEL_DEPLOY_HOOK_URL` et variable `SITE_DATA_ENABLED` posés ;
-    - job cron-job.org de 03:50 UTC créé ;
-    - vérification qu'un commit du bot est bien déployé (par push ou par le hook) ;
-    - nom et domaine validés (Q18) ;
-    - URL publique notée dans `README.md`.
+  - Dépend de : fusion sur `main`, T20 (collecte en service), T35
+  - Actions humaines, dans l'ordre (ARCHITECTURE §11.5, §11.9, étapes 6 à 11) :
+    1. Vercel : importer le dépôt, projet `cr-meta-tracker`, preset Astro, **Root Directory `site`**,
+       `npm ci`, `npm run build`, sortie `dist`, Node 22.x, **aucune variable** (donc pas de
+       `SITE_ALLOW_FIXTURE`), branche de production `main`, Ignored Build Step
+       `git diff --quiet HEAD^ HEAD -- . ../data` ; le build de production est refusé tant que `data/`
+       manque (voulu, D63 (2)) ;
+    2. Deploy Hook (*Settings → Git → Deploy Hooks*, branche `main`) → secret Actions
+       `VERCEL_DEPLOY_HOOK_URL` ;
+    3. vérifier que `main` accepte les pushes de `GITHUB_TOKEN` (aucune règle de protection bloquante) ;
+    4. au premier jour clos et valide dans `quality_daily` (D66 (2)) : variable Actions
+       `SITE_DATA_ENABLED = true` ;
+    5. cron-job.org : job quotidien **03:50 UTC**, `POST
+       /repos/awemenon/clash_royale_meta_tracker/actions/workflows/site-data.yml/dispatches`, corps
+       `{"ref":"main"}` (première exécution possible à la main depuis l'onglet Actions) ;
+    6. vérifier que le commit du bot est déployé (par push ou par le hook) ; valider nom et domaine
+       (Q18) ; noter l'URL publique dans `README.md`.
+  - Fin : site de production public sur les données de la collecte, bloc de fraîcheur à jour.
 
-- [ ] **T37 — Vérification QA du site v1** · §10.9 · *qa-tester*
-  - Dépend de : T30 (données J0) ou T35 (production), T34
+- [ ] **T37 — Vérification QA du site v1** · §10.9 · *qa-tester* · **partie sans base faite (L51)**
+  - Dépend de : T34 (partie sans base) ; T35 exécuté et T36 (partie sur données réelles ; pas de J0, D66 (2))
   - Fin : contrôles QA de §10.9, faits indépendamment du code :
     - 3 cartes × 3 segments × 1 jour recomptés ;
     - 20 nombres du site retrouvés dans le snapshot ;
     - motif de tag absent du HTML et des JSON servis ;
     - accès anonyme conforme ;
     - mesures de calibration J0 transmises au director.
+  - Fait (L51, `docs/qa/SITE_V1.md`) : build, tests vitest, Lighthouse accessibilité, absence de tag dans
+    `dist/`, sur fixtures ; 0 bloquant, 0 majeur, B1–B8 et E1–E9 tranchés (D63). Reste, après la mise en
+    ligne : recomptages sur données de collecte, 20 nombres du site retrouvés dans le snapshot, accès
+    anonyme sur Supabase, mesures de calibration.
