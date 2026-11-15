@@ -3,7 +3,7 @@
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** MVP — Collecte fiable (J0 clos le 2026-11-15, voir `ROADMAP.md`)
 - **Phase :** préparation de la mise en service (spec v2.6, config, retrait de la sonde), puis PR vers `main`
-- **Version de la spec (`docs/GDD.md`) :** v2.5
+- **Version de la spec (`docs/GDD.md`) :** v2.6
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
 - **Dernière mise à jour :** 2026-11-15 10:00 UTC
@@ -64,7 +64,7 @@
 | L50 | T34 : site aligné sur `card_snapshot/1`, titre « CR Meta Tracker » (D58), courbes de la page carte S3, pages S1–S5 complètes | gameplay-developer (2) | fait | `e2edbe5`, `a02a994` : build vert, 59 tests vitest ; D59 |
 | L51 | T37 (partie sans base) : vérification QA du site v1 sur fixtures | qa-tester | fait | `docs/qa/SITE_V1.md` : build, 59 tests vitest, Lighthouse accessibilité 100 ; 0 bloquant, 0 majeur, 8 mineurs (B1–B8), 9 écarts (E1–E9) tranchés en D63 ; recomptages sur données réelles à refaire après la fusion |
 | L52 | T35 : workflow `site-data.yml` (écriture et tests, sans exécution) | gameplay-developer | fait (écriture) | `5903ae0` : 809 tests verts (57 Postgres sautés sans base), 8 tests du workflow ; exécution réelle sur GitHub à faire après T20 ; D61 |
-| L53 | Spec v2.6 : revue J0 appliquée (2 h, grâce 3 j), §5.2 recalculé, règles dérivées de la cadence, gel avant purge (M41), reports D57, D59, D61 | game-designer | en cours | |
+| L53 | Spec v2.6 : revue J0 appliquée (2 h, grâce 3 j), §5.2 recalculé, règles dérivées de la cadence, gel avant purge (M41), reports D57, D59, D61 | game-designer | fait | `docs/GDD.md` v2.6 relue : plus aucune valeur [PROV], §4.7 et §5.2 recalculés (pic 322 Mo, 64,3 %), verdicts J0 finaux, garde de gel ajoutée ; Q25–Q28 tranchées en D65 |
 | L54 | Config à 2 h et grâce 3 j, T21 retrait de la sonde, test « jours figés avant la purge » | game-architect | en cours | |
 | L55 | Site : bugs B1–B8, astro 7.4.12, build de production refusé sans `data/` (D63) | gameplay-developer | fait | `f0521e4`…`f693233` : 69 tests vitest verts, 0 vulnérabilité npm, build refusé sans `data/` (code 1, vérifié par le director) ; chaque bug testé et revu dans Chromium ; D64 |
 
