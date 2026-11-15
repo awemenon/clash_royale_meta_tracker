@@ -62,13 +62,14 @@
 | L48 | T32 référentiel `/cards`, T33 squelette du site Astro et CI | gameplay-developer (2) | fait | `1c818b9`, `5ce6ca5` : build vert, 41 tests vitest ; CI à vérifier après push |
 | L49 | T31 : fenêtres, Wilson, référence et winrate relatif (M43, M44), signaux RISING/FALLING/ANOMALY, schéma définitif du snapshot ; finir T30 | gameplay-developer | fait | `97dfd44`, `f108ee9` : snapshot `card_snapshot/1`, 794 tests verts |
 | L50 | T34 : site aligné sur `card_snapshot/1`, titre « CR Meta Tracker » (D58), courbes de la page carte S3, pages S1–S5 complètes | gameplay-developer (2) | fait | `e2edbe5`, `a02a994` : build vert, 59 tests vitest ; D59 |
-| L51 | T37 : vérification QA du site v1 sur les données J0 (§10.9) | qa-tester | en cours | |
+| L51 | T37 (partie sans base) : vérification QA du site v1 sur fixtures | qa-tester | fait | `docs/qa/SITE_V1.md` : build, 59 tests vitest, Lighthouse accessibilité 100 ; 0 bloquant, 0 majeur, 8 mineurs (B1–B8), 9 écarts (E1–E9) tranchés en D63 ; recomptages sur données réelles à refaire après la fusion |
 | L52 | T35 : workflow `site-data.yml` (écriture et tests, sans exécution) | gameplay-developer | fait (écriture) | `5903ae0` : 809 tests verts (57 Postgres sautés sans base), 8 tests du workflow ; exécution réelle sur GitHub à faire après T20 ; D61 |
 | L53 | Spec v2.6 : revue J0 appliquée (2 h, grâce 3 j), §5.2 recalculé, règles dérivées de la cadence, gel avant purge (M41), reports D57, D59, D61 | game-designer | en cours | |
 | L54 | Config à 2 h et grâce 3 j, T21 retrait de la sonde, test « jours figés avant la purge » | game-architect | en cours | |
+| L55 | Site : bugs B1–B8, astro 7.4.12, build de production refusé sans `data/` (D63) | gameplay-developer | en cours | |
 
 ## Prochaines étapes
-1. L53 (spec v2.6) et L54 (config, retrait de la sonde) en cours ; L51 (QA du site v1) en cours.
+1. L53 (spec v2.6), L54 (config, retrait de la sonde) et L55 (corrections du site) en cours. Après L53 : L56, conformité du site à la spec (E1–E3, E5, E6) et documentation des ajouts du site dans la spec (E7, E9).
 2. Relecture de la spec v2.6, alignement de la config sur ses valeurs dérivées, CI verte.
 3. PR vers `main` (accord donné, D60, D62), puis T20 : premier passage de collecte manuel, job cron-job.org `17 */2 * * *`, `COLLECT_ENABLED = true`. Le MVP court ensuite 7 jours.
 4. T36 : import Vercel et mise en ligne du site ; `j0-aggregates.yml` puis `site-data.yml`.
