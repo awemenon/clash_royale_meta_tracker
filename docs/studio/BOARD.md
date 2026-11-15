@@ -66,7 +66,7 @@
 | L52 | T35 : workflow `site-data.yml` (écriture et tests, sans exécution) | gameplay-developer | fait (écriture) | `5903ae0` : 809 tests verts (57 Postgres sautés sans base), 8 tests du workflow ; exécution réelle sur GitHub à faire après T20 ; D61 |
 | L53 | Spec v2.6 : revue J0 appliquée (2 h, grâce 3 j), §5.2 recalculé, règles dérivées de la cadence, gel avant purge (M41), reports D57, D59, D61 | game-designer | en cours | |
 | L54 | Config à 2 h et grâce 3 j, T21 retrait de la sonde, test « jours figés avant la purge » | game-architect | en cours | |
-| L55 | Site : bugs B1–B8, astro 7.4.12, build de production refusé sans `data/` (D63) | gameplay-developer | en cours | |
+| L55 | Site : bugs B1–B8, astro 7.4.12, build de production refusé sans `data/` (D63) | gameplay-developer | fait | `f0521e4`…`f693233` : 69 tests vitest verts, 0 vulnérabilité npm, build refusé sans `data/` (code 1, vérifié par le director) ; chaque bug testé et revu dans Chromium ; D64 |
 
 ## Prochaines étapes
 1. L53 (spec v2.6), L54 (config, retrait de la sonde) et L55 (corrections du site) en cours. Après L53 : L56, conformité du site à la spec (E1–E3, E5, E6) et documentation des ajouts du site dans la spec (E7, E9).
