@@ -93,6 +93,7 @@ from tracker.quality import (
     run_status,
     slots_between,
 )
+from tracker.season_cutoff import effective_cutoff
 from tracker.storage import Storage, open_storage
 
 # Causes `fatal` propres au passage (celles de la lecture sont dans `tracker.fetch`), mêmes noms
@@ -954,7 +955,8 @@ async def _run_pass(
             # 4–5. classement des entrées, normalisation, regroupement M11 (étape 1)
             processed = process(fetch, run_id)
             # M27 : observations antérieures à la coupure ni insérées ni fusionnées (comptées)
-            skipped = skip_before_cutoff(processed, config.season_purge_cutoff(started_at))
+            # (coupure effective C, garde de gel comprise : season_cutoff.effective_cutoff)
+            skipped = skip_before_cutoff(processed, effective_cutoff(storage, started_at).effective)
             m.notes["retention_skipped"] = skipped
             # 5. M11 étapes 2–3 : une seule lecture des identifiants candidats, avant toute écriture
             ids = candidate_ids(processed.groups)

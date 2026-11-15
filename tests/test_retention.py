@@ -15,7 +15,7 @@ import pytest
 from conftest import TAG_A, TAG_B, TAG_D
 from test_collect import FIXTURES, run as collect_run
 from test_storage_contract import STORAGE_FACTORIES, battle, run_metrics
-from tracker import analyze, config, quality, retention
+from tracker import analyze, config, quality, retention, season_cutoff
 from tracker.models import RankingEntry, RunStatus
 from tracker.normalize import classify_entry, normalize_battle
 from tracker.storage.files import FileStorage
@@ -261,7 +261,10 @@ def _sim_battles():
     return out
 
 
-def _simulate(tmp_path, missed: frozenset[datetime]):
+ANALYZE_DAYS = tuple(range(5, 12))  # analyse quotidienne à 03:50, du 5/12 au 11/12
+
+
+def _simulate(tmp_path, missed: frozenset[datetime], analyze_days: tuple[int, ...] = ANALYZE_DAYS):
     from test_quality_daily import run as quality_run
 
     data = tmp_path / "db"
@@ -275,19 +278,19 @@ def _simulate(tmp_path, missed: frozenset[datetime]):
     passes = [s for s in slots if s not in missed]
     # 1er passage dont le départ suit l'heure du combat (ou passage imposé pour un combat tardif)
     seen_at = {b.battle_id: forced or next(p for p in passes if p > t) for t, forced, b in battles}
-    analyze_times = [datetime(2026, 12, d, 3, 50, tzinfo=UTC) for d in range(5, 12)]
+    analyze_times = [datetime(2026, 12, d, 3, 50, tzinfo=UTC) for d in analyze_days]
     events = sorted([(p, "pass") for p in passes] + [(a, "analyze") for a in analyze_times])
     before_purge = None
     purge_run = None
+    deferred_runs = []
     for at, kind in events:
         store = FileStorage(data)
         if kind == "analyze":
             analyze.run_collect(store, at)
             store.close()
             continue
-        if before_purge is None and at >= PURGE_AT:
-            before_purge = _frozen_rows(store)  # état juste avant le premier passage qui peut purger
-        cutoff = config.season_purge_cutoff(at)
+        state_before = _frozen_rows(store)
+        cutoff = season_cutoff.effective_cutoff(store, at).effective  # coupure effective C (garde de gel)
         m = replace(quality_run(at + timedelta(minutes=1)), archive_ref=f"archive-{at:%Y-%m}/run.jsonl.gz",
                     gh_run_id=int(at.strftime("%m%d%H")), gh_run_attempt=1)
         run_id = store.begin_run(m)
@@ -301,9 +304,11 @@ def _simulate(tmp_path, missed: frozenset[datetime]):
         store = FileStorage(data)
         outcome = retention.run_retention(store, at + timedelta(minutes=5), m.gh_run_id, 1)
         if outcome.ran and outcome.cutoff == RESET_DEC and outcome.result.battles_deleted:
-            purge_run = at
+            purge_run, before_purge = at, state_before  # état juste avant le passage qui purge
+        if outcome.deferred:
+            deferred_runs.append(at)
         store.close()
-    return battles, seen_at, before_purge, purge_run
+    return battles, seen_at, before_purge, purge_run, deferred_runs
 
 
 def _frozen_rows(store):
@@ -328,12 +333,22 @@ def test_last_season_days_frozen_before_purge(tmp_path, missed):
     assert config.SEASON_PURGE_GRACE_DAYS == 3 and config.season_of(PURGE_AT)[0] == RESET_DEC
     assert config.season_purge_cutoff(PURGE_AT - timedelta(microseconds=1)) == C_NOV
     assert config.season_purge_cutoff(PURGE_AT) == RESET_DEC
-    battles, seen_at, before, purge_run = _simulate(tmp_path, missed)
+    battles, seen_at, before, purge_run, deferred = _simulate(tmp_path, missed)
     store = FileStorage(tmp_path / "db")
 
-    # la purge a bien eu lieu, au premier passage après 08:00 le 10/12
-    expected_purge = (datetime(2026, 12, 10, 10, 17, tzinfo=UTC) if datetime(2026, 12, 10, 8, 17, tzinfo=UTC)
-                      in missed else datetime(2026, 12, 10, 8, 17, tzinfo=UTC))
+    # la purge a bien eu lieu, au premier passage après 08:00 le 10/12 ; si le passage de 02:17 du 10 est
+    # manqué, l'analyse de 03:50 a D = 08/12 < d_R + 2 : garde de gel (§9.2 (a)), purge différée jusqu'au
+    # premier passage qui suit l'analyse du 11 (D = 10/12), à 04:17
+    if datetime(2026, 12, 10, 2, 17, tzinfo=UTC) in missed:
+        expected_purge = datetime(2026, 12, 11, 4, 17, tzinfo=UTC)
+        assert deferred == [datetime(2026, 12, 10, h, 17, tzinfo=UTC) for h in range(8, 24, 2)] + [
+            datetime(2026, 12, 11, h, 17, tzinfo=UTC) for h in (0, 2)]
+    elif datetime(2026, 12, 10, 8, 17, tzinfo=UTC) in missed:
+        expected_purge = datetime(2026, 12, 10, 10, 17, tzinfo=UTC)
+    else:
+        expected_purge = datetime(2026, 12, 10, 8, 17, tzinfo=UTC)
+    if expected_purge.date() == PURGE_AT.date():
+        assert deferred == []
     assert purge_run == expected_purge
     assert min(b.battle_time for b in store.all_battles()) >= RESET_DEC
 
@@ -345,7 +360,7 @@ def test_last_season_days_frozen_before_purge(tmp_path, missed):
     assert _strip(stats) == _strip(t_stats) and _strip(totals) == _strip(t_totals)
     assert {(r["season_id"], str(r["day"])) for r in totals} == {
         ("2026-11", "2026-12-06"), ("2026-11", "2026-12-07"), ("2026-12", "2026-12-07")}
-    assert (stats, totals) == before[:2]  # rien n'a bougé depuis la veille de la purge
+    assert (stats, totals) == before[:2]  # rien n'a bougé depuis le passage qui précède la purge
 
     # M26 : lignes `quality_daily` des derniers jours calculées avant la purge, puis inchangées
     assert quality_rows == before[2]
@@ -362,3 +377,240 @@ def test_last_season_days_frozen_before_purge(tmp_path, missed):
     assert quality.main(["--storage", "files", "--data-dir", str(tmp_path / "db"), "--day", "2026-12-07"],
                         now=SIM_END + timedelta(minutes=30)) == 0
     assert FileStorage(tmp_path / "db").get_quality_daily(RESET_DEC.date()) == quality_rows[RESET_DEC.date()]
+
+
+def test_new_scenario_days_of_the_reset_exact_and_frozen_without_analyses_8_to_10(tmp_path):
+    """Garde de gel (M27, D65 (1)) : `analyze` ne tourne pas les 8, 9 et 10/12 (dernière analyse le 7 à
+    03:50, D = 06/12). La purge est différée à chaque passage à partir du 10 à 08:17 ; l'analyse du 11 à
+    03:50 (D = 10/12 ≥ d_R + 2) lève la garde et refait le dernier recalcul du jour du reset (la fenêtre
+    08…10 ne le contient pas : rattrapage `recompute_days(pending_reset=d_R)`) ; le passage de 04:17
+    purge novembre. Les deux lignes de saison du 7/12 sont alors exactes (combat tardif de 07:30 vu le
+    9 compris) et figées : une analyse ultérieure ne les réécrit plus, `quality_daily` non plus."""
+    battles, seen_at, before, purge_run, deferred = _simulate(tmp_path, frozenset(), analyze_days=(5, 6, 7, 11))
+    assert purge_run == datetime(2026, 12, 11, 4, 17, tzinfo=UTC)
+    assert deferred == [datetime(2026, 12, 10, h, 17, tzinfo=UTC) for h in range(8, 24, 2)] + [
+        datetime(2026, 12, 11, h, 17, tzinfo=UTC) for h in (0, 2)]
+    store = FileStorage(tmp_path / "db")
+    assert min(b.battle_time for b in store.all_battles()) >= RESET_DEC
+    reset = RESET_DEC.date()
+
+    def rows_of(day):
+        return store.get_card_daily(day, day + timedelta(days=1))
+
+    stats, totals = rows_of(reset)
+    truth = [b for t, _, b in battles if t.date() == reset]
+    t_stats, t_totals = analyze.daily_rows(analyze.compute_daily(truth), config.config_hash(), RESET_DEC)
+    assert _strip(stats) == _strip(t_stats) and _strip(totals) == _strip(t_totals)
+    assert {r["season_id"] for r in totals} == {"2026-11", "2026-12"}
+    # (d) computed_at = celui de la dernière analyse antérieure à la purge (11/12 03:50)
+    last_analysis = datetime(2026, 12, 11, 3, 50, tzinfo=UTC)
+    assert {r["computed_at"] for r in stats + totals} == {last_analysis.isoformat()}
+    b_stats = [r for r in before[0] if r["day"] == reset.isoformat()]
+    b_totals = [r for r in before[1] if r["day"] == reset.isoformat()]
+    assert (stats, totals) == (b_stats, b_totals)
+
+    # figés après purge : une nouvelle analyse (D = 10/12) ne réécrit pas le 7, quality.main non plus
+    q_reset = store.get_quality_daily(reset)
+    later = SIM_END + timedelta(minutes=30)
+    summary = analyze.run_collect(store, later)
+    assert reset.isoformat() not in summary["days"]
+    assert rows_of(reset) == (stats, totals)
+    assert quality.main(["--storage", "files", "--data-dir", str(tmp_path / "db"), "--day", "2026-12-07"],
+                        now=later) == 0
+    assert FileStorage(tmp_path / "db").get_quality_daily(reset) == q_reset
+
+    # le 6/12 suit la règle ordinaire de M41 : figé à son calcul de D = 06/12 (analyse du 7, avant le
+    # combat tardif du 6 vu le 8) ; la garde ne protège que le jour du reset
+    d6 = date(2026, 12, 6)
+    seen_by_analysis = [b for t, _, b in battles if t.date() == d6 and seen_at[b.battle_id] < datetime(
+        2026, 12, 7, 3, 50, tzinfo=UTC)]
+    e_stats, e_totals = analyze.daily_rows(analyze.compute_daily(seen_by_analysis), config.config_hash(), RESET_DEC)
+    stats6, totals6 = rows_of(d6)
+    assert _strip(stats6) == _strip(e_stats) and _strip(totals6) == _strip(e_totals)
+
+
+# --------------------------------------------------------------------------- garde de gel, cas (a) à (d) de §9.2
+
+NOV_SEASON, DEC_SEASON = "2026-11", "2026-12"
+AT_0817 = datetime(2026, 12, 10, 8, 17, tzinfo=UTC)
+
+
+def _totals(store, season: str, day: date) -> None:
+    """Une ligne `card_daily_totals` (et une `card_daily_stats`) de `season` pour `day`, comme si
+    `tracker.analyze` l'avait écrite (le jour d'une telle ligne est ≤ au `D` de l'analyse)."""
+    from test_storage_contract import _card_rows
+
+    stats, totals = _card_rows(day)
+    for r in stats + totals:
+        r["season_id"] = season
+    old_stats, old_totals = store.get_card_daily(day, day + timedelta(days=1))
+
+    def keep(rows):  # lignes des autres saisons du jour, relues au format JSON
+        return [{**r, "day": date.fromisoformat(str(r["day"])),
+                 "computed_at": datetime.fromisoformat(str(r["computed_at"]))}
+                for r in rows if r["season_id"] != season]
+
+    store.upsert_card_daily([day], keep(old_stats) + stats, keep(old_totals) + totals)
+
+
+def _november_world(store):
+    """Un passage et un combat archivés de novembre, un combat de décembre."""
+    nov = _run(store, datetime(2026, 11, 20, 12, 17, tzinfo=UTC))
+    dec = _run(store, datetime(2026, 12, 8, 12, 17, tzinfo=UTC))
+    nov_b = battle(nov, at=datetime(2026, 11, 20, 12, tzinfo=UTC))
+    dec_b = battle(dec, at=datetime(2026, 12, 8, 12, tzinfo=UTC), tags=(TAG_A, TAG_D))
+    store.upsert_battles([nov_b, dec_b])
+    return nov_b, dec_b
+
+
+def test_freeze_guard_case_a_deferred(storage, capsys):
+    """(a) dernière analyse avec D = 08/12 : à 08:17 le 10, C_cal = 07/12 08:00 mais C = 02/11 08:00 ;
+    0 suppression, `::warning::M27 purge différée` à chaque passage, trace `deferred` une fois par jour."""
+    nov_b, dec_b = _november_world(storage)
+    _totals(storage, NOV_SEASON, date(2026, 12, 6))
+    _totals(storage, NOV_SEASON, date(2026, 12, 7))
+    _totals(storage, DEC_SEASON, date(2026, 12, 8))  # analyse du 9 ou du 10 avec D = 08/12
+    state = season_cutoff.effective_cutoff(storage, AT_0817)
+    assert (state.calendar, state.effective, state.deferred) == (RESET_DEC, C_NOV, True)
+    assert state.guard_day == date(2026, 12, 9)
+
+    _run(storage, datetime(2026, 12, 10, 0, 17, tzinfo=UTC), gh=200)  # 00:17 : purge du jour à C_NOV
+    night = retention.run_retention(storage, datetime(2026, 12, 10, 0, 19, tzinfo=UTC), 200, 1)
+    assert night.ran and not night.deferred and night.cutoff == C_NOV
+    assert "deferred" not in _notes(storage, 200)["retention"]
+
+    _run(storage, AT_0817, gh=201)
+    first = retention.run_retention(storage, AT_0817 + timedelta(minutes=2), 201, 1)
+    assert first.ran and first.deferred and first.cutoff == C_NOV
+    assert _notes(storage, 201)["retention"] == {
+        "cutoff": "2026-11-02T08:00:00Z", "battles_deleted": 0, "rankings_deleted": 0, "kept_no_archive": 0,
+        "deferred": "freeze", "cutoff_calendar": "2026-12-07T08:00:00Z"}
+    retention.report(first)
+    assert "::warning::M27 purge différée" in capsys.readouterr().out
+
+    _run(storage, AT_0817 + STEP, gh=202)  # 10:17 : déjà tracé aujourd'hui, avertissement quand même
+    second = retention.run_retention(storage, AT_0817 + STEP + timedelta(minutes=2), 202, 1)
+    assert not second.ran and second.deferred
+    assert "retention" not in _notes(storage, 202)
+    retention.report(second)
+    assert "::warning::M27 purge différée" in capsys.readouterr().out
+    assert set(storage.get_battles([nov_b.battle_id, dec_b.battle_id])) == {nov_b.battle_id, dec_b.battle_id}
+
+    # le lendemain, toujours différée : une nouvelle trace (une par jour UTC)
+    _run(storage, datetime(2026, 12, 11, 0, 17, tzinfo=UTC), gh=203)
+    third = retention.run_retention(storage, datetime(2026, 12, 11, 0, 19, tzinfo=UTC), 203, 1)
+    assert third.ran and third.deferred and _notes(storage, 203)["retention"]["deferred"] == "freeze"
+
+    # le jour figé de quality_daily suit C : le 07/12 n'est pas figé tant que la purge est différée
+    assert not quality.is_frozen_day(RESET_DEC.date(), state.effective)
+
+
+def test_freeze_guard_case_a_collect_still_inserts_old_season(tmp_path):
+    """(a), collecte : purge différée, une observation de la saison de novembre est encore insérée
+    (les combats des fixtures datent du 10/11 ; sans garde, ils seraient ignorés à 10:17 le 10/12)."""
+    storage = FileStorage(tmp_path / "db")
+    _totals(storage, NOV_SEASON, date(2026, 12, 7))
+    at = datetime(2026, 12, 10, 10, 17, 30, tzinfo=UTC)
+    assert season_cutoff.effective_cutoff(storage, at).effective == C_NOV
+    outcome, _ = collect_run(storage, tmp_path / "out", at=at)
+    assert outcome.metrics.notes["retention_skipped"] == 0
+    assert outcome.metrics.battles_new == len(storage.all_battles()) > 0
+
+
+def test_freeze_guard_case_b_lifted_then_purge(storage, capsys):
+    """(b) une analyse avec D = 09/12 lève la garde : le passage suivant purge novembre, y compris le
+    même jour qu'une trace différée (« déjà fait » ne la confond pas avec la purge à la nouvelle coupure)."""
+    nov_b, dec_b = _november_world(storage)
+    _totals(storage, NOV_SEASON, date(2026, 12, 7))
+    _run(storage, AT_0817, gh=301)
+    assert retention.run_retention(storage, AT_0817 + timedelta(minutes=2), 301, 1).deferred
+    _totals(storage, DEC_SEASON, date(2026, 12, 9))  # analyse relancée à la main, D = 09/12
+    _run(storage, AT_0817 + STEP, gh=302)
+    after = retention.run_retention(storage, AT_0817 + STEP + timedelta(minutes=2), 302, 1)
+    assert after.ran and not after.deferred and after.cutoff == RESET_DEC
+    assert _notes(storage, 302)["retention"] == {"cutoff": "2026-12-07T08:00:00Z", "battles_deleted": 1,
+                                                 "rankings_deleted": 1, "kept_no_archive": 0}
+    assert set(storage.get_battles([nov_b.battle_id, dec_b.battle_id])) == {dec_b.battle_id}
+    retention.report(after)
+    assert "purge différée" not in capsys.readouterr().out
+    _run(storage, AT_0817 + 2 * STEP, gh=303)  # puis déjà fait à cette coupure
+    assert not retention.run_retention(storage, AT_0817 + 2 * STEP + timedelta(minutes=2), 303, 1).ran
+
+
+def test_freeze_guard_case_c_no_old_season_rows(storage):
+    """(c) sans aucune ligne `2026-11` dans `card_daily_totals`, la purge a lieu à 08:17 le 10/12, même
+    sans aucune analyse (ou avec seulement des lignes de décembre)."""
+    nov_b, dec_b = _november_world(storage)
+    _totals(storage, DEC_SEASON, date(2026, 12, 8))
+    _run(storage, AT_0817, gh=401)
+    out = retention.run_retention(storage, AT_0817 + timedelta(minutes=2), 401, 1)
+    assert out.ran and not out.deferred and out.cutoff == RESET_DEC
+    assert set(storage.get_battles([nov_b.battle_id, dec_b.battle_id])) == {dec_b.battle_id}
+
+
+def test_freeze_guard_only_after_grace(storage):
+    """Avant le 10/12 08:00 (délai de grâce) la garde n'a pas d'effet : C = C_cal = 02/11 ; le 10 à
+    07:59:59 aussi ; à 08:00 la garde s'applique."""
+    _totals(storage, NOV_SEASON, date(2026, 12, 7))
+    for t in (datetime(2026, 12, 8, 12, tzinfo=UTC), PURGE_AT - timedelta(seconds=1)):
+        state = season_cutoff.effective_cutoff(storage, t)
+        assert (state.effective, state.deferred) == (C_NOV, False)
+    assert season_cutoff.effective_cutoff(storage, PURGE_AT).deferred
+
+
+@pytest.mark.parametrize(("prev", "last", "expected"), [
+    (False, None, RESET_DEC),
+    (True, None, C_NOV),
+    (True, date(2026, 12, 8), C_NOV),
+    (True, date(2026, 12, 9), RESET_DEC),  # D ≥ d_R + CARD_STATS_RECOMPUTE_DAYS
+    (True, date(2026, 12, 20), RESET_DEC),
+])
+def test_resolve_pure(prev, last, expected):
+    state = season_cutoff.resolve(AT_0817, prev, last)
+    assert state.effective == expected and state.calendar == RESET_DEC
+    assert state.deferred is (expected != RESET_DEC)
+    assert state.reset_day == RESET_DEC.date()
+    assert state.guard_day == RESET_DEC.date() + timedelta(days=config.CARD_STATS_RECOMPUTE_DAYS)
+
+
+def test_resolve_refuses_naive():
+    with pytest.raises(ValueError):
+        season_cutoff.resolve(AT_0817.replace(tzinfo=None), False, None)
+
+
+def test_season_id_matches_analyze():
+    for t in (C_OCT, C_NOV, RESET_DEC, datetime(2027, 1, 4, 8, tzinfo=UTC)):
+        assert season_cutoff.season_id(t) == analyze.season_id_of(t)
+    assert season_cutoff.previous_season_start(RESET_DEC) == C_NOV
+
+
+def test_pending_reset_day():
+    pending = season_cutoff.resolve(datetime(2026, 12, 11, 3, 50, tzinfo=UTC), True, date(2026, 12, 8))
+    assert season_cutoff.pending_reset_day(pending, datetime(2026, 12, 11, 3, 50, tzinfo=UTC)) == RESET_DEC.date()
+    grace = season_cutoff.resolve(datetime(2026, 12, 9, 3, 50, tzinfo=UTC), True, None)
+    assert season_cutoff.pending_reset_day(grace, datetime(2026, 12, 9, 3, 50, tzinfo=UTC)) == RESET_DEC.date()
+    lifted = season_cutoff.resolve(AT_0817, True, date(2026, 12, 9))
+    assert season_cutoff.pending_reset_day(lifted, AT_0817) is None
+    monday_night = datetime(2026, 12, 7, 3, 50, tzinfo=UTC)  # avant le reset : novembre en cours
+    assert season_cutoff.pending_reset_day(season_cutoff.resolve(monday_night, False, None), monday_night) is None
+
+
+@pytest.mark.parametrize(("reference", "pending", "expected"), [
+    (date(2026, 12, 9), None, [date(2026, 12, 7), date(2026, 12, 8), date(2026, 12, 9)]),
+    (date(2026, 12, 10), None, [date(2026, 12, 8), date(2026, 12, 9), date(2026, 12, 10)]),
+    (date(2026, 12, 10), date(2026, 12, 7),
+     [date(2026, 12, 7), date(2026, 12, 8), date(2026, 12, 9), date(2026, 12, 10)]),
+    (date(2026, 12, 8), date(2026, 12, 7), [date(2026, 12, 6), date(2026, 12, 7), date(2026, 12, 8)]),
+])
+def test_recompute_days_catch_up_reset_day(reference, pending, expected):
+    assert analyze.recompute_days(reference, C_NOV, pending_reset=pending) == expected
+
+
+def test_already_done_deferred_states():
+    deferred = run_metrics(AT_0817, notes={"retention": {"cutoff": "2026-11-02T08:00:00Z", "deferred": "freeze",
+                                                         "cutoff_calendar": "2026-12-07T08:00:00Z"}})
+    plain = run_metrics(AT_0817, notes={"retention": {"cutoff": "2026-11-02T08:00:00Z"}})
+    assert retention.already_done([deferred], C_NOV, RESET_DEC)
+    assert not retention.already_done([plain], C_NOV, RESET_DEC)  # purge de 00:17 : le report reste à tracer
+    assert not retention.already_done([deferred], C_NOV)  # une trace différée n'est pas la purge non différée
+    assert not retention.already_done([deferred], RESET_DEC)  # garde levée : la purge à la nouvelle coupure tourne

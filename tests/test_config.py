@@ -175,6 +175,17 @@ def test_retention_keys():
     assert config.CARD_DAY_CLOSE_LAG_H < config.SEASON_RESET_HOUR_UTC
 
 
+def test_freeze_guard_fits_in_grace():
+    """§10.9, M41 (garde de gel de M27) : le passage qui permet `D = d_R + CARD_STATS_RECOMPUTE_DAYS`
+    démarre `T0` + (n + 1) × 24 − SEASON_RESET_HOUR_UTC + CARD_DAY_CLOSE_LAG_H heures après le reset,
+    avant le changement de coupure calendaire (`T0` + SEASON_PURGE_GRACE_DAYS × 24 h) : 66 < 72. Sinon la
+    garde différerait la purge à chaque saison."""
+    opens = ((config.CARD_STATS_RECOMPUTE_DAYS + 1) * 24 - config.SEASON_RESET_HOUR_UTC
+             + config.CARD_DAY_CLOSE_LAG_H)
+    assert opens < config.SEASON_PURGE_GRACE_DAYS * 24
+    assert (opens, config.SEASON_PURGE_GRACE_DAYS * 24) == (66, 72)
+
+
 # --------------------------------------------------------------------------- saisons CR (D47, D49)
 
 UTC = timezone.utc

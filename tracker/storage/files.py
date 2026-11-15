@@ -355,6 +355,10 @@ class FileStorage:
             out.append([dict(r) for r in self._table(table) if lo <= r["day"] < hi])
         return out[0], out[1]
 
+    def card_totals_last_day(self, season_id: str) -> date | None:
+        days = [r["day"] for r in self._table(_CARD_TOTALS) if r["season_id"] == season_id]
+        return date.fromisoformat(max(days)) if days else None
+
     # ----------------------------------------------------------------- M25, M26
 
     def db_size_bytes(self) -> int | None:

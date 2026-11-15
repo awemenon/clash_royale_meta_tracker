@@ -839,6 +839,25 @@ def test_upsert_card_daily_replaces_whole_days(storage):
     assert storage.get_card_daily(d2, d2 + timedelta(days=1)) == ([], [])
 
 
+def test_card_totals_last_day(storage):
+    """M27 (garde de gel) : dernier jour des lignes `card_daily_totals` d'une saison, `None` sans ligne ;
+    les lignes `card_daily_stats` seules ne comptent pas ; suit les remplacements de jours."""
+    assert storage.card_totals_last_day("2026-11") is None
+    d1, d2, d3 = date(2026, 11, 13), date(2026, 11, 14), date(2026, 11, 15)
+    s1, t1 = _card_rows(d1)
+    s2, t2 = _card_rows(d2)
+    storage.upsert_card_daily([d1, d2], s1 + s2, t1 + t2)
+    s3, _ = _card_rows(d3)
+    storage.upsert_card_daily([d3], s3, [])  # stats sans totaux : ignorées
+    other = [{**r, "season_id": "2026-12", "day": date(2026, 12, 8)} for r in _card_rows(d1)[1]]
+    storage.upsert_card_daily([date(2026, 12, 8)], [], other)
+    assert storage.card_totals_last_day("2026-11") == d2
+    assert storage.card_totals_last_day("2026-12") == date(2026, 12, 8)
+    assert storage.card_totals_last_day("2026-10") is None
+    storage.upsert_card_daily([d2], [], [])  # jour vidé
+    assert storage.card_totals_last_day("2026-11") == d1
+
+
 @pytest.mark.parametrize("bad", ["unknown_column", "missing_column", "day_outside"])
 def test_upsert_card_daily_rejects_bad_rows(storage, bad):
     d1 = date(2026, 11, 13)

@@ -19,6 +19,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from tracker import cli, config
 from tracker.models import RunMetrics, RunStatus, is_replay
+from tracker.season_cutoff import effective_cutoff
 from tracker.storage import Storage, open_storage
 
 # ---------------------------------------------------------------------------
@@ -361,8 +362,9 @@ def day_bounds(day: date) -> tuple[datetime, datetime]:
 
 def is_frozen_day(day: date, cutoff: datetime) -> bool:
     """M26/M27 (D51 (1)) : la ligne `quality_daily` du jour est figée si son début (00:00 UTC) est
-    antérieur à la coupure de purge. Le jour du reset de saison (coupure à 08:00) l'est donc aussi :
-    ses combats de 00:00 à 08:00 sont purgés, un recalcul le fausserait."""
+    antérieur à la coupure effective `C` (`season_cutoff.effective_cutoff`, garde de gel comprise).
+    Le jour du reset de saison (coupure à 08:00) l'est donc aussi : ses combats de 00:00 à 08:00 sont
+    purgés, un recalcul le fausserait."""
     return day_bounds(day)[0] < cutoff
 
 
@@ -699,7 +701,7 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     try:
         storage = open_storage(args.storage, args.data_dir)
         try:
-            cutoff = config.season_purge_cutoff(now)
+            cutoff = effective_cutoff(storage, now).effective  # coupure effective C (garde de gel)
             for day in days:
                 if is_frozen_day(day, cutoff):
                     # M27 : jour commencé avant la coupure, ligne figée (ses combats sont purgés)

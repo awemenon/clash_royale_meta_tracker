@@ -484,6 +484,12 @@ class PostgresStorage:
             out.append([{k: _json_value(v) for k, v in r.items()} for r in rows])
         return out[0], out[1]
 
+    def card_totals_last_day(self, season_id: str) -> date | None:
+        row = self._connection().execute(
+            "SELECT max(day) AS d FROM card_daily_totals WHERE season_id = %s", (season_id,)
+        ).fetchone()
+        return row["d"]
+
     # ----------------------------------------------------------------- M25, M26
 
     def db_size_bytes(self) -> int | None:

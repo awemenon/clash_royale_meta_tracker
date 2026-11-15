@@ -181,6 +181,11 @@ class Storage(Protocol):
         clé. Valeurs au format JSON : `day` et `computed_at` en ISO 8601."""
         ...
 
+    def card_totals_last_day(self, season_id: str) -> date | None:
+        """M27 (garde de gel) : plus grand `day` des lignes `card_daily_totals` de la saison
+        `season_id` (`AAAA-MM`), `None` si la saison n'a aucune ligne."""
+        ...
+
     # --- quota (M25) ------------------------------------------------------
     def db_size_bytes(self) -> int | None:
         """Taille de la base ; `None` pour un stockage sans quota (fichiers)."""

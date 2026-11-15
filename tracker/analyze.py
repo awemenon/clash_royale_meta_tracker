@@ -3,7 +3,9 @@
 `python -m tracker.analyze --source collect --storage files|postgres [--data-dir DIR] [--root DIR] [--now ISO]`
   Collecte MVP : jour de référence `D` = dernier jour clos (M41), recalcul des lignes
   `card_daily_stats` / `card_daily_totals` des jours `D − CARD_STATS_RECOMPUTE_DAYS … D`, sauf les
-  jours commencés avant la coupure M27 (figés). Les jours plus anciens ne sont jamais réécrits.
+  jours commencés avant la coupure effective M27 (figés). Les jours plus anciens ne sont jamais
+  réécrits, sauf, tant que la saison précédente n'est pas purgée, les jours depuis le reset (garde de
+  gel : `recompute_days`).
   Avec `--root`, écrit aussi le snapshot `data/snapshots/<D>.json` et les séries
   `data/site/series-<season_id>.json`, lus dans les tables et `quality_daily` (M26).
 
@@ -44,6 +46,7 @@ from typing import Any
 from tracker import cli, config
 from tracker.models import BattleRow, RunStatus
 from tracker.normalize import VARIANT_EVOLUTION, VARIANT_HERO, unpack_variants
+from tracker.season_cutoff import effective_cutoff, pending_reset_day
 
 SOURCE_COLLECT = "collect"
 SOURCE_J0 = "j0_probe"
@@ -366,10 +369,21 @@ def reference_day(run_starts: Iterable[datetime], lag_h: float = config.CARD_DAY
 
 
 def recompute_days(
-    reference: date, cutoff: datetime, n: int = config.CARD_STATS_RECOMPUTE_DAYS
+    reference: date, cutoff: datetime, n: int = config.CARD_STATS_RECOMPUTE_DAYS,
+    pending_reset: date | None = None,
 ) -> list[date]:
-    """M41 : `D − n … D`, sans les jours dont 00:00 UTC est antérieur à la coupure M27 (figés)."""
-    days = [reference - timedelta(days=k) for k in range(n, -1, -1)]
+    """M41 : `D − n … D`, sans les jours dont 00:00 UTC est antérieur à la coupure effective M27
+    (figés).
+
+    Garde de gel (M27, D65 (1)) : `pending_reset` = jour du reset `d_R` dont la saison précédente
+    n'est pas encore purgée (`season_cutoff.pending_reset_day`). Tant que c'est le cas, la fenêtre
+    commence au plus tard à `d_R` : si les analyses de `D = d_R … d_R + n` ont manqué, la première
+    analyse de `D > d_R + n` refait le dernier recalcul de `d_R` (et des jours suivants), sans lequel
+    la garde, levée par cette analyse, figerait `d_R` incomplet ou jamais calculé."""
+    first = reference - timedelta(days=n)
+    if pending_reset is not None and pending_reset < first:
+        first = pending_reset
+    days = [first + timedelta(days=k) for k in range((reference - first).days + 1)]
     return [d for d in days if day_start(d) >= cutoff]
 
 
@@ -1028,7 +1042,8 @@ def run_collect(
 ) -> dict[str, Any]:
     """Effets (collecte MVP) : lit les passages et les combats, réécrit les jours `D − 2 … D` ;
     si `root` est donné, écrit aussi le snapshot de `D` et les séries des saisons recalculées."""
-    cutoff = config.season_purge_cutoff(now)
+    state = effective_cutoff(storage, now)  # coupure effective C (garde de gel, M27)
+    cutoff = state.effective
     runs = storage.list_runs(cutoff - _DAY, now + timedelta(microseconds=1))
     exploited = [r.started_at for r in runs if r.status in _EXPLOITED]
     reference = reference_day(exploited)
@@ -1037,7 +1052,7 @@ def run_collect(
     if reference is None:
         return summary
     summary["reference_day"] = reference.isoformat()
-    days = recompute_days(reference, cutoff)
+    days = recompute_days(reference, cutoff, pending_reset=pending_reset_day(state, now))
     counts = DailyCounts()
     if days:
         battles = storage.battles_between(day_start(days[0]), day_start(days[-1]) + _DAY)
