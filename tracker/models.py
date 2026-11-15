@@ -95,6 +95,15 @@ class PlayerState:
 
 
 @dataclass
+class PurgeResult:
+    """Retour de `Storage.purge_before` (M27) : lignes supprimées, lignes gardées faute d'archive."""
+
+    battles_deleted: int = 0
+    rankings_deleted: int = 0
+    kept_no_archive: int = 0  # `battles` < coupure dont le passage créateur n'a pas d'`archive_ref`
+
+
+@dataclass
 class UpsertResult:
     """Retour de `Storage.upsert_battles` (M10, M19)."""
 
@@ -154,4 +163,15 @@ class RunMetrics:
     gh_run_id: int | None = None
     gh_run_attempt: int | None = None
     job_started_at: datetime | None = None
+    job_finished_at: datetime | None = None  # D20 : écrit par `Storage.finish_job` (étape finale du job)
     notes: dict[str, Any] = field(default_factory=dict)
+
+
+# Clé de `notes` qui marque une ligne de rejeu (T17) ; ces lignes n'honorent aucun créneau et
+# sont ignorées par M22 et M26 (D35 (1)).
+REPLAY_NOTE_KEY = "replay_of"
+
+
+def is_replay(metrics: RunMetrics) -> bool:
+    """D35 (1) : ligne de passage produite par `--replay` (porte `notes.replay_of`)."""
+    return bool(metrics.notes) and REPLAY_NOTE_KEY in metrics.notes

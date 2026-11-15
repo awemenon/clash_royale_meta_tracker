@@ -1,0 +1,237 @@
+---
+// S3 : page d'une carte (GDD §10.8) pour une saison : tableau segment × fenêtre du snapshot du
+// jour, courbes de la saison (usage avec bande de Wilson et usage 7 j ; écart à la référence
+// autour de 0), tableau équivalent des courbes, historique des signaux sur 14 jours.
+import CardName from './CardName.astro';
+import CellContent from './CellContent.astro';
+import SeriesChart from './SeriesChart.astro';
+import { buildChart } from '../lib/chart';
+import { cardDays, endpoints, partialDays, usagePoints, wrRelPoints } from '../lib/cardseries';
+import { loadSeries, loadSnapshot, readSnapshot, seriesSeasons, signalHistory, snapshotFiles, SIGNAL_HISTORY_DAYS } from '../lib/data';
+import { referenceText, usageCell, winrateCell, windowStatus, wrRelCell, type Cell } from '../lib/display';
+import { day, EMPTY, int, interval, pct, points, segmentLabel, windowLabel } from '../lib/format';
+import { SIGNAL_LABELS, signalDisplay } from '../lib/signals';
+import { cardName, iconMap, nameMap } from '../lib/table';
+import type { SeriesCard } from '../lib/types';
+import { segmentOrder } from '../lib/view';
+
+interface Props { id: number; season: string }
+const { id, season } = Astro.props;
+const { snapshot, dir } = loadSnapshot();
+const name = cardName(nameMap(snapshot), id);
+const icon = iconMap(snapshot).get(id) ?? null;
+const segments = segmentOrder(snapshot);
+const seasons = [...new Set([...seriesSeasons(dir), snapshot.season_id])].sort().reverse();
+const seasonHref = (s: string) => (s === snapshot.season_id ? `/cartes/${id}` : `/cartes/${id}/saison/${s}`);
+const loaded = loadSeries(season);
+const mine = loaded?.byCard.get(id) ?? [];
+const shortDay = (d: string) => day(d).slice(0, 5);
+
+// Historique des signaux de la carte (snapshots des 14 derniers jours), avec la marque M38 de
+// leur propre snapshot.
+const snapshotsByDay = new Map(snapshotFiles(dir).map((p) => [p.slice(-15, -5), p]));
+const history = signalHistory(dir, snapshot.D)
+  .filter((h) => h.signal.card_id === id)
+  .map((h) => {
+    const source = h.day === snapshot.D ? snapshot : readSnapshot(snapshotsByDay.get(h.day)!);
+    return { ...h, display: signalDisplay(source, h.signal) };
+  });
+
+function usageDayCell(r: SeriesCard | null, valid: boolean): Cell {
+  if (!r) return { main: EMPTY, note: 'aucune apparition' };
+  if (r.display.usage !== 'shown' || r.usage === null) return { main: EMPTY, note: `volume insuffisant (n = ${int(r.decks)})` };
+  return { main: pct(r.usage), detail: interval(r.usage_ci), ...(valid ? {} : { note: 'jour invalide, non tracé' }) };
+}
+
+const charts = segments.map((segment) => {
+  const cd = loaded ? cardDays(loaded.series, mine, segment) : null;
+  if (!cd) return { segment, cd: null };
+  const days = cd.days.map((d) => d.day);
+  const u = usagePoints(cd);
+  const r = wrRelPoints(cd);
+  const markers = partialDays(cd);
+  const usage = buildChart({
+    days, markers, format: pct, dayLabel: shortDay,
+    series: [{ key: 'usage', values: u.values, band: u.band }, { key: 'usage7', values: u.rolling, dashed: true }],
+  });
+  const rel = buildChart({
+    days, markers, centered: true, format: points, dayLabel: shortDay,
+    series: [{ key: 'rel', values: r.values, band: r.band }],
+  });
+  const eu = endpoints(cd.days, u.values);
+  const er = endpoints(cd.days, r.values);
+  const total = cd.days.length;
+  const usageSummary = eu
+    ? `Usage quotidien de ${pct(eu.first[1])} le ${shortDay(eu.first[0])} à ${pct(eu.last[1])} le ${shortDay(eu.last[0])} ; ${eu.count} jour${eu.count > 1 ? 's' : ''} tracé${eu.count > 1 ? 's' : ''} sur ${total}.`
+    : `Aucun jour affichable sur ${total} (volume insuffisant ou jours invalides).`;
+  const relSummary = er
+    ? `Écart de ${points(er.first[1])} le ${shortDay(er.first[0])} à ${points(er.last[1])} le ${shortDay(er.last[0])} ; ${er.count} jour${er.count > 1 ? 's' : ''} tracé${er.count > 1 ? 's' : ''} sur ${total} ; 0 = comme un deck moyen du segment.`
+    : `Aucun jour affichable sur ${total} (moins de parties que le seuil, ou jours invalides).`;
+  return { segment, cd, usage, rel, usageSummary, relSummary };
+});
+---
+<h1><CardName id={id} name={name} icon={icon} link={false} /></h1>
+
+{/* B8 : chaque sous-section porte le titre de sa section et celui du segment, pour des noms de
+    régions uniques (« Courbes de la saison … Top 100 » ≠ « Par segment et par fenêtre … Top 100 »). */}
+<section aria-labelledby="fenetres">
+  <h2 id="fenetres">Par segment et par fenêtre, au {day(snapshot.D)}</h2>
+  {segments.map((segment) => (
+    <section aria-labelledby={`fenetres seg-${segment}`}>
+      <h3 id={`seg-${segment}`}>{segmentLabel(segment)}</h3>
+      <p class="small">Référence du segment ({windowLabel(String(snapshot.thresholds.SITE_DEFAULT_WINDOW))}) : {referenceText(snapshot.segments[segment]!.windows[String(snapshot.thresholds.SITE_DEFAULT_WINDOW)]!.reference)}</p>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby={`cap-${segment}`}>
+        <table>
+          <caption id={`cap-${segment}`}>{name}, {segmentLabel(segment)}, par fenêtre</caption>
+          <thead>
+            <tr>
+              <th scope="col">Fenêtre</th>
+              <th scope="col">Usage</th>
+              <th scope="col">Écart à la référence</th>
+              <th scope="col">Référence de la carte</th>
+              <th scope="col">Winrate brut</th>
+              <th scope="col">Winrate face au segment</th>
+              <th scope="col">n (apparitions / decks)</th>
+              <th scope="col">Parties (winrate)</th>
+              <th scope="col">Delta usage</th>
+              <th scope="col">Delta écart</th>
+            </tr>
+          </thead>
+          <tbody>
+            {snapshot.windows.map((w) => {
+              const win = snapshot.segments[segment]!.windows[w]!;
+              const row = win.cards.find((r) => r.card_id === id);
+              return (
+                <tr>
+                  <th scope="row">{windowLabel(w)}{!win.window.complete && <span class="note">{windowStatus(win)}</span>}</th>
+                  {row ? (
+                    <>
+                      <td><CellContent cell={usageCell(row, win)} /></td>
+                      <td><CellContent cell={wrRelCell({ ...row, display: row.display.winrate })} /></td>
+                      <td>{row.display.winrate === 'hidden' ? EMPTY : pct(row.ref_c)}{row.display.winrate !== 'hidden' && !row.ref_stratified && <span class="note">référence globale</span>}</td>
+                      <td class="muted"><CellContent cell={winrateCell({ ...row, display: row.display.winrate })} /></td>
+                      <td class="muted"><CellContent cell={winrateCell({ winrate: row.winrate_in, winrate_ci: row.winrate_in_ci, games_wr: row.g_in, display: row.display.winrate_in })} /></td>
+                      <td>{int(row.appearances)} / {int(win.totals.decks)}</td>
+                      <td>{int(row.games_wr)}</td>
+                      <td>{points(row.delta)}</td>
+                      <td>{points(row.wr_rel_delta)}</td>
+                    </>
+                  ) : (
+                    <td colspan="9" class="muted">aucune apparition</td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  ))}
+</section>
+
+<section aria-labelledby="courbes">
+  <h2 id="courbes">Courbes de la saison {season}</h2>
+  {seasons.length > 1 && (
+    <nav class="seasons" aria-label="Choix de la saison">
+      <span class="small">Saison :</span>
+      <ul>
+        {seasons.map((s) => (
+          <li><a href={seasonHref(s)} aria-current={s === season ? 'page' : undefined}>{s}{s === snapshot.season_id ? ' (en cours)' : ''}</a></li>
+        ))}
+      </ul>
+    </nav>
+  )}
+  <p class="small muted">Un point n'est tracé que si le jour est valide et le volume suffisant (voir <a href="/methode">Méthode</a>). Repère « reset » : jour partiel du changement de saison.</p>
+  {!loaded && <p>Aucune série publiée pour cette saison.</p>}
+  {charts.map((c) => c.cd && (
+    <section aria-labelledby={`courbes courbes-${c.segment}`} class="chart-block">
+      <h3 id={`courbes-${c.segment}`}>{segmentLabel(c.segment)}</h3>
+      <div class="charts">
+        <SeriesChart id={`u-${c.segment}`} title={`Usage quotidien, ${segmentLabel(c.segment)}`} summary={c.usageSummary} model={c.usage!}
+          legend={[{ cls: 'sw-usage', label: 'usage du jour' }, { cls: 'sw-band', label: 'intervalle de Wilson' }, { cls: 'sw-usage7', label: 'usage sur 7 j glissants' }]} />
+        <SeriesChart id={`r-${c.segment}`} title={`Écart quotidien à la référence, ${segmentLabel(c.segment)}`} summary={c.relSummary} model={c.rel!}
+          legend={[{ cls: 'sw-rel', label: 'écart du jour' }, { cls: 'sw-band', label: 'intervalle' }, { cls: 'sw-zero', label: '0 : comme un deck moyen' }]} />
+      </div>
+      <details>
+        <summary>Tableau des données, {segmentLabel(c.segment)}</summary>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby={`data-${c.segment}`}>
+          <table>
+            <caption id={`data-${c.segment}`}>{name}, {segmentLabel(c.segment)}, saison {season}, par jour</caption>
+            <thead>
+              <tr>
+                <th scope="col">Jour</th>
+                <th scope="col">Usage</th>
+                <th scope="col">Usage 7 j</th>
+                <th scope="col">Écart à la référence</th>
+                <th scope="col">Winrate brut</th>
+                <th scope="col">Parties (winrate)</th>
+                <th scope="col">Decks</th>
+              </tr>
+            </thead>
+            <tbody>
+              {c.cd.days.map((d, i) => {
+                const r = c.cd!.rows[i] ?? null;
+                return (
+                  <tr>
+                    <th scope="row">{day(d.day)}{d.partial_day && <span class="note">jour partiel (reset)</span>}{!d.valid && <span class="note">jour invalide{d.reasons.length ? ` : ${d.reasons.join(' ; ')}` : ''}</span>}</th>
+                    {r ? (
+                      <>
+                        <td><CellContent cell={usageDayCell(r, d.valid)} /></td>
+                        <td>{pct(r.usage_7)}<span class="detail">{interval(r.usage_7_ci)}</span></td>
+                        <td><CellContent cell={wrRelCell({ ...r, display: r.display.winrate })} /></td>
+                        <td class="muted"><CellContent cell={winrateCell({ ...r, display: r.display.winrate })} /></td>
+                        <td>{int(r.games_wr)}</td>
+                        <td>{int(r.decks)}</td>
+                      </>
+                    ) : (
+                      <td colspan="6" class="muted">aucune donnée</td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+  ))}
+</section>
+
+<section aria-labelledby="historique">
+  <h2 id="historique">Signaux des {SIGNAL_HISTORY_DAYS} derniers jours</h2>
+  {history.length === 0 ? (
+    <p>Aucun signal pour cette carte sur les {SIGNAL_HISTORY_DAYS} derniers jours.</p>
+  ) : (
+    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="hist-cap">
+      <table>
+        <caption id="hist-cap">Signaux de {name}, du plus récent au plus ancien</caption>
+        <thead>
+          <tr>
+            <th scope="col">Jour</th>
+            <th scope="col">Signal</th>
+            <th scope="col">Segment</th>
+            <th scope="col">Fenêtre</th>
+            <th scope="col">Usage</th>
+            <th scope="col">Delta</th>
+            <th scope="col">n (A1 / N1)</th>
+            <th scope="col">Écart à la référence</th>
+          </tr>
+        </thead>
+        <tbody>
+          {history.map(({ day: d, signal: s, display }) => (
+            <tr>
+              <th scope="row">{day(d)}</th>
+              <td><span aria-hidden="true">{SIGNAL_LABELS[s.type].symbol}</span> {s.type}{s.top100_lead && <span class="note">Top 100 d'abord</span>}</td>
+              <td>{segmentLabel(String(s.segment))}</td>
+              <td>{windowLabel(s.window)}</td>
+              <td>{pct(s.u0)} → {pct(s.u1)}</td>
+              <td>{points(s.delta)}</td>
+              <td>{int(s.a1)} / {int(s.n1)}</td>
+              <td><CellContent cell={wrRelCell({ ...s, display })} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )}
+</section>

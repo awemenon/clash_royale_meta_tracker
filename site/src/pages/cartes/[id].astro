@@ -1,0 +1,18 @@
+---
+// S3 : page d'une carte, saison en cours (GDD §10.8). Les autres saisons : `[id]/saison/[season]`.
+import Layout from '../../components/Layout.astro';
+import CardPage from '../../components/CardPage.astro';
+import { loadSnapshot } from '../../lib/data';
+import { cardIds, cardName, nameMap } from '../../lib/table';
+
+export function getStaticPaths() {
+  return cardIds(loadSnapshot().snapshot).map((id) => ({ params: { id: String(id) } }));
+}
+
+const { snapshot } = loadSnapshot();
+const id = Number(Astro.params.id);
+const name = cardName(nameMap(snapshot), id);
+---
+<Layout title={name} description={`${name} : usage, écart à la référence et signaux par segment et par fenêtre.`}>
+  <CardPage id={id} season={snapshot.season_id} />
+</Layout>

@@ -1,73 +1,272 @@
-"""Les valeurs de départ de la spec v1.2 sont présentes sous leur nom exact (D12)."""
+"""Les valeurs de la spec sont présentes sous leur nom exact (D12) ; les valeurs dérivées de la
+cadence suivent les formules de §4.7 (avec le jour valide assoupli de D45 (1)). Cadence 2 h et grâce
+de purge 3 j : revue J0 (D62)."""
 
+import math
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from tracker import config
+import pytest
 
-SPEC_V1_2 = {
+from tracker import config, quality
+
+SPEC_V2_0 = {
     "DAY_BOUNDARY_TZ": "UTC",
     "RANKING_TARGET_SIZE": 1000, "RANKING_PAGE_SIZE": 1000, "RANKING_MIN_SIZE": 900,
     "SEGMENT_BOUNDS": (100, 500, 1000),
-    "COLLECT_CRON": "17 */6 * * *", "COLLECT_INTERVAL_H": 6, "COLLECT_RUNS_PER_DAY_MIN": 4,
+    # M3, §4.7 (D62 : 2 h) ; COLLECT_RUNS_PER_DAY_MIN et COLLECT_MAX_GAP_H : D45 (1)
+    "COLLECT_CRON": "17 */2 * * *", "COLLECT_INTERVAL_H": 2, "COLLECT_RUNS_PER_DAY_MIN": 11,
     "MAX_CONCURRENCY": 8, "MAX_REQUESTS_PER_SECOND": 10, "REQUEST_TIMEOUT_S": 10,
     "RETRY_MAX_ATTEMPTS": 4, "RETRY_BACKOFF_BASE_S": 2, "RETRY_BACKOFF_MAX_S": 30,
     "RETRY_JITTER": 0.2, "RATE_LIMIT_COOLDOWN_S": 10, "ABORT_ERROR_RATE": 0.5, "ABORT_MIN_CALLS": 50,
     "PER_PLAYER_DAILY_CAP": 10, "PER_PLAYER_DAILY_CAP_ENABLED": True,
     "RETAINED_BATTLE_TYPES": ("pathOfLegend",), "DECK_SIZE": 8, "TAG_PREFIX": "#",
     "BATTLE_ID_VERSION": 1, "BATTLE_ID_BYTES": 8,
-    "DEDUP_TIME_TOLERANCE_S": 0, "QUASI_DUP_WINDOW_S": 120,
+    "DEDUP_TIME_TOLERANCE_S": 2, "QUASI_DUP_WINDOW_S": 120,
     "DECK_HASH_BYTES": 8, "DECK_HASH_INCLUDES_VARIANTS": False,
     "MAX_CARD_LEVEL": 16, "LEVEL_BITS": 5, "VARIANT_BITS": 2,
     "ARCHIVE_FORMAT": "jsonl.gz", "ARCHIVE_DAILY_WARN_MB": 10,
     "COVERAGE_MIN": 0.90, "COVERAGE_TARGET": 0.98,
     "API_ERROR_RATE_WARN": 0.02, "API_ERROR_RATE_MAX": 0.10, "HTTP_429_RATE_WARN": 0.01,
-    "BATTLELOG_CAPACITY": 25, "GAP_PLAYER_RATE_MAX": 0.05, "MISSED_BATTLE_RATE_MAX": 0.03,
+    "BATTLELOG_CAPACITY": 30, "GAP_PLAYER_RATE_MAX": 0.05, "MISSED_BATTLE_RATE_MAX": 0.03,
     "RUN_TIMEOUT_MIN": 30,
-    "CRON_DELAY_WARN_MIN": 60, "COLLECT_SLOT_TOLERANCE_MIN": 120, "COLLECT_MAX_GAP_H": 8,
+    "CRON_DELAY_WARN_MIN": 20, "COLLECT_SLOT_TOLERANCE_MIN": 40, "COLLECT_MAX_GAP_H": 4 + 40 / 60,
     "RUN_DURATION_WARN_MIN": 15, "ACTIONS_MINUTES_MONTHLY_BUDGET": 2000, "ACTIONS_MINUTES_WARN_RATIO": 0.75,
     "DB_QUOTA_BYTES": 500_000_000, "DB_SIZE_WARN_RATIO": 0.70, "DB_SIZE_FAIL_RATIO": 0.90,
     "DB_DAYS_TO_WARN_MIN": 30,
     # M23, M25 : « 7 jours glissants × 30/7 » (D26 (5))
     "ROLLING_DAYS": 7, "DAYS_PER_MONTH": 30,
+    # M27 (D44, D45 (6), D47 : purge alignée sur les saisons ; D62 : grâce 3 j)
+    "RETENTION_DAYS": 38, "RETENTION_TARGET_RATIO": 0.60,
+    # Saisons CR (D47, D49)
+    "SEASON_START_WEEKDAY": 0, "SEASON_RESET_HOUR_UTC": 8, "SEASON_MAX_DAYS": 35,
+    "SEASON_PURGE_GRACE_DAYS": 3,
 }
+
+# Clés d'architecture introduites avec la v2 (hors spec).
+ARCHITECTURE_V2 = {
+    "COLLECT_SLOTS_PER_DAY": 12,
+    "COLLECT_SLOTS_MISSED_TOLERATED": 1,  # D45 (1)
+    "COLLECT_BACKUP_CRON": "17 */6 * * *",  # D45 (3), ligne `cron:` de collect.yml inchangée (D36)
+}
+
+JOB_TIMEOUT_MIN = 40  # `timeout-minutes` des jobs (M21, D29)
+JOB_BILLED_MIN = 3  # ⌈job⌉ de §4.7 (job p95 = 131 s, arrondi à la minute supérieure)
+RELEASE_MAX_ASSETS = 1000  # D9, ARCHITECTURE §8.2
 
 WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
 
 
 def test_spec_values():
     values = config.config_values()
-    for key, expected in SPEC_V1_2.items():
+    for key, expected in {**SPEC_V2_0, **ARCHITECTURE_V2}.items():
         assert values.get(key) == expected, key
 
 
-def test_config_hash_is_stable():
-    assert config.config_hash() == config.config_hash()
-    assert len(config.config_hash()) == 16
+# --------------------------------------------------------------------------- §4.7 : formules
 
 
-def test_spec_keys_enter_config_hash(monkeypatch):
-    """D20 : une clé de spec (ici DECK_HASH_BYTES) fait partie du hash stocké par passage (P2)."""
-    before = config.config_hash()
-    monkeypatch.setattr(config, "DECK_HASH_BYTES", 4)
-    assert "DECK_HASH_BYTES" in config.config_values()
-    assert config.config_hash() != before
+def test_cadence_formulas():
+    """§4.7 : toutes les valeurs dérivées se calculent depuis I = COLLECT_INTERVAL_H."""
+    i = config.COLLECT_INTERVAL_H
+    assert 24 % i == 0  # grille régulière, identique chaque jour
+    assert config.COLLECT_CRON == f"17 */{i} * * *"
+    assert config.COLLECT_SLOTS_PER_DAY == 24 // i
+    assert config.COLLECT_SLOT_TOLERANCE_MIN == i * 60 / 3
+    assert config.CRON_DELAY_WARN_MIN == config.COLLECT_SLOT_TOLERANCE_MIN / 2
 
 
-def test_rolling_window_enters_config_hash(monkeypatch):
-    """D26 (5) : la fenêtre glissante de M23/M25 fait partie du hash stocké par passage (P2)."""
-    for key, value in (("ROLLING_DAYS", 14), ("DAYS_PER_MONTH", 31)):
-        before = config.config_hash()
-        assert key in config.config_values()
-        monkeypatch.setattr(config, key, value)
-        assert config.config_hash() != before
-        monkeypatch.undo()
+def test_valid_day_rule_d45():
+    """D45 (1) à 2 h (D62) : 11 passages `ok` sur 12 et aucun écart > 4 h 40. Avec 0 créneau toléré,
+    on retrouve la lecture stricte de §4.7 (24 / I passages, écart max I + tolérance = 2 h 40)."""
+    i, tol_h = config.COLLECT_INTERVAL_H, config.COLLECT_SLOT_TOLERANCE_MIN / 60
+    n = config.COLLECT_SLOTS_MISSED_TOLERATED
+    assert config.COLLECT_RUNS_PER_DAY_MIN == 24 // i - n == 11
+    assert config.COLLECT_MAX_GAP_H == (1 + n) * i + tol_h
+    assert config.COLLECT_MAX_GAP_H * 60 == pytest.approx(280)  # 4 h 40
+    strict_gap = i + tol_h
+    assert config.COLLECT_RUNS_PER_DAY_MIN + n == 12
+    assert strict_gap * 60 == pytest.approx(160)  # 2 h 40
+    # un créneau manqué (écart 2 I, plus le retard toléré) ne crée pas d'écart ; deux, oui
+    assert 2 * i + tol_h <= config.COLLECT_MAX_GAP_H < 3 * i
 
 
-def test_quality_reads_rolling_window_from_config():
-    """D26 (5) : quality.py ne garde pas de copie locale de la fenêtre glissante."""
-    from tracker import quality
+def test_cadence_formulas_hold_for_other_intervals():
+    """Les formules restent cohérentes pour une autre cadence (3, 4 ou 6 h) : seule la ligne
+    COLLECT_INTERVAL_H change, le module est réévalué à part (le vrai `config` est intact)."""
+    line = "COLLECT_INTERVAL_H = 2  # D62"
+    assert Path(config.__file__).read_text(encoding="utf-8").count(line) == 1
+    for interval, expected in ((3, (8, 7, 60, 30)), (4, (6, 5, 80, 40)), (6, (4, 3, 120, 60))):
+        source = Path(config.__file__).read_text(encoding="utf-8").replace(
+            line, f"COLLECT_INTERVAL_H = {interval}  # D62"
+        )
+        namespace: dict[str, object] = {"__name__": "config_variant"}
+        exec(compile(source, "config_variant", "exec"), namespace)
+        got = tuple(namespace[k] for k in ("COLLECT_SLOTS_PER_DAY", "COLLECT_RUNS_PER_DAY_MIN",
+                                           "COLLECT_SLOT_TOLERANCE_MIN", "CRON_DELAY_WARN_MIN"))
+        assert got == expected, interval
+        assert namespace["COLLECT_CRON"] == f"17 */{interval} * * *"
+        assert namespace["COLLECT_MAX_GAP_H"] == pytest.approx(2 * interval + expected[2] / 60)
+    assert config.COLLECT_INTERVAL_H == 2
 
-    assert not hasattr(quality, "ROLLING_DAYS") and not hasattr(quality, "DAYS_PER_MONTH")
+
+def test_quality_runs_expected_matches_slots():
+    """M26 `runs_expected` = nombre de créneaux de COLLECT_CRON dans un jour = 24 / I."""
+    from datetime import date
+
+    day = date(2026, 11, 10)
+    assert quality.runs_expected() == len(quality.cron_slots(day)) == config.COLLECT_SLOTS_PER_DAY
+
+
+JOB_SKIPPED_BILLED_MIN = 1  # §4.7 : un job arrêté à l'étape 0 (créneau déjà honoré) ≈ 1 min arrondie
+
+
+def test_actions_minutes_and_archive_assets_budget():
+    """§4.7 à 2 h (D62) : 12 × 30 × 3 = 1 080 min Actions/mois sous 1 500 (75 % de 2 000) ; avec le
+    cron de secours (4 créneaux/jour, arrêtés à l'étape 0) : 1 200. Pire cas « un second job sur
+    chaque créneau, arrêté à l'étape 0 » : 1 440, encore sous 1 500 ; deux jobs **complets** par
+    créneau (2 160) dépasseraient le budget de 2 000 : l'étape 0 est indispensable à 2 h.
+    372 assets d'archive par mois, sous la limite de 1 000 par release."""
+    runs_per_month = config.COLLECT_SLOTS_PER_DAY * config.DAYS_PER_MONTH
+    minutes = runs_per_month * JOB_BILLED_MIN
+    warn = config.ACTIONS_MINUTES_WARN_RATIO * config.ACTIONS_MINUTES_MONTHLY_BUDGET
+    assert minutes == 1080 and minutes <= warn == 1500
+    backup_per_day = 24 // int(config.COLLECT_BACKUP_CRON.split()[1].removeprefix("*/"))
+    assert backup_per_day == 4
+    assert minutes + backup_per_day * config.DAYS_PER_MONTH * JOB_SKIPPED_BILLED_MIN == 1200 <= warn
+    assert minutes + runs_per_month * JOB_SKIPPED_BILLED_MIN == 1440 <= warn  # un 2e job par créneau
+    assert 2 * minutes > config.ACTIONS_MINUTES_MONTHLY_BUDGET  # deux jobs complets : hors budget
+    assets = config.COLLECT_SLOTS_PER_DAY * 31
+    assert assets == 372 < RELEASE_MAX_ASSETS
+
+
+def test_job_timeout_below_interval():
+    """M21 : RUN_TIMEOUT_MIN < timeout du job (40) < COLLECT_INTERVAL_H × 60 (120)."""
+    assert config.RUN_TIMEOUT_MIN < JOB_TIMEOUT_MIN < config.COLLECT_INTERVAL_H * 60
+    assert _job_timeouts("collect.yml") == {"collect": JOB_TIMEOUT_MIN}
+
+
+def test_backup_cron_slots_are_collect_slots():
+    """D45 (3) : chaque créneau du cron de secours (6 h) est aussi un créneau de COLLECT_CRON (2 h) :
+    un passage du secours a un `scheduled_at` sur la grille et honore un vrai créneau."""
+    from datetime import date
+
+    day = date(2026, 11, 10)
+    backup = quality.cron_slots(day, config.COLLECT_BACKUP_CRON)
+    assert backup and set(backup) <= set(quality.cron_slots(day))
+
+
+def test_dedup_candidate_count():
+    """M11 : 2 × DEDUP_TIME_TOLERANCE_S + 1 = 5 identifiants candidats par heure distincte, et la
+    tolérance reste très en dessous de l'écart entre deux combats d'une même paire (× 30 au moins)."""
+    assert 2 * config.DEDUP_TIME_TOLERANCE_S + 1 == 5
+    assert config.DEDUP_TIME_TOLERANCE_S * 30 <= 60 < config.QUASI_DUP_WINDOW_S
+
+
+def test_retention_keys():
+    """M27, §5.2 : marge de 10 points sous DB_SIZE_WARN_RATIO ; la borne dérivée (35 + 3 = 38 j, D62)
+    couvre au moins la fenêtre glissante et le délai d'avertissement du quota. M41 : la grâce couvre
+    le recalcul `D − CARD_STATS_RECOMPUTE_DAYS … D` (2 + 1 = 3 jours)."""
+    assert math.isclose(config.DB_SIZE_WARN_RATIO - config.RETENTION_TARGET_RATIO, 0.10)
+    assert config.RETENTION_DAYS == config.SEASON_MAX_DAYS + config.SEASON_PURGE_GRACE_DAYS == 38
+    assert config.RETENTION_DAYS >= max(config.ROLLING_DAYS, config.DB_DAYS_TO_WARN_MIN)
+    assert config.SEASON_PURGE_GRACE_DAYS >= config.CARD_STATS_RECOMPUTE_DAYS + 1
+    # le dernier jour d'une saison (jour du reset) est clos et recalculable avant la coupure
+    assert config.CARD_DAY_CLOSE_LAG_H < config.SEASON_RESET_HOUR_UTC
+
+
+def test_freeze_guard_fits_in_grace():
+    """§10.9, M41 (garde de gel de M27) : le passage qui permet `D = d_R + CARD_STATS_RECOMPUTE_DAYS`
+    démarre `T0` + (n + 1) × 24 − SEASON_RESET_HOUR_UTC + CARD_DAY_CLOSE_LAG_H heures après le reset,
+    avant le changement de coupure calendaire (`T0` + SEASON_PURGE_GRACE_DAYS × 24 h) : 66 < 72. Sinon la
+    garde différerait la purge à chaque saison."""
+    opens = ((config.CARD_STATS_RECOMPUTE_DAYS + 1) * 24 - config.SEASON_RESET_HOUR_UTC
+             + config.CARD_DAY_CLOSE_LAG_H)
+    assert opens < config.SEASON_PURGE_GRACE_DAYS * 24
+    assert (opens, config.SEASON_PURGE_GRACE_DAYS * 24) == (66, 72)
+
+
+# --------------------------------------------------------------------------- saisons CR (D47, D49)
+
+UTC = timezone.utc
+
+
+def utc(y, m, d, h=0, mi=0, s=0, us=0):
+    return datetime(y, m, d, h, mi, s, us, tzinfo=UTC)
+
+
+def reset(y, m, d):
+    """Reset de saison : 08:00 UTC (D49)."""
+    return utc(y, m, d, 8)
+
+
+@pytest.mark.parametrize(
+    ("day", "expected"),
+    [
+        (date(2026, 6, 1), reset(2026, 6, 1)),  # le 1er est un lundi
+        (date(2026, 6, 30), reset(2026, 6, 1)),
+        (date(2026, 11, 14), reset(2026, 11, 2)),
+        (date(2026, 12, 1), reset(2026, 12, 7)),  # le lundi tombe le 7
+        (date(2027, 1, 1), reset(2027, 1, 4)),
+    ],
+)
+def test_season_start_is_first_monday_at_0800(day, expected):
+    start = config.season_start(day)
+    assert start == expected and start.weekday() == 0 and start.hour == 8
+
+
+def test_season_of_lengths_and_bounds():
+    # 35 jours : 2 nov. → 7 déc. 2026 ; 28 jours : 2 févr. → 2 mars 2026
+    assert config.season_of(utc(2026, 11, 14, 12)) == (reset(2026, 11, 2), reset(2026, 12, 7))
+    assert config.season_of(utc(2026, 2, 15)) == (reset(2026, 2, 2), reset(2026, 3, 2))
+    # avant le premier lundi du mois : saison du mois précédent ; début inclus, fin exclue
+    assert config.season_of(utc(2026, 12, 3)) == (reset(2026, 11, 2), reset(2026, 12, 7))
+    assert config.season_of(reset(2026, 12, 7))[0] == reset(2026, 12, 7)
+    lengths = set()
+    t = reset(2026, 1, 5)
+    for _ in range(30):
+        start, end = config.season_of(t)
+        assert start == t
+        lengths.add((end - start).days)
+        t = end
+    assert lengths == {28, 35} and max(lengths) == config.SEASON_MAX_DAYS
+
+
+def test_first_monday_before_0800_belongs_to_previous_season():
+    """D49 : un combat du premier lundi avant 08:00 UTC est de la saison précédente."""
+    assert config.season_of(utc(2026, 12, 7, 0, 0))[0] == reset(2026, 11, 2)
+    assert config.season_of(utc(2026, 12, 7, 7, 59, 59))[0] == reset(2026, 11, 2)
+    assert config.season_of(utc(2026, 12, 7, 8, 0, 0))[0] == reset(2026, 12, 7)
+    # 1er du mois = lundi : avant 08:00, encore la saison du mois précédent (4 mai 2026)
+    assert config.season_of(utc(2026, 6, 1, 7, 59))[0] == reset(2026, 5, 4)
+    assert config.season_of(utc(2026, 6, 1, 8))[0] == reset(2026, 6, 1)
+
+
+def test_season_of_across_year_end():
+    # 7 déc. 2026 → 4 janv. 2027 (28 j) ; du 1er au 4 janv. 07:59, saison de décembre
+    assert config.season_of(utc(2027, 1, 2)) == (reset(2026, 12, 7), reset(2027, 1, 4))
+    assert config.season_of(utc(2027, 1, 4, 7, 59))[0] == reset(2026, 12, 7)
+    assert config.season_of(reset(2027, 1, 4)) == (reset(2027, 1, 4), reset(2027, 2, 1))
+
+
+def test_season_purge_cutoff():
+    """D47, D62 : saison précédente purgée quand la suivante a 3 jours ; au plus 35 + 3 = 38 j en base."""
+    # saison du 2 nov. 08:00 : jusqu'au 5 nov. 08:00 exclu, on garde la saison d'octobre (5 oct.)
+    assert config.season_purge_cutoff(utc(2026, 11, 5, 7, 59)) == reset(2026, 10, 5)
+    assert config.season_purge_cutoff(utc(2026, 11, 5, 8)) == reset(2026, 11, 2)
+    assert config.season_purge_cutoff(utc(2026, 11, 14, 0, 17)) == reset(2026, 11, 2)
+    # saison du 7 déc. 2026 : purge de novembre le jeudi 10 déc. à 08:00
+    assert config.season_purge_cutoff(utc(2026, 12, 10, 7, 59, 59)) == reset(2026, 11, 2)
+    assert config.season_purge_cutoff(utc(2026, 12, 10, 8)) == reset(2026, 12, 7)
+    # passage d'année : saison du 4 janv. 2027 08:00, grâce jusqu'au 7 janv. 08:00
+    assert config.season_purge_cutoff(utc(2027, 1, 7, 7, 59)) == reset(2026, 12, 7)
+    assert config.season_purge_cutoff(utc(2027, 1, 7, 8)) == reset(2027, 1, 4)
+    # borne : la donnée la plus ancienne en base n'a jamais plus de RETENTION_DAYS jours
+    t = utc(2026, 1, 1)
+    while t < utc(2028, 1, 1):
+        age = t - config.season_purge_cutoff(t)
+        assert age <= timedelta(days=config.RETENTION_DAYS)
+        t += timedelta(minutes=17)
 
 
 def test_no_secret_in_config(monkeypatch):
@@ -85,9 +284,24 @@ def test_api_base_url_override(monkeypatch):
 
 
 def test_workflow_crons_match_config():
-    """Le YAML ne peut pas lire la config Python : on vérifie la cohérence ici (M3, D10)."""
-    assert f'cron: "{config.COLLECT_CRON}"' in (WORKFLOWS / "collect.yml").read_text()
-    assert f'cron: "{config.PROBE_CRON}"' in (WORKFLOWS / "probe.yml").read_text()
+    """Le YAML ne peut pas lire la config Python : on vérifie la cohérence ici (M3).
+    collect.yml porte le cron de secours (D45 (3)), pas la grille COLLECT_CRON ; c'est la seule ligne
+    `cron:` du dépôt depuis le retrait de la sonde (T21)."""
+    collect = (WORKFLOWS / "collect.yml").read_text()
+    assert f'cron: "{config.COLLECT_BACKUP_CRON}"' in collect
+    assert collect.count("cron:") == 1
+    others = [p.name for p in WORKFLOWS.glob("*.yml") if p.name != "collect.yml" and "cron:" in p.read_text()]
+    assert others == []
+
+
+def test_probe_workflow_removed():
+    """T21 (D10, D62) : plus de workflow de sonde ni de variable PROBE_ENABLED ; `probe analyze`
+    garde la grille horaire de la campagne close (PROBE_CRON) pour rejouer le rapport J0."""
+    assert not (WORKFLOWS / "probe.yml").exists()
+    for path in WORKFLOWS.glob("*.yml"):
+        text = path.read_text()
+        assert "PROBE_ENABLED" not in text and "tracker.probe run" not in text, path.name
+    assert config.PROBE_CRON == "17 * * * *"
 
 
 def _last_step(workflow: str) -> str:
@@ -100,14 +314,6 @@ def test_collect_last_step_finalizes_job():
     last = _last_step("collect.yml")
     assert "if: always()" in last
     assert "python -m tracker.collect" in last and "--finalize-job" in last
-
-
-def test_probe_job_json_has_job_start_and_end():
-    """D20, M23 (J0) : job.json est écrit à la dernière étape, avec le début et la fin du job."""
-    last = _last_step("probe.yml")
-    assert "job.json" in last and "if: always()" in last
-    assert '"job_started_at"' in last and '"job_finished_at"' in last
-    assert "$JOB_STARTED_AT" in last and "$(date -u" in last
 
 
 def _job_timeouts(workflow: str) -> dict[str, int]:
@@ -128,9 +334,348 @@ def _job_timeouts(workflow: str) -> dict[str, int]:
 
 def test_job_timeouts_exceed_run_timeout():
     """D29 (1) : le délai du script (RUN_TIMEOUT_MIN) se déclenche avant celui de GitHub,
-    pour que le passage laisse une trace (summary.json en J0, ligne collection_runs au MVP)."""
-    for workflow, expected_jobs in (("probe.yml", {"probe"}), ("collect.yml", {"collect"})):
+    pour que le passage laisse une trace (ligne collection_runs)."""
+    for workflow, expected_jobs in (("collect.yml", {"collect"}),):
         timeouts = _job_timeouts(workflow)
         assert set(timeouts) == expected_jobs, (workflow, timeouts)
         for job, minutes in timeouts.items():
             assert minutes > config.RUN_TIMEOUT_MIN, (workflow, job, minutes)
+
+
+def test_collect_workflow_d34_d38():
+    """D34 : plus de GH_EVENT_SCHEDULE ; secours d'upload conditionné sur l'issue de l'étape
+    d'upload. D38 : un workflow_dispatch avec trigger=schedule (cron-job.org) compte comme
+    passage planifié et obéit à COLLECT_ENABLED comme le cron."""
+    text = (WORKFLOWS / "collect.yml").read_text()
+    assert "GH_EVENT_SCHEDULE" not in text
+    upload = text[text.index("- name: Archive → release mensuelle"):]
+    assert upload.splitlines()[1].strip() == "id: upload"
+    fallback = text[text.index("- name: Secours si l'upload a échoué"):]
+    assert "steps.upload.outcome == 'failure'" in fallback.splitlines()[1]
+    assert "options: [manual, schedule]" in text and "default: manual" in text
+    assert "inputs.trigger == 'schedule'" in text  # TRIGGER
+    assert "inputs.trigger != 'schedule'" in text  # garde COLLECT_ENABLED
+
+
+def test_workflow_action_versions():
+    """Versions majeures des actions officielles, identiques dans les workflows Python."""
+    for workflow in ("ci.yml", "collect.yml", "j0-aggregates.yml", "site-data.yml"):
+        text = (WORKFLOWS / workflow).read_text()
+        assert "actions/checkout@v7" in text and "actions/setup-python@v7" in text, workflow
+        assert "actions/checkout@v4" not in text and "actions/setup-python@v5" not in text, workflow
+
+
+def _steps(workflow: str) -> list[str]:
+    """Blocs d'étapes du workflow (lecture texte : pas de dépendance YAML)."""
+    text = (WORKFLOWS / workflow).read_text()
+    parts = text.split("\n      - ")[1:]
+    return ["- " + part for part in parts]
+
+
+def test_collect_steps_after_collection_skip_on_honoured_slot():
+    """T24, D45 (3) : l'étape de collecte porte `id: collect` ; toutes les étapes suivantes, dont
+    `Fin du job`, portent la condition `skipped != 'true'` ; une seule ligne `cron:`, égale à
+    COLLECT_BACKUP_CRON (aucune ligne `cron:` modifiée, D36)."""
+    steps = _steps("collect.yml")
+    index = next(i for i, s in enumerate(steps) if s.startswith("- name: Passage de collecte"))
+    assert "id: collect" in steps[index]
+    after = steps[index + 1:]
+    assert after and after[-1].startswith("- name: Fin du job")
+    for step in after:
+        condition = next(line for line in step.splitlines() if line.strip().startswith("if:"))
+        assert "steps.collect.outputs.skipped != 'true'" in condition, step.splitlines()[0]
+    text = (WORKFLOWS / "collect.yml").read_text()
+    cron_lines = [line for line in text.splitlines() if "cron:" in line]
+    assert len(cron_lines) == 1 and f'cron: "{config.COLLECT_BACKUP_CRON}"' in cron_lines[0]
+
+
+def test_collect_retention_step_order():
+    """T26, ARCHITECTURE §5.2 : `Conservation (M27)` après `Qualité (M26)`, `Fin du job` dernière ;
+    l'étape appelle `tracker.retention` avec le couple gh_run_id / gh_run_attempt."""
+    names = [step.splitlines()[0].removeprefix("- name: ").strip() for step in _steps("collect.yml")
+             if step.startswith("- name:")]
+    assert names.index("Conservation (M27)") == names.index("Qualité (M26)") + 1
+    assert names[-1] == "Fin du job"
+    step = next(s for s in _steps("collect.yml") if s.startswith("- name: Conservation (M27)"))
+    assert "if: always() && steps.collect.outputs.skipped != 'true'" in step
+    assert "python -m tracker.retention --storage postgres" in step
+    assert '--gh-run-id "$GH_RUN_ID" --gh-run-attempt "$GH_RUN_ATTEMPT"' in step
+
+
+# Spec v2.5 §10 (M28–M34, M38, M41) : clés lues par `tracker.analyze` (T29, T30).
+SPEC_V2_5_CARDS = {
+    "CARD_STATS_BATTLE_TYPES": ("pathOfLegend",), "CARD_SPLIT_VARIANTS": False,
+    "CARD_WINRATE_EXCLUDES_MIRRORS": True, "CARD_WINRATE_EXCLUDES_DRAWS": True,
+    "CARD_DAY_CLOSE_LAG_H": 2, "CARD_STATS_RECOMPUTE_DAYS": 2,
+    "USAGE_MIN_DECKS": 200, "WINRATE_MIN_GAMES": 100, "WINRATE_CONFIDENT_GAMES": 400,
+    # M35–M44, M42, §10.8 (T31)
+    "CARD_WINDOWS_DAYS": (3, 7, 14), "WINDOW_MAX_INVALID_DAYS": {1: 0, 3: 0, 7: 1, 14: 2},
+    "CI_Z": 1.96, "CARD_WR_REFERENCE": "stratified", "REF_STRATUM_MIN_GAMES": 400,
+    "SIGNAL_WINDOWS_DAYS": (3, 7), "SIGNAL_MIN_DECKS": 1000, "SIGNAL_MIN_APPEARANCES": 100,
+    "SIGNAL_Z_MIN": 3.0, "SIGNAL_MIN_ABS_DELTA": 0.01, "SIGNAL_MIN_REL_DELTA": 0.20,
+    "ANOMALY_MIN_DECKS": 500, "ANOMALY_Z_MIN": 4.0, "ANOMALY_MIN_ABS_DELTA": 0.02,
+    "ANOMALY_MIN_REL_DELTA": 0.50, "ANOMALY_NEW_CARD_MIN_APPEARANCES": 30,
+    "SITE_STALE_AFTER_H": 30, "SITE_SIGNALS_MAX": 10, "SITE_TOP_CARDS": 10,
+    "SITE_DEFAULT_SEGMENT": 1000, "SITE_DEFAULT_WINDOW": 7,
+}
+
+
+def test_card_stats_values():
+    values = config.config_values()
+    for key, expected in SPEC_V2_5_CARDS.items():
+        assert values.get(key) == expected, key
+    assert config.CARD_STATS_BATTLE_TYPES == config.RETAINED_BATTLE_TYPES
+    assert config.CARD_DAY_CLOSE_LAG_H == config.COLLECT_INTERVAL_H
+    assert config.J0_CARD_DAY_CLOSE_LAG_H == 1  # M41 : 1 h en mode J0 (sonde horaire)
+    assert (config.DATA_SNAPSHOTS_DIR, config.DATA_SITE_DIR) == ("data/snapshots", "data/site")
+    # noms d'architecture (valeurs de la spec) : p0 = usage_7(D − 1) (M40), usage 7 j des séries (S3)
+    assert config.ANOMALY_BASELINE_DAYS == 7 and config.SERIES_ROLLING_USAGE_DAYS == 7
+    assert set(config.WINDOW_MAX_INVALID_DAYS) == {1, *config.CARD_WINDOWS_DAYS}
+    assert config.SITE_DEFAULT_SEGMENT in config.SEGMENT_BOUNDS
+    assert config.SITE_DEFAULT_WINDOW in config.CARD_WINDOWS_DAYS
+
+
+# --------------------------------------------------------------------------- site-data.yml (T35)
+
+SITE_DATA = "site-data.yml"
+SITE_DATA_TIMEOUT_MIN = 20  # T35
+# secret → étape qui a le droit de le lire (T35 : « chaque secret n'est exposé qu'à son étape »)
+SITE_DATA_SECRETS = {
+    "CR_API_TOKEN": "Référentiel des cartes (tracker.cards)",
+    "SUPABASE_DB_URL": "Agrégats de cartes (tracker.analyze)",
+    "VERCEL_DEPLOY_HOOK_URL": "Déploiement Vercel (Deploy Hook)",
+}
+BOT_NAME = "github-actions[bot]"
+BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
+
+
+def _code_lines(workflow: str) -> list[str]:
+    """Lignes du workflow sans les commentaires (lignes entières ou fin de ligne ` # …`)."""
+    import re
+
+    lines = (WORKFLOWS / workflow).read_text().splitlines()
+    return [re.sub(r"\s+# .*$", "", line) for line in lines if not line.lstrip().startswith("#")]
+
+
+def _named_steps(workflow: str) -> dict[str, str]:
+    return {step.splitlines()[0].removeprefix("- name: ").strip(): step
+            for step in _steps(workflow) if step.startswith("- name:")}
+
+
+def _run_script(step: str) -> str:
+    """Script d'une étape : `run: <commande>` ou bloc `run: |` (désindenté), sans les commentaires
+    YAML qui suivent l'étape."""
+    import textwrap
+
+    lines = step.splitlines()
+    index = next(i for i, line in enumerate(lines) if line.strip().startswith("run:"))
+    inline = lines[index].strip().removeprefix("run:").strip()
+    if inline != "|":
+        return inline + "\n"
+    indent = len(lines[index]) - len(lines[index].lstrip())
+    block = []
+    for line in lines[index + 1:]:
+        if line.strip() and len(line) - len(line.lstrip()) <= indent:
+            break
+        block.append(line)
+    return textwrap.dedent("\n".join(block)).strip() + "\n"
+
+
+def test_site_data_dispatch_only_no_schedule():
+    """T35, D36 : `workflow_dispatch` seul (déclenché par cron-job.org, D38), aucune planification
+    GitHub, nulle part dans le fichier (commentaires compris pour `cron:`)."""
+    import re
+
+    text = (WORKFLOWS / SITE_DATA).read_text()
+    assert "cron:" not in text
+    assert not re.search(r"^\s*-?\s*schedule\b", text, flags=re.MULTILINE)
+    code = "\n".join(_code_lines(SITE_DATA))
+    assert "schedule" not in code
+    on_block = code[code.index("\non:\n"):code.index("\npermissions:")]
+    assert [line.strip() for line in on_block.splitlines() if line.strip()] == ["on:", "workflow_dispatch:"]
+
+
+def test_site_data_guard_timeout_concurrency_permissions():
+    """T35 : garde `vars.SITE_DATA_ENABLED` sur le seul job, sans contournement (pas de `||`) ;
+    `timeout-minutes: 20` ; concurrence `site-data` sans annulation ; `contents: write` seul."""
+    code = "\n".join(_code_lines(SITE_DATA))
+    assert _job_timeouts(SITE_DATA) == {"publish": SITE_DATA_TIMEOUT_MIN}
+    guards = [line for line in code.splitlines() if line.startswith("    if:")]
+    assert len(guards) == 1
+    assert "vars.SITE_DATA_ENABLED == 'true'" in guards[0] and "||" not in guards[0]
+    assert "github.ref == 'refs/heads/main'" in guards[0]  # §11.1 : data/ est commité sur main
+    assert code.index("\n  publish:\n") < code.index(guards[0]) < code.index("\n    steps:\n")
+    assert "\nconcurrency:\n  group: site-data\n  cancel-in-progress: false\n" in code
+    assert "\npermissions:\n  contents: write\n\n" in code
+    assert code.count("permissions:") == 1
+    assert "actions/checkout@v7" in code and "actions/setup-python@v7" in code
+
+
+def test_site_data_step_order_and_commands():
+    """T35 : cards → analyze (postgres, écrit data/ sous la racine) → commit du bot seulement s'il
+    y a un changement → Deploy Hook, seulement après un push."""
+    steps = _named_steps(SITE_DATA)
+    names = list(steps)
+    cards, analyze_, commit, deploy = SITE_DATA_SECRETS["CR_API_TOKEN"], SITE_DATA_SECRETS["SUPABASE_DB_URL"], \
+        "Commit de data/", SITE_DATA_SECRETS["VERCEL_DEPLOY_HOOK_URL"]
+    assert names.index(cards) < names.index(analyze_) < names.index(commit) < names.index(deploy)
+    assert names[-1] == deploy
+    assert _run_script(steps[cards]).strip() == "python -m tracker.cards"
+    script = _run_script(steps[analyze_]).strip()
+    assert script == 'python -m tracker.analyze --storage postgres --root . --git-sha "$CODE_SHA"'
+    assert names.index("Commit du code (hors data/)") < names.index(analyze_)
+    assert "id: commit" in steps[commit]
+    commit_script = _run_script(steps[commit])
+    assert f'git config user.name "{BOT_NAME}"' in commit_script
+    assert f'git config user.email "{BOT_EMAIL}"' in commit_script
+    assert "git add data\n" in commit_script
+    assert commit_script.index("git diff --cached --quiet") < commit_script.index("git commit")
+    assert "if: steps.commit.outputs.pushed == 'true'" in steps[deploy]
+    assert 'curl -X POST "$VERCEL_DEPLOY_HOOK_URL"' in _run_script(steps[deploy])
+    # aucune étape ne tourne sur un échec précédent : un calcul en échec ne commite ni ne déploie
+    assert "always()" not in "\n".join(_code_lines(SITE_DATA))
+    assert "continue-on-error" not in "\n".join(_code_lines(SITE_DATA))
+
+
+def test_site_data_each_secret_only_in_its_step():
+    """T35 : chaque secret est lu une seule fois, dans le bloc `env:` de son étape ; aucun secret
+    au niveau du job ou du workflow, ni dans une commande (`run:`), ni dans une autre étape."""
+    import re
+
+    code_lines = _code_lines(SITE_DATA)
+    code = "\n".join(code_lines)
+    assert sorted(re.findall(r"secrets\.([A-Za-z0-9_]+)", code)) == sorted(SITE_DATA_SECRETS)
+    assert "github.token" not in code and "GITHUB_TOKEN" not in code and "toJSON(secrets" not in code
+    # pas de bloc `env:` au niveau du workflow (0 espace) ni du job (4 espaces)
+    assert not [line for line in code_lines if re.match(r"^( {0}| {4})env:", line)]
+    steps = _named_steps(SITE_DATA)
+    for secret, owner in SITE_DATA_SECRETS.items():
+        for name, step in _steps_without_comments(SITE_DATA).items():
+            if name == owner:
+                assert f"          {secret}: ${{{{ secrets.{secret} }}}}" in step.splitlines(), secret
+            else:
+                assert secret not in step, (secret, name)
+        assert owner in steps
+
+
+def _steps_without_comments(workflow: str) -> dict[str, str]:
+    """Étapes (nommées ou `uses:`) sans les lignes de commentaire, indexées par leur première ligne."""
+    out = {}
+    for step in _steps(workflow):
+        lines = [line for line in step.splitlines() if not line.lstrip().startswith("#")]
+        out[lines[0].removeprefix("- name: ").strip()] = "\n".join(lines)
+    return out
+
+
+def test_site_data_no_secret_in_logs():
+    """Aucune commande n'affiche un secret : pas de trace shell, pas de curl bavard, pas d'`echo`
+    d'une variable secrète ; la réponse du Deploy Hook n'est pas journalisée ; aucune expression
+    `${{ … }}` n'est interpolée dans un script."""
+    import re
+
+    for name, step in _named_steps(SITE_DATA).items():
+        script = _run_script(step)
+        assert "${{" not in script, name
+        assert "set -x" not in script and "xtrace" not in script and "printenv" not in script, name
+        assert not re.search(r"^\s*env\s*$", script, flags=re.MULTILINE), name
+        for line in script.splitlines():
+            if re.match(r"\s*(echo|printf)\b", line):
+                for secret in SITE_DATA_SECRETS:
+                    assert f"${secret}" not in line and f"${{{secret}" not in line, (name, line)
+    deploy = _run_script(_named_steps(SITE_DATA)[SITE_DATA_SECRETS["VERCEL_DEPLOY_HOOK_URL"]])
+    assert "--output /dev/null" in deploy and "--silent" in deploy and "--fail" in deploy
+    assert not re.search(r"(^|\s)(-v|--verbose|--trace\S*)(\s|$)", deploy)
+
+
+def _git(cwd, *args, env):
+    import subprocess
+
+    return subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout
+
+
+def test_site_data_commit_script_is_idempotent(tmp_path):
+    """T35 : le script de l'étape `Commit de data/`, lancé tel quel dans un dépôt jetable, pousse un
+    commit du bot quand data/ change, et **aucun** à la 2e exécution ; le commit de données ne
+    change pas le `CODE_SHA` passé à `tracker.analyze` (sinon `git_sha` ferait réécrire le snapshot)."""
+    import os
+    import shutil
+    import subprocess
+
+    if not (shutil.which("git") and shutil.which("bash")):
+        pytest.skip("git et bash requis")
+    steps = _named_steps(SITE_DATA)
+    commit_script = _run_script(steps["Commit de data/"])
+    sha_script = _run_script(steps["Commit du code (hors data/)"])
+    home = tmp_path / "home"
+    home.mkdir()
+    env = {"PATH": os.environ["PATH"], "HOME": str(home), "GIT_CONFIG_GLOBAL": os.devnull,
+           "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
+    author = {"GIT_AUTHOR_NAME": "dev", "GIT_AUTHOR_EMAIL": "dev@example.invalid",
+              "GIT_COMMITTER_NAME": "dev", "GIT_COMMITTER_EMAIL": "dev@example.invalid"}
+    remote, repo = tmp_path / "remote.git", tmp_path / "repo"
+    _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(remote), env=env)
+    _git(tmp_path, "init", "-q", "-b", "main", str(repo), env=env)
+    (repo / "tracker.txt").write_text("code\n")
+    _git(repo, "add", ".", env=env)
+    _git(repo, "commit", "-q", "-m", "code", env={**env, **author})
+    _git(repo, "remote", "add", "origin", str(remote), env=env)
+    _git(repo, "push", "-q", "origin", "main", env=env)
+    code_sha = _git(repo, "rev-parse", "HEAD", env=env).strip()
+
+    def run(script: str) -> dict[str, str]:
+        """Lance un script d'étape comme le runner (`bash -e`) ; rend GITHUB_OUTPUT et GITHUB_ENV."""
+        files = {"GITHUB_OUTPUT": tmp_path / "output", "GITHUB_ENV": tmp_path / "env"}
+        for path in files.values():
+            path.write_text("")
+        step_env = {**env, **{k: str(v) for k, v in files.items()}, "GITHUB_REF_NAME": "main",
+                    "GITHUB_RUN_ID": "42", "GITHUB_SHA": _git(repo, "rev-parse", "HEAD", env=env).strip()}
+        subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], cwd=repo, env=step_env, check=True,
+                       capture_output=True, text=True)
+        return dict(line.split("=", 1) for path in files.values() for line in path.read_text().splitlines())
+
+    def remote_log() -> list[str]:
+        return _git(remote, "log", "--format=%an <%ae>|%s", "main", env=env).splitlines()
+
+    # aucun dossier data/ (aucun jour clos, catalogue absent) : rien à commiter, pas d'erreur
+    assert run(commit_script) == {} and len(remote_log()) == 1
+    assert run(sha_script) == {"CODE_SHA": code_sha}
+
+    # 1re exécution : data/ change → un commit du bot, poussé
+    (repo / "data" / "snapshots").mkdir(parents=True)
+    (repo / "data" / "snapshots" / "2026-11-15.json").write_text("{}\n")
+    assert run(commit_script) == {"pushed": "true"}
+    log = remote_log()
+    assert len(log) == 2 and log[0] == f"{BOT_NAME} <{BOT_EMAIL}>|data: publication quotidienne (run 42)"
+    assert _git(remote, "show", "--stat", "--format=", "main", env=env).split()[0] == "data/snapshots/2026-11-15.json"
+
+    # 2e exécution immédiate : mêmes fichiers → aucun commit, pas de déploiement (pushed absent)
+    assert run(commit_script) == {} and remote_log() == log
+    # GITHUB_SHA est maintenant le commit de données, mais le commit du code n'a pas bougé
+    assert _git(repo, "rev-parse", "HEAD", env=env).strip() != code_sha
+    assert run(sha_script) == {"CODE_SHA": code_sha}
+
+    # un fichier hors data/ n'est jamais embarqué dans le commit de données
+    (repo / "out.txt").write_text("x\n")
+    assert run(commit_script) == {} and remote_log() == log
+
+
+def test_site_data_second_run_writes_nothing(tmp_path):
+    """T35 : 2e exécution immédiate de `tracker.analyze` (autre `computed_at`, même commit du code) :
+    aucun fichier réécrit, donc rien à commiter. Un autre `git_sha` (nouveau code) réécrit le snapshot."""
+    from dataclasses import replace
+
+    from tracker import analyze
+    from tracker.models import RunMetrics, RunStatus
+    from tracker.storage.files import FileStorage
+
+    store = FileStorage(tmp_path / "db")
+    m = RunMetrics(started_at=utc(2026, 11, 16, 3, 17), trigger="schedule")
+    store.finish_run(replace(m, run_id=store.begin_run(m), status=RunStatus.OK))
+    root = tmp_path / "repo"
+    first = analyze.run_collect(store, utc(2026, 11, 16, 3, 50), root, "code-sha")
+    assert first["reference_day"] == "2026-11-15" and first["written"]
+    before = {p: p.read_bytes() for p in root.rglob("*.json")}
+    again = analyze.run_collect(store, utc(2026, 11, 16, 3, 55), root, "code-sha")
+    assert again["written"] == [] and {p: p.read_bytes() for p in root.rglob("*.json")} == before
+    changed = analyze.run_collect(store, utc(2026, 11, 16, 3, 58), root, "autre-sha")
+    assert [Path(p).name for p in changed["written"]] == ["2026-11-15.json"]

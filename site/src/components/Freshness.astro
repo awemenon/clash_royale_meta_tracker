@@ -1,0 +1,32 @@
+---
+import { loadSnapshot } from '../lib/data';
+import { freshnessText, invalidDayBanner, j0Banner, STALE_BANNER } from '../lib/freshness';
+const { snapshot, origin } = loadSnapshot();
+const j0 = j0Banner(snapshot);
+const invalid = invalidDayBanner(snapshot);
+const staleAfter = Number(snapshot.thresholds.SITE_STALE_AFTER_H);
+// B7 : sans heure de calcul, le bandeau de retard est affiché dès le HTML (même sans JS).
+const unknownTime = !snapshot.computed_at;
+---
+<section aria-label="Fraîcheur des données">
+  {origin === 'fixture' && (
+    <p class="banner warn" role="note">Données synthétiques d'exemple (fixture de test) : aucun chiffre réel.</p>
+  )}
+  {j0 && <p class="banner" role="note">{j0}</p>}
+  {invalid && <p class="banner warn" role="note">{invalid}</p>}
+  {!j0 && (
+    <p class="banner warn" role="status" hidden={!unknownTime} data-stale-banner data-computed-at={snapshot.computed_at ?? ''} data-stale-after-h={staleAfter}>
+      {STALE_BANNER}
+    </p>
+  )}
+  <p class="freshness">{freshnessText(snapshot)}</p>
+</section>
+<script>
+  import { isStale } from '../lib/freshness';
+  // M42 : le retard dépend de l'heure de consultation ; sans JS, la date de calcul reste lisible.
+  for (const el of document.querySelectorAll<HTMLElement>('[data-stale-banner]')) {
+    const computedAt = el.dataset.computedAt ?? '';
+    const hours = Number(el.dataset.staleAfterH);
+    if (isStale(Date.now(), computedAt, hours)) el.hidden = false;
+  }
+</script>

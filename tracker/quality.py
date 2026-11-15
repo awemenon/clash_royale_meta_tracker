@@ -5,7 +5,9 @@
 `quality_daily`. Code de sortie 0 même si le jour est invalide (le jour invalide est
 une donnée, pas une panne) ; non nul seulement si le calcul lui-même échoue.
 
-Implémenté : T8 (fonctions pures M17–M25), T16 (agrégat quotidien M26 et main).
+Implémenté : T8 (fonctions pures M17–M25), T16 (agrégat quotidien M26 et main), T23 (affectation
+des créneaux `assign_slots`, écarts fermés par les seuls passages `schedule` réussis), L57 (Q25,
+v2.7 : passages `degraded` par les seules bornes M20 comptés pour le jour valide, `runs_degraded_m20`).
 """
 
 from __future__ import annotations
@@ -17,7 +19,8 @@ from collections.abc import Iterable, Sequence
 from datetime import date, datetime, timedelta, timezone
 
 from tracker import cli, config
-from tracker.models import RunMetrics, RunStatus
+from tracker.models import RunMetrics, RunStatus, is_replay
+from tracker.season_cutoff import effective_cutoff
 from tracker.storage import Storage, open_storage
 
 # ---------------------------------------------------------------------------
@@ -83,15 +86,20 @@ def missed_battles_for_player(
     last_seen: datetime | None,
     entry_times: list[datetime],
     retained_count: int,
+    previous_run_started_at: datetime | None = None,
 ) -> tuple[bool, float]:
     """M20 : (trou probable ?, combats manqués estimés) pour un joueur lu avec succès.
 
     `entry_times` : `battleTime` de **toutes** les entrées du log (tout mode).
     `retained_count` : entrées retenues (M7) de ce log, pour `part_pol`.
+    `previous_run_started_at` : départ du passage précédent exploité (D52), `None` s'il n'y en a pas.
 
-    Trou probable = log plein, aucune entrée `≤ L`, et `L` connu. Estimation :
-    `max(0, (t_old − L) × (n − 1) / (t_new − t_old)) × part_pol`. Si toutes les entrées ont
-    le même horodatage (cadence incalculable), le trou est signalé avec une estimation 0.
+    Trou probable = log plein, aucune entrée `≤ L`, et `L` connu. Estimation (D52) :
+    `W = max(L, départ du passage précédent exploité)` (sans passage précédent, `W = L`),
+    `max(0, (t_old − W) × (n − 1) / (t_new − t_old)) × part_pol`. Les combats d'avant le passage
+    précédent ne pouvaient pas être vus par la collecte : la cadence du joueur ne s'applique pas
+    à son inactivité ni à son absence du classement. Si toutes les entrées ont le même horodatage
+    (cadence incalculable), le trou est signalé avec une estimation 0.
     """
     n = len(entry_times)
     if last_seen is None or n == 0:
@@ -105,7 +113,8 @@ def missed_battles_for_player(
     if span_s <= 0:
         return True, 0.0
     part_pol = retained_count / n
-    missed = max(0.0, (t_old - last_seen).total_seconds() * (n - 1) / span_s) * part_pol
+    window = last_seen if previous_run_started_at is None else max(last_seen, previous_run_started_at)
+    missed = max(0.0, (t_old - window).total_seconds() * (n - 1) / span_s) * part_pol
     return True, missed
 
 
@@ -248,6 +257,16 @@ WARNING_KEYS = (
 )
 # Causes d'échec (M1, M5, M21, M25).
 FAILING_KEYS = ("FATAL", "RUN_TIMEOUT_MIN", "DB_SIZE_FAIL_RATIO")
+# M26 v2.7 (D65 (2)) : bornes `degraded` de M20, les seules qui laissent un passage `degraded` compter
+# pour le jour valide (`runs_degraded_m20`).
+M20_DEGRADING_KEYS = ("GAP_PLAYER_RATE_MAX", "MISSED_BATTLE_RATE_MAX")
+# Codes d'avertissement du second tableau de §4.6 (sans effet sur le statut ni sur `runs_degraded_m20`) :
+# ceux de `run_status` et ceux qu'un passage pourrait aussi noter (M16, M23, M25).
+THRESHOLD_WARNING_CODES = WARNING_KEYS + (
+    "ACTIONS_MINUTES_WARN_RATIO",
+    "DB_DAYS_TO_WARN_MIN",
+    "ARCHIVE_DAILY_WARN_MB",
+)
 
 
 def run_status(m: RunMetrics, fatal: str | None = None) -> tuple[RunStatus, list[str]]:
@@ -279,7 +298,7 @@ def run_status(m: RunMetrics, fatal: str | None = None) -> tuple[RunStatus, list
     if m.ranking_size < config.RANKING_MIN_SIZE:
         degradations.append(f"RANKING_MIN_SIZE: ranking_size={m.ranking_size} < {config.RANKING_MIN_SIZE}")
     # M12
-    if m.quasi_duplicates > 0:
+    if (m.quasi_duplicates or 0) > 0:
         degradations.append(f"QUASI_DUPLICATES: quasi_duplicates={m.quasi_duplicates} > 0")
     # M17
     cov = coverage(m.players_ok, m.players_targeted)
@@ -287,15 +306,17 @@ def run_status(m: RunMetrics, fatal: str | None = None) -> tuple[RunStatus, list
         degradations.append(f"COVERAGE_MIN: coverage={cov:.3f} < {config.COVERAGE_MIN}")
     elif cov < config.COVERAGE_TARGET:
         warnings.append(f"COVERAGE_TARGET: coverage={cov:.3f} < {config.COVERAGE_TARGET}")
-    # M18
-    err = api_error_rate(requests_failed(m), m.requests_total)
-    if err > config.API_ERROR_RATE_MAX:
-        degradations.append(f"API_ERROR_RATE_MAX: api_error_rate={err:.3f} > {config.API_ERROR_RATE_MAX}")
-    elif err > config.API_ERROR_RATE_WARN:
-        warnings.append(f"API_ERROR_RATE_WARN: api_error_rate={err:.3f} > {config.API_ERROR_RATE_WARN}")
-    rate_429 = http_rate(m.http_429, m.http_attempts)
-    if rate_429 > config.HTTP_429_RATE_WARN:
-        warnings.append(f"HTTP_429_RATE_WARN: http_429_rate={rate_429:.3f} > {config.HTTP_429_RATE_WARN}")
+    # M18 (compteurs à `null` = non mesurés, rejeu d'une archive ancienne, D45 (2) : pas de seuil)
+    if m.requests_total is not None:
+        err = api_error_rate(requests_failed(m), m.requests_total)
+        if err > config.API_ERROR_RATE_MAX:
+            degradations.append(f"API_ERROR_RATE_MAX: api_error_rate={err:.3f} > {config.API_ERROR_RATE_MAX}")
+        elif err > config.API_ERROR_RATE_WARN:
+            warnings.append(f"API_ERROR_RATE_WARN: api_error_rate={err:.3f} > {config.API_ERROR_RATE_WARN}")
+    if m.http_429 is not None and m.http_attempts is not None:
+        rate_429 = http_rate(m.http_429, m.http_attempts)
+        if rate_429 > config.HTTP_429_RATE_WARN:
+            warnings.append(f"HTTP_429_RATE_WARN: http_429_rate={rate_429:.3f} > {config.HTTP_429_RATE_WARN}")
     # M20
     gap = gap_player_rate(m.players_gap_probable, m.players_ok)
     if gap > config.GAP_PLAYER_RATE_MAX:
@@ -334,11 +355,36 @@ def run_status(m: RunMetrics, fatal: str | None = None) -> tuple[RunStatus, list
 # M26 — Agrégat de qualité quotidien (T16)
 # ---------------------------------------------------------------------------
 
+def threshold_codes(m: RunMetrics) -> list[str] | None:
+    """Codes de `notes.thresholds` (partie avant `:` de chaque élément), `None` si la liste manque
+    ou n'est pas une liste de textes."""
+    items = (m.notes or {}).get("thresholds") if isinstance(m.notes, dict) else None
+    if not isinstance(items, list) or not all(isinstance(i, str) for i in items):
+        return None
+    return [i.split(":", 1)[0].strip() for i in items]
+
+
+def degraded_by_m20_only(m: RunMetrics) -> bool:
+    """M26 v2.7 (D65 (2)) : passage `degraded`, hors rejeu, dont **chaque** code de borne `degraded`
+    de `notes.thresholds` est `GAP_PLAYER_RATE_MAX` ou `MISSED_BATTLE_RATE_MAX` ; les codes
+    d'avertissement (§4.6) sont ignorés. Règle prudente (P1) : sans liste, sans code de borne
+    `degraded`, ou avec un code inconnu (ou d'échec), le passage n'est pas compté."""
+    if m.status != RunStatus.DEGRADED or is_replay(m):
+        return False
+    codes = threshold_codes(m)
+    if codes is None:
+        return False
+    degrading = [c for c in codes if c in DEGRADING_KEYS]
+    unknown = [c for c in codes if c not in DEGRADING_KEYS and c not in THRESHOLD_WARNING_CODES]
+    return bool(degrading) and not unknown and all(c in M20_DEGRADING_KEYS for c in degrading)
+
+
 # Passages dont les compteurs décrivent une lecture complète (couverture, trous, manqués).
 # Les passages `failed` et `abandoned` sont comptés à part (runs_failed, runs_abandoned) ;
 # leur absence de données est déjà sanctionnée par `COLLECT_RUNS_PER_DAY_MIN` et M22.
 _EXPLOITED = (RunStatus.OK, RunStatus.DEGRADED)
-# Statuts qui ferment un écart de calendrier (M22 : « passages `ok` ou `degraded` »).
+# Statuts qui ferment un écart de calendrier (M22 : « passages `ok` ou `degraded` », de
+# déclencheur `schedule`, voir `closes_gap`).
 _SUCCESSFUL = _EXPLOITED
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
@@ -347,6 +393,14 @@ def day_bounds(day: date) -> tuple[datetime, datetime]:
     """Jour UTC `[00:00, 00:00 du lendemain)`, timezone-aware."""
     start = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
     return start, start + timedelta(days=1)
+
+
+def is_frozen_day(day: date, cutoff: datetime) -> bool:
+    """M26/M27 (D51 (1)) : la ligne `quality_daily` du jour est figée si son début (00:00 UTC) est
+    antérieur à la coupure effective `C` (`season_cutoff.effective_cutoff`, garde de gel comprise).
+    Le jour du reset de saison (coupure à 08:00) l'est donc aussi : ses combats de 00:00 à 08:00 sont
+    purgés, un recalcul le fausserait."""
+    return day_bounds(day)[0] < cutoff
 
 
 def runs_expected() -> int:
@@ -367,33 +421,89 @@ def cron_slots(day: date, cron: str = config.COLLECT_CRON) -> list[datetime]:
     ]
 
 
+def slots_between(start: datetime, end: datetime, cron: str = config.COLLECT_CRON) -> list[datetime]:
+    """M22 : créneaux de `cron` dans `[start, end]`, triés (jours UTC entiers parcourus)."""
+    if start > end:
+        return []
+    day, last = start.astimezone(timezone.utc).date(), end.astimezone(timezone.utc).date()
+    slots: list[datetime] = []
+    while day <= last:
+        slots.extend(s for s in cron_slots(day, cron) if start <= s <= end)
+        day += timedelta(days=1)
+    return slots
+
+
+def assign_slots(slots: Iterable[datetime], starts: Iterable[datetime]) -> dict[datetime, datetime]:
+    """M22, D32 (1) : affectation des passages aux créneaux (pure). Renvoie `créneau → started_at`
+    du passage qui l'honore.
+
+    Les passages sont pris dans l'ordre chronologique ; chacun honore **un seul** créneau parmi
+    ceux dont la fenêtre `[créneau, créneau + COLLECT_SLOT_TOLERANCE_MIN]` le contient : le sien
+    (le dernier créneau ≤ `started_at`) s'il est libre, sinon le plus ancien créneau antérieur
+    encore libre. Sans créneau libre dans sa fenêtre, il n'honore rien. Statut et déclencheur
+    n'entrent pas en compte ; l'appelant écarte les rejeux (D35 (1)).
+    `slots` doit couvrir les fenêtres de tous les `starts` (voir `slots_between`).
+    """
+    tolerance = timedelta(minutes=config.COLLECT_SLOT_TOLERANCE_MIN)
+    ordered = sorted(set(slots))
+    honoured: dict[datetime, datetime] = {}
+    for t in sorted(starts):
+        window = [s for s in ordered if s <= t <= s + tolerance]
+        if not window:
+            continue
+        own = window[-1]
+        if own not in honoured:
+            honoured[own] = t
+            continue
+        free = next((s for s in window if s not in honoured), None)
+        if free is not None:
+            honoured[free] = t
+    return honoured
+
+
+def honoured_slots(starts: Iterable[datetime], cron: str = config.COLLECT_CRON) -> dict[datetime, datetime]:
+    """`assign_slots` sur tous les créneaux qui peuvent contenir l'un des `starts`."""
+    times = sorted(starts)
+    if not times:
+        return {}
+    tolerance = timedelta(minutes=config.COLLECT_SLOT_TOLERANCE_MIN)
+    return assign_slots(slots_between(times[0] - tolerance, times[-1], cron), times)
+
+
 def missed_slots(
     day: date, starts: Iterable[datetime], now: datetime, cron: str = config.COLLECT_CRON
 ) -> int:
-    """M22 : créneaux du jour sans passage démarré dans `[slot, slot + COLLECT_SLOT_TOLERANCE_MIN]`.
+    """M22 : créneaux du jour non honorés (affectation `assign_slots`) une fois leur fenêtre close.
 
-    `starts` : `started_at` de **tous** les passages (tout statut, tout déclencheur), y compris
-    ceux du lendemain : le créneau de 23 h 17 se rattrape jusqu'à 1 h 17. Un créneau dont la
-    fenêtre n'est pas encore close à `now` n'est pas compté (il peut encore être honoré).
+    `starts` : `started_at` de **tous** les passages non-rejeux (tout statut, tout déclencheur), y
+    compris ceux de la veille et du lendemain : un passage n'honore qu'un créneau (`assign_slots`).
+    À 2 h, le dernier créneau du jour (22:17) se rattrape jusqu'à 22:57
+    (`COLLECT_SLOT_TOLERANCE_MIN` = 40 min) : aucune fenêtre ne chevauche minuit à cette cadence ;
+    les passages des jours voisins restent lus pour une cadence dont la tolérance le ferait. Un
+    créneau dont la fenêtre n'est pas encore close à `now` n'est pas compté (il peut encore être
+    honoré).
     """
     tolerance = timedelta(minutes=config.COLLECT_SLOT_TOLERANCE_MIN)
-    times = sorted(starts)
-    missed = 0
-    for slot in cron_slots(day, cron):
-        if slot + tolerance > now:
-            continue
-        if not any(slot <= t <= slot + tolerance for t in times):
-            missed += 1
-    return missed
+    honoured = honoured_slots(starts, cron)
+    return sum(
+        1 for slot in cron_slots(day, cron) if slot + tolerance <= now and slot not in honoured
+    )
+
+
+def closes_gap(run: RunMetrics) -> bool:
+    """M22, D26 (4) : seuls les passages `ok` / `degraded` de déclencheur `schedule`, hors rejeux,
+    ferment un écart de calendrier (un passage `failed` ou manuel ne le ferme pas)."""
+    return run.status in _SUCCESSFUL and run.trigger == "schedule" and not is_replay(run)
 
 
 def calendar_gaps(day: date, successes: Iterable[datetime], now: datetime) -> int:
     """M22 : écarts de plus de `COLLECT_MAX_GAP_H` entre passages réussis qui touchent le jour.
 
-    `successes` : `started_at` des passages `ok` / `degraded`. Ils doivent contenir le dernier
-    succès antérieur au jour s'il existe (voir `compute_day`) et ceux jusqu'au lendemain
-    + `COLLECT_MAX_GAP_H`. Un écart est compté pour chaque jour qu'il recouvre (un écart de
-    20 h à 5 h compte pour les deux jours). Bords :
+    `successes` : `started_at` des passages qui ferment un écart (`closes_gap` : `ok` /
+    `degraded` de déclencheur `schedule`). Ils doivent contenir le dernier succès antérieur au
+    jour s'il existe (voir `compute_day`) et ceux jusqu'au lendemain + `COLLECT_MAX_GAP_H`. Un
+    écart est compté pour chaque jour qu'il recouvre (un écart de 20 h à 5 h compte pour les
+    deux jours). Bords :
     - sans succès antérieur (début de service), rien n'est compté avant le premier succès ;
     - après le dernier succès, l'écart court jusqu'à `now` (écart en cours), borné au
       lendemain + `COLLECT_MAX_GAP_H` : un collecteur arrêté rend ses jours invalides.
@@ -445,10 +555,6 @@ def daily_growth_bytes(points: Sequence[tuple[datetime, int]]) -> float | None:
     return (s1 - s0) / span_days
 
 
-def _successful(r: RunMetrics) -> bool:
-    return r.status in _SUCCESSFUL
-
-
 def aggregate_day(
     day: date,
     runs: Iterable[RunMetrics],
@@ -465,10 +571,14 @@ def aggregate_day(
     - couverture, trous, manqués : passages `ok` / `degraded` démarrés le jour ;
     - créneaux manqués et trous de calendrier : débordent sur la veille et le lendemain (M22) ;
     - minutes Actions (M23) et croissance de la base (M25) : `ROLLING_DAYS` jours jusqu'au jour inclus.
+
+    Les lignes de rejeu (`notes.replay_of`) sont ignorées (D35 (1)), même si `runs` en contient.
     """
     start, end = day_bounds(day)
     window_start = end - timedelta(days=config.ROLLING_DAYS)
-    all_runs = sorted((r for r in runs if r.started_at is not None), key=lambda r: r.started_at)
+    all_runs = sorted(
+        (r for r in runs if r.started_at is not None and not is_replay(r)), key=lambda r: r.started_at
+    )
     of_day = [r for r in all_runs if start <= r.started_at < end]
     exploited = [r for r in of_day if r.status in _EXPLOITED]
     rolling = [r for r in all_runs if window_start <= r.started_at < end]
@@ -490,10 +600,11 @@ def aggregate_day(
         "runs_expected": runs_expected(),
         "runs_ok": count(RunStatus.OK),
         "runs_degraded": count(RunStatus.DEGRADED),
+        "runs_degraded_m20": sum(1 for r in of_day if degraded_by_m20_only(r)),
         "runs_failed": count(RunStatus.FAILED),
         "runs_abandoned": count(RunStatus.ABANDONED),
         "slots_missed": missed_slots(day, (r.started_at for r in all_runs), now),
-        "calendar_gaps": calendar_gaps(day, (r.started_at for r in all_runs if _successful(r)), now),
+        "calendar_gaps": calendar_gaps(day, (r.started_at for r in all_runs if closes_gap(r)), now),
         "coverage_min": min(coverages) if coverages else None,
         "coverage_avg": sum(coverages) / len(coverages) if coverages else None,
         "gap_player_rate": gap_player_rate(gap_players, players_ok),
@@ -502,7 +613,7 @@ def aggregate_day(
         "battles_by_battle_day": battles_by_battle_day,
         "battles_by_collect_day": sum(r.battles_new for r in of_day),
         "quasi_duplicates": quasi_duplicates,
-        "merge_conflicts": sum(r.merge_conflicts for r in of_day),
+        "merge_conflicts": sum(r.merge_conflicts or 0 for r in of_day),
         "db_size_bytes": size_today,
         "days_to_warn": None if size_today is None or growth is None else days_to_warn(size_today, growth),
         "actions_minutes_projected": actions_minutes_projected(rolling),
@@ -517,14 +628,17 @@ def aggregate_day(
 def day_reasons(day_row: dict[str, object]) -> list[str]:
     """M26, D11, D23 : critères de validité non remplis, au format `CLÉ: détail`.
 
-    Bornes (D23) : `runs_ok < COLLECT_RUNS_PER_DAY_MIN`, `calendar_gaps > 0`,
+    Bornes (D23) : `runs_ok + runs_degraded_m20 < COLLECT_RUNS_PER_DAY_MIN` (v2.7, D65 (2) :
+    passages `ok` et passages `degraded` par les seules bornes M20), `calendar_gaps > 0`,
     `coverage_min < COVERAGE_MIN` (ou aucun passage exploité), taux `> …_MAX`,
     `quasi_duplicates > 0`.
     """
     reasons: list[str] = []
     runs_ok = int(day_row.get("runs_ok") or 0)  # type: ignore[call-overload]
-    if runs_ok < config.COLLECT_RUNS_PER_DAY_MIN:
-        reasons.append(f"COLLECT_RUNS_PER_DAY_MIN: runs_ok={runs_ok} < {config.COLLECT_RUNS_PER_DAY_MIN}")
+    runs_m20 = int(day_row.get("runs_degraded_m20") or 0)  # type: ignore[call-overload]
+    if runs_ok + runs_m20 < config.COLLECT_RUNS_PER_DAY_MIN:
+        reasons.append(f"COLLECT_RUNS_PER_DAY_MIN: runs_ok + runs_degraded_m20 = {runs_ok + runs_m20} "
+                       f"< {config.COLLECT_RUNS_PER_DAY_MIN}")
     gaps = int(day_row.get("calendar_gaps") or 0)  # type: ignore[call-overload]
     if gaps > 0:
         reasons.append(f"COLLECT_MAX_GAP_H: calendar_gaps={gaps} (écart > {config.COLLECT_MAX_GAP_H} h)")
@@ -571,9 +685,9 @@ def compute_day(storage: Storage, day: date, now: datetime) -> dict[str, object]
     )
     since = min(end - timedelta(days=config.ROLLING_DAYS), start - timedelta(hours=config.COLLECT_MAX_GAP_H))
     runs = storage.list_runs(since, end + lookahead)
-    if not any(_successful(r) for r in runs if r.started_at is not None and r.started_at < start):
+    if not any(closes_gap(r) for r in runs if r.started_at is not None and r.started_at < start):
         # M22 : l'écart ouvert par le dernier succès antérieur peut remonter avant la fenêtre.
-        earlier = [r for r in storage.list_runs(_EPOCH, since) if _successful(r)]
+        earlier = [r for r in storage.list_runs(_EPOCH, since) if closes_gap(r)]
         runs = earlier[-1:] + runs
     return aggregate_day(
         day,
@@ -589,6 +703,7 @@ def _report(day: date, row: dict[str, object]) -> None:
     status = "valide" if row["is_valid"] else "invalide"
     print(
         f"quality_daily {day.isoformat()} : {status} — ok={row['runs_ok']}/{row['runs_expected']} "
+        f"degraded_m20={row.get('runs_degraded_m20', 0)} "
         f"slots_missed={row['slots_missed']} calendar_gaps={row['calendar_gaps']}"
     )
     for reason in row["reasons"]:  # type: ignore[attr-defined]
@@ -629,7 +744,13 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     try:
         storage = open_storage(args.storage, args.data_dir)
         try:
+            cutoff = effective_cutoff(storage, now).effective  # coupure effective C (garde de gel)
             for day in days:
+                if is_frozen_day(day, cutoff):
+                    # M27 : jour commencé avant la coupure, ligne figée (ses combats sont purgés)
+                    print(f"quality_daily {day.isoformat()} : commencé avant la coupure M27 "
+                          f"({cutoff.strftime('%Y-%m-%dT%H:%M:%SZ')}), ligne figée, rien n'est écrit")
+                    continue
                 row = compute_day(storage, day, now)
                 storage.upsert_quality_daily(day, row)
                 _report(day, row)

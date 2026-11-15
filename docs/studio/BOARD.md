@@ -1,12 +1,12 @@
 # Tableau de bord du studio
 
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
-- **Jalon en cours :** J0 — Faisabilité (voir `ROADMAP.md`)
-- **Phase :** production (J0), reprise le 2026-11-14
-- **Version de la spec (`docs/GDD.md`) :** v1.2
+- **Jalon en cours :** MVP — Collecte fiable (J0 clos le 2026-11-15, voir `ROADMAP.md`)
+- **Phase :** préparation de la mise en service (spec v2.6, config, retrait de la sonde), puis PR vers `main`
+- **Version de la spec (`docs/GDD.md`) :** v2.8
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
-- **Dernière mise à jour :** 2026-11-14
+- **Dernière mise à jour :** 2026-11-15 10:00 UTC
 
 ## Lots
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
@@ -24,9 +24,9 @@
 | L14 | Vague 2b : T14 PostgresStorage + Protocol D23 + job CI Postgres | gameplay-developer | fait | 343 tests verts avec Postgres 16 local, 0 sauté ; job CI pas encore exécuté sur GitHub ; D25 |
 | L15 | Vague 2c : T16 agrégat quotidien M26 | gameplay-developer | fait | 37 tests verts ; D26 |
 | L4 | Accès API depuis GitHub Actions (clé, proxy RoyaleAPI, secret `CR_API_TOKEN`) | humain (guidé par director) | fait (non vérifié) | Secret ajouté par l'humain le 2026-11-14 ; vérification au premier passage réel (T10) |
-| L5 | Script + workflow de faisabilité (`workflow_dispatch`), mesures | gameplay-developer | à faire (après L3, L4) | |
-| L6 | Rapport de faisabilité | qa-tester | à faire (après L5) | `docs/qa/FAISABILITE.md` |
-| L7 | Projet Supabase + schéma (MVP) | humain + game-architect | en cours | projet créé par l'humain ; restent le secret `SUPABASE_DB_URL` et la migration |
+| L5 | Script + workflow de faisabilité (`workflow_dispatch`), mesures | gameplay-developer | fait | couvert par L20 (T9), L21 (`probe.yml`) et L24 (T10) |
+| L6 | Rapport de faisabilité | director (à la place du QA) | fait | `docs/qa/FAISABILITE.md` : go sous conditions (2 h ; grâce 3 j + classements 7 j) |
+| L7 | Projet Supabase + schéma (MVP) | humain + game-architect | fait | projet créé, secret `SUPABASE_DB_URL` ajouté, 5 tables créées par l'humain. Connexion depuis GitHub Actions à vérifier au premier passage MVP (T20) |
 | L8 | Tâche planifiée Claude du rapport quotidien | director | à faire (v0.2) | |
 | L17 | Vague 3 : T5 classement, T6 battlelogs en parallèle (chemin critique J0) | gameplay-developer | fait | 22 tests `test_fetch` verts, suite verte ; D27 |
 | L19 | Correctif `TokenBucket` (D27 (4)) ; cocher T5/T6/T16b dans TASKS à la prochaine maintenance de l'architecte | gameplay-developer | fait | 443 tests verts ; plus de boucle à 1e6–1e9 req/s (tests de non-régression) |
@@ -36,8 +36,53 @@
 | L25 | Performance : normaliser `ranks` une seule fois (avant T10) | gameplay-developer | fait | 486 tests verts ; passage de 1 000 joueurs à logs pleins : 11,9 s → 5,3 s CPU, 25 M → 376 k appels |
 | L18 | T16b : clés strictes dans `upsert_quality_daily` pour les deux stockages | gameplay-developer | fait | 404 tests verts sans base, 436 avec Postgres 16 ; liste de colonnes unique, vérifiée contre la migration |
 | L23 | PR #1 vers `main` (Q9) | director | fait | fusionnée (`ed1bdf6`), CI verte (test + postgres) |
-| L24 | T10 : premier passage réel (`probe.yml` lancé à la main) | director + humain | à faire | |
+| L26 | PR #2 vers `main` (T11, L25) | director | fait | fusionnée (`63d1268`), CI verte sur la tête |
+| L24 | T10 : premier passage réel (`probe.yml` lancé à la main) | director + humain | fait | 2e essai (run 43464546779) `ok` : 1 000/1 000 logs, 18 946 combats distincts, 112 s ; D33. 1er essai : run 43452787448 : `failed` / `missing_token`, le secret `CR_API_TOKEN` arrive vide dans le workflow. Le chemin d'échec a fonctionné (summary publié sur `j0-results`, code 1). En attente de l'humain |
+| L27 | `BATTLELOG_CAPACITY = 30` (D33) | gameplay-developer | fait | 497 tests verts ; logs de 30 à 40 entrées comptés pleins |
+| L28 | T12 : sonde horaire 48 h | cron-job.org → `workflow_dispatch` | fait (close à 24 h) | déclencheur externe validé le 2026-11-14 à 08:15 UTC (204, run #5) ; un passage par heure à la minute 17 ; fin prévue le 2026-11-16 vers 08:17 UTC. Jeton à grain fin limité au dépôt, expire le 2027-02-12 |
+| L29 | Prérequis T15 : `job_finished_at` dans les stockages, `finish_job`, `deadline` de `run_fetch` | gameplay-developer | fait | 515 tests verts sans base, 555 avec Postgres 16 ; contrat d'interface respecté |
+| L30 | T15 : pipeline de collecte MVP (`tracker.collect`) | gameplay-developer | fait | 545 tests verts, 30 tests de collecte (trou provoqué, garde de taille, échéance, non-fuite des secrets) ; D34 |
+| L31 | T17 : rejeu depuis l'archive | gameplay-developer | fait | 564 tests verts ; rejeu sur base vide = mêmes tables, sur base remplie = 0 insertion ; D35 |
+| L32 | Avant T20 : compteurs HTTP et conflits dans l'archive (D35 (2)), M22/M26 ignorent les rejeux (D35 (1)), corrections de `collect.yml` (D34), cocher T9–T17 dans TASKS | gameplay-developer + game-architect | fait | L32a `60cd693` et L32b `d564945` : 579 tests verts, 621 avec Postgres ; D40, D42 |
+| L34 | `probe analyze` : passages cron-job.org traités comme planifiés (D41) | gameplay-developer | fait | `3c9ff6c`, 584 tests verts |
+| L33 | Déduplication tolérante à ±2 s (D39, §9.3), calendrier (D45 (5)), `null` au rejeu, arrêt si créneau honoré | gameplay-developer | fait | `b38fc0c` : T22–T25 ; 632 tests verts, 679 avec Postgres ; D50 |
+| L35 | Tour du studio : tableau de bord du projet (lots, décisions, roadmap, questions, journal) | director | fait | onglets Vue d'ensemble, Lots, Décisions, Roadmap, Questions, Journal ; `docs/studio/sync_tower.py` → collection `project` |
+| L36 | T18 : spec v2 (D26–D44 ; dédup ±2 s, déclencheur externe, cadence 3 h et conservation 60 j provisoires) | game-designer | fait | `docs/GDD.md` v2.0 ; D45 |
+| L37 | Report de la spec v2 : ARCHITECTURE (§7, §8.2), `tracker/config.py` à 3 h, clés M27 et `RETENTION_TARGET_RATIO`, tâches L33/M27 dans TASKS | game-architect | fait | `3541785`, `ef1d678`, `4ee358d` : 599 tests verts ; T22–T27 ajoutées ; saisons (D47, D49) ; D48 |
+| L38 | Spec v2.1 : conservation d'une saison (35 j), archivage de saison renvoyé au jalon v0.2.1 (D46) | game-designer | fait | `docs/GDD.md` v2.1 : ≈ 44 % du quota au préliminaire, 57 % au scénario haut |
+| L39 | Spec v2.2 : purge alignée sur les saisons (premier lundi du mois, 7 j de grâce) (D47) | game-designer | fait | `docs/GDD.md` v2.2 : pic 42 j = 52 % du quota (préliminaire), 67 % (scénario haut) |
+| L40 | T27 : `probe analyze` aligné sur §8 v2 (avant l'analyse finale du 16/11) ; T26 : purge par saison (M27) | gameplay-developer | fait | `c37cecf`, `1d8642b` : 674 tests verts, 725 avec Postgres ; analyse réelle : J0-6, J0-9, J0-10 go |
+| L41 | Enquête sur l'estimateur des combats manqués (J0-4) ; gel de `quality_daily` le jour du reset (D51) | gameplay-developer | fait | `dc10dab`, `bcdfb05` : cause trouvée (fenêtre M20 depuis `L`) ; 689 tests verts ; D52 |
+| L42 | Spec v2.3 : M20 (fenêtre depuis le passage précédent), J0-4 (seuil sur M20, observés en repère), §8 intervalles réguliers, notes de L40 (D51 (2)) et L33 (D50 (3)) | game-designer | fait | `docs/GDD.md` v2.3 |
+| L43 | Code : M20 selon D52 dans la collecte et l'analyse, verdict J0-4 sur la nouvelle estimation | gameplay-developer | fait | `628928a`, 691 tests verts ; J0-4 provisoire : 2 h passe, 3 h à 3,12 % |
+| L44 | Spec du site v1 (méta des cartes, public) et des agrégats de cartes v0.2 : métriques, segments, tendances, signaux, pages | game-designer | fait | `docs/GDD.md` v2.4 §10 (M28–M42, pages S1–S5) ; D54 |
+| L45 | Architecture du site v1 : stack, hébergement Vercel, lecture des données (Supabase ou snapshots), calcul des agrégats, maquette sur données J0 | game-architect | fait | `1768f42` : Astro statique + JSON (D55), `j0-aggregates.yml`, démo réelle ; T28–T37 |
+| L46 | Spec v2.5 : winrate de référence par segment (D56), `sides_unranked`, Q16/Q17 | game-designer | fait | `docs/GDD.md` v2.5 : M43, M44 (référence stratifiée, 100 % du volume) |
+| L47 | T28 migration et droits `anon`, T29 `analyze` (M28–M34), T30 `analyze --source j0` | gameplay-developer | fait | `d0e21f4` : 757 tests verts, 814 avec Postgres ; T30 attend le schéma T31 ; D57 |
+| L48 | T32 référentiel `/cards`, T33 squelette du site Astro et CI | gameplay-developer (2) | fait | `1c818b9`, `5ce6ca5` : build vert, 41 tests vitest ; CI à vérifier après push |
+| L49 | T31 : fenêtres, Wilson, référence et winrate relatif (M43, M44), signaux RISING/FALLING/ANOMALY, schéma définitif du snapshot ; finir T30 | gameplay-developer | fait | `97dfd44`, `f108ee9` : snapshot `card_snapshot/1`, 794 tests verts |
+| L50 | T34 : site aligné sur `card_snapshot/1`, titre « CR Meta Tracker » (D58), courbes de la page carte S3, pages S1–S5 complètes | gameplay-developer (2) | fait | `e2edbe5`, `a02a994` : build vert, 59 tests vitest ; D59 |
+| L51 | T37 (partie sans base) : vérification QA du site v1 sur fixtures | qa-tester | fait | `docs/qa/SITE_V1.md` : build, 59 tests vitest, Lighthouse accessibilité 100 ; 0 bloquant, 0 majeur, 8 mineurs (B1–B8), 9 écarts (E1–E9) tranchés en D63 ; recomptages sur données réelles à refaire après la fusion |
+| L52 | T35 : workflow `site-data.yml` (écriture et tests, sans exécution) | gameplay-developer | fait (écriture) | `5903ae0` : 809 tests verts (57 Postgres sautés sans base), 8 tests du workflow ; exécution réelle sur GitHub à faire après T20 ; D61 |
+| L53 | Spec v2.6 : revue J0 appliquée (2 h, grâce 3 j), §5.2 recalculé, règles dérivées de la cadence, gel avant purge (M41), reports D57, D59, D61 | game-designer | fait | `docs/GDD.md` v2.6 relue : plus aucune valeur [PROV], §4.7 et §5.2 recalculés (pic 322 Mo, 64,3 %), verdicts J0 finaux, garde de gel ajoutée ; Q25–Q28 tranchées en D65 |
+| L54 | Config à 2 h et grâce 3 j, T21 retrait de la sonde, test « jours figés avant la purge » | game-architect | fait | `95df86b`, `257ec87`, `aa55ccc`, `31e8eab` (+ suppression de `probe.yml` dans `40984c2`) : 814 tests verts, 57 Postgres sautés (relancé par le director) ; gel avant purge vérifié sur le calendrier réel, 4 cas ; T21 cochée ; D66 |
+| L55 | Site : bugs B1–B8, astro 7.4.12, build de production refusé sans `data/` (D63) | gameplay-developer | fait | `f0521e4`…`f693233` : 69 tests vitest verts, 0 vulnérabilité npm, build refusé sans `data/` (code 1, vérifié par le director) ; chaque bug testé et revu dans Chromium ; D64 |
+| L56a | Spec v2.7 : Q25 (`runs_ok`), constantes J0, D63 (4), D64, textes du site | game-designer | fait | `docs/GDD.md` v2.7 relue : Q25 (`runs_degraded_m20`), `J0_MAX_GAP_H`, arrondi, textes exacts du site, Vie privée ; Q18, Q19, Q25–Q28 fermées ; Q29, Q30 tranchées en D68 |
+| L56b | Site conforme à la spec : cadence lue dans le snapshot, « non certifiés », fenêtre incomplète sur S1, historique de S1, fixtures à 2 h | gameplay-developer | fait | `303f8c8`…`e9ccbec` : 77 tests vitest verts (relancés par le director), builds collecte et J0 verts, 29 contrôles Chromium ; aucun « 3 h » ni « 48 h » ; D67 |
+| L57 | Garde de gel (M27, D65 (1)), puis règle Q25 de `runs_ok` dès la spec v2.7 ; docstrings à 2 h | gameplay-developer | fait | `5ffda84`, `cf8e6d1`, `cdc7585`, `91d0e93` : 861 tests verts sans base (relancés par le director), 932 avec Postgres 16 (agent) ; garde de gel testée sur les deux stockages, cas (a)–(d) et analyse absente 3 jours ; migration `20261115000000` ; D70 |
+| L58 | Site : derniers écarts à la spec v2.7 (limite « niveau des cartes, archétypes », S4 sans cadence, Vie privée et icônes, `referrerpolicy`) | gameplay-developer | fait | `853a0b2`, `08878b8` : 83 tests vitest verts (relancés par le director), 35 contrôles Chromium ; textes comparés à la spec par les tests ; aucun écart connu avec la v2.7 |
+| L59a | Spec v2.8 : rattrapage du jour du reset (M41, M27), purge pendant un report, levée de la garde, chiffres des exemples A, C, F ; Q29, Q30 fermées | game-designer | fait | `docs/GDD.md` v2.8 relue : M41 (4) rattrapage, M27 purge à `C` pendant un report et levée de la garde, exemples recalculés (1,83 / 4,80 / 6,44 %), critères (a)–(f) ; textes du site inchangés |
+| L59b | ARCHITECTURE, TASKS, README : `season_cutoff`, 3e migration, colonne `runs_degraded_m20`, D61 (1), D64 (3), T35 | game-architect | fait | `59b7c59`, `efbc3bb`, `ccfa8db` : 861 tests verts sans base, 932 avec Postgres 16 (agent) ; migration 20261115 relue et testée ; procédure de rejeu (§11.8) ; actions humaines ordonnées (§11.9) ; D72 |
+
+## Prochaines étapes
+1. PR vers `main` (accord D60), fusion après CI verte.
+2. Mise en service par l'humain : ARCHITECTURE §11.9 (migrations, premier passage manuel, cron-job.org, `COLLECT_ENABLED`, Vercel).
+3. Jalon MVP : 7 jours consécutifs valides, vérifiés par le QA. Pendant le MVP : type `unknown`, J0-5 et J0-10 remesurés, Q14 avant le 2026-12-10.
+4. Session neuve du studio à l'ouverture du MVP (D72 (2)).
 
 ## En attente de l'humain
-Voir `QUESTIONS.md` : Q1 (vision amendée), Q3, Q4 (Q5–Q9 répondues ; Q8 : secret et migration à faire) avec hypothèses par défaut. Actions humaines à venir : clé API (Q5), comptes Supabase (Q8).
-
+- Après la fusion sur `main` : créer le job cron-job.org de la collecte en `17 */2 * * *` (UTC), corps `{"ref":"main","inputs":{"trigger":"schedule"}}` (D40).
+- Vercel : **ne pas cliquer Import** avant la fusion ; à l'import, nom de projet `cr-meta-tracker` (D58), Root Directory `site`, preset Astro.
+- Q14 : classements gardés 7 jours ? (hypothèse par défaut : non pour l'instant, à décider sur mesures avant le 2026-12-10).
+- Ne plus lancer de lots depuis l'ancienne session (D60).
+- Renouveler le jeton cron-job.org avant le 2027-02-12.

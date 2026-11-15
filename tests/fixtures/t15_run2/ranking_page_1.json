@@ -1,0 +1,45 @@
+{
+ "items": [
+  {
+   "tag": "#20RQJ8PY",
+   "name": "Alpha",
+   "expLevel": 70,
+   "eloRating": 3412,
+   "rank": 1,
+   "clan": {
+    "tag": "#L2YQ0P8",
+    "name": "Top Clan",
+    "badgeId": 16000137
+   }
+  },
+  {
+   "tag": "#9CYV2L0G",
+   "name": "Bravo",
+   "expLevel": 70,
+   "eloRating": 3398,
+   "rank": 2,
+   "clan": {
+    "tag": "#L2YQ0P8",
+    "name": "Top Clan",
+    "badgeId": 16000137
+   }
+  },
+  {
+   "tag": "#YVJ2C8Q0",
+   "name": "Echo",
+   "expLevel": 70,
+   "eloRating": 3390,
+   "rank": 3,
+   "clan": {
+    "tag": "#L2YQ0P8",
+    "name": "Top Clan",
+    "badgeId": 16000137
+   }
+  }
+ ],
+ "paging": {
+  "cursors": {
+   "after": "eyJwb3MiOjN9"
+  }
+ }
+}

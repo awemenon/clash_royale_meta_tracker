@@ -1,0 +1,6 @@
+---
+import type { Cell } from '../lib/display';
+interface Props { cell: Cell }
+const { cell } = Astro.props;
+---
+{cell.main}{cell.detail && <span class="detail">{cell.detail}</span>}{cell.note && <span class="note">{cell.note}</span>}

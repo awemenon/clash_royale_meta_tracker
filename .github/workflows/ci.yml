@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    # §11.4 : les commits de données (bot de site-data.yml) ne relancent pas la CI.
+    paths-ignore: ['data/**']
   pull_request:
   workflow_dispatch:
 
@@ -13,8 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -27,6 +29,7 @@ jobs:
           python -m tracker.collect --check
           python -m tracker.quality --check
           python -m tracker.probe --check
+          python -m tracker.analyze --check
 
   # T14 : contrat de stockage sur un vrai Postgres, celui préinstallé sur le runner
   # (pas de conteneur). Base jetable, rôles Supabase `anon`/`authenticated` créés
@@ -38,8 +41,8 @@ jobs:
     env:
       TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/tracker_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -57,9 +60,41 @@ jobs:
             -c "create role anon nologin" \
             -c "create role authenticated nologin" \
             -c "create database tracker_test"
-          sudo -u postgres psql -v ON_ERROR_STOP=1 -d tracker_test \
-            < supabase/migrations/20261112000000_mvp_schema.sql
-      - name: Contrat de stockage (fichiers + Postgres)
+          # toutes les migrations, dans l'ordre des noms (T28 : agrégats de cartes et droits anon)
+          for f in $(ls supabase/migrations/*.sql | sort); do
+            echo "migration $f"
+            sudo -u postgres psql -v ON_ERROR_STOP=1 -d tracker_test < "$f"
+          done
+      - name: Contrat de stockage (fichiers + Postgres, droits anon)
         run: python -m pytest tests/test_storage_contract.py -rs
       - name: Suite complète avec la base
         run: python -m pytest
+
+  # T33 : site Astro statique (ARCHITECTURE §11.2, §11.4). Hors réseau, sans secret ; build sur le
+  # snapshot de fixture tant que data/snapshots/ est vide (bandeau « données synthétiques »).
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: site
+    env:
+      ASTRO_TELEMETRY_DISABLED: "1"
+      # D63 (2) : la CI construit sur la fixture synthétique ; sans cette variable (Vercel), un
+      # build sans data/ échoue.
+      SITE_ALLOW_FIXTURE: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22.x"
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Installer
+        run: npm ci
+      - name: Tests (vitest)
+        run: npm test
+      - name: Build (astro check + astro build)
+        run: npm run build
+      - name: Contrôle de dist/ (aucun tag, mention Supercell, aucun script externe)
+        run: npm run check:dist

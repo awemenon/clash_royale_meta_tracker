@@ -1,0 +1,95 @@
+/**
+ * Mise en forme française (GDD §10.8) : usage et winrate en % à 1 décimale, intervalle
+ * « [a – b] », delta et écart en points signés à 1 décimale (« +1,2 pt »), intervalle signé
+ * « [−0,8 ; +3,2] », effectifs entiers. Aucune métrique n'est calculée ici : seulement des
+ * conversions d'unité (fraction → pourcentage) et de l'arrondi d'affichage.
+ */
+import type { Interval } from './types';
+
+export const EMPTY = '—';
+const NNBSP = ' '; // espace fine insécable (milliers, avant %)
+const MINUS = '−';
+const PERCENT = 100; // fraction → pourcentage ou points
+const DECIMALS = 1;
+
+const STEP = 10 ** DECIMALS;
+/** Chiffres significatifs gardés avant l'arrondi : efface le bruit binaire (62,55 stocké 62,549999…). */
+const SIGNIFICANT = 12;
+
+/**
+ * Arrondi décimal à `DECIMALS` décimale, la moitié s'arrondissant en s'éloignant de zéro
+ * (0,6255 → 62,6 ; −0,6255 → −62,6). `toFixed` arrondit la valeur binaire, qui est souvent juste
+ * sous la moitié décimale (62,55 → « 62,5 », B2) : on arrondit donc la valeur décimale.
+ */
+export function round(value: number): number {
+  const scaled = Number((Math.abs(value) * STEP).toPrecision(SIGNIFICANT));
+  const rounded = Math.round(scaled) / STEP;
+  return rounded === 0 ? 0 : Math.sign(value) * rounded;
+}
+
+function fixed(value: number): string {
+  // « -0,0 » n'a pas de sens : un zéro arrondi s'affiche sans signe (round renvoie alors 0).
+  return round(value).toFixed(DECIMALS).replace('.', ',').replace('-', MINUS);
+}
+
+function signed(value: number): string {
+  const text = fixed(value);
+  return round(value) > 0 ? `+${text}` : text;
+}
+
+/** Fraction → « 12,3 % ». */
+export function pct(value: number | null | undefined): string {
+  if (value === null || value === undefined) return EMPTY;
+  return `${fixed(value * PERCENT)}${NNBSP}%`;
+}
+
+/** Intervalle de fractions → « [12,0 – 14,1] » (en %). */
+export function interval(ci: Interval | null | undefined): string {
+  if (!ci) return '';
+  return `[${fixed(ci[0] * PERCENT)} – ${fixed(ci[1] * PERCENT)}]`;
+}
+
+/** Fraction → points signés « +1,2 pt ». */
+export function points(value: number | null | undefined): string {
+  if (value === null || value === undefined) return EMPTY;
+  return `${signed(value * PERCENT)}${NNBSP}pt`;
+}
+
+/** Intervalle en points signés « [−0,8 ; +3,2] ». */
+export function pointsInterval(ci: Interval | null | undefined): string {
+  if (!ci) return '';
+  return `[${signed(ci[0] * PERCENT)} ; ${signed(ci[1] * PERCENT)}]`;
+}
+
+/** Effectif entier « 12 345 ». */
+export function int(value: number | null | undefined): string {
+  if (value === null || value === undefined) return EMPTY;
+  const digits = Math.round(Math.abs(value)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, NNBSP);
+  return value < 0 ? `${MINUS}${digits}` : digits;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** ISO 8601 → « 14/11/2026 03:52 UTC ». */
+export function dateTimeUtc(iso: string | null | undefined): string {
+  if (!iso) return EMPTY;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return EMPTY;
+  return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
+}
+
+/** « AAAA-MM-JJ » → « JJ/MM/AAAA ». */
+export function day(isoDay: string): string {
+  const [y, m, d] = isoDay.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+/** Libellé d'un segment : « Top 1000 ». */
+export function segmentLabel(segment: string): string {
+  return `Top ${segment}`;
+}
+
+/** Libellé d'une fenêtre : « 7 j » ou « saison ». */
+export function windowLabel(window: string | number): string {
+  return String(window) === 'season' ? 'saison' : `${window} j`;
+}

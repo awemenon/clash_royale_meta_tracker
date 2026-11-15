@@ -21,8 +21,22 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from tracker import config
-from tracker.models import BattleRow, PlayerState, RankingEntry, RunMetrics, RunStatus, UpsertResult
-from tracker.storage.base import quality_daily_data
+from tracker.models import (
+    BattleRow,
+    PlayerState,
+    PurgeResult,
+    RankingEntry,
+    RunMetrics,
+    RunStatus,
+    UpsertResult,
+    is_replay,
+)
+from tracker.storage.base import (
+    CARD_DAILY_STATS_KEY,
+    CARD_DAILY_TOTALS_KEY,
+    card_daily_check,
+    quality_daily_data,
+)
 
 T = TypeVar("T")
 
@@ -31,6 +45,8 @@ _PLAYERS = "players"
 _RANKINGS = "player_rankings"
 _BATTLES = "battles"
 _QUALITY = "quality_daily"
+_CARD_STATS = "card_daily_stats"
+_CARD_TOTALS = "card_daily_totals"
 
 # Champs comparés pour détecter un conflit de fusion (M10 : couronnes ou decks).
 _CONFLICT_FIELDS = ("crowns_a", "crowns_b", "deck_a", "deck_b")
@@ -95,7 +111,7 @@ class FileStorage:
         """Table en mémoire : liste (runs, classements) ou dict indexé par clé."""
         if table not in self._tables:
             path = self._path(table)
-            empty: Any = [] if table in (_RUNS, _RANKINGS) else {}
+            empty: Any = [] if table in (_RUNS, _RANKINGS, _CARD_STATS, _CARD_TOTALS) else {}
             self._tables[table] = json.loads(path.read_text("utf-8")) if path.exists() else empty
         return self._tables[table]
 
@@ -135,10 +151,69 @@ class FileStorage:
                 return
         raise KeyError(f"passage inconnu : run_id={metrics.run_id!r}")
 
-    def list_runs(self, since: datetime, until: datetime) -> list[RunMetrics]:
+    def list_runs(
+        self, since: datetime, until: datetime, *, include_replays: bool = False
+    ) -> list[RunMetrics]:
         runs = [_load(RunMetrics, row) for row in self._table(_RUNS)]
-        selected = [r for r in runs if r.started_at is not None and since <= r.started_at < until]
+        selected = [
+            r for r in runs
+            if r.started_at is not None and since <= r.started_at < until
+            and (include_replays or not is_replay(r))
+        ]
         return sorted(selected, key=lambda r: (r.started_at, r.run_id))
+
+    def finish_job(self, gh_run_id: int, gh_run_attempt: int, job_finished_at: datetime) -> bool:
+        value = _to_json(job_finished_at)  # datetime naïf refusé avant toute écriture
+        runs: list[dict[str, Any]] = self._table(_RUNS)
+        matched = False
+        for row in runs:
+            if row.get("gh_run_id") == gh_run_id and row.get("gh_run_attempt") == gh_run_attempt:
+                row["job_finished_at"] = value
+                matched = True
+        if matched:
+            self._flush(_RUNS)
+        return matched
+
+    def merge_run_notes(self, gh_run_id: int, gh_run_attempt: int, notes: dict[str, Any]) -> bool:
+        value = _to_json(notes)
+        runs: list[dict[str, Any]] = self._table(_RUNS)
+        matched = False
+        for row in runs:
+            if row.get("gh_run_id") == gh_run_id and row.get("gh_run_attempt") == gh_run_attempt:
+                row["notes"] = {**(row.get("notes") or {}), **value}
+                matched = True
+        if matched:
+            self._flush(_RUNS)
+        return matched
+
+    # ----------------------------------------------------------------- M27
+
+    def purge_before(self, cutoff: datetime) -> PurgeResult:
+        if cutoff.tzinfo is None:
+            raise ValueError("datetime naïf refusé : le stockage est en UTC")
+        runs: list[dict[str, Any]] = self._table(_RUNS)
+        archived = {row["run_id"] for row in runs if row.get("archive_ref") is not None}
+        old_runs = {
+            row["run_id"] for row in runs
+            if row.get("started_at") is not None and datetime.fromisoformat(row["started_at"]) < cutoff
+        }
+        result = PurgeResult()
+        battles: dict[str, dict[str, Any]] = self._table(_BATTLES)
+        for key in [k for k, b in battles.items() if datetime.fromisoformat(b["battle_time"]) < cutoff]:
+            if battles[key]["first_run_id"] in archived:
+                del battles[key]
+                result.battles_deleted += 1
+            else:
+                result.kept_no_archive += 1
+        rankings: list[dict[str, Any]] = self._table(_RANKINGS)
+        kept = [r for r in rankings if r["run_id"] not in old_runs]
+        result.rankings_deleted = len(rankings) - len(kept)
+        rankings[:] = kept
+        if result.battles_deleted:
+            self._flush(_BATTLES)
+        if result.rankings_deleted:
+            self._flush(_RANKINGS)
+        return result
 
     # ----------------------------------------------------------------- M1, M15, M24
 
@@ -223,7 +298,8 @@ class FileStorage:
         rows = [_load(BattleRow, d) for d in self._table(_BATTLES).values()]
         return sorted(rows, key=lambda b: (b.battle_time, b.battle_id))
 
-    def count_quasi_duplicates(self, since: datetime) -> int:
+    def count_quasi_duplicates(self, since: datetime, until: datetime | None = None) -> int:
+        """Paire comptée si sa ligne la plus récente (`t_j`) est dans [since, until)."""
         window = timedelta(seconds=config.QUASI_DUP_WINDOW_S)
         groups: dict[tuple[Any, ...], list[tuple[datetime, int]]] = defaultdict(list)
         for row in self.all_battles():
@@ -236,7 +312,7 @@ class FileStorage:
                 for t_j, id_j in items[i + 1 :]:
                     if t_j - t_i > window:
                         break
-                    if id_i != id_j and (t_i >= since or t_j >= since):
+                    if id_i != id_j and t_j >= since and (until is None or t_j < until):
                         count += 1
         return count
 
@@ -246,6 +322,42 @@ class FileStorage:
             for row in self._table(_BATTLES).values()
             if datetime.fromisoformat(row["battle_time"]).astimezone(timezone.utc).date() == day
         )
+
+    def battles_between(self, start: datetime, end: datetime) -> list[BattleRow]:
+        if start.tzinfo is None or end.tzinfo is None:
+            raise ValueError("datetime naïf refusé : le stockage est en UTC")
+        return [b for b in self.all_battles() if start <= b.battle_time < end]
+
+    # ----------------------------------------------------------------- M33, M41
+
+    def upsert_card_daily(
+        self, days: Iterable[date], stats: Iterable[dict[str, Any]], totals: Iterable[dict[str, Any]]
+    ) -> None:
+        wanted, stats_rows, totals_rows = card_daily_check(days, stats, totals)
+        encoded = [[_to_json(r) for r in stats_rows], [_to_json(r) for r in totals_rows]]
+        keep = {d.isoformat() for d in wanted}
+        replaced = []
+        for table, key, new in ((_CARD_STATS, CARD_DAILY_STATS_KEY, encoded[0]),
+                                (_CARD_TOTALS, CARD_DAILY_TOTALS_KEY, encoded[1])):
+            merged = [r for r in self._table(table) if r["day"] not in keep] + new
+            if len({tuple(r[k] for k in key) for r in merged}) != len(merged):
+                raise ValueError(f"{table} : clé en double")  # rien n'est écrit (comme la clé primaire)
+            replaced.append((table, sorted(merged, key=lambda r: tuple(r[k] for k in key))))
+        for table, rows in replaced:
+            self._table(table)[:] = rows
+        self._flush(_CARD_STATS)
+        self._flush(_CARD_TOTALS)
+
+    def get_card_daily(self, since: date, until: date) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        lo, hi = since.isoformat(), until.isoformat()
+        out = []
+        for table in (_CARD_STATS, _CARD_TOTALS):
+            out.append([dict(r) for r in self._table(table) if lo <= r["day"] < hi])
+        return out[0], out[1]
+
+    def card_totals_last_day(self, season_id: str) -> date | None:
+        days = [r["day"] for r in self._table(_CARD_TOTALS) if r["season_id"] == season_id]
+        return date.fromisoformat(max(days)) if days else None
 
     # ----------------------------------------------------------------- M25, M26
 

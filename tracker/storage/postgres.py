@@ -31,8 +31,24 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from tracker import config
-from tracker.models import BattleRow, PlayerState, RankingEntry, RunMetrics, RunStatus, UpsertResult
-from tracker.storage.base import quality_daily_data
+from tracker.models import (
+    REPLAY_NOTE_KEY,
+    BattleRow,
+    PlayerState,
+    PurgeResult,
+    RankingEntry,
+    RunMetrics,
+    RunStatus,
+    UpsertResult,
+)
+from tracker.storage.base import (
+    CARD_DAILY_STATS_COLUMNS,
+    CARD_DAILY_STATS_KEY,
+    CARD_DAILY_TOTALS_COLUMNS,
+    CARD_DAILY_TOTALS_KEY,
+    card_daily_check,
+    quality_daily_data,
+)
 
 _MASK = "<masqué>"
 
@@ -126,7 +142,7 @@ def _battle_from_row(row: dict[str, Any]) -> BattleRow:
 def _run_from_row(row: dict[str, Any]) -> RunMetrics:
     data = dict(row)
     data["status"] = RunStatus(data["status"])
-    for name in ("scheduled_at", "started_at", "finished_at", "job_started_at"):
+    for name in ("scheduled_at", "started_at", "finished_at", "job_started_at", "job_finished_at"):
         data[name] = _utc(data[name])
     return RunMetrics(**data)
 
@@ -212,14 +228,70 @@ class PostgresStorage:
             values.append(value)
         return tuple(values)
 
-    def list_runs(self, since: datetime, until: datetime) -> list[RunMetrics]:
+    def list_runs(
+        self, since: datetime, until: datetime, *, include_replays: bool = False
+    ) -> list[RunMetrics]:
         cols = ", ".join(("run_id", *_RUN_COLUMNS))
+        # D35 (1) : lignes de rejeu (`notes.replay_of`) exclues par défaut
+        replays = "" if include_replays else " AND NOT COALESCE(notes ? %s, false)"
+        params: tuple[Any, ...] = (_utc(since), _utc(until))
+        if not include_replays:
+            params += (REPLAY_NOTE_KEY,)
         rows = self._connection().execute(
-            f"SELECT {cols} FROM collection_runs WHERE started_at >= %s AND started_at < %s "
-            "ORDER BY started_at, run_id",
-            (_utc(since), _utc(until)),
+            f"SELECT {cols} FROM collection_runs WHERE started_at >= %s AND started_at < %s"
+            f"{replays} ORDER BY started_at, run_id",
+            params,
         ).fetchall()
         return [_run_from_row(r) for r in rows]
+
+    def finish_job(self, gh_run_id: int, gh_run_attempt: int, job_finished_at: datetime) -> bool:
+        value = _utc(job_finished_at)  # datetime naïf refusé avant toute écriture
+        conn = self._connection()
+        with conn.transaction():
+            cur = conn.execute(
+                "UPDATE collection_runs SET job_finished_at = %s "
+                "WHERE gh_run_id = %s AND gh_run_attempt = %s",
+                (value, gh_run_id, gh_run_attempt),
+            )
+            return cur.rowcount > 0
+
+    def merge_run_notes(self, gh_run_id: int, gh_run_attempt: int, notes: dict[str, Any]) -> bool:
+        from psycopg.types.json import Jsonb
+
+        conn = self._connection()
+        with conn.transaction():
+            cur = conn.execute(
+                "UPDATE collection_runs SET notes = COALESCE(notes, '{}'::jsonb) || %s "
+                "WHERE gh_run_id = %s AND gh_run_attempt = %s",
+                (Jsonb(notes), gh_run_id, gh_run_attempt),
+            )
+            return cur.rowcount > 0
+
+    # ----------------------------------------------------------------- M27
+
+    def purge_before(self, cutoff: datetime) -> PurgeResult:
+        """ARCHITECTURE §5.2 : une transaction ; index `battle_time` pour `battles`."""
+        params = {"c": _utc(cutoff)}
+        conn = self._connection()
+        with conn.transaction():
+            kept = conn.execute(
+                "SELECT count(*) AS n FROM battles b JOIN collection_runs r ON r.run_id = b.first_run_id "
+                "WHERE b.battle_time < %(c)s AND r.archive_ref IS NULL",
+                params,
+            ).fetchone()
+            battles = conn.execute(
+                "DELETE FROM battles b USING collection_runs r WHERE b.battle_time < %(c)s "
+                "AND r.run_id = b.first_run_id AND r.archive_ref IS NOT NULL",
+                params,
+            )
+            rankings = conn.execute(
+                "DELETE FROM player_rankings pr USING collection_runs r "
+                "WHERE pr.run_id = r.run_id AND r.started_at < %(c)s",
+                params,
+            )
+        return PurgeResult(
+            battles_deleted=battles.rowcount, rankings_deleted=rankings.rowcount, kept_no_archive=int(kept["n"])
+        )
 
     # ----------------------------------------------------------------- M1, M15, M24
 
@@ -342,19 +414,22 @@ class PostgresStorage:
         ).fetchall()
         return {r["battle_id"]: _battle_from_row(r) for r in rows}
 
-    def count_quasi_duplicates(self, since: datetime) -> int:
-        """Paires non ordonnées (`x.battle_id < y.battle_id`). Les deux lignes d'une paire
-        comptée ont `battle_time ≥ since − fenêtre` : borne qui sert l'index `battle_time`."""
+    def count_quasi_duplicates(self, since: datetime, until: datetime | None = None) -> int:
+        """Paires non ordonnées (`x.battle_id < y.battle_id`), comptées si la ligne la plus
+        récente est dans [since, until). Les deux lignes d'une paire comptée ont
+        `battle_time ≥ since − fenêtre` : borne qui sert l'index `battle_time`."""
         window = timedelta(seconds=config.QUASI_DUP_WINDOW_S)
         since = _utc(since)
+        until = _utc(until)
+        upper = "" if until is None else "AND greatest(x.battle_time, y.battle_time) < %(until)s "
         row = self._connection().execute(
             "SELECT count(*) AS n FROM battles x JOIN battles y "
             "ON x.tag_a = y.tag_a AND x.tag_b = y.tag_b AND x.battle_type = y.battle_type "
             "AND x.deck_a = y.deck_a AND x.deck_b = y.deck_b AND x.battle_id < y.battle_id "
             "WHERE x.battle_time >= %(low)s AND y.battle_time >= %(low)s "
             "AND abs(extract(epoch FROM x.battle_time - y.battle_time)) <= %(window_s)s "
-            "AND (x.battle_time >= %(since)s OR y.battle_time >= %(since)s)",
-            {"low": since - window, "since": since, "window_s": config.QUASI_DUP_WINDOW_S},
+            "AND (x.battle_time >= %(since)s OR y.battle_time >= %(since)s) " + upper,
+            {"low": since - window, "since": since, "until": until, "window_s": config.QUASI_DUP_WINDOW_S},
         ).fetchone()
         return int(row["n"])
 
@@ -364,6 +439,56 @@ class PostgresStorage:
             "SELECT count(*) AS n FROM battles WHERE battle_time >= %s AND battle_time < %s", (start, end)
         ).fetchone()
         return int(row["n"])
+
+    def battles_between(self, start: datetime, end: datetime) -> list[BattleRow]:
+        start, end = _utc(start), _utc(end)
+        cols = ", ".join(_BATTLE_COLUMNS)
+        rows = self._connection().execute(
+            f"SELECT {cols} FROM battles WHERE battle_time >= %s AND battle_time < %s "
+            "ORDER BY battle_time, battle_id",
+            (start, end),
+        ).fetchall()
+        return [_battle_from_row(r) for r in rows]
+
+    # ----------------------------------------------------------------- M33, M41
+
+    def upsert_card_daily(
+        self, days: Iterable[date], stats: Iterable[dict[str, Any]], totals: Iterable[dict[str, Any]]
+    ) -> None:
+        """DELETE des jours puis INSERT, dans une transaction (une carte disparue perd sa ligne)."""
+        wanted, stats_rows, totals_rows = card_daily_check(days, stats, totals)
+        for row in (*stats_rows, *totals_rows):
+            _utc(row["computed_at"])  # datetime naïf refusé avant toute écriture
+        conn = self._connection()
+        with conn.transaction():
+            for table, columns, rows in (("card_daily_stats", CARD_DAILY_STATS_COLUMNS, stats_rows),
+                                         ("card_daily_totals", CARD_DAILY_TOTALS_COLUMNS, totals_rows)):
+                conn.execute(f"DELETE FROM {table} WHERE day = ANY(%s)", (sorted(wanted),))
+                if rows:
+                    marks = ", ".join(["%s"] * len(columns))
+                    with conn.cursor() as cur:
+                        cur.executemany(
+                            f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({marks})",
+                            [tuple(r[c] for c in columns) for r in rows],
+                        )
+
+    def get_card_daily(self, since: date, until: date) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        out = []
+        for table, columns, key in (("card_daily_stats", CARD_DAILY_STATS_COLUMNS, CARD_DAILY_STATS_KEY),
+                                    ("card_daily_totals", CARD_DAILY_TOTALS_COLUMNS, CARD_DAILY_TOTALS_KEY)):
+            order = ", ".join(f'{k} COLLATE "C"' if k == "season_id" else k for k in key)
+            rows = self._connection().execute(
+                f"SELECT {', '.join(columns)} FROM {table} WHERE day >= %s AND day < %s ORDER BY {order}",
+                (since, until),
+            ).fetchall()
+            out.append([{k: _json_value(v) for k, v in r.items()} for r in rows])
+        return out[0], out[1]
+
+    def card_totals_last_day(self, season_id: str) -> date | None:
+        row = self._connection().execute(
+            "SELECT max(day) AS d FROM card_daily_totals WHERE season_id = %s", (season_id,)
+        ).fetchone()
+        return row["d"]
 
     # ----------------------------------------------------------------- M25, M26
 

@@ -1,0 +1,11 @@
+---
+// Icône (URL de l'API, jamais copiée, §11.3) et nom anglais. Le nom est toujours écrit à côté de
+// l'icône : l'alt est vide (image décorative), sinon le lecteur d'écran le lit deux fois (B8).
+// `referrerpolicy="no-referrer"` : l'adresse de la page n'est pas transmise au serveur d'images (S5, D68 (4)).
+interface Props { id: number; name: string; icon: string | null; link?: boolean }
+const { id, name, icon, link = true } = Astro.props;
+---
+<span class="card">
+  {icon && <img src={icon} alt="" width="48" height="58" loading="lazy" decoding="async" referrerpolicy="no-referrer" />}
+  {link ? <a href={`/cartes/${id}`}>{name}</a> : <span>{name}</span>}
+</span>

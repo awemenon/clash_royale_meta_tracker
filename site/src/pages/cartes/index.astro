@@ -1,0 +1,77 @@
+---
+// S2 : tableau des cartes (GDD §10.8). Rendu au build pour la vue par défaut ; l'îlot
+// `card-table.ts` applique la vue de l'URL (segment, fenêtre, tri, signal) sans rien calculer.
+import Layout from '../../components/Layout.astro';
+import CardName from '../../components/CardName.astro';
+import CellContent from '../../components/CellContent.astro';
+import { loadSnapshot } from '../../lib/data';
+import { referenceText, unrankedText, windowStatus } from '../../lib/display';
+import { int, segmentLabel, windowLabel } from '../../lib/format';
+import { cardName, COLUMNS, iconMap, loadErrorText, viewCaption, viewRows } from '../../lib/table';
+import { defaultView, segmentOrder } from '../../lib/view';
+
+const { snapshot } = loadSnapshot();
+const view = defaultView(snapshot);
+const { ctx, rows } = viewRows(snapshot, view);
+const icons = iconMap(snapshot);
+const sortState = (key: string) => (key === view.sort ? (view.order === 'asc' ? 'ascending' : 'descending') : 'none');
+---
+<Layout title="Tableau des cartes">
+  <h1>Tableau des cartes</h1>
+  <p class="banner warn" role="alert" data-load-error hidden>{loadErrorText(view)}</p>
+  <div class="controls" role="group" aria-label="Vue du tableau">
+    <label>Segment
+      <select name="segment" data-control="segment">
+        {segmentOrder(snapshot).map((s) => <option value={s} selected={s === view.segment}>{segmentLabel(s)}</option>)}
+      </select>
+    </label>
+    <label>Fenêtre
+      <select name="window" data-control="window">
+        {snapshot.windows.map((w) => <option value={w} selected={w === view.window}>{windowLabel(w)}</option>)}
+      </select>
+    </label>
+  </div>
+
+  <dl class="facts" data-card-facts>
+    <dt>Decks du segment</dt><dd data-fact="decks">{int(ctx.window.totals.decks)}</dd>
+    <dt>Fenêtre</dt><dd data-fact="status">{windowStatus(ctx.window)}</dd>
+    <dt>Winrate moyen d'un deck du segment</dt><dd data-fact="reference">{referenceText(ctx.window.reference)}</dd>
+    <dt>Adversaires hors segment</dt><dd data-fact="unranked">{unrankedText(ctx.window)}</dd>
+  </dl>
+  <p class="small muted">L'écart à la référence compare la carte à un deck moyen face aux mêmes adversaires (<a href="/methode#reference">pourquoi une référence</a>). Le winrate brut n'est donné qu'en second.</p>
+  <p class="small" data-signal-filter hidden></p>
+
+  <div class="table-scroll" tabindex="0" role="region" aria-labelledby="table-caption">
+    <table data-card-table>
+      <caption id="table-caption" data-caption>{viewCaption(view)}</caption>
+      <thead>
+        <tr>
+          {COLUMNS.map((c) => (
+            <th scope="col" aria-sort={sortState(c.key)} data-sort-key={c.key} data-first-order={c.firstOrder}>
+              <button type="button">{c.label}</button>
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr>
+            {COLUMNS.map((c, i) =>
+              i === 0 ? (
+                <th scope="row"><CardName id={row.card_id} name={cardName(ctx.names, row.card_id)} icon={icons.get(row.card_id) ?? null} /></th>
+              ) : (
+                <td class={c.key === 'winrate' ? 'muted' : undefined}><CellContent cell={c.cell(row, ctx)} /></td>
+              ),
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted" data-empty hidden>Aucune carte pour cette vue.</p>
+</Layout>
+
+<script>
+  import { mountCardTable } from '../../scripts/card-table';
+  mountCardTable();
+</script>

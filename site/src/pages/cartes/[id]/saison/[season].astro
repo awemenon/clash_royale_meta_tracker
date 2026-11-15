@@ -1,0 +1,21 @@
+---
+// S3 : page d'une carte pour une saison passée (sélecteur de saison, GDD §10.8).
+import Layout from '../../../../components/Layout.astro';
+import CardPage from '../../../../components/CardPage.astro';
+import { loadSnapshot, seriesSeasons } from '../../../../lib/data';
+import { cardIds, cardName, nameMap } from '../../../../lib/table';
+
+export function getStaticPaths() {
+  const { snapshot, dir } = loadSnapshot();
+  const seasons = seriesSeasons(dir).filter((s) => s !== snapshot.season_id);
+  return cardIds(snapshot).flatMap((id) => seasons.map((season) => ({ params: { id: String(id), season } })));
+}
+
+const { snapshot } = loadSnapshot();
+const id = Number(Astro.params.id);
+const season = String(Astro.params.season);
+const name = cardName(nameMap(snapshot), id);
+---
+<Layout title={`${name}, saison ${season}`} description={`${name} : courbes de la saison ${season}.`}>
+  <CardPage id={id} season={season} />
+</Layout>

@@ -1,7 +1,7 @@
 # Vision — Clash Royale Meta Tracker
 
 > Propriétaire : **director**. Toute modification demande l'accord de l'humain.
-> Statut : **amendée le 2026-11-12 à la demande de l'humain** (P4 et anti-objectifs : Supabase + Vercel + GitHub Actions, D5). Validation finale : Q1.
+> Statut : **amendée le 2026-11-12 à la demande de l'humain** (P4 et anti-objectifs : Supabase + Vercel + GitHub Actions, D5). **Validée par l'humain le 2026-11-15** (Q1, D69).
 > Document source : `docs/source/architecture_initiale.md`
 
 ## Intention
@@ -28,6 +28,6 @@ Chaque matin, un rapport court répond à la question « qu'est-ce qui bouge dan
 - Pas de prédiction avant d'avoir plusieurs semaines d'historique propre.
 
 ## Public et plateforme
-- **Public :** l'humain du projet (joueur ou analyste), puis éventuellement une communauté (Discord).
-- **Plateforme :** repo GitHub `clash_royale_meta_tracker`, GitHub Actions, Supabase, Vercel (site à partir de v0.4), tâche planifiée Claude cloud.
-- **Rythme :** collecte toutes les 6 h et un rapport par jour.
+- **Public :** l'humain du projet (joueur ou analyste) ; site public en lecture seule dès le site v1 (D53), puis éventuellement une communauté (Discord).
+- **Plateforme :** repo GitHub `clash_royale_meta_tracker`, GitHub Actions, Supabase, Vercel (site v1 du méta des cartes avancé en parallèle de v0.2, D53 ; site complet en v0.4), tâche planifiée Claude cloud.
+- **Rythme :** collecte toutes les 2 h (revue J0, D62) et un rapport par jour.

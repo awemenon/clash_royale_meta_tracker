@@ -1,9 +1,22 @@
-# Collecte MVP (M3). Toutes les 6 h à la minute 17, un seul passage à la fois.
-# Activation du cron : variable de dépôt COLLECT_ENABLED=true, une fois Supabase prêt (L7).
+# Collecte MVP (M3). Grille COLLECT_CRON toutes les 2 h (D62) via cron-job.org ; cron GitHub de secours
+# à 6 h (D45 (3), ligne de planification inchangée, D36) : ses 4 créneaux sont 4 des 12 créneaux de la grille.
+# Un seul passage à la fois ; un passage `schedule` sur un créneau déjà honoré s'arrête (étape 0).
+# Activation : variable de dépôt COLLECT_ENABLED=true, une fois Supabase prêt (L7, T20).
+# Déclencheur principal (D38) : cron-job.org appelle l'API workflow_dispatch aux mêmes créneaux
+# (17 */2 * * * = COLLECT_CRON, fuseau UTC) avec le corps {"ref": "main", "inputs": {"trigger": "schedule"}}.
+# Ce passage compte alors comme planifié (M3, M22) : trigger = schedule, scheduled_at recalculé
+# depuis COLLECT_CRON, et il obéit à COLLECT_ENABLED comme le cron. Le cron GitHub reste en secours.
+# Lancement à la main (onglet Actions) : trigger = manual, scheduled_at = null (D34 (1)).
 name: Collect
 
 on:
   workflow_dispatch:
+    inputs:
+      trigger:
+        description: "schedule = passage planifié (cron-job.org, D38) ; manual = lancement à la main"
+        type: choice
+        options: [manual, schedule]
+        default: manual
   schedule:
     - cron: "17 */6 * * *"  # = config.COLLECT_CRON (vérifié par tests/test_config.py)
 
@@ -16,27 +29,30 @@ concurrency:
 
 jobs:
   collect:
-    if: github.event_name == 'workflow_dispatch' || vars.COLLECT_ENABLED == 'true'
+    # Un passage planifié (cron GitHub ou dispatch trigger=schedule) ne tourne que si COLLECT_ENABLED.
+    if: (github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule') || vars.COLLECT_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40  # le script s'arrête lui-même à RUN_TIMEOUT_MIN = 30
+    timeout-minutes: 40  # le script s'arrête lui-même à RUN_TIMEOUT_MIN = 30 ; < 120 min entre deux créneaux
     env:
       GH_RUN_ID: ${{ github.run_id }}
       GH_RUN_ATTEMPT: ${{ github.run_attempt }}
-      GH_EVENT_SCHEDULE: ${{ github.event.schedule }}
-      TRIGGER: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
+      TRIGGER: ${{ (github.event_name == 'schedule' || inputs.trigger == 'schedule') && 'schedule' || 'manual' }}
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       - name: Début du job
         run: echo "JOB_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
       - name: Installer
         run: pip install ".[postgres]"
 
+      # Étape 0 (D45 (3), D48) : un passage `schedule` dont le créneau est déjà honoré s'arrête
+      # sans appel API ni ligne collection_runs, et écrit skipped=true : les étapes suivantes sont sautées.
       - name: Passage de collecte
+        id: collect
         env:
           CR_API_TOKEN: ${{ secrets.CR_API_TOKEN }}
           CR_API_BASE_URL: ${{ vars.CR_API_BASE_URL }}
@@ -44,7 +60,8 @@ jobs:
 
       # tracker.collect écrit out/archive_ref.txt = "archive-AAAA-MM/<fichier>.jsonl.gz"
       - name: Archive → release mensuelle
-        if: always() && hashFiles('out/archive_ref.txt') != ''
+        id: upload
+        if: always() && steps.collect.outputs.skipped != 'true' && hashFiles('out/archive_ref.txt') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -54,11 +71,18 @@ jobs:
           gh release upload "$TAG" "out/$FILE" --clobber
 
       - name: Qualité (M26)
-        if: always()
+        if: always() && steps.collect.outputs.skipped != 'true'
         run: python -m tracker.quality --storage postgres
 
+      # M27 (ARCHITECTURE §5.2, D47, D48) : purge par saison, au premier passage après 00:00 UTC et au
+      # premier passage qui suit un changement de coupure ; sinon s'arrête tout de suite (code 0).
+      - name: Conservation (M27)
+        if: always() && steps.collect.outputs.skipped != 'true'
+        run: python -m tracker.retention --storage postgres --gh-run-id "$GH_RUN_ID" --gh-run-attempt "$GH_RUN_ATTEMPT"
+
+      # D34 : seulement si l'étape d'upload elle-même a échoué (pas sur l'échec d'une autre étape).
       - name: Secours si l'upload a échoué
-        if: failure() && hashFiles('out/*.jsonl.gz') != ''
+        if: always() && steps.collect.outputs.skipped != 'true' && steps.upload.outcome == 'failure' && hashFiles('out/*.jsonl.gz') != ''
         uses: actions/upload-artifact@v4
         with:
           name: archive-${{ github.run_id }}
@@ -68,5 +92,5 @@ jobs:
       # D20, M23 : doit rester la DERNIÈRE étape. Durée du job = job_finished_at − job_started_at
       # (les post-étapes des actions, quelques secondes, ne sont pas comptées).
       - name: Fin du job
-        if: always()
+        if: always() && steps.collect.outputs.skipped != 'true'
         run: python -m tracker.collect --storage postgres --finalize-job --gh-run-id "$GH_RUN_ID" --gh-run-attempt "$GH_RUN_ATTEMPT"

@@ -4,6 +4,7 @@ Réponds en ajoutant `Réponse : …` sous une question. Le travail continue ave
 
 ## Q1 — Valides-tu la vision (`VISION.md`) : intention, piliers P1–P4, anti-objectifs ? (bloquante)
 Hypothèse par défaut : oui, telle quelle.
+Réponse : vision validée telle quelle (2026-11-15). → D69
 
 ## Q2 — Qui fait les collectes toutes les 6 h ?
 - (a) Tout passe par des tâches planifiées Claude cloud : 4 sessions par jour, la dernière produit aussi le rapport. C'est ta demande, et c'est le plus simple à configurer.
@@ -12,9 +13,11 @@ Réponse : (b) hybride avec GitHub Actions, plus Supabase et Vercel (2026-11-12)
 
 ## Q3 — Quel classement suit-on ?
 Hypothèse par défaut : **Path of Legends global** (le classement du ladder compétitif actuel). On ne garde que les combats de ce mode, pour un méta homogène.
+Réponse : Path of Legends seulement (2026-11-15). → D69
 
 ## Q4 — « 10 combats les plus récents du jour par joueur » : on garde ce plafond ?
 Hypothèse par défaut : on collecte **tous** les combats du mode visé, puis on plafonne **au calcul** (paramètre de `src/config`). Les données brutes restent complètes (P1), et la règle peut changer sans recollecte.
+Réponse : on collecte tout ; le plafond s'applique au calcul (2026-11-15). → D69
 
 ## Q5 — Clé API (action de ta part, pas avant J0)
 Il faudra créer une clé sur developer.clashroyale.com, autorisée pour l'IP du proxy RoyaleAPI, puis l'ajouter toi-même comme secret GitHub `CR_API_TOKEN` (Settings → Secrets and variables → Actions). Ne la colle jamais dans le chat.
@@ -33,9 +36,31 @@ Réponse : privé (2026-11-14). Budget `ACTIONS_MINUTES_MONTHLY_BUDGET = 2000` c
 
 ## Q8 — Création des comptes (action de ta part, pas avant le MVP)
 Projet Supabase (région UE), puis l'URL du pooler en mode session dans le secret GitHub `SUPABASE_DB_URL` (D16).
-Réponse : projet créé (2026-11-13). Restent : secret `SUPABASE_DB_URL` et application de la migration. Vercel en v0.4 seulement.
+Réponse : projet créé (2026-11-13). Secret `SUPABASE_DB_URL` créé (2026-11-13). Migration appliquée dans le SQL Editor par l'humain (2026-11-13) : 5 tables créées. Vercel en v0.4 seulement.
 
 ## Q9 — Fusion sur `main` avant J0 (action ou accord de ta part)
 Les cron GitHub ne tournent que sur la branche par défaut. Pour lancer la sonde J0, il faudra fusionner la branche de travail dans `main` (par une PR), puis créer la variable de dépôt `PROBE_ENABLED = true`.
 Hypothèse par défaut : je te propose la PR quand la sonde sera prête (après T9). Rien n'est fusionné sans ton accord.
 Réponse : fusion autorisée par l'humain (2026-11-13). PR #1 fusionnée sur `main` (commit `ed1bdf6`), CI verte. `PROBE_ENABLED` reste à créer après le premier passage manuel (T10).
+
+## Q10 — Archivage des saisons : que garder d'une saison terminée ?
+Idée de l'humain (D44) : un archivage très minimaliste des résultats d'une saison, une fois les combats bruts purgés (60 jours).
+Hypothèse par défaut : à la fin de chaque saison, un fichier JSON compact par saison (usage et winrate par carte et par deck du Top 1000, segments Top 100/500/1000), versionné dans le dépôt. À cadrer avec v0.2 (rapport quotidien), pas avant.
+Réponse : garder les combats le temps d'une saison, puis archiver l'essentiel à la fin de chaque saison, dans un jalon dédié plus tard (2026-11-14). → D46, jalon v0.2.1
+
+## Q11 — Nom et adresse du site public
+Le site v1 est public (D53). Il lui faut un nom affiché et une adresse. La politique de contenu de fans de Supercell autorise l'usage non commercial et non officiel ; un nom qui ne laisse pas croire à un site officiel est plus sûr.
+Hypothèse par défaut : nom « CR Meta Tracker », adresse gratuite `cr-meta-tracker.vercel.app` (sous-domaine Vercel), sans nom de domaine acheté.
+Réponse : proposition validée : « CR Meta Tracker », `cr-meta-tracker.vercel.app` (2026-11-14). → D58
+
+## Q12 — Revue J0 : cadence et empreinte en base (bloque la spec v2.6 et la mise en service)
+Le rapport `docs/qa/FAISABILITE.md` conclut « go MVP » sous deux conditions. À 3 h, 4,5 % de combats manqués (seuil 3 %) ; à 2 h, 0,26 %. Pic de la base à 70,7 % du quota en l'état ; 58,4 % avec une grâce de purge de 3 j et des classements gardés 7 j.
+Hypothèse par défaut : **2 h, grâce 3 j, classements 7 j** (recommandation du rapport). Elle n'est pas appliquée tant que tu n'as pas répondu : l'humain a choisi de décider plus tard (2026-11-15).
+Réponse : go pour la mise en production, 2 h entre les collectes et grâce de 3 jours (2026-11-15). → D62. Les classements gardés 7 jours ne sont pas mentionnés : voir Q14.
+
+## Q13 — Fusion sur `main` après J0
+Réponse : oui, par une PR quand c'est prêt (2026-11-15). → D60
+
+## Q14 — Garder les classements (`player_rankings`) seulement 7 jours ?
+Avec 2 h et une grâce de 3 j (D62), le pic estimé est de 322 Mo, 64,3 % du quota : sous l'alerte de 70 %, au-dessus de la cible de 60 %. Ne garder que 7 jours de classements le ramènerait à 292 Mo, 58,4 %.
+Hypothèse par défaut : **non pour l'instant**. On mesure la taille réelle pendant les premiers jours du MVP et on décide avant le premier pic (purge de la saison de novembre le 2026-12-10).
