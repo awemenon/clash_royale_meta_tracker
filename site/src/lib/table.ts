@@ -5,10 +5,10 @@
  */
 import { shownOrNull, usageCell, winrateCell, wrRelCell, type Cell } from './display';
 import { EMPTY, int, pct, points, segmentLabel, windowLabel } from './format';
-import { shownSignals, SIGNAL_LABELS } from './signals';
+import { daySignals, shownSignals, SIGNAL_LABELS } from './signals';
 import { sortBy, type Order } from './sort';
-import type { CardRow, Signal, Snapshot, WindowStats } from './types';
-import type { SortKey, View } from './view';
+import type { CardRow, Signal, SignalType, Snapshot, WindowStats } from './types';
+import { defaultView, type SortKey, type View } from './view';
 
 export interface Context {
   snapshot: Snapshot;
@@ -27,7 +27,7 @@ export interface Column {
 }
 
 function signalCell(row: CardRow, ctx: Context): Cell {
-  const shown = shownSignals(ctx.snapshot.signals, row.card_id, ctx.segment);
+  const shown = shownSignals(daySignals(ctx.snapshot), row.card_id, ctx.segment);
   if (!shown.signals.length) return { main: '' };
   const main = shown.signals
     .map((s) => `${SIGNAL_LABELS[s.type].symbol} ${s.type} (${windowLabel(s.window)})`)
@@ -36,7 +36,7 @@ function signalCell(row: CardRow, ctx: Context): Cell {
 }
 
 function strongestZ(row: CardRow, ctx: Context): number | null {
-  const shown = shownSignals(ctx.snapshot.signals, row.card_id, ctx.segment).signals;
+  const shown = shownSignals(daySignals(ctx.snapshot), row.card_id, ctx.segment).signals;
   if (!shown.length) return null;
   // Un signal sans z (ANOMALY d'une carte nouvelle) se classe après ceux qui en ont un.
   return Math.max(...shown.map((s: Signal) => (s.z === null ? 0 : Math.abs(s.z))));
@@ -121,11 +121,21 @@ export function viewRows(snapshot: Snapshot, view: View): { ctx: Context; rows: 
   let rows = window.cards.filter((r) => r.appearances > 0);
   if (view.signal) {
     const wanted = view.signal;
-    rows = rows.filter((r) => shownSignals(snapshot.signals, r.card_id, view.segment).signals.some((s) => s.type === wanted));
+    const signals = daySignals(snapshot);
+    rows = rows.filter((r) => shownSignals(signals, r.card_id, view.segment).signals.some((s) => s.type === wanted));
   }
   const column = COLUMNS.find((c) => c.key === view.sort) ?? COLUMNS[1]!;
   const sorted = sortBy(rows, (r) => column.value(r, ctx), view.order, (r) => cardName(ctx.names, r.card_id));
   return { ctx, rows: sorted };
+}
+
+/**
+ * S1, lien « Liste complète » : nombre de lignes de S2 filtrée par `type` dans `segment` (vue par
+ * défaut sinon : fenêtre et tri du défaut). C'est le même filtre que S2, donc le même compte (B1) :
+ * une carte, pas un signal (M39 : 7 j sinon 3 j), et seulement si elle apparaît dans la fenêtre.
+ */
+export function signalLinkCount(snapshot: Snapshot, segment: string, type: SignalType): number {
+  return viewRows(snapshot, { ...defaultView(snapshot), segment, signal: type }).rows.length;
 }
 
 export function viewCaption(view: View): string {

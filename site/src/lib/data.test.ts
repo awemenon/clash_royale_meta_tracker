@@ -86,4 +86,12 @@ describe('dossier de données du build', () => {
     expect(signalHistory(COLLECT_DIR, '2026-11-20', 1).every((x) => x.day === '2026-11-20')).toBe(true);
     expect(signalHistory(COLLECT_DIR, '2026-12-31')).toEqual([]); // hors des 14 jours
   });
+  it('B6 : historique S3 sans les signaux d’un jour invalide', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'site-hist-'));
+    mkdirSync(join(dir, 'snapshots'));
+    const snap = readSnapshot(COLLECT_SNAPSHOT);
+    expect(snap.signals.length).toBeGreaterThan(0);
+    writeFileSync(join(dir, 'snapshots', `${snap.D}.json`), JSON.stringify({ ...snap, day_valid: false, reasons: ['gap_too_long'] }));
+    expect(signalHistory(dir, snap.D)).toEqual([]);
+  });
 });

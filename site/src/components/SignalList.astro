@@ -3,22 +3,25 @@
 import CardName from './CardName.astro';
 import { winrateCell, wrRelCell } from '../lib/display';
 import { int, pct, points, segmentLabel, windowLabel } from '../lib/format';
-import { SIGNAL_LABELS, signalDisplay, topSignals } from '../lib/signals';
-import { cardName, iconMap, nameMap } from '../lib/table';
+import { daySignals, SIGNAL_LABELS, signalDisplay, topSignals } from '../lib/signals';
+import { cardName, iconMap, nameMap, signalLinkCount } from '../lib/table';
 import type { SignalType, Snapshot } from '../lib/types';
 import { segmentOrder } from '../lib/view';
 
 interface Props { snapshot: Snapshot; type: SignalType }
 const { snapshot, type } = Astro.props;
 const max = Number(snapshot.thresholds.SITE_SIGNALS_MAX);
-const all = snapshot.signals.filter((s) => s.type === type);
-const shown = topSignals(snapshot.signals, type, max);
+// M42 : aucun signal un jour invalide (B6).
+const signals = daySignals(snapshot);
+const all = signals.filter((s) => s.type === type);
+const shown = topSignals(signals, type, max);
 const names = nameMap(snapshot);
 const icons = iconMap(snapshot);
 const label = SIGNAL_LABELS[type];
 const headingId = `signaux-${type.toLowerCase()}`;
+// B1 : le compteur est le nombre de lignes de S2 filtrée (cartes), pas le nombre de signaux.
 const perSegment = segmentOrder(snapshot)
-  .map((segment) => ({ segment, count: all.filter((s) => String(s.segment) === segment).length }))
+  .map((segment) => ({ segment, count: signalLinkCount(snapshot, segment, type) }))
   .filter((x) => x.count > 0);
 ---
 <section aria-labelledby={headingId}>

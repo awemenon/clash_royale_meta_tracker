@@ -13,6 +13,15 @@ export const SIGNAL_LABELS: Record<SignalType, { symbol: string; text: string }>
   ANOMALY: { symbol: '◆', text: 'rupture d’un jour' },
 };
 
+/**
+ * M42 : signaux publiables du snapshot. Un jour invalide (`day_valid = false`) n'en a aucun, même
+ * si la liste du snapshot en contient (B6) ; `analyze` la vide déjà (ARCHITECTURE §11.7), le site
+ * ne s'en remet plus à lui.
+ */
+export function daySignals(snapshot: Pick<Snapshot, 'day_valid' | 'signals'>): Signal[] {
+  return snapshot.day_valid ? snapshot.signals : [];
+}
+
 const signalKey = (s: Signal) => `${String(s.segment).padStart(6, '0')}:${s.window}:${s.card_id}`;
 
 /**

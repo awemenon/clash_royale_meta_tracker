@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readSnapshot } from './data';
 import { COLLECT_SNAPSHOT } from './fixtures';
-import { shownSignals, signalDisplay, topSignals } from './signals';
+import { daySignals, shownSignals, signalDisplay, topSignals } from './signals';
 import type { Signal } from './types';
 
 const collect = readSnapshot(COLLECT_SNAPSHOT);
@@ -58,5 +58,13 @@ describe('signaux de la fixture (M39, M40)', () => {
   it('z vide (carte nouvelle) en fin de liste', () => {
     const list = [sig({ type: 'ANOMALY', z: null, card_id: 1 }), sig({ type: 'ANOMALY', z: 4.5, card_id: 2 })];
     expect(topSignals(list, 'ANOMALY', 10).map((s) => s.card_id)).toEqual([2, 1]);
+  });
+});
+
+describe('B6 / M42 : jour invalide', () => {
+  it('daySignals vide si day_valid = false, la liste du snapshot sinon', () => {
+    expect(collect.signals.length).toBeGreaterThan(0);
+    expect(daySignals(collect)).toBe(collect.signals);
+    expect(daySignals({ ...collect, day_valid: false })).toEqual([]);
   });
 });

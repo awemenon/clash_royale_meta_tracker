@@ -12,6 +12,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { daySignals } from './signals';
 import type { Series, SeriesCard, Signal, Snapshot } from './types';
 
 export const DATA_DIR = '../data';
@@ -115,7 +116,7 @@ export function signalHistory(dir: string, D: string, days = SIGNAL_HISTORY_DAYS
   for (const path of snapshotFiles(dir).reverse()) {
     const s = readSnapshot(path);
     if (s.D > D || s.D < from) continue;
-    for (const signal of s.signals) out.push({ day: s.D, signal });
+    for (const signal of daySignals(s)) out.push({ day: s.D, signal });
   }
   return out;
 }
