@@ -95,3 +95,4 @@
 | 2026-11-15 10:00 | **Revue J0 faite** (ROADMAP) : go de l'humain, 2 h et grâce 3 j (D62). Jalon MVP ouvert. Délégations parallèles : L53 → game-designer (spec v2.6) ; L54 → game-architect (config, T21, test du gel avant purge). |
 | 2026-11-15 13:20 | Les trois lots L51, L53, L54 ont été arrêtés vers 10:10 par la limite d'utilisation (travail partiel conservé sur le disque). Reprise de chacun là où il s'était arrêté après le renouvellement de la limite. |
 | 2026-11-15 13:40 | L51 terminé : rapport `docs/qa/SITE_V1.md`, 29 captures ; aucun bloquant ni majeur, 8 bugs mineurs, 9 écarts, tranchés en D63. Bandeau de retard calculé dans le navigateur (M42 conforme). Délégation L55 → gameplay-developer (bugs du site). |
+| 2026-11-15 13:50 | L'humain a désactivé le job cron-job.org de la sonde : plus aucun passage J0 (T12 terminée). |
