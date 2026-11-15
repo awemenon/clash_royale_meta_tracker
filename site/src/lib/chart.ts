@@ -32,7 +32,8 @@ export interface ChartModel {
   xLabels: { x: number; label: string }[];
   bands: { key: string; d: string }[];
   lines: { key: string; d: string; dashed: boolean; points: { cx: number; cy: number }[] }[];
-  markers: { x: number; day: string }[];
+  /** Repères (reset) : le texte passe à gauche de la ligne s'il sortirait du cadre à droite (B4). */
+  markers: { x: number; day: string; label: string; labelX: number; anchor: 'start' | 'end' }[];
   zeroY: number | null;
   plotted: number; // nombre de points tracés (toutes séries)
 }
@@ -96,6 +97,17 @@ export function bandPath(xs: number[], lo: (number | null)[], hi: (number | null
     .join('');
 }
 
+/** Repère vertical d'un jour partiel, avec son étiquette tenue dans le cadre `[0, width]` (B4). */
+export function markerOf(x: number, day: string, width: number): ChartModel['markers'][number] {
+  const { label, gap, labelWidth } = CHART.marker;
+  const fitsRight = x + gap + labelWidth <= width;
+  return {
+    x: Number(f(x)), day, label,
+    labelX: Number(f(fitsRight ? x + gap : x - gap)),
+    anchor: fitsRight ? 'start' : 'end',
+  };
+}
+
 export function buildChart(input: ChartInput): ChartModel {
   const { width, height, margin } = CHART;
   const plot = { left: margin.left, right: width - margin.right, top: margin.top, bottom: height - margin.bottom };
@@ -143,7 +155,7 @@ export function buildChart(input: ChartInput): ChartModel {
     yTicks: ticks.map((t) => ({ y: Number(f(sy(t))), label: input.format(t) })),
     xLabels: xIdx.map((i) => ({ x: Number(f(xs[i]!)), label: input.dayLabel(input.days[i]!) })),
     bands, lines,
-    markers: (input.markers ?? []).map((i) => ({ x: Number(f(xs[i]!)), day: input.days[i]! })),
+    markers: (input.markers ?? []).map((i) => markerOf(xs[i]!, input.days[i]!, width)),
     zeroY: input.centered ? Number(f(sy(0))) : null,
     plotted,
   };

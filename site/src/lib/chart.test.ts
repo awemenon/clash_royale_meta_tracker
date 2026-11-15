@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bandPath, buildChart, linePath, niceTicks, runs, scale } from './chart';
+import { CHART } from '../config';
+import { bandPath, buildChart, linePath, markerOf, niceTicks, runs, scale } from './chart';
 
 const days = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'];
 const base = { days, format: (v: number) => String(v), dayLabel: (d: string) => d.slice(8) };
@@ -27,6 +28,20 @@ describe('courbes SVG de S3', () => {
     expect(m.markers).toHaveLength(1);
     expect(m.yTicks[0]!.label).toBe('0'); // axe d'usage partant de 0
     expect(m.zeroY).toBeNull();
+  });
+  it('B4 : étiquette « reset » tenue dans le cadre, à gauche de la ligne au bord droit', () => {
+    const { gap, labelWidth } = CHART.marker;
+    const m = buildChart({ ...base, series: [{ key: 'u', values: [0.1, 0.1, 0.1, 0.1] }], markers: [0, 3] });
+    const [first, last] = m.markers;
+    expect(first!.anchor).toBe('start');
+    expect(first!.labelX + labelWidth).toBeLessThanOrEqual(m.width);
+    expect(last!.x).toBe(m.plot.right);
+    expect(last!.anchor).toBe('end');
+    expect(last!.labelX).toBe(m.plot.right - gap);
+    expect(last!.labelX - labelWidth).toBeGreaterThanOrEqual(0);
+    expect(markerOf(m.width - gap - labelWidth, 'd', m.width).anchor).toBe('start');
+    expect(markerOf(m.width - gap - labelWidth + 0.5, 'd', m.width).anchor).toBe('end');
+    expect(first!.label).toBe('reset');
   });
   it('axe centré sur 0 pour l’écart, avec la ligne 0', () => {
     const m = buildChart({ ...base, centered: true, series: [{ key: 'r', values: [0.01, -0.02, null, null] }] });

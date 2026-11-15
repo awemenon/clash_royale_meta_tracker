@@ -26,7 +26,7 @@ const { plot } = model;
     {model.markers.map((m) => (
       <g class="marker">
         <line x1={m.x} x2={m.x} y1={plot.top} y2={plot.bottom} />
-        <text x={m.x + 3} y={plot.top + 10}>reset</text>
+        <text x={m.labelX} y={plot.top + 10} text-anchor={m.anchor}>{m.label}</text>
       </g>
     ))}
     {model.zeroY !== null && <line class="zero" x1={plot.left} x2={plot.right} y1={model.zeroY} y2={model.zeroY} />}

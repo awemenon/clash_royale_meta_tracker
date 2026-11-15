@@ -16,4 +16,6 @@ export const CHART = {
   headroom: 0.08,
   /** Demi-étendue de l'axe quand aucun point n'est affichable (fraction : 0,05 = 5 points). */
   emptyExtent: 0.05,
+  /** Repère des jours partiels : texte, écart à la ligne et largeur réservée au texte (11 unités de police). */
+  marker: { label: 'reset', gap: 3, labelWidth: 30 },
 } as const;
