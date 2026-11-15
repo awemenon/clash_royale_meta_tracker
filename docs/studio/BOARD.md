@@ -68,7 +68,7 @@
 | L54 | Config à 2 h et grâce 3 j, T21 retrait de la sonde, test « jours figés avant la purge » | game-architect | fait | `95df86b`, `257ec87`, `aa55ccc`, `31e8eab` (+ suppression de `probe.yml` dans `40984c2`) : 814 tests verts, 57 Postgres sautés (relancé par le director) ; gel avant purge vérifié sur le calendrier réel, 4 cas ; T21 cochée ; D66 |
 | L55 | Site : bugs B1–B8, astro 7.4.12, build de production refusé sans `data/` (D63) | gameplay-developer | fait | `f0521e4`…`f693233` : 69 tests vitest verts, 0 vulnérabilité npm, build refusé sans `data/` (code 1, vérifié par le director) ; chaque bug testé et revu dans Chromium ; D64 |
 | L56a | Spec v2.7 : Q25 (`runs_ok`), constantes J0, D63 (4), D64, textes du site | game-designer | en cours | |
-| L56b | Site conforme à la spec : cadence lue dans le snapshot, « non certifiés », fenêtre incomplète sur S1, historique de S1, fixtures à 2 h | gameplay-developer | en cours | |
+| L56b | Site conforme à la spec : cadence lue dans le snapshot, « non certifiés », fenêtre incomplète sur S1, historique de S1, fixtures à 2 h | gameplay-developer | fait | `303f8c8`…`e9ccbec` : 77 tests vitest verts (relancés par le director), builds collecte et J0 verts, 29 contrôles Chromium ; aucun « 3 h » ni « 48 h » ; D67 |
 | L57 | Garde de gel (M27, D65 (1)), puis règle Q25 de `runs_ok` dès la spec v2.7 ; docstrings à 2 h | gameplay-developer | en cours | |
 
 ## Prochaines étapes
