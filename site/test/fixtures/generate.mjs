@@ -455,7 +455,8 @@ function write(root, files) {
 }
 
 // Sonde J0 : calée sur la campagne réelle, close à 24 h (GDD §8 : 2026-11-13 15:27 → 2026-11-15 07:17 UTC).
-// Un seul jour exploitable (le 14/11), aucun signal (fenêtres incomplètes).
+// Un seul jour exploitable, le 14/11 : choix synthétique, pour exercer le mode J0 du site (en réalité,
+// aucun jour de la sonde n'est exploitable, D66 (2)). Aucun signal (fenêtres incomplètes).
 {
   const D = '2026-11-14';
   const exploitable = ['2026-11-14'];
