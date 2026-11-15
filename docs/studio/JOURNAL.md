@@ -99,3 +99,4 @@
 | 2026-11-15 14:00 | L55 terminé (7 commits) : B1–B8 corrigés, astro 7.4.12, build refusé sans `data/` ; 69 tests vitest verts. D64. L54 a commité (95df86b, 257ec87), rapport attendu. |
 | 2026-11-15 14:30 | L53 terminé : spec v2.6 relue et acceptée ; garde de gel ajoutée ; D65 (Q25–Q28, écart J0). VISION et ROADMAP alignées sur 2 h et Astro. Consignes complémentaires envoyées à L54 (constantes J0, docstring de `retention`). |
 | 2026-11-15 14:35 | Délégations parallèles : L56a → game-designer (spec v2.7) ; L56b → gameplay-developer (site conforme à la spec). |
+| 2026-11-15 15:00 | L54 terminé : config à 2 h et grâce 3 j, sonde retirée (T21), gel avant purge vérifié ; 814 tests verts. D66 : aucun jour J0 exploitable, le site sera publié sur les données de collecte. Délégation L57 → gameplay-developer (garde de gel). |

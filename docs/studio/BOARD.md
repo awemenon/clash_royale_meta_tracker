@@ -65,19 +65,21 @@
 | L51 | T37 (partie sans base) : vérification QA du site v1 sur fixtures | qa-tester | fait | `docs/qa/SITE_V1.md` : build, 59 tests vitest, Lighthouse accessibilité 100 ; 0 bloquant, 0 majeur, 8 mineurs (B1–B8), 9 écarts (E1–E9) tranchés en D63 ; recomptages sur données réelles à refaire après la fusion |
 | L52 | T35 : workflow `site-data.yml` (écriture et tests, sans exécution) | gameplay-developer | fait (écriture) | `5903ae0` : 809 tests verts (57 Postgres sautés sans base), 8 tests du workflow ; exécution réelle sur GitHub à faire après T20 ; D61 |
 | L53 | Spec v2.6 : revue J0 appliquée (2 h, grâce 3 j), §5.2 recalculé, règles dérivées de la cadence, gel avant purge (M41), reports D57, D59, D61 | game-designer | fait | `docs/GDD.md` v2.6 relue : plus aucune valeur [PROV], §4.7 et §5.2 recalculés (pic 322 Mo, 64,3 %), verdicts J0 finaux, garde de gel ajoutée ; Q25–Q28 tranchées en D65 |
-| L54 | Config à 2 h et grâce 3 j, T21 retrait de la sonde, test « jours figés avant la purge » | game-architect | en cours | |
+| L54 | Config à 2 h et grâce 3 j, T21 retrait de la sonde, test « jours figés avant la purge » | game-architect | fait | `95df86b`, `257ec87`, `aa55ccc`, `31e8eab` (+ suppression de `probe.yml` dans `40984c2`) : 814 tests verts, 57 Postgres sautés (relancé par le director) ; gel avant purge vérifié sur le calendrier réel, 4 cas ; T21 cochée ; D66 |
 | L55 | Site : bugs B1–B8, astro 7.4.12, build de production refusé sans `data/` (D63) | gameplay-developer | fait | `f0521e4`…`f693233` : 69 tests vitest verts, 0 vulnérabilité npm, build refusé sans `data/` (code 1, vérifié par le director) ; chaque bug testé et revu dans Chromium ; D64 |
 | L56a | Spec v2.7 : Q25 (`runs_ok`), constantes J0, D63 (4), D64, textes du site | game-designer | en cours | |
 | L56b | Site conforme à la spec : cadence lue dans le snapshot, « non certifiés », fenêtre incomplète sur S1, historique de S1, fixtures à 2 h | gameplay-developer | en cours | |
+| L57 | Garde de gel (M27, D65 (1)), puis règle Q25 de `runs_ok` dès la spec v2.7 ; docstrings à 2 h | gameplay-developer | en cours | |
 
 ## Prochaines étapes
-1. L54 (config, retrait de la sonde), L56a (spec v2.7) et L56b (site conforme) en cours. Ensuite L57 : garde de gel (M27) et règle Q25 dans le code, avant le reset du 2026-12-07.
+1. L56a (spec v2.7), L56b (site conforme) et L57 (garde de gel, Q25) en cours. Ensuite : CI verte, PR vers `main`.
 2. Relecture de la spec v2.6, alignement de la config sur ses valeurs dérivées, CI verte.
 3. PR vers `main` (accord donné, D60, D62), puis T20 : premier passage de collecte manuel, job cron-job.org `17 */2 * * *`, `COLLECT_ENABLED = true`. Le MVP court ensuite 7 jours.
 4. T36 : import Vercel et mise en ligne du site ; `j0-aggregates.yml` puis `site-data.yml`.
 5. Après la fusion : identifier le type `unknown` ; mesurer J0-5 et J0-10 sur deux jours complets ; trancher Q14 avant le 2026-12-10.
 
 ## En attente de l'humain
+- Supprimer la variable de dépôt `PROBE_ENABLED` (plus lue depuis le retrait de la sonde).
 - Après la fusion sur `main` : créer le job cron-job.org de la collecte en `17 */2 * * *` (UTC), corps `{"ref":"main","inputs":{"trigger":"schedule"}}` (D40).
 - Vercel : **ne pas cliquer Import** avant la fusion ; à l'import, nom de projet `cr-meta-tracker` (D58), Root Directory `site`, preset Astro.
 - Q14 : classements gardés 7 jours ? (hypothèse par défaut : non pour l'instant, à décider sur mesures avant le 2026-12-10).
