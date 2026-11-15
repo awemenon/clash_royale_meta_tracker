@@ -107,3 +107,4 @@
 | 2026-11-15 16:20 | Q1, Q3, Q4 répondues par l'humain (D69) : hypothèses par défaut confirmées. |
 | 2026-11-15 16:30 | L'humain a supprimé la variable de dépôt `PROBE_ENABLED`. |
 | 2026-11-15 16:50 | L57 terminé (4 commits) : garde de gel, cadence dans le snapshot, Q25 avec sa migration ; 861 tests verts sans base, 932 avec Postgres. D70. Délégations parallèles : L59a → game-designer (spec v2.8), L59b → game-architect (documentation technique). |
+| 2026-11-15 17:10 | L59a terminé : spec v2.8 relue et acceptée ; D71. Procédure de rejeu d'un jour sans ligne confiée à L59b. |

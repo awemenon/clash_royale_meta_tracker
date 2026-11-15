@@ -3,7 +3,7 @@
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** MVP — Collecte fiable (J0 clos le 2026-11-15, voir `ROADMAP.md`)
 - **Phase :** préparation de la mise en service (spec v2.6, config, retrait de la sonde), puis PR vers `main`
-- **Version de la spec (`docs/GDD.md`) :** v2.7
+- **Version de la spec (`docs/GDD.md`) :** v2.8
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
 - **Dernière mise à jour :** 2026-11-15 10:00 UTC
@@ -71,7 +71,7 @@
 | L56b | Site conforme à la spec : cadence lue dans le snapshot, « non certifiés », fenêtre incomplète sur S1, historique de S1, fixtures à 2 h | gameplay-developer | fait | `303f8c8`…`e9ccbec` : 77 tests vitest verts (relancés par le director), builds collecte et J0 verts, 29 contrôles Chromium ; aucun « 3 h » ni « 48 h » ; D67 |
 | L57 | Garde de gel (M27, D65 (1)), puis règle Q25 de `runs_ok` dès la spec v2.7 ; docstrings à 2 h | gameplay-developer | fait | `5ffda84`, `cf8e6d1`, `cdc7585`, `91d0e93` : 861 tests verts sans base (relancés par le director), 932 avec Postgres 16 (agent) ; garde de gel testée sur les deux stockages, cas (a)–(d) et analyse absente 3 jours ; migration `20261115000000` ; D70 |
 | L58 | Site : derniers écarts à la spec v2.7 (limite « niveau des cartes, archétypes », S4 sans cadence, Vie privée et icônes, `referrerpolicy`) | gameplay-developer | fait | `853a0b2`, `08878b8` : 83 tests vitest verts (relancés par le director), 35 contrôles Chromium ; textes comparés à la spec par les tests ; aucun écart connu avec la v2.7 |
-| L59a | Spec v2.8 : rattrapage du jour du reset (M41, M27), purge pendant un report, levée de la garde, chiffres des exemples A, C, F ; Q29, Q30 fermées | game-designer | en cours | |
+| L59a | Spec v2.8 : rattrapage du jour du reset (M41, M27), purge pendant un report, levée de la garde, chiffres des exemples A, C, F ; Q29, Q30 fermées | game-designer | fait | `docs/GDD.md` v2.8 relue : M41 (4) rattrapage, M27 purge à `C` pendant un report et levée de la garde, exemples recalculés (1,83 / 4,80 / 6,44 %), critères (a)–(f) ; textes du site inchangés |
 | L59b | ARCHITECTURE, TASKS, README : `season_cutoff`, 3e migration, colonne `runs_degraded_m20`, D61 (1), D64 (3), T35 | game-architect | en cours | |
 
 ## Prochaines étapes
