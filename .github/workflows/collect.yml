@@ -1,8 +1,9 @@
-# Collecte MVP (M3). Grille COLLECT_CRON (3 h [PROV]) via cron-job.org ; cron GitHub de secours à 6 h
-# (D45 (3)). Un seul passage à la fois ; un passage `schedule` sur un créneau déjà honoré s'arrête (étape 0).
-# Activation : variable de dépôt COLLECT_ENABLED=true, une fois Supabase prêt (L7).
+# Collecte MVP (M3). Grille COLLECT_CRON toutes les 2 h (D62) via cron-job.org ; cron GitHub de secours
+# à 6 h (D45 (3), ligne de planification inchangée, D36) : ses 4 créneaux sont 4 des 12 créneaux de la grille.
+# Un seul passage à la fois ; un passage `schedule` sur un créneau déjà honoré s'arrête (étape 0).
+# Activation : variable de dépôt COLLECT_ENABLED=true, une fois Supabase prêt (L7, T20).
 # Déclencheur principal (D38) : cron-job.org appelle l'API workflow_dispatch aux mêmes créneaux
-# (17 */3 * * * = COLLECT_CRON, fuseau UTC) avec le corps {"ref": "main", "inputs": {"trigger": "schedule"}}.
+# (17 */2 * * * = COLLECT_CRON, fuseau UTC) avec le corps {"ref": "main", "inputs": {"trigger": "schedule"}}.
 # Ce passage compte alors comme planifié (M3, M22) : trigger = schedule, scheduled_at recalculé
 # depuis COLLECT_CRON, et il obéit à COLLECT_ENABLED comme le cron. Le cron GitHub reste en secours.
 # Lancement à la main (onglet Actions) : trigger = manual, scheduled_at = null (D34 (1)).
@@ -31,7 +32,7 @@ jobs:
     # Un passage planifié (cron GitHub ou dispatch trigger=schedule) ne tourne que si COLLECT_ENABLED.
     if: (github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule') || vars.COLLECT_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40  # le script s'arrête lui-même à RUN_TIMEOUT_MIN = 30
+    timeout-minutes: 40  # le script s'arrête lui-même à RUN_TIMEOUT_MIN = 30 ; < 120 min entre deux créneaux
     env:
       GH_RUN_ID: ${{ github.run_id }}
       GH_RUN_ATTEMPT: ${{ github.run_attempt }}

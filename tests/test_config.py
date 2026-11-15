@@ -1,5 +1,6 @@
-"""Les valeurs de la spec v2.0 sont présentes sous leur nom exact (D12) ; les valeurs dérivées
-de la cadence suivent les formules de §4.7 (avec le jour valide assoupli de D45 (1))."""
+"""Les valeurs de la spec sont présentes sous leur nom exact (D12) ; les valeurs dérivées de la
+cadence suivent les formules de §4.7 (avec le jour valide assoupli de D45 (1)). Cadence 2 h et grâce
+de purge 3 j : revue J0 (D62)."""
 
 import math
 from datetime import date, datetime, timedelta, timezone
@@ -13,8 +14,8 @@ SPEC_V2_0 = {
     "DAY_BOUNDARY_TZ": "UTC",
     "RANKING_TARGET_SIZE": 1000, "RANKING_PAGE_SIZE": 1000, "RANKING_MIN_SIZE": 900,
     "SEGMENT_BOUNDS": (100, 500, 1000),
-    # M3, §4.7 [PROV] (D44) ; COLLECT_RUNS_PER_DAY_MIN et COLLECT_MAX_GAP_H : D45 (1)
-    "COLLECT_CRON": "17 */3 * * *", "COLLECT_INTERVAL_H": 3, "COLLECT_RUNS_PER_DAY_MIN": 7,
+    # M3, §4.7 (D62 : 2 h) ; COLLECT_RUNS_PER_DAY_MIN et COLLECT_MAX_GAP_H : D45 (1)
+    "COLLECT_CRON": "17 */2 * * *", "COLLECT_INTERVAL_H": 2, "COLLECT_RUNS_PER_DAY_MIN": 11,
     "MAX_CONCURRENCY": 8, "MAX_REQUESTS_PER_SECOND": 10, "REQUEST_TIMEOUT_S": 10,
     "RETRY_MAX_ATTEMPTS": 4, "RETRY_BACKOFF_BASE_S": 2, "RETRY_BACKOFF_MAX_S": 30,
     "RETRY_JITTER": 0.2, "RATE_LIMIT_COOLDOWN_S": 10, "ABORT_ERROR_RATE": 0.5, "ABORT_MIN_CALLS": 50,
@@ -29,22 +30,22 @@ SPEC_V2_0 = {
     "API_ERROR_RATE_WARN": 0.02, "API_ERROR_RATE_MAX": 0.10, "HTTP_429_RATE_WARN": 0.01,
     "BATTLELOG_CAPACITY": 30, "GAP_PLAYER_RATE_MAX": 0.05, "MISSED_BATTLE_RATE_MAX": 0.03,
     "RUN_TIMEOUT_MIN": 30,
-    "CRON_DELAY_WARN_MIN": 30, "COLLECT_SLOT_TOLERANCE_MIN": 60, "COLLECT_MAX_GAP_H": 7,
+    "CRON_DELAY_WARN_MIN": 20, "COLLECT_SLOT_TOLERANCE_MIN": 40, "COLLECT_MAX_GAP_H": 4 + 40 / 60,
     "RUN_DURATION_WARN_MIN": 15, "ACTIONS_MINUTES_MONTHLY_BUDGET": 2000, "ACTIONS_MINUTES_WARN_RATIO": 0.75,
     "DB_QUOTA_BYTES": 500_000_000, "DB_SIZE_WARN_RATIO": 0.70, "DB_SIZE_FAIL_RATIO": 0.90,
     "DB_DAYS_TO_WARN_MIN": 30,
     # M23, M25 : « 7 jours glissants × 30/7 » (D26 (5))
     "ROLLING_DAYS": 7, "DAYS_PER_MONTH": 30,
-    # M27 (D44, D45 (6), D47 : purge alignée sur les saisons)
-    "RETENTION_DAYS": 42, "RETENTION_TARGET_RATIO": 0.60,
+    # M27 (D44, D45 (6), D47 : purge alignée sur les saisons ; D62 : grâce 3 j)
+    "RETENTION_DAYS": 38, "RETENTION_TARGET_RATIO": 0.60,
     # Saisons CR (D47, D49)
     "SEASON_START_WEEKDAY": 0, "SEASON_RESET_HOUR_UTC": 8, "SEASON_MAX_DAYS": 35,
-    "SEASON_PURGE_GRACE_DAYS": 7,
+    "SEASON_PURGE_GRACE_DAYS": 3,
 }
 
 # Clés d'architecture introduites avec la v2 (hors spec).
 ARCHITECTURE_V2 = {
-    "COLLECT_SLOTS_PER_DAY": 8,
+    "COLLECT_SLOTS_PER_DAY": 12,
     "COLLECT_SLOTS_MISSED_TOLERATED": 1,  # D45 (1)
     "COLLECT_BACKUP_CRON": "17 */6 * * *",  # D45 (3), ligne `cron:` de collect.yml inchangée (D36)
 }
@@ -76,24 +77,28 @@ def test_cadence_formulas():
 
 
 def test_valid_day_rule_d45():
-    """D45 (1) : 7 passages `ok` sur 8 et aucun écart > 7 h. Avec 0 créneau toléré, on retrouve
-    la lecture stricte de §4.7 (24 / I passages, écart max I + tolérance)."""
+    """D45 (1) à 2 h (D62) : 11 passages `ok` sur 12 et aucun écart > 4 h 40. Avec 0 créneau toléré,
+    on retrouve la lecture stricte de §4.7 (24 / I passages, écart max I + tolérance = 2 h 40)."""
     i, tol_h = config.COLLECT_INTERVAL_H, config.COLLECT_SLOT_TOLERANCE_MIN / 60
     n = config.COLLECT_SLOTS_MISSED_TOLERATED
-    assert config.COLLECT_RUNS_PER_DAY_MIN == 24 // i - n == 7
-    assert config.COLLECT_MAX_GAP_H == (1 + n) * i + tol_h == 7
+    assert config.COLLECT_RUNS_PER_DAY_MIN == 24 // i - n == 11
+    assert config.COLLECT_MAX_GAP_H == (1 + n) * i + tol_h
+    assert config.COLLECT_MAX_GAP_H * 60 == pytest.approx(280)  # 4 h 40
     strict_gap = i + tol_h
-    assert (config.COLLECT_RUNS_PER_DAY_MIN + n, strict_gap) == (8, 4)  # valeurs de §4.7
+    assert config.COLLECT_RUNS_PER_DAY_MIN + n == 12
+    assert strict_gap * 60 == pytest.approx(160)  # 2 h 40
     # un créneau manqué (écart 2 I, plus le retard toléré) ne crée pas d'écart ; deux, oui
     assert 2 * i + tol_h <= config.COLLECT_MAX_GAP_H < 3 * i
 
 
 def test_cadence_formulas_hold_for_other_intervals():
-    """Les formules restent cohérentes si la revue J0 change la cadence (2, 4 ou 6 h) : seule la
-    ligne COLLECT_INTERVAL_H change, le module est réévalué à part (le vrai `config` est intact)."""
-    for interval, expected in ((2, (12, 11, 40, 20)), (4, (6, 5, 80, 40)), (6, (4, 3, 120, 60))):
+    """Les formules restent cohérentes pour une autre cadence (3, 4 ou 6 h) : seule la ligne
+    COLLECT_INTERVAL_H change, le module est réévalué à part (le vrai `config` est intact)."""
+    line = "COLLECT_INTERVAL_H = 2  # D62"
+    assert Path(config.__file__).read_text(encoding="utf-8").count(line) == 1
+    for interval, expected in ((3, (8, 7, 60, 30)), (4, (6, 5, 80, 40)), (6, (4, 3, 120, 60))):
         source = Path(config.__file__).read_text(encoding="utf-8").replace(
-            "COLLECT_INTERVAL_H = 3  # [PROV]", f"COLLECT_INTERVAL_H = {interval}  # [PROV]"
+            line, f"COLLECT_INTERVAL_H = {interval}  # D62"
         )
         namespace: dict[str, object] = {"__name__": "config_variant"}
         exec(compile(source, "config_variant", "exec"), namespace)
@@ -102,7 +107,7 @@ def test_cadence_formulas_hold_for_other_intervals():
         assert got == expected, interval
         assert namespace["COLLECT_CRON"] == f"17 */{interval} * * *"
         assert namespace["COLLECT_MAX_GAP_H"] == pytest.approx(2 * interval + expected[2] / 60)
-    assert config.COLLECT_INTERVAL_H == 3
+    assert config.COLLECT_INTERVAL_H == 2
 
 
 def test_quality_runs_expected_matches_slots():
@@ -113,28 +118,36 @@ def test_quality_runs_expected_matches_slots():
     assert quality.runs_expected() == len(quality.cron_slots(day)) == config.COLLECT_SLOTS_PER_DAY
 
 
+JOB_SKIPPED_BILLED_MIN = 1  # §4.7 : un job arrêté à l'étape 0 (créneau déjà honoré) ≈ 1 min arrondie
+
+
 def test_actions_minutes_and_archive_assets_budget():
-    """§4.7 : ≈ 720 min Actions/mois sous 1 500 (75 % de 2 000), même en pire cas avec le cron
-    de secours ; 248 assets d'archive par mois, sous la limite de 1 000 par release."""
+    """§4.7 à 2 h (D62) : 12 × 30 × 3 = 1 080 min Actions/mois sous 1 500 (75 % de 2 000) ; avec le
+    cron de secours (4 créneaux/jour, arrêtés à l'étape 0) : 1 200. Pire cas « un second job sur
+    chaque créneau, arrêté à l'étape 0 » : 1 440, encore sous 1 500 ; deux jobs **complets** par
+    créneau (2 160) dépasseraient le budget de 2 000 : l'étape 0 est indispensable à 2 h.
+    372 assets d'archive par mois, sous la limite de 1 000 par release."""
     runs_per_month = config.COLLECT_SLOTS_PER_DAY * config.DAYS_PER_MONTH
     minutes = runs_per_month * JOB_BILLED_MIN
     warn = config.ACTIONS_MINUTES_WARN_RATIO * config.ACTIONS_MINUTES_MONTHLY_BUDGET
-    assert minutes == 720 and minutes <= warn == 1500
+    assert minutes == 1080 and minutes <= warn == 1500
     backup_per_day = 24 // int(config.COLLECT_BACKUP_CRON.split()[1].removeprefix("*/"))
-    assert (runs_per_month + backup_per_day * config.DAYS_PER_MONTH) * JOB_BILLED_MIN <= warn
-    assert 2 * minutes <= warn  # pire cas de §4.7 : deux jobs par créneau
+    assert backup_per_day == 4
+    assert minutes + backup_per_day * config.DAYS_PER_MONTH * JOB_SKIPPED_BILLED_MIN == 1200 <= warn
+    assert minutes + runs_per_month * JOB_SKIPPED_BILLED_MIN == 1440 <= warn  # un 2e job par créneau
+    assert 2 * minutes > config.ACTIONS_MINUTES_MONTHLY_BUDGET  # deux jobs complets : hors budget
     assets = config.COLLECT_SLOTS_PER_DAY * 31
-    assert assets == 248 < RELEASE_MAX_ASSETS
+    assert assets == 372 < RELEASE_MAX_ASSETS
 
 
 def test_job_timeout_below_interval():
-    """M21 : RUN_TIMEOUT_MIN < timeout du job (40) < COLLECT_INTERVAL_H × 60 (180)."""
+    """M21 : RUN_TIMEOUT_MIN < timeout du job (40) < COLLECT_INTERVAL_H × 60 (120)."""
     assert config.RUN_TIMEOUT_MIN < JOB_TIMEOUT_MIN < config.COLLECT_INTERVAL_H * 60
     assert _job_timeouts("collect.yml") == {"collect": JOB_TIMEOUT_MIN}
 
 
 def test_backup_cron_slots_are_collect_slots():
-    """D45 (3) : chaque créneau du cron de secours (6 h) est aussi un créneau de COLLECT_CRON (3 h) :
+    """D45 (3) : chaque créneau du cron de secours (6 h) est aussi un créneau de COLLECT_CRON (2 h) :
     un passage du secours a un `scheduled_at` sur la grille et honore un vrai créneau."""
     from datetime import date
 
@@ -151,11 +164,15 @@ def test_dedup_candidate_count():
 
 
 def test_retention_keys():
-    """M27, §5.2 : marge de 10 points sous DB_SIZE_WARN_RATIO ; la borne dérivée (35 + 7 = 42 j)
-    couvre au moins la fenêtre glissante et le délai d'avertissement du quota."""
+    """M27, §5.2 : marge de 10 points sous DB_SIZE_WARN_RATIO ; la borne dérivée (35 + 3 = 38 j, D62)
+    couvre au moins la fenêtre glissante et le délai d'avertissement du quota. M41 : la grâce couvre
+    le recalcul `D − CARD_STATS_RECOMPUTE_DAYS … D` (2 + 1 = 3 jours)."""
     assert math.isclose(config.DB_SIZE_WARN_RATIO - config.RETENTION_TARGET_RATIO, 0.10)
-    assert config.RETENTION_DAYS == config.SEASON_MAX_DAYS + config.SEASON_PURGE_GRACE_DAYS == 42
+    assert config.RETENTION_DAYS == config.SEASON_MAX_DAYS + config.SEASON_PURGE_GRACE_DAYS == 38
     assert config.RETENTION_DAYS >= max(config.ROLLING_DAYS, config.DB_DAYS_TO_WARN_MIN)
+    assert config.SEASON_PURGE_GRACE_DAYS >= config.CARD_STATS_RECOMPUTE_DAYS + 1
+    # le dernier jour d'une saison (jour du reset) est clos et recalculable avant la coupure
+    assert config.CARD_DAY_CLOSE_LAG_H < config.SEASON_RESET_HOUR_UTC
 
 
 # --------------------------------------------------------------------------- saisons CR (D47, D49)
@@ -222,14 +239,17 @@ def test_season_of_across_year_end():
 
 
 def test_season_purge_cutoff():
-    """D47 : saison précédente purgée quand la suivante a 7 jours ; au plus 35 + 7 = 42 j en base."""
-    # saison du 2 nov. 08:00 : jusqu'au 9 nov. 08:00 exclu, on garde la saison d'octobre (5 oct.)
-    assert config.season_purge_cutoff(utc(2026, 11, 9, 7, 59)) == reset(2026, 10, 5)
-    assert config.season_purge_cutoff(reset(2026, 11, 9)) == reset(2026, 11, 2)
+    """D47, D62 : saison précédente purgée quand la suivante a 3 jours ; au plus 35 + 3 = 38 j en base."""
+    # saison du 2 nov. 08:00 : jusqu'au 5 nov. 08:00 exclu, on garde la saison d'octobre (5 oct.)
+    assert config.season_purge_cutoff(utc(2026, 11, 5, 7, 59)) == reset(2026, 10, 5)
+    assert config.season_purge_cutoff(utc(2026, 11, 5, 8)) == reset(2026, 11, 2)
     assert config.season_purge_cutoff(utc(2026, 11, 14, 0, 17)) == reset(2026, 11, 2)
-    # passage d'année : saison du 4 janv. 2027 08:00, grâce jusqu'au 11 janv. 08:00
-    assert config.season_purge_cutoff(utc(2027, 1, 11, 7, 59)) == reset(2026, 12, 7)
-    assert config.season_purge_cutoff(reset(2027, 1, 11)) == reset(2027, 1, 4)
+    # saison du 7 déc. 2026 : purge de novembre le jeudi 10 déc. à 08:00
+    assert config.season_purge_cutoff(utc(2026, 12, 10, 7, 59, 59)) == reset(2026, 11, 2)
+    assert config.season_purge_cutoff(utc(2026, 12, 10, 8)) == reset(2026, 12, 7)
+    # passage d'année : saison du 4 janv. 2027 08:00, grâce jusqu'au 7 janv. 08:00
+    assert config.season_purge_cutoff(utc(2027, 1, 7, 7, 59)) == reset(2026, 12, 7)
+    assert config.season_purge_cutoff(utc(2027, 1, 7, 8)) == reset(2027, 1, 4)
     # borne : la donnée la plus ancienne en base n'a jamais plus de RETENTION_DAYS jours
     t = utc(2026, 1, 1)
     while t < utc(2028, 1, 1):
@@ -253,12 +273,24 @@ def test_api_base_url_override(monkeypatch):
 
 
 def test_workflow_crons_match_config():
-    """Le YAML ne peut pas lire la config Python : on vérifie la cohérence ici (M3, D10).
-    collect.yml porte le cron de secours (D45 (3)), pas la grille COLLECT_CRON."""
+    """Le YAML ne peut pas lire la config Python : on vérifie la cohérence ici (M3).
+    collect.yml porte le cron de secours (D45 (3)), pas la grille COLLECT_CRON ; c'est la seule ligne
+    `cron:` du dépôt depuis le retrait de la sonde (T21)."""
     collect = (WORKFLOWS / "collect.yml").read_text()
     assert f'cron: "{config.COLLECT_BACKUP_CRON}"' in collect
     assert collect.count("cron:") == 1
-    assert f'cron: "{config.PROBE_CRON}"' in (WORKFLOWS / "probe.yml").read_text()
+    others = [p.name for p in WORKFLOWS.glob("*.yml") if p.name != "collect.yml" and "cron:" in p.read_text()]
+    assert others == []
+
+
+def test_probe_workflow_removed():
+    """T21 (D10, D62) : plus de workflow de sonde ni de variable PROBE_ENABLED ; `probe analyze`
+    garde la grille horaire de la campagne close (PROBE_CRON) pour rejouer le rapport J0."""
+    assert not (WORKFLOWS / "probe.yml").exists()
+    for path in WORKFLOWS.glob("*.yml"):
+        text = path.read_text()
+        assert "PROBE_ENABLED" not in text and "tracker.probe run" not in text, path.name
+    assert config.PROBE_CRON == "17 * * * *"
 
 
 def _last_step(workflow: str) -> str:
@@ -271,14 +303,6 @@ def test_collect_last_step_finalizes_job():
     last = _last_step("collect.yml")
     assert "if: always()" in last
     assert "python -m tracker.collect" in last and "--finalize-job" in last
-
-
-def test_probe_job_json_has_job_start_and_end():
-    """D20, M23 (J0) : job.json est écrit à la dernière étape, avec le début et la fin du job."""
-    last = _last_step("probe.yml")
-    assert "job.json" in last and "if: always()" in last
-    assert '"job_started_at"' in last and '"job_finished_at"' in last
-    assert "$JOB_STARTED_AT" in last and "$(date -u" in last
 
 
 def _job_timeouts(workflow: str) -> dict[str, int]:
@@ -299,8 +323,8 @@ def _job_timeouts(workflow: str) -> dict[str, int]:
 
 def test_job_timeouts_exceed_run_timeout():
     """D29 (1) : le délai du script (RUN_TIMEOUT_MIN) se déclenche avant celui de GitHub,
-    pour que le passage laisse une trace (summary.json en J0, ligne collection_runs au MVP)."""
-    for workflow, expected_jobs in (("probe.yml", {"probe"}), ("collect.yml", {"collect"})):
+    pour que le passage laisse une trace (ligne collection_runs)."""
+    for workflow, expected_jobs in (("collect.yml", {"collect"}),):
         timeouts = _job_timeouts(workflow)
         assert set(timeouts) == expected_jobs, (workflow, timeouts)
         for job, minutes in timeouts.items():
@@ -323,8 +347,8 @@ def test_collect_workflow_d34_d38():
 
 
 def test_workflow_action_versions():
-    """Versions majeures des actions officielles, identiques dans les trois workflows."""
-    for workflow in ("ci.yml", "probe.yml", "collect.yml"):
+    """Versions majeures des actions officielles, identiques dans les workflows Python."""
+    for workflow in ("ci.yml", "collect.yml", "j0-aggregates.yml", "site-data.yml"):
         text = (WORKFLOWS / workflow).read_text()
         assert "actions/checkout@v7" in text and "actions/setup-python@v7" in text, workflow
         assert "actions/checkout@v4" not in text and "actions/setup-python@v5" not in text, workflow
@@ -371,7 +395,7 @@ def test_collect_retention_step_order():
 SPEC_V2_5_CARDS = {
     "CARD_STATS_BATTLE_TYPES": ("pathOfLegend",), "CARD_SPLIT_VARIANTS": False,
     "CARD_WINRATE_EXCLUDES_MIRRORS": True, "CARD_WINRATE_EXCLUDES_DRAWS": True,
-    "CARD_DAY_CLOSE_LAG_H": 3, "CARD_STATS_RECOMPUTE_DAYS": 2,
+    "CARD_DAY_CLOSE_LAG_H": 2, "CARD_STATS_RECOMPUTE_DAYS": 2,
     "USAGE_MIN_DECKS": 200, "WINRATE_MIN_GAMES": 100, "WINRATE_CONFIDENT_GAMES": 400,
     # M35–M44, M42, §10.8 (T31)
     "CARD_WINDOWS_DAYS": (3, 7, 14), "WINDOW_MAX_INVALID_DAYS": {1: 0, 3: 0, 7: 1, 14: 2},

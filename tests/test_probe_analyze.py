@@ -412,7 +412,8 @@ def test_cadence_observed_misses_and_m16_archive(tmp_path):
 
 
 def test_rotation_per_collect_interval_slice(tmp_path):
-    """J0-12 v2 : rotation par tranche de COLLECT_INTERVAL_H (3 h [PROV])."""
+    """J0-12 v2 : rotation par tranche de J0_GO_CADENCE_H (3 h, cadence de la campagne J0 ; la
+    production tourne à 2 h depuis D62)."""
     first = at(0, 17)
     battles = regular_battles(900, [P1, P2, P3, P4], first, 7)
     for h in range(7):
@@ -420,7 +421,7 @@ def test_rotation_per_collect_interval_slice(tmp_path):
         probe_at(tmp_path, first + timedelta(hours=h), ranking, battles)
     rotation = pa.analyze(tmp_path / "runs")["metrics"]["M24_rotation"]
     sliced = rotation["per_interval"]
-    assert sliced["interval_h"] == config.COLLECT_INTERVAL_H == 3
+    assert sliced["interval_h"] == config.J0_GO_CADENCE_H == 3
     assert sliced["intervals"] == 4  # séries 0:17/3:17/6:17, 1:17/4:17, 2:17/5:17
     moved = [i for i in sliced["items"] if i["entered"] or i["left"]]
     assert len(moved) == 1 and (moved[0]["entered"], moved[0]["left"]) == (1, 2)  # 3:17 → 6:17
@@ -549,8 +550,8 @@ def test_volume_on_two_complete_days(tmp_path):
     # §5.2 : R_max = ⌊(RETENTION_TARGET_RATIO × quota − S_fixe) / S_jour⌋, R_70 idem à 70 %
     assert db["r_max"] == (config.RETENTION_TARGET_RATIO * config.DB_QUOTA_BYTES - config.J0_S_FIXE_BYTES) // expected
     assert db["r_70"] == (config.DB_SIZE_WARN_RATIO * config.DB_QUOTA_BYTES - config.J0_S_FIXE_BYTES) // expected
-    assert db["peak"]["days_in_base"] == config.RETENTION_DAYS == 42
-    assert db["peak"]["bytes"] == pytest.approx(config.J0_S_FIXE_BYTES + 42 * expected)
+    assert db["peak"]["days_in_base"] == config.RETENTION_DAYS == 38  # 35 + 3 (D62)
+    assert db["peak"]["bytes"] == pytest.approx(config.J0_S_FIXE_BYTES + 38 * expected)
 
 
 # ---------------------------------------------------------------------------
@@ -757,30 +758,31 @@ class _RankedRun:
 
 
 @pytest.mark.parametrize(("per_day", "r_max", "r_70", "verdict"), [
-    # tableau de §5.2 (S_fixe ≈ 20 Mo, 3 h) : préliminaire, bas, haut
+    # tableau de §5.2 (S_fixe ≈ 20 Mo, 3 h : cadence de J0-4 go) : préliminaire, bas, haut
     (14_700, 48, 57, pa.VERDICT_GO),
     (10_000, 67, 80, pa.VERDICT_GO),
     (20_000, 37, 43, pa.VERDICT_CONDITIONAL),
     (24_000, 31, 36, pa.VERDICT_NO_GO),
 ])
 def test_j0_10_v2_r_max(per_day, r_max, r_70, verdict):
-    db = pa.db_estimate(_volume(per_day), [_RankedRun()], config.COLLECT_INTERVAL_H)
+    db = pa.db_estimate(_volume(per_day), [_RankedRun()], config.J0_GO_CADENCE_H)
     s_day = per_day * 343 + 8 * 1000 * 80 + 50_000
     assert db["bytes_per_day"] == pytest.approx(s_day)
     assert (db["r_max"], db["r_70"]) == (r_max, r_70)
     assert db["r_max"] == int((config.RETENTION_TARGET_RATIO * config.DB_QUOTA_BYTES - config.J0_S_FIXE_BYTES)
                               // s_day)
     assert pa.j0_10(db)["verdict"] == verdict
-    # pic par saison : 28 j (35 j en base) et 35 j (42 j en base) ; saisons depuis celle du dernier passage
-    assert db["peak_by_season_days"]["28"]["days_in_base"] == 35
-    assert db["peak_by_season_days"]["35"]["bytes"] == pytest.approx(config.J0_S_FIXE_BYTES + 42 * s_day)
+    # pic par saison (grâce 3 j, D62) : 28 j (31 j en base) et 35 j (38 j en base) ; saisons depuis
+    # celle du dernier passage
+    assert db["peak_by_season_days"]["28"]["days_in_base"] == 31
+    assert db["peak_by_season_days"]["35"]["bytes"] == pytest.approx(config.J0_S_FIXE_BYTES + 38 * s_day)
     assert [(s["start"], s["days"], s["peak_at"]) for s in db["seasons"]] == [
-        ("2026-11-02T08:00:00Z", 35, "2026-12-14T08:00:00Z"),
-        ("2026-12-07T08:00:00Z", 28, "2027-01-11T08:00:00Z"),
-        ("2027-01-04T08:00:00Z", 28, "2027-02-08T08:00:00Z"),
+        ("2026-11-02T08:00:00Z", 35, "2026-12-10T08:00:00Z"),
+        ("2026-12-07T08:00:00Z", 28, "2027-01-07T08:00:00Z"),
+        ("2027-01-04T08:00:00Z", 28, "2027-02-04T08:00:00Z"),
     ]
-    if per_day == 14_700:  # §5.2 : ≈ 261 Mo (52 %) au pic de 42 j
-        assert db["peak"]["mb"] == pytest.approx(261, abs=1)
+    if per_day == 14_700:  # §5.2 à 3 h : ≈ 238 Mo au pic de 38 j (≈ 261 Mo à 42 j)
+        assert db["peak"]["mb"] == pytest.approx(238, abs=1)
 
 
 def test_j0_10_not_measurable_without_volume():
@@ -826,7 +828,8 @@ def test_rematch_with_other_decks_is_not_paired(tmp_path):
 
 def test_j0_thresholds_live_in_config():
     """D32 (4) : seuils de §8 et tailles unitaires de §5.2 en config, aux valeurs de la spec v2.2."""
-    assert config.J0_GO_CADENCE_H == config.COLLECT_INTERVAL_H == 3
+    # J0-4 : go à 3 h (§8), découplé de la cadence retenue en production (2 h, D62)
+    assert config.J0_GO_CADENCE_H == 3 and config.COLLECT_INTERVAL_H == 2
     assert config.J0_CONDITIONAL_CADENCE_H == 2
     assert config.J0_ACTIONS_MINUTES_GO == 1500
     assert config.J0_DT_P999_GO_MAX_S == config.DEDUP_TIME_TOLERANCE_S == 2

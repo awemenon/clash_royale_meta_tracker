@@ -1,4 +1,4 @@
-"""T26 — conservation et purge par saison (M27, ARCHITECTURE §5.2, D47, D48, D49).
+"""T26 — conservation et purge par saison (M27, ARCHITECTURE §5.2, D47, D48, D49, D62 : grâce 3 j).
 
 `run_retention` et `main` sur les deux stockages (fichiers, et Postgres si `TEST_DATABASE_URL`) ;
 la collecte (observations antérieures à la coupure) et `tracker.quality --day` sur un jour figé.
@@ -23,8 +23,9 @@ from tracker.storage.files import FileStorage
 UTC = timezone.utc
 C_OCT = datetime(2026, 10, 5, 8, tzinfo=UTC)
 C_NOV = datetime(2026, 11, 2, 8, tzinfo=UTC)
-NIGHT = datetime(2026, 11, 9, 0, 17, tzinfo=UTC)  # premier passage du lundi 9/11
-MORNING = datetime(2026, 11, 9, 9, 17, tzinfo=UTC)  # premier passage après le changement de coupure
+NIGHT = datetime(2026, 11, 5, 0, 17, tzinfo=UTC)  # premier passage du jeudi 5/11 (reset du 2/11 + 3 j)
+MORNING = datetime(2026, 11, 5, 8, 17, tzinfo=UTC)  # premier passage après le changement de coupure (08:00)
+STEP = timedelta(hours=config.COLLECT_INTERVAL_H)  # passage suivant de la grille (2 h)
 
 
 @pytest.fixture(params=sorted(STORAGE_FACTORIES))
@@ -52,20 +53,20 @@ def _notes(storage, gh: int) -> dict:
 
 
 def test_cutoffs_of_the_t26_example():
-    assert config.season_purge_cutoff(NIGHT) == C_OCT  # saison de novembre < 7 j : octobre gardé
+    assert config.season_purge_cutoff(NIGHT) == C_OCT  # saison de novembre < 3 j : octobre gardé
     assert config.season_purge_cutoff(MORNING) == C_NOV
 
 
 def test_t26_example_two_purges_the_same_day(storage, capsys):
-    """Le 9/11/2026 à 00:17 octobre est gardé ; à 09:17 la coupure change et octobre part d'un bloc ;
+    """Le 5/11/2026 à 00:17 octobre est gardé ; à 08:17 la coupure change et octobre part d'un bloc ;
     entre les deux et après, la purge s'arrête sans rien écrire."""
     september = _run(storage, datetime(2026, 10, 4, 12, 17, tzinfo=UTC))
     october = _run(storage, datetime(2026, 10, 20, 12, 17, tzinfo=UTC))
     orphan = _run(storage, datetime(2026, 10, 25, 12, 17, tzinfo=UTC), archived=False)
-    november = _run(storage, datetime(2026, 11, 5, 12, 17, tzinfo=UTC))
+    november = _run(storage, datetime(2026, 11, 3, 12, 17, tzinfo=UTC))
     old_sept = battle(september, at=C_OCT - timedelta(seconds=1))
     oct_1 = battle(october, at=datetime(2026, 10, 15, 20, tzinfo=UTC), tags=(TAG_A, TAG_D))
-    oct_last = battle(october, at=C_NOV - timedelta(seconds=1))  # C − 1 s : supprimée à 09:17
+    oct_last = battle(october, at=C_NOV - timedelta(seconds=1))  # C − 1 s : supprimée à 08:17
     no_archive = battle(orphan, at=datetime(2026, 10, 25, 11, tzinfo=UTC))
     nov_first = battle(november, at=C_NOV, tags=(TAG_D, TAG_B) if TAG_D < TAG_B else (TAG_B, TAG_D))  # à C : gardée
     storage.upsert_battles([old_sept, oct_1, oct_last, no_archive, nov_first])
@@ -79,13 +80,13 @@ def test_t26_example_two_purges_the_same_day(storage, capsys):
     left = storage.get_battles(b.battle_id for b in (old_sept, oct_1, oct_last, no_archive, nov_first))
     assert set(left) == {oct_1.battle_id, oct_last.battle_id, no_archive.battle_id, nov_first.battle_id}
 
-    # 03:17 : même coupure, déjà appliquée aujourd'hui → rien
-    _run(storage, NIGHT + timedelta(hours=3), gh=102)
-    second = retention.run_retention(storage, NIGHT + timedelta(hours=3, minutes=2), 102, 1)
+    # 02:17 : même coupure, déjà appliquée aujourd'hui → rien
+    _run(storage, NIGHT + STEP, gh=102)
+    second = retention.run_retention(storage, NIGHT + STEP + timedelta(minutes=2), 102, 1)
     assert not second.ran and second.result is None
     assert "retention" not in _notes(storage, 102)
 
-    # 09:17 : coupure 2026-11-02T08:00Z, toute la saison d'octobre part ; garde P1 sur l'orphelin
+    # 08:17 : coupure 2026-11-02T08:00Z, toute la saison d'octobre part ; garde P1 sur l'orphelin
     _run(storage, MORNING, gh=103)
     third = retention.run_retention(storage, MORNING + timedelta(minutes=2), 103, 1)
     assert third.ran and third.cutoff == C_NOV
@@ -99,9 +100,9 @@ def test_t26_example_two_purges_the_same_day(storage, capsys):
     out = capsys.readouterr().out
     assert "::warning::M27 : 1 ligne(s) battles" in out
 
-    # 12:17 : déjà fait à cette coupure ; collection_runs intactes (8 lignes)
-    _run(storage, MORNING + timedelta(hours=3), gh=104)
-    assert not retention.run_retention(storage, MORNING + timedelta(hours=3, minutes=2), 104, 1).ran
+    # 10:17 : déjà fait à cette coupure ; collection_runs intactes (8 lignes)
+    _run(storage, MORNING + STEP, gh=104)
+    assert not retention.run_retention(storage, MORNING + STEP + timedelta(minutes=2), 104, 1).ran
     far = timedelta(days=400)
     assert len(storage.list_runs(NIGHT - far, NIGHT + far)) == 8
 

@@ -31,7 +31,7 @@ FAKE_DB_PASSWORD = "pw-T15-FAKE-SECRET-91ac3d"
 FAKE_DSN = f"postgresql://collector:{FAKE_DB_PASSWORD}@127.0.0.1:1/meta?connect_timeout=1"
 BASE_URL = "https://api.example.test/v1"
 T0 = datetime(2026, 11, 13, 12, 17, 30, tzinfo=timezone.utc)  # 30 s après le créneau de 12 h 17
-INTERVAL = timedelta(hours=config.COLLECT_INTERVAL_H)  # créneau suivant (3 h [PROV])
+INTERVAL = timedelta(hours=config.COLLECT_INTERVAL_H)  # créneau suivant (2 h, D62)
 ENV = {"GH_RUN_ID": "777", "GH_RUN_ATTEMPT": "1", "JOB_STARTED_AT": "2026-11-13T12:16:00Z",
        "GITHUB_SHA": "abc123"}
 TAG_C = "#YVJ2C8Q0"
@@ -469,24 +469,25 @@ def test_internal_error_still_finishes_row(tmp_path):
 def test_missed_slot_and_calendar_gap_are_signalled(tmp_path, capsys):
     storage, out = FileStorage(tmp_path / "db"), tmp_path / "out"
     run(storage, out)
-    later = T0 + timedelta(hours=9, minutes=45)  # 22 h 02 : 15 h 17 et 18 h 17 manqués, écart 9 h 45
+    # à 2 h : 18 h 47 ; 14 h 17 et 16 h 17 manqués, écart 6 h 30 (> 4 h 40)
+    later = T0 + 3 * INTERVAL + timedelta(minutes=30)
     outcome, _ = run(storage, out, at=later)
     calendar = outcome.metrics.notes["calendar"]
-    assert calendar["slots_missed_since_prev"] == 2  # 21 h 17 : fenêtre encore ouverte, et honorée
-    assert calendar["gap_since_success_h"] == pytest.approx(9.75)
+    assert calendar["slots_missed_since_prev"] == 2  # 18 h 17 : fenêtre encore ouverte, et honorée
+    assert calendar["gap_since_success_h"] == pytest.approx(3 * config.COLLECT_INTERVAL_H + 0.5)
     assert calendar["gap_since_success_h"] > config.COLLECT_MAX_GAP_H
-    assert outcome.metrics.cron_delay_s == 2730  # créneau de 21 h 17, 45 min 30 s plus tôt
-    assert config.CRON_DELAY_WARN_MIN * 60 < 2730 <= config.COLLECT_SLOT_TOLERANCE_MIN * 60
+    assert outcome.metrics.cron_delay_s == 1830  # créneau de 18 h 17, 30 min 30 s plus tôt
+    assert config.CRON_DELAY_WARN_MIN * 60 < 1830 <= config.COLLECT_SLOT_TOLERANCE_MIN * 60
     collect.report(outcome)
     stdout = capsys.readouterr().out
     assert "::warning::COLLECT_SLOT_TOLERANCE_MIN" in stdout
     assert "::warning::COLLECT_MAX_GAP_H" in stdout
-    assert "::warning::CRON_DELAY_WARN_MIN" in stdout  # 2730 s > 30 min (avertissement seul)
+    assert "::warning::CRON_DELAY_WARN_MIN" in stdout  # 1830 s > 20 min (avertissement seul)
 
 
 def test_failed_run_does_not_close_gap(tmp_path):
     """D26 (4) : un passage `failed` ne ferme pas un écart de calendrier. D45 (1) : un seul
-    créneau sans succès (écart 2 I = 6 h ≤ 7 h) ne déclenche pas d'avertissement, deux oui."""
+    créneau sans succès (écart 2 I = 4 h ≤ 4 h 40 à 2 h) ne déclenche pas d'avertissement, deux oui."""
     storage, out = FileStorage(tmp_path / "db"), tmp_path / "out"
     run(storage, out)
     run(storage, out, at=T0 + INTERVAL, script={"ranking": [403]})

@@ -1,9 +1,10 @@
 """Configuration unique du tracker (D12).
 
-Toutes les valeurs chiffrées de la spécification (`docs/GDD.md`, spec v2.0) sont ici,
-sous le nom de clé exact de la spec. Les valeurs marquées [J0] sont à confirmer par
-la sonde ; les valeurs [PROV] (D44) sont provisoires, à confirmer en revue J0.
-Les valeurs dérivées de la cadence (spec §4.7) sont **calculées** depuis
+Toutes les valeurs chiffrées de la spécification (`docs/GDD.md`) sont ici, sous le nom de clé
+exact de la spec. Les valeurs marquées [J0] viennent des mesures de la sonde J0 (campagne close,
+rapport `docs/qa/FAISABILITE.md`). La cadence (`COLLECT_INTERVAL_H = 2`) et le délai de grâce de la
+purge (`SEASON_PURGE_GRACE_DAYS = 3`) ont été fixés par l'humain en revue J0 (D62) : ils ne sont
+plus provisoires. Les valeurs dérivées de la cadence (spec §4.7) sont **calculées** depuis
 `COLLECT_INTERVAL_H` : changer la cadence les déplace toutes ensemble.
 
 La section « Clés d'architecture » regroupe ce que la spec ne fixe pas
@@ -36,12 +37,12 @@ RANKING_MIN_SIZE = 900
 # M2 — Segments emboîtés (rang max inclus)
 SEGMENT_BOUNDS = (100, 500, 1000)
 
-# M3 — Calendrier. Cadence [PROV] (D44) ; tout le reste du bloc en dérive (§4.7).
-# COLLECT_CRON est la grille de référence des créneaux (scheduled_at, M22). Ce n'est pas la
-# ligne `cron:` de collect.yml : le cron GitHub de secours reste à 6 h (D45 (3), D36), voir
-# COLLECT_BACKUP_CRON.
-COLLECT_INTERVAL_H = 3  # [PROV]
-COLLECT_CRON = f"17 */{COLLECT_INTERVAL_H} * * *"  # [PROV] = "17 */3 * * *"
+# M3 — Calendrier. Cadence de 2 h décidée en revue J0 (D62) ; tout le reste du bloc en dérive (§4.7).
+# COLLECT_CRON est la grille de référence des créneaux (scheduled_at, M22) : 00:17, 02:17, …, 22:17
+# UTC, soit 12 créneaux par jour. Ce n'est pas la ligne `cron:` de collect.yml : le cron GitHub de
+# secours reste à 6 h (D45 (3), D36), voir COLLECT_BACKUP_CRON.
+COLLECT_INTERVAL_H = 2  # D62
+COLLECT_CRON = f"17 */{COLLECT_INTERVAL_H} * * *"  # = "17 */2 * * *"
 
 # M4 — Débit et concurrence
 MAX_CONCURRENCY = 8
@@ -109,17 +110,17 @@ RUN_TIMEOUT_MIN = 30
 
 # M22, M26 — valeurs dérivées de la cadence (§4.7, D11), jour valide assoupli (D45 (1)).
 # Nom d'architecture : nombre de créneaux du jour (`runs_expected` de M26, « passages attendus »).
-COLLECT_SLOTS_PER_DAY = 24 // COLLECT_INTERVAL_H  # 8
+COLLECT_SLOTS_PER_DAY = 24 // COLLECT_INTERVAL_H  # 12
 # Nom d'architecture (D45 (1), question 8 de la spec) : créneaux manqués tolérés par jour valide.
 COLLECT_SLOTS_MISSED_TOLERATED = 1
-COLLECT_RUNS_PER_DAY_MIN = COLLECT_SLOTS_PER_DAY - COLLECT_SLOTS_MISSED_TOLERATED  # 7 (§4.7 strict : 8)
-COLLECT_SLOT_TOLERANCE_MIN = COLLECT_INTERVAL_H * 60 // 3  # 60
+COLLECT_RUNS_PER_DAY_MIN = COLLECT_SLOTS_PER_DAY - COLLECT_SLOTS_MISSED_TOLERATED  # 11 (§4.7 strict : 12)
+COLLECT_SLOT_TOLERANCE_MIN = COLLECT_INTERVAL_H * 60 // 3  # 40
 # Un créneau manqué toléré ouvre un écart de 2 I + retard : (1 + tolérés) × I + tolérance.
-# Avec 0 toléré, c'est la formule stricte de §4.7 (I + tolérance = 4 h).
+# Avec 0 toléré, c'est la formule stricte de §4.7 (I + tolérance = 2 h 40).
 COLLECT_MAX_GAP_H = (
     (1 + COLLECT_SLOTS_MISSED_TOLERATED) * COLLECT_INTERVAL_H + COLLECT_SLOT_TOLERANCE_MIN / 60
-)  # 7 h (§4.7 strict : 4 h)
-CRON_DELAY_WARN_MIN = COLLECT_SLOT_TOLERANCE_MIN // 2  # 30
+)  # 4 h 40 = 14/3 h, valeur non entière (§4.7 strict : 2 h 40)
+CRON_DELAY_WARN_MIN = COLLECT_SLOT_TOLERANCE_MIN // 2  # 20
 
 RUN_DURATION_WARN_MIN = 15
 ACTIONS_MINUTES_MONTHLY_BUDGET = 2000
@@ -135,17 +136,18 @@ DB_DAYS_TO_WARN_MIN = 30
 ROLLING_DAYS = 7
 DAYS_PER_MONTH = 30
 
-# M27 — Conservation en base alignée sur les saisons CR (D31, D44, D45 (4), D47).
+# M27 — Conservation en base alignée sur les saisons CR (D31, D44, D45 (4), D47, D62).
 # Une saison commence le premier lundi du mois à 08:00 UTC (D47, D49) et dure 28 ou 35 jours. Les combats et les
 # `player_rankings` d'une saison sont purgés quand la saison suivante a SEASON_PURGE_GRACE_DAYS
-# jours (délai laissé à l'archivage de fin de saison, v0.2.1). En base : la saison en cours et au
+# jours (3 depuis D62 : le temps de figer ses derniers jours, M41, et d'archiver la fin de saison,
+# v0.2.1). En base : la saison en cours et au
 # plus SEASON_PURGE_GRACE_DAYS jours de la précédente. Voir `season_start`, `season_of`,
 # `season_purge_cutoff` en bas de module.
 SEASON_START_WEEKDAY = 0  # lundi (datetime.weekday)
 SEASON_RESET_HOUR_UTC = 8  # D49 : reset à 08:00 UTC le premier lundi du mois
 SEASON_MAX_DAYS = 35  # 5 semaines (28 sinon)
-SEASON_PURGE_GRACE_DAYS = 7  # D47
-# Borne dérivée (plus la règle de purge) : âge maximal d'un combat en base = 35 + 7 = 42 jours.
+SEASON_PURGE_GRACE_DAYS = 3  # D62 (7 en D47)
+# Borne dérivée (plus la règle de purge) : âge maximal d'un combat en base = 35 + 3 = 38 jours.
 RETENTION_DAYS = SEASON_MAX_DAYS + SEASON_PURGE_GRACE_DAYS
 RETENTION_TARGET_RATIO = 0.60  # §5.2 : R_max = ⌊(ratio × quota − S_fixe) / S_jour⌋
 
@@ -156,9 +158,9 @@ CARD_STATS_BATTLE_TYPES = RETAINED_BATTLE_TYPES  # M28
 CARD_SPLIT_VARIANTS = False  # M31 : variantes fusionnées avec la carte de base (Q14)
 CARD_WINRATE_EXCLUDES_MIRRORS = True  # M34 (Q15)
 CARD_WINRATE_EXCLUDES_DRAWS = True  # M34 (Q15)
-CARD_DAY_CLOSE_LAG_H = COLLECT_INTERVAL_H  # M41 : 3 h
+CARD_DAY_CLOSE_LAG_H = COLLECT_INTERVAL_H  # M41 : 2 h
 CARD_STATS_RECOMPUTE_DAYS = 2  # M41 : recalcul de D − 2 … D
-# M41, mode J0 : la sonde passe toutes les heures (PROBE_CRON) ; nom d'architecture, valeur de la spec.
+# M41, mode J0 : la sonde passait toutes les heures (PROBE_CRON) ; nom d'architecture, valeur de la spec.
 J0_CARD_DAY_CLOSE_LAG_H = 1
 # M41, mode J0 : un jour est exploitable si un passage existe à d + 1 00:00 + J0_CARD_DAY_CLOSE_LAG_H ou
 # plus tard, et si aucun intervalle entre passages consécutifs recouvrant le jour ne dépasse COLLECT_MAX_GAP_H.
@@ -203,8 +205,10 @@ SITE_DEFAULT_WINDOW = 7
 # J0 — seuils du tableau de §8 et tailles unitaires de §5.2 (D32 (4)), lus par `probe analyze`.
 # Noms d'architecture : la spec fixe les valeurs, pas les noms.
 # ---------------------------------------------------------------------------
-J0_SIMULATED_CADENCES_H = (1, 2, 3, 4, 6)  # D10 : cadences simulées sur la sonde horaire
-J0_GO_CADENCE_H = COLLECT_INTERVAL_H  # J0-4 go : seuils atteints à 3 h [PROV]
+J0_SIMULATED_CADENCES_H = (1, 2, 3, 4, 6)  # D10 : cadences simulées sur les passages horaires de la sonde
+# J0-4 go : seuils atteints à 3 h (règle de §8, campagne J0 close). Découplé de COLLECT_INTERVAL_H depuis
+# D62 : à 2 h, go et go sous condition se confondraient et `probe analyze` ne rejouerait plus le rapport J0.
+J0_GO_CADENCE_H = 3
 J0_CONDITIONAL_CADENCE_H = 2  # J0-4 go sous condition : seuils atteints seulement à 2 h
 J0_ACTIONS_MINUTES_GO = round(ACTIONS_MINUTES_WARN_RATIO * ACTIONS_MINUTES_MONTHLY_BUDGET)  # 1 500 (J0-4, J0-8)
 J0_API_2XX_RATE_GO = 0.99  # J0-1
@@ -228,6 +232,9 @@ J0_BATTLE_ROW_BYTES = 343  # §5.2 : octets par combat (`battles`, index compris
 J0_RANKING_ROW_BYTES = 80  # §5.2 : `player_rankings`, par ligne (estimation)
 J0_OTHER_TABLES_BYTES_PER_DAY = 50_000  # §5.2 : ≈ 0,05 Mo/jour (autres tables)
 J0_S_FIXE_BYTES = 20_000_000  # §5.2 : S_fixe ≈ 20 Mo [J0] (schémas Supabase, tables sans purge)
+# Grille des passages horaires de la sonde J0 (D10), lue par `probe analyze` et `demo_aggregates` pour
+# rejouer la campagne close. Ce n'est plus la ligne `cron:` d'aucun workflow : probe.yml est supprimé (T21).
+PROBE_CRON = "17 * * * *"
 
 # ---------------------------------------------------------------------------
 # Clés d'architecture (hors spec, pas des valeurs d'équilibrage)
@@ -239,9 +246,9 @@ CARDS_PATH = "/cards"  # §11.3 : référentiel des cartes (T32)
 CARDS_CATALOG_FILE = "data/cards/catalog.json"  # §11.3, relatif à la racine du dépôt
 
 # D45 (3) : cron GitHub de secours de collect.yml, laissé à 6 h (aucune ligne `cron:` modifiée,
-# D36). Ses créneaux sont un sous-ensemble de ceux de COLLECT_CRON (vérifié par test_config).
+# D36). Ses créneaux (00:17, 06:17, 12:17, 18:17) sont 4 des 12 créneaux de COLLECT_CRON à 2 h
+# (vérifié par test_config).
 COLLECT_BACKUP_CRON = "17 */6 * * *"
-PROBE_CRON = "17 * * * *"  # D10 : sonde horaire 48 h, retirée en fin de J0
 J0_RELEASE_TAG = "j0-probe"  # assets : archive brute de chaque passage de sonde
 J0_RESULTS_BRANCH = "j0-results"  # fichiers de mesures lisibles sans secret
 ARCHIVE_RELEASE_PREFIX = "archive-"  # D9 : archive-AAAA-MM
