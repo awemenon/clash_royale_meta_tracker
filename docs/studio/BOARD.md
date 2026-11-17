@@ -6,7 +6,7 @@
 - **Version de la spec (`docs/GDD.md`) :** v2.9
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
-- **Dernière mise à jour :** 2026-11-17 UTC (L60–L68, L70 faits ; L69 relancé après la pause)
+- **Dernière mise à jour :** 2026-11-17 UTC (design system L60–L70 fait, QA finale GO ; reste la PR vers `main` avant le 19/11)
 
 ## Lots
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
@@ -76,7 +76,7 @@
 | L60 | Design system du site v1 : thème sombre bleu nuit/roi, accent jaune orangé, lecture de statistiques et tableaux de bord ; tokens, composants, application au site (style seulement) | ui-designer | fait | `6b8b0a0` : `docs/DESIGN_SYSTEM.md` v1.0, `site/src/ui/` (tokens, composants, contrôle des contrastes : 74 paires conformes) ; 83 tests vitest verts (relancés par le director), build et `check:dist` verts, axe-core sans violation ; captures `docs/design/screens/` ; écarts GDD : aucun |
 | L61 | QA du design system : conformité DESIGN_SYSTEM et M38, Lighthouse, 360/1280 px | qa-tester | fait | `c9d7d51`, `docs/qa/DESIGN_SYSTEM_V1.md` : Lighthouse 100 sur 14 vues, axe 0 violation, M38 conforme ; 1 majeur (B10), 4 mineurs (B12–B15), E10, U1–U5 ; tranchés en D81 |
 | L67 | Design system v1.2 : B10, B12, B13, B14, B15 (favicon), E10, U1–U5, accent/avertissement trop proches (R) | ui-designer | fait | `158b249` : DESIGN_SYSTEM v1.2 ; 106 tests, build, `check:dist`, contrastes (170 paires) verts, relancés par le director ; axe 0 violation (28 analyses) ; B10, B12–B15, E10, U1–U5, R corrigés et mesurés |
-| L69 | QA finale des deux thèmes (v1.2) avant l'ouverture du 19/11 | qa-tester | en cours (relancé après la pause) | D83 |
+| L69 | QA finale des deux thèmes (v1.2) avant l'ouverture du 19/11 | qa-tester | fait | `2b1f5a2`, `docs/qa/DESIGN_SYSTEM_V1_2.md` : **GO** ; Lighthouse 100 sur 28 rapports, axe 0 violation sur 56, M38 et M45 conformes, tous les re-tests passent ; B16 mineur ; B10 vérifié dans Chromium seulement ; D84 |
 | L70 | R5 : espace insécable dans « n = … » (S1, `SignalList.astro`) | gameplay-developer | fait | `fb1ae11`, `063ca69` : `nEquals`, 0 « n = » à espaces normales dans `dist/` (2 607 insécables) ; 124 tests vitest verts (relancés par le director), build et `check:dist` verts |
 | L68 | Dépendances du site : 13 vulnérabilités « high » (`picomatch`) | gameplay-developer | fait (sans changement) | aucune version corrigée de picomatch (≤ 4.0.7 = dernière publiée) ; 106 tests, build, `check:dist` verts ; risque accepté en D82 |
 | L62 | Marges des courbes S3 (`CHART` de `config.ts`) : étiquettes d'axe lisibles à 360 px (B9) | gameplay-developer | fait | `1ff94d6` : 91 tests vitest verts (relancés par le director), build et `check:dist` verts ; 360 px : étiquettes 9,3 → 12,4 px, 0 chevauchement sur les 48 pages carte (360 et 1280) ; taille au bureau à réduire par les tokens (D78) |
