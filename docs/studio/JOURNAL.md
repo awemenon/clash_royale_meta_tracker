@@ -125,3 +125,4 @@
 | 2026-11-17 16:35 | L64 terminé (GDD v2.9 avec D79), relu et commité. Délégation L65 → gameplay-developer. |
 | 2026-11-17 16:55 | L65 terminé (`128a5c8`). `check:dist` échoue sur le travail en cours de L63 (`transparent` → `#0000` pris pour un tag) : consigne envoyée au ui-designer. |
 | 2026-11-17 17:30 | L63 terminé (`77e2de3`), vérifié par le director. D80. L66 → game-designer (retouche M45). QA des deux thèmes à lancer après le retour de L61. |
+| 2026-11-17 17:45 | L66 terminé (GDD v2.9, D80), relu et commité. |
