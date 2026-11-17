@@ -3,10 +3,10 @@
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** MVP — Collecte fiable (J0 clos le 2026-11-15, voir `ROADMAP.md`)
 - **Phase :** préparation de la mise en service (spec v2.6, config, retrait de la sonde), puis PR vers `main`
-- **Version de la spec (`docs/GDD.md`) :** v2.8
+- **Version de la spec (`docs/GDD.md`) :** v2.9
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
-- **Dernière mise à jour :** 2026-11-17 UTC (L60 fait ; L61–L64 lancés)
+- **Dernière mise à jour :** 2026-11-17 UTC (L60, L62, L64 faits ; L61, L63, L65 en cours)
 
 ## Lots
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
@@ -77,7 +77,8 @@
 | L61 | QA du design system : conformité DESIGN_SYSTEM et M38, Lighthouse, 360/1280 px | qa-tester | en cours | |
 | L62 | Marges des courbes S3 (`CHART` de `config.ts`) : étiquettes d'axe lisibles à 360 px (B9) | gameplay-developer | fait | `1ff94d6` : 91 tests vitest verts (relancés par le director), build et `check:dist` verts ; 360 px : étiquettes 9,3 → 12,4 px, 0 chevauchement sur les 48 pages carte (360 et 1280) ; taille au bureau à réduire par les tokens (D78) |
 | L63 | Thème clair + bouton de bascule (D77) : tokens du thème clair, contrastes, bouton dans l'en-tête, préférence mémorisée | ui-designer | en cours | D77 |
-| L64 | Spec : bascule de thème dans §10 (textes, comportement, critères) | game-designer | en cours | D77 |
+| L64 | Spec : bascule de thème dans §10 (textes, comportement, critères) | game-designer | fait | `docs/GDD.md` v2.9 relue : M45, texte S5, critères §10.9 ; D79 |
+| L65 | Texte S5 « Vie privée » (M45), constantes `SITE_THEME_*`, tests « stockage » ajustés, B11 (`SeriesChart` lit `CHART.axis`) | gameplay-developer | en cours | D78, D79 |
 
 ## Prochaines étapes
 1. ~~PR #3 vers `main`~~ fusionnée (`212d5d6`), CI verte.
