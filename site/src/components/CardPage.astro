@@ -9,7 +9,7 @@ import { buildChart } from '../lib/chart';
 import { cardDays, endpoints, partialDays, usagePoints, wrRelPoints } from '../lib/cardseries';
 import { loadSeries, loadSnapshot, readSnapshot, seriesSeasons, signalHistory, snapshotFiles, SIGNAL_HISTORY_DAYS } from '../lib/data';
 import { referenceText, usageCell, winrateCell, windowStatus, wrRelCell, type Cell } from '../lib/display';
-import { day, EMPTY, int, interval, pct, points, segmentLabel, windowLabel } from '../lib/format';
+import { day, EMPTY, int, interval, nEquals, pct, points, segmentLabel, windowLabel } from '../lib/format';
 import { SIGNAL_LABELS, signalDisplay } from '../lib/signals';
 import { cardName, iconMap, nameMap } from '../lib/table';
 import type { SeriesCard } from '../lib/types';
@@ -39,7 +39,7 @@ const history = signalHistory(dir, snapshot.D)
 
 function usageDayCell(r: SeriesCard | null, valid: boolean): Cell {
   if (!r) return { main: EMPTY, note: 'aucune apparition' };
-  if (r.display.usage !== 'shown' || r.usage === null) return { main: EMPTY, note: `volume insuffisant (n = ${int(r.decks)})` };
+  if (r.display.usage !== 'shown' || r.usage === null) return { main: EMPTY, note: `volume insuffisant (${nEquals(r.decks)})` };
   return { main: pct(r.usage), detail: interval(r.usage_ci), ...(valid ? {} : { note: 'jour invalide, non tracé' }) };
 }
 
