@@ -3,6 +3,13 @@ import { GLOBAL_REFERENCE, LOW_CONFIDENCE, referenceText, unrankedText, usageCel
 import type { CardRow, Reference, WindowStats } from './types';
 
 const N = '\u202f';
+/** Texte de la spec (espaces normales autour de « = ») : seul U+00A0 est ramené à une espace. */
+const spec = (text: string | undefined) => text?.replace(/\u00a0/g, ' ');
+/** « n = » doit être insécable : U+00A0 de part et d'autre du « = », jamais une espace normale. */
+const unbreakable = (text: string | undefined) => {
+  expect(text).toMatch(/n\u00a0=\u00a0/);
+  expect(text).not.toMatch(/n =|= \d/);
+};
 
 function row(over: Partial<CardRow> = {}): CardRow {
   return {
@@ -31,12 +38,15 @@ describe('M38 : décisions d’affichage lues dans le snapshot', () => {
   it('usage insuffisant → « volume insuffisant (n = …) »', () => {
     const cell = usageCell(row({ display: { usage: 'insufficient', winrate: 'hidden', winrate_in: 'hidden' } }), win(199));
     expect(cell.main).toBe('—');
-    expect(cell.note).toBe('volume insuffisant (n = 199)');
+    expect(spec(cell.note)).toBe('volume insuffisant (n = 199)');
+    unbreakable(cell.note);
   });
   it('winrate masqué → « — » avec n, pour l’écart comme pour le brut', () => {
     const r = row({ games_wr: 99, display: { usage: 'shown', winrate: 'hidden', winrate_in: 'hidden' } });
-    expect(wrRelCell({ ...r, display: r.display.winrate })).toEqual({ main: '—', detail: 'n = 99' });
-    expect(winrateCell({ ...r, display: r.display.winrate })).toEqual({ main: '—', detail: 'n = 99' });
+    for (const cell of [wrRelCell({ ...r, display: r.display.winrate }), winrateCell({ ...r, display: r.display.winrate })]) {
+      expect({ ...cell, detail: spec(cell.detail) }).toEqual({ main: '—', detail: 'n = 99' });
+      unbreakable(cell.detail);
+    }
   });
   it('faible confiance marquée', () => {
     const r = row();
@@ -50,9 +60,10 @@ describe('M38 : décisions d’affichage lues dans le snapshot', () => {
     expect(wrRelCell({ ...row({ wr_rel: null, wr_rel_ci: null }), display: 'shown' })).toEqual({ main: '—' });
   });
   it('référence du segment (M43) et part hors segment (M33)', () => {
-    expect(referenceText(ref())).toBe(`55,0${N}% [54,0 – 56,0] (n = 10${N}000)`);
-    expect(referenceText(ref({ display: 'low_confidence' }))).toBe(`55,0${N}% [54,0 – 56,0] (n = 10${N}000, faible confiance)`);
-    expect(referenceText(ref({ display: 'hidden', ref_wr_n: 42 }))).toBe('— (non publiée, n = 42)');
+    expect(spec(referenceText(ref()))).toBe(`55,0${N}% [54,0 – 56,0] (n = 10${N}000)`);
+    expect(spec(referenceText(ref({ display: 'low_confidence' })))).toBe(`55,0${N}% [54,0 – 56,0] (n = 10${N}000, faible confiance)`);
+    expect(spec(referenceText(ref({ display: 'hidden', ref_wr_n: 42 })))).toBe('— (non publiée, n = 42)');
+    for (const r of [ref(), ref({ display: 'low_confidence' }), ref({ display: 'hidden', ref_wr_n: 42 })]) unbreakable(referenceText(r));
     expect(unrankedText(win())).toBe(`40,0${N}% des decks face à un adversaire hors segment`);
   });
   it('statut de fenêtre (M35)', () => {

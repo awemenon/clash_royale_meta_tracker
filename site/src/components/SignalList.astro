@@ -2,7 +2,7 @@
 // S1 : une liste de signaux du jour (M39, M40), triée par |z| décroissant, limitée à SITE_SIGNALS_MAX.
 import CardName from './CardName.astro';
 import { winrateCell, wrRelCell } from '../lib/display';
-import { int, pct, points, segmentLabel, windowLabel } from '../lib/format';
+import { int, nEquals, pct, points, segmentLabel, windowLabel } from '../lib/format';
 import { daySignals, SIGNAL_LABELS, signalDisplay, topSignals } from '../lib/signals';
 import { cardName, iconMap, nameMap, signalLinkCount } from '../lib/table';
 import type { SignalType, Snapshot } from '../lib/types';
@@ -41,7 +41,7 @@ const perSegment = segmentOrder(snapshot)
               {s.top100_lead && <span class="badge">Top 100 d'abord</span>}
             </div>
             <div class="small">
-              {segmentLabel(String(s.segment))} · {windowLabel(s.window)} · {pct(s.u0)} → {pct(s.u1)} · {points(s.delta)} · n = {int(s.a1)} / {int(s.n1)}
+              {segmentLabel(String(s.segment))} · {windowLabel(s.window)} · {pct(s.u0)} → {pct(s.u1)} · {points(s.delta)} · {nEquals(s.a1)} / {int(s.n1)}
             </div>
             <div class="small">
               Écart à la référence : <strong>{rel.main}</strong> {rel.detail}{rel.note && <span class="note">{rel.note}</span>}

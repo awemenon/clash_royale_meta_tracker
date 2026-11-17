@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateTimeUtc, day, int, interval, pct, points, pointsInterval, round, windowLabel } from './format';
+import { dateTimeUtc, day, int, interval, nEquals, pct, points, pointsInterval, round, windowLabel } from './format';
 
 const N = ' ';
 
@@ -49,5 +49,15 @@ describe('formats §10.8', () => {
     expect(day('2026-11-13')).toBe('13/11/2026');
     expect(windowLabel('season')).toBe('saison');
     expect(windowLabel(7)).toBe('7 j');
+  });
+});
+
+describe('D83 (1) : « n = 1 234 » ne se coupe jamais', () => {
+  it('U+00A0 autour de « = », U+202F aux milliers, aucune espace sécable', () => {
+    expect(nEquals(1234)).toBe(`n\u00a0=\u00a0${int(1234)}`);
+    expect(nEquals(1234)).toBe('n\u00a0=\u00a01\u202f234');
+    expect(nEquals(1234567)).not.toMatch(/[ \t\n]/);
+    expect(nEquals(42).replace(/\u00a0/g, ' ')).toBe('n = 42');
+    expect(nEquals(null)).toBe('n\u00a0=\u00a0—');
   });
 });
