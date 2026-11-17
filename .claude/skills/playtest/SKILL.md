@@ -12,7 +12,7 @@ Lance l'agent `qa-tester` sur le jeu du projet courant. Point d'attention évent
 Ensuite, présente à l'utilisateur :
 - jouable oui/non,
 - les bugs classés par gravité,
-- les écarts au GDD (sans les trancher : c'est le rôle du directeur),
+- les écarts au GDD et au design system (sans les trancher : c'est le rôle du directeur),
 - les 3 retours d'équilibrage les plus importants,
 
 et propose de lancer `gameplay-developer` pour corriger. Ne corrige rien sans son accord.

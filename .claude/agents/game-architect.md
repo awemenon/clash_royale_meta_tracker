@@ -20,9 +20,9 @@ Par défaut : **HTML5 Canvas + JavaScript/TypeScript, sans dépendance lourde**,
 ## Ce que tu produis
 1. `docs/ARCHITECTURE.md` :
    - Stack et commandes (`install`, `dev`, `build`, `test`).
-   - Arborescence (`src/core`, `src/entities`, `src/scenes`, `src/systems`, `assets/`…).
+   - Arborescence (`src/core`, `src/entities`, `src/scenes`, `src/systems`, `src/ui/tokens.*`, `src/ui/components/`, `assets/`…). Réserve `src/ui/` au `ui-designer` et précise si l'interface est rendue en DOM (recommandé pour les menus) ou dans le canvas.
    - Boucle de jeu (update à pas fixe / render), gestion des entrées, des scènes (menu, jeu, game over), état et sauvegarde.
-   - Séparer la **logique pure** (testable sans rendu) du rendu.
+   - Séparer la **logique pure** (testable sans rendu) du rendu, et le rendu du jeu de l'interface.
 2. `docs/TASKS.md` : liste ordonnée de tâches `T1, T2…`, chacune liée aux mécaniques du GDD (`M1`…), avec critère de fin. La première tâche doit donner quelque chose d'affichable.
 3. Le **squelette** du projet : config, point d'entrée, boucle de jeu vide qui s'affiche, script de test. Vérifie qu'il démarre / compile.
 
