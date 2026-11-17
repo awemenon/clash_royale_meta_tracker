@@ -114,3 +114,4 @@
 | 2026-11-17 10:55 | Migrations 20261114 et 20261115 appliquées par l'humain. Deux passages manuels de collecte verts sur `main` : 19 293 combats, puis 95 nouveaux et 19 170 doublons reconnus (T20, critère de déduplication tenu). En attente : job cron-job.org et `COLLECT_ENABLED`. |
 | 2026-11-17 11:05 | L'humain a créé le job cron-job.org de la collecte et `COLLECT_ENABLED = true`. Collecte planifiée en service ; jalon MVP ouvert. |
 | 2026-11-17 12:40 | Vercel configuré par l'humain (import, Ignored Build Step, domaine `cr-meta-tracker.vercel.app`, Deploy Hook et secret). Passage planifié de 12:17 UTC absent : vérification du job cron-job.org demandée à l'humain. |
+| 2026-11-17 12:50 | Job cron-job.org de la collecte corrigé (401 → en-têtes, fuseau Paris → UTC) ; passage planifié de test vert à 12:42 UTC. Site public prévu le 19/11 après validation du 18/11. |
