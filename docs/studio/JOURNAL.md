@@ -117,3 +117,4 @@
 | 2026-11-17 12:50 | Job cron-job.org de la collecte corrigé (401 → en-têtes, fuseau Paris → UTC) ; passage planifié de test vert à 12:42 UTC. Site public prévu le 19/11 après validation du 18/11. |
 | 2026-11-17 13:30 | Prévisualisation Vercel sur la fixture (D74) : variable posée par l'humain pour Preview ; `site/README.md` ajouté, ce qui déclenche le build de la branche. |
 | 2026-11-17 14:25 | Premier passage automatique à 14:17 UTC (cron-job.org, fuseau UTC) : vert (run 44101419372). Collecte planifiée en régime normal. |
+| 2026-11-17 15:00 | Demande de l'humain : design system du site (D75). Délégation L60 → ui-designer, en arrière-plan. |
