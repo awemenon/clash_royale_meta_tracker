@@ -80,7 +80,7 @@ const charts = segments.map((segment) => {
     <section aria-labelledby={`fenetres seg-${segment}`}>
       <h3 id={`seg-${segment}`}>{segmentLabel(segment)}</h3>
       <p class="small">Référence du segment ({windowLabel(String(snapshot.thresholds.SITE_DEFAULT_WINDOW))}) : {referenceText(snapshot.segments[segment]!.windows[String(snapshot.thresholds.SITE_DEFAULT_WINDOW)]!.reference)}</p>
-      <div class="table-scroll" tabindex="0" role="region" aria-labelledby={`cap-${segment}`}>
+      <div class="table-scroll table-dates" tabindex="0" role="region" aria-labelledby={`cap-${segment}`}>
         <table>
           <caption id={`cap-${segment}`}>{name}, {segmentLabel(segment)}, par fenêtre</caption>
           <thead>
@@ -154,7 +154,7 @@ const charts = segments.map((segment) => {
       </div>
       <details>
         <summary>Tableau des données, {segmentLabel(c.segment)}</summary>
-        <div class="table-scroll" tabindex="0" role="region" aria-labelledby={`data-${c.segment}`}>
+        <div class="table-scroll table-dates" tabindex="0" role="region" aria-labelledby={`data-${c.segment}`}>
           <table>
             <caption id={`data-${c.segment}`}>{name}, {segmentLabel(c.segment)}, saison {season}, par jour</caption>
             <thead>
@@ -202,15 +202,15 @@ const charts = segments.map((segment) => {
   {history.length === 0 ? (
     <p>Aucun signal pour cette carte sur les {SIGNAL_HISTORY_DAYS} derniers jours.</p>
   ) : (
-    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="hist-cap">
+    <div class="table-scroll table-dates" tabindex="0" role="region" aria-labelledby="hist-cap">
       <table>
         <caption id="hist-cap">Signaux de {name}, du plus récent au plus ancien</caption>
         <thead>
           <tr>
             <th scope="col">Jour</th>
-            <th scope="col">Signal</th>
-            <th scope="col">Segment</th>
-            <th scope="col">Fenêtre</th>
+            <th scope="col" class="cell-text">Signal</th>
+            <th scope="col" class="cell-text">Segment</th>
+            <th scope="col" class="cell-text">Fenêtre</th>
             <th scope="col">Usage</th>
             <th scope="col">Delta</th>
             <th scope="col">n (A1 / N1)</th>
@@ -221,9 +221,9 @@ const charts = segments.map((segment) => {
           {history.map(({ day: d, signal: s, display }) => (
             <tr>
               <th scope="row">{day(d)}</th>
-              <td class={`signal-${s.type.toLowerCase()}`}><span class="signal-symbol" aria-hidden="true">{SIGNAL_LABELS[s.type].symbol}</span> {s.type}{s.top100_lead && <span class="note">Top 100 d'abord</span>}</td>
-              <td>{segmentLabel(String(s.segment))}</td>
-              <td>{windowLabel(s.window)}</td>
+              <td class={`cell-text signal-${s.type.toLowerCase()}`}><span class="signal-symbol" aria-hidden="true">{SIGNAL_LABELS[s.type].symbol}</span> {s.type}{s.top100_lead && <span class="note">Top 100 d'abord</span>}</td>
+              <td class="cell-text">{segmentLabel(String(s.segment))}</td>
+              <td class="cell-text">{windowLabel(s.window)}</td>
               <td>{pct(s.u0)} → {pct(s.u1)}</td>
               <td>{points(s.delta)}</td>
               <td>{int(s.a1)} / {int(s.n1)}</td>

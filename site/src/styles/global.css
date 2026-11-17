@@ -1,5 +1,5 @@
 /* Base et mise en page du site. Toutes les valeurs viennent de src/ui/tokens.css (design system
-   v1.1, docs/DESIGN_SYSTEM.md) ; les composants sont dans src/ui/components.css.
+   v1.2, docs/DESIGN_SYSTEM.md) ; les composants sont dans src/ui/components.css.
    Mobile d'abord (360 px), contrastes AA calculés, focus visible. Aucune couleur en dur ici :
    les valeurs de tokens.css sont choisies pour qu'aucune valeur hexadécimale minifiée ne
    ressemble à un tag joueur (contrôle de dist/, ARCHITECTURE §11.2). */
@@ -11,12 +11,17 @@
   background: var(--color-bg);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* La page défile vers un élément focalisé en laissant voir son anneau (3 px + 2 px de décalage). */
+  scroll-padding-block: var(--space-2);
+  /* Texte agrandi (150–200 %) : un mot ou une adresse trop longs se coupent au lieu d'élargir la page. */
+  overflow-wrap: break-word;
 }
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--color-bg); }
 body > main { flex: 1 0 auto; width: 100%; }
 .wrap { max-width: var(--content-max); margin: 0 auto; padding: 0 var(--space-4); }
-main.wrap { padding-block: var(--space-4) var(--space-6); }
+/* Conteneur `page` : les tuiles KPI se disposent selon la largeur du contenu en `em` (texte agrandi compris). */
+main.wrap { padding-block: var(--space-4) var(--space-6); container: page / inline-size; }
 main:focus { outline: none; }
 
 h1, h2, h3 { color: var(--color-text); line-height: var(--line-height-tight); }

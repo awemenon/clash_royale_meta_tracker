@@ -1,5 +1,5 @@
 /*
- * Design system CR Meta Tracker, v1.1 (docs/DESIGN_SYSTEM.md, D75, D77).
+ * Design system CR Meta Tracker, v1.2 (docs/DESIGN_SYSTEM.md, D75, D77, D81).
  * SEULE SOURCE des couleurs, polices, tailles, espacements, rayons, ombres, durées et courbes.
  * Aucun autre fichier du site ne contient de valeur de couleur ni de taille de police en dur.
  *
@@ -37,7 +37,8 @@
   --palette-slate-50: hsl(215 45% 95%);
   --palette-amber-400: hsl(36 95% 56%);
   --palette-amber-300: hsl(38 96% 66%);
-  --palette-yellow-400: hsl(44 90% 62%);
+  /* Jaune citron pâle (teinte 52) : nettement distinct de l'accent orangé (teinte 36), 1,69:1 entre eux (D81). */
+  --palette-yellow-300: hsl(52 95% 76%);
   --palette-red-400: hsl(355 85% 70%);
   --palette-blue-400: hsl(215 85% 66%);
   --palette-sky-400: hsl(208 90% 70%);
@@ -46,7 +47,7 @@
   --palette-rose-400: hsl(340 85% 74%);
   --palette-violet-300: hsl(268 85% 80%);
   --palette-info-bg: hsl(217 50% 17%);
-  --palette-warn-bg: hsl(42 45% 14%);
+  --palette-warn-bg: hsl(50 45% 13%);
   --palette-error-bg: hsl(355 40% 16%);
 
   /* Primitives du thème clair : papier bleuté, bleu roi soutenu, ambre foncé, données foncées. */
@@ -67,7 +68,8 @@
   --palette-amber-700: hsl(30 100% 32%);
   --palette-info-700: hsl(214 78% 40%);
   --palette-info-50: hsl(214 85% 95%);
-  --palette-warn-700: hsl(43 100% 27%);
+  /* Olive foncé (teinte 50) : distinct de l'ambre foncé de l'accent clair (teinte 30), 1,61:1 entre eux (D81). */
+  --palette-warn-800: hsl(50 100% 17%);
   --palette-warn-50: hsl(46 90% 91%);
   --palette-error-700: hsl(355 70% 44%);
   --palette-error-50: hsl(355 80% 96%);
@@ -124,7 +126,7 @@
   /* Bandeaux : bordure (≥ 3:1 sur le fond du bandeau) et fond teinté. */
   --color-info: var(--palette-blue-400);
   --color-info-bg: var(--palette-info-bg);
-  --color-warning: var(--palette-yellow-400);
+  --color-warning: var(--palette-yellow-300);
   --color-warning-bg: var(--palette-warn-bg);
   --color-error: var(--palette-red-400);
   --color-error-bg: var(--palette-error-bg);
@@ -187,7 +189,7 @@
 
   --color-info: var(--palette-info-700);
   --color-info-bg: var(--palette-info-50);
-  --color-warning: var(--palette-warn-700);
+  --color-warning: var(--palette-warn-800);
   --color-warning-bg: var(--palette-warn-50);
   --color-error: var(--palette-error-700);
   --color-error-bg: var(--palette-error-50);
@@ -246,7 +248,7 @@
 
     --color-info: var(--palette-info-700);
     --color-info-bg: var(--palette-info-50);
-    --color-warning: var(--palette-warn-700);
+    --color-warning: var(--palette-warn-800);
     --color-warning-bg: var(--palette-warn-50);
     --color-error: var(--palette-error-700);
     --color-error-bg: var(--palette-error-50);
@@ -327,7 +329,17 @@
   --icon-card-h: 43px;
   --icon-card-w-lg: 48px;
   --icon-card-h-lg: 58px;
+  --icon-card-w-sm: 28px; /* icône réduite, empilée au-dessus du nom dans la 1re colonne (< 48rem) */
+  --icon-card-h-sm: 34px;
   --table-max-h: 75vh;
+  /* 1re colonne collante des tableaux. Largeur FIXE pour les tableaux de cartes (`.table-cards`),
+     bornes min / max pour les autres ; le cadre défilant en tient compte dans son `scroll-padding`,
+     pour qu'aucun élément focalisé ne passe dessous (B10, components.css). */
+  --table-first-card: 6.25rem;
+  --table-first-min: 8.5rem;
+  --table-first-max: 11rem;
+  --table-first-dates-min: 4.5rem;
+  --table-first-dates-max: 7rem;
 
   /* Animation. */
   --duration-fast: 120ms;
@@ -344,7 +356,11 @@
   :root { --chart-font-size: 8px; --chart-font-size-sm: 7.25px; --chart-halo-width: 2px; }
 }
 @media (min-width: 48rem) {
-  :root { --chart-font-size: 6.5px; --chart-font-size-sm: 6px; }
+  :root {
+    --chart-font-size: 6.5px; --chart-font-size-sm: 6px;
+    --table-first-card: 11rem; --table-first-min: 11rem; --table-first-max: 14rem;
+    --table-first-dates-min: 7rem; --table-first-dates-max: 10rem;
+  }
 }
 @media (min-width: 60rem) {
   :root { --chart-font-size: 9px; --chart-font-size-sm: 8.25px; }

@@ -53,7 +53,7 @@ const perSegment = segmentOrder(snapshot)
     </ul>
   )}
   {perSegment.length > 0 && (
-    <p class="small">Liste complète :{' '}
+    <p class="small link-row">Liste complète :{' '}
       {perSegment.map(({ segment, count }, i) => (
         <>{i > 0 && ' · '}<a href={`/cartes?segment=${segment}&signal=${type}`}>{segmentLabel(segment)} ({int(count)})</a></>
       ))}

@@ -24,6 +24,7 @@ const current = (href: string) => (href === '/' ? path === '/' : path === href |
     <meta charset="utf-8" />
     <script is:inline set:html={THEME_BOOT_SCRIPT} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="description" content={description} />
     <meta name="robots" content="index, follow" />
     <title>{title === SITE_NAME ? SITE_NAME : `${title} · ${SITE_NAME}`}</title>

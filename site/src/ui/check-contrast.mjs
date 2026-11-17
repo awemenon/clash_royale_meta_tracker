@@ -66,6 +66,7 @@ function themeTools(tokens) {
 
 const TEXT = 4.5;
 const LARGE = 3; // gros texte (≥ 24 px, ou ≥ 18,66 px gras) et éléments graphiques
+const DISTINCT = 1.5; // deux couleurs de rôles différents à ne pas confondre entre elles (D81 : accent ≠ avertissement)
 const surfaces = ['--color-bg', '--color-surface-1', '--color-surface-2', '--color-surface-3', '--color-row-alt', '--color-row-hover'];
 const signalBgs = ['--color-bg', '--color-surface-1', '--color-surface-2', '--color-row-alt', '--color-row-hover'];
 const pairs = [];
@@ -93,6 +94,10 @@ add('--color-header-border', ['--color-surface-brand'], LARGE, 'en-tête : conto
 add('--color-info', ['--color-info-bg', '--color-bg'], LARGE, 'bordure bandeau info');
 add('--color-warning', ['--color-warning-bg', '--color-bg'], LARGE, 'bordure bandeau avertissement');
 add('--color-error', ['--color-error-bg', '--color-bg'], LARGE, 'bordure bandeau erreur');
+add('--color-text-muted', ['--color-info-bg', '--color-warning-bg', '--color-error-bg'], TEXT, 'texte secondaire dans un bandeau');
+// Rôles à distinguer (D81, retour R4 du QA) : l'accent « à toucher » ne doit pas se lire comme
+// l'avertissement (en plus de teintes écartées : 36 / 52 en sombre, 30 / 50 en clair).
+add('--color-warning', ['--color-accent', '--color-focus', '--color-accent-fill'], DISTINCT, 'avertissement distinct de l’accent (bordure de bandeau / accent, focus, lien d’évitement)');
 add('--signal-rising', signalBgs, TEXT, 'symbole et bordure RISING');
 add('--signal-falling', signalBgs, TEXT, 'symbole et bordure FALLING');
 add('--signal-anomaly', signalBgs, TEXT, 'symbole et bordure ANOMALY');
