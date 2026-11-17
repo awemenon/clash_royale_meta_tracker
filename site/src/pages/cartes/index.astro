@@ -18,7 +18,7 @@ const sortState = (key: string) => (key === view.sort ? (view.order === 'asc' ? 
 ---
 <Layout title="Tableau des cartes">
   <h1>Tableau des cartes</h1>
-  <p class="banner warn" role="alert" data-load-error hidden>{loadErrorText(view)}</p>
+  <p class="banner error" role="alert" data-load-error hidden>{loadErrorText(view)}</p>
   <div class="controls" role="group" aria-label="Vue du tableau">
     <label>Segment
       <select name="segment" data-control="segment">
@@ -32,7 +32,7 @@ const sortState = (key: string) => (key === view.sort ? (view.order === 'asc' ? 
     </label>
   </div>
 
-  <dl class="facts" data-card-facts>
+  <dl class="kpis" data-card-facts>
     <dt>Decks du segment</dt><dd data-fact="decks">{int(ctx.window.totals.decks)}</dd>
     <dt>Fenêtre</dt><dd data-fact="status">{windowStatus(ctx.window)}</dd>
     <dt>Winrate moyen d'un deck du segment</dt><dd data-fact="reference">{referenceText(ctx.window.reference)}</dd>
@@ -41,7 +41,7 @@ const sortState = (key: string) => (key === view.sort ? (view.order === 'asc' ? 
   <p class="small muted">L'écart à la référence compare la carte à un deck moyen face aux mêmes adversaires (<a href="/methode#reference">pourquoi une référence</a>). Le winrate brut n'est donné qu'en second.</p>
   <p class="small" data-signal-filter hidden></p>
 
-  <div class="table-scroll" tabindex="0" role="region" aria-labelledby="table-caption">
+  <div class="table-scroll table-tall" tabindex="0" role="region" aria-labelledby="table-caption">
     <table data-card-table>
       <caption id="table-caption" data-caption>{viewCaption(view)}</caption>
       <thead>

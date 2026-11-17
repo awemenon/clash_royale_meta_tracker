@@ -24,8 +24,8 @@ const perSegment = segmentOrder(snapshot)
   .map((segment) => ({ segment, count: signalLinkCount(snapshot, segment, type) }))
   .filter((x) => x.count > 0);
 ---
-<section aria-labelledby={headingId}>
-  <h3 id={headingId}><span aria-hidden="true">{label.symbol}</span> {type} <span class="muted small">({label.text}, {int(all.length)})</span></h3>
+<section aria-labelledby={headingId} class={`signal-group signal-${type.toLowerCase()}`}>
+  <h3 id={headingId} class="signal-title"><span class="signal-symbol" aria-hidden="true">{label.symbol}</span> {type} <span class="muted small">({label.text}, {int(all.length)})</span></h3>
   {shown.length === 0 ? (
     <p>Aucun signal au-dessus des seuils aujourd'hui</p>
   ) : (

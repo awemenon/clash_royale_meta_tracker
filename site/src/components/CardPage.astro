@@ -221,7 +221,7 @@ const charts = segments.map((segment) => {
           {history.map(({ day: d, signal: s, display }) => (
             <tr>
               <th scope="row">{day(d)}</th>
-              <td><span aria-hidden="true">{SIGNAL_LABELS[s.type].symbol}</span> {s.type}{s.top100_lead && <span class="note">Top 100 d'abord</span>}</td>
+              <td class={`signal-${s.type.toLowerCase()}`}><span class="signal-symbol" aria-hidden="true">{SIGNAL_LABELS[s.type].symbol}</span> {s.type}{s.top100_lead && <span class="note">Top 100 d'abord</span>}</td>
               <td>{segmentLabel(String(s.segment))}</td>
               <td>{windowLabel(s.window)}</td>
               <td>{pct(s.u0)} → {pct(s.u1)}</td>
