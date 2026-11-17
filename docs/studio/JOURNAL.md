@@ -135,3 +135,4 @@
 | 2026-11-17 | L69 terminé (`2b1f5a2`) : GO. D84. |
 | 2026-11-17 21:05 | PR #5 fusionnée sur `main` (`f8c3200`). D85. |
 | 2026-11-17 21:20 | D86. Délégations parallèles : L72 → gameplay-developer ; L73 → ui-designer. |
+| 2026-11-17 21:40 | L72 terminé (`7be8cd4`). Chargement des icônes à confirmer sur la prévisualisation Vercel. |
