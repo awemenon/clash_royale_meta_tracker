@@ -84,6 +84,9 @@ add('--color-accent-fill', ['--color-surface-brand'], LARGE, 'lien d’évitemen
 // Bouton primaire : l'anneau (couleur texte) est décalé de 2 px, donc posé sur le fond de page :
 // paire `--color-text` / surfaces, déjà contrôlée ci-dessus.
 add('--color-border-strong', ['--color-bg', '--color-surface-1', '--color-surface-2'], LARGE, 'contour des contrôles (select, saison, badge)');
+// Repli d'icône de carte (v1.3, D86 (2)) : décoratif (le nom est écrit à côté), contrôlé quand même
+// comme élément graphique pour que la silhouette se lise dans les deux thèmes.
+add('--color-icon-fallback-mark', ['--color-icon-fallback-bg'], LARGE, 'repli d’icône : silhouette sur le fond du repli');
 // En-tête bleu roi (marque, navigation, bouton de thème).
 add('--color-header-text', ['--color-surface-brand', '--color-header-hover', '--color-surface-brand-strong'], TEXT, 'en-tête : marque, page active, bouton de thème (normal, survol, appuyé)');
 add('--color-header-text-muted', ['--color-surface-brand'], TEXT, 'en-tête : liens de navigation');

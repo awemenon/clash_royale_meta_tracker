@@ -1,5 +1,5 @@
 /*
- * Design system CR Meta Tracker, v1.2 (docs/DESIGN_SYSTEM.md, D75, D77, D81).
+ * Design system CR Meta Tracker, v1.3 (docs/DESIGN_SYSTEM.md, D75, D77, D81).
  * SEULE SOURCE des couleurs, polices, tailles, espacements, rayons, ombres, durées et courbes.
  * Aucun autre fichier du site ne contient de valeur de couleur ni de taille de police en dur.
  *
@@ -331,6 +331,15 @@
   --icon-card-h-lg: 58px;
   --icon-card-w-sm: 28px; /* icône réduite, empilée au-dessus du nom dans la 1re colonne (< 48rem) */
   --icon-card-h-sm: 34px;
+  /* Repli d'icône (v1.3) : silhouette intérieure tracée à `inset` du bord, selon la taille de l'icône. */
+  --icon-fallback-stroke: 2px;
+  --icon-fallback-inset: 6px;
+  --icon-fallback-inset-lg: 8px;
+  --icon-fallback-inset-sm: 5px;
+  /* Couleurs du repli : alias des tokens sémantiques, résolus dans le thème actif (sombre ou clair). */
+  --color-icon-fallback-bg: var(--color-surface-2);
+  --color-icon-fallback-border: var(--color-border-subtle);
+  --color-icon-fallback-mark: var(--color-border-strong);
   --table-max-h: 75vh;
   /* 1re colonne collante des tableaux. Largeur FIXE pour les tableaux de cartes (`.table-cards`),
      bornes min / max pour les autres ; le cadre défilant en tient compte dans son `scroll-padding`,

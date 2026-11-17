@@ -2,6 +2,11 @@
 // Icône (URL de l'API, jamais copiée, §11.3) et nom anglais. Le nom est toujours écrit à côté de
 // l'icône : l'alt est vide (image décorative), sinon le lecteur d'écran le lit deux fois (B8).
 // `referrerpolicy="no-referrer"` : l'adresse de la page n'est pas transmise au serveur d'images (S5, D68 (4)).
+// Repli d'icône (design system v1.3, D86 (2)) : `.card::before` dessine toujours, dans la même case de
+// grille que l'image, une carte neutre aux couleurs du thème (pseudo-élément sans texte, donc absent de
+// l'arbre d'accessibilité). Icône absente (`icon = null`) : seul le repli est visible. Icône en échec :
+// le script ci-dessous ajoute `is-broken` à l'image, masquée par CSS, et le repli apparaît dessous.
+// Même balisage que les lignes recréées par l'îlot de S2 (`scripts/card-table.ts`), couvertes aussi.
 interface Props { id: number; name: string; icon: string | null; link?: boolean }
 const { id, name, icon, link = true } = Astro.props;
 ---
@@ -9,3 +14,18 @@ const { id, name, icon, link = true } = Astro.props;
   {icon && <img src={icon} alt="" width="48" height="58" loading="lazy" decoding="async" referrerpolicy="no-referrer" />}
   {link ? <a href={`/cartes/${id}`}>{name}</a> : <span>{name}</span>}
 </span>
+
+<script>
+  // Repli d'icône : une image de carte qui ne charge pas (serveur lent, bloqueur, hors ligne) est
+  // masquée pour laisser voir le repli. Écoute en capture (l'événement `error` ne remonte pas) pour
+  // couvrir aussi les images créées plus tard par l'îlot de S2, puis rattrape celles déjà en échec.
+  // Aucun stockage, aucune requête.
+  const markBroken = (img: HTMLImageElement) => img.classList.add('is-broken');
+  document.addEventListener('error', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLImageElement && target.closest('.card')) markBroken(target);
+  }, true);
+  document.querySelectorAll<HTMLImageElement>('.card img').forEach((img) => {
+    if (img.complete && img.naturalWidth === 0) markBroken(img);
+  });
+</script>

@@ -8,7 +8,7 @@
 //   collect/snapshots/<D>.json, collect/site/series-<saison>.json  (collecte, deux saisons)
 //   j0/snapshots/<D>.json,      j0/site/series-<saison>.json       (sonde J0)
 // Usage : `npm run fixtures` (réécrit les fichiers ; ils sont commités).
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -40,7 +40,7 @@ const T = {
 const WINDOWS = ['1', '3', '7', '14', 'season'];
 const SEGMENTS = T.SEGMENT_BOUNDS;
 
-// Noms anglais et ids de l'API ; icônes factices (non résolues : le nom reste affiché, §11.3).
+// Noms anglais et ids de l'API ; icônes réelles lues dans `card-icons.json` (D86 (1), voir son `_doc`).
 const CARDS = [
   [26000000, 'Knight', 'Common', 3], [26000001, 'Archers', 'Common', 3], [26000002, 'Goblins', 'Common', 2],
   [26000003, 'Giant', 'Rare', 5], [26000004, 'P.E.K.K.A', 'Epic', 7], [26000005, 'Minions', 'Common', 3],
@@ -52,6 +52,18 @@ const CARDS = [
   [28000008, 'Zap', 'Common', 2], [28000011, 'The Log', 'Legendary', 2], [28000012, 'Tornado', 'Epic', 3],
 ];
 const HOG = 26000021, WITCH = 26000007, BALLOON = 26000006, BARREL = 28000004, TORNADO = 28000012;
+
+// Liens `iconUrls.medium` réels par id (champ `icon` du snapshot, chargé depuis l'API sans copie, §11.3).
+const ICONS = JSON.parse(readFileSync(join(here, 'card-icons.json'), 'utf8')).cards;
+// Carte publiée sans icône (`icon = null`) : cas du repli d'icône (D86 (2)). Tornado figure dans les
+// signaux et le tableau, donc le repli est visible sur l'accueil comme sur /cartes/.
+const NO_ICON = new Set([TORNADO]);
+function iconOf(id) {
+  if (NO_ICON.has(id)) return null;
+  const url = ICONS[String(id)]?.medium;
+  if (!url) throw new Error(`card-icons.json : icône manquante pour ${id}`);
+  return url;
+}
 
 const DECKS_PER_DAY = { 100: 190, 500: 3400, 1000: 7900 }; // Top 100 à 1 j < USAGE_MIN_DECKS
 const UNRANKED_SHARE = { 100: 0.85, 500: 0.7, 1000: 0.6 }; // M33 : adversaires hors segment
@@ -385,7 +397,7 @@ function snapshot(data, D, meta) {
     config_hash: 'fixture00000000', git_sha: 'fixture', j0: meta.j0, thresholds: T, windows: WINDOWS,
     segments, signals: signals(data, season, D),
     cards: Object.fromEntries(CARDS.filter(([id]) => seen.has(id)).map(([id, name, rarity, elixirCost]) => [
-      String(id), { name, icon: `https://api-assets.clashroyale.com/cards/300/fixture-${id}.png`, rarity, elixirCost },
+      String(id), { name, icon: iconOf(id), rarity, elixirCost },
     ])),
     calibration: null,
   });
