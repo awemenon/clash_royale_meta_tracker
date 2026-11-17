@@ -68,3 +68,4 @@ Hypothèse par défaut : **non pour l'instant**. On mesure la taille réelle pen
 ## Q31 — Faut-il aussi un thème clair pour le site ?
 Le design system L60 ne prévoit qu'un thème sombre bleu nuit (D75).
 Hypothèse par défaut : **non pour le v1** ; un thème clair (via `prefers-color-scheme`) pourra être ajouté plus tard sans toucher aux composants, puisque tout passe par les tokens.
+Réponse : oui, un thème clair aussi, avec la possibilité de basculer (2026-11-17). → D77

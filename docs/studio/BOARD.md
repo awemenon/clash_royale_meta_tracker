@@ -6,7 +6,7 @@
 - **Version de la spec (`docs/GDD.md`) :** v2.8
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
-- **Dernière mise à jour :** 2026-11-17 UTC (L60 fait ; L61, L62 lancés)
+- **Dernière mise à jour :** 2026-11-17 UTC (L60 fait ; L61–L64 lancés)
 
 ## Lots
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
@@ -76,6 +76,8 @@
 | L60 | Design system du site v1 : thème sombre bleu nuit/roi, accent jaune orangé, lecture de statistiques et tableaux de bord ; tokens, composants, application au site (style seulement) | ui-designer | fait | `6b8b0a0` : `docs/DESIGN_SYSTEM.md` v1.0, `site/src/ui/` (tokens, composants, contrôle des contrastes : 74 paires conformes) ; 83 tests vitest verts (relancés par le director), build et `check:dist` verts, axe-core sans violation ; captures `docs/design/screens/` ; écarts GDD : aucun |
 | L61 | QA du design system : conformité DESIGN_SYSTEM et M38, Lighthouse, 360/1280 px | qa-tester | en cours | |
 | L62 | Marges des courbes S3 (`CHART` de `config.ts`) : étiquettes d'axe lisibles à 360 px (B9) | gameplay-developer | en cours | D76 |
+| L63 | Thème clair + bouton de bascule (D77) : tokens du thème clair, contrastes, bouton dans l'en-tête, préférence mémorisée | ui-designer | en cours | D77 |
+| L64 | Spec : bascule de thème dans §10 (textes, comportement, critères) | game-designer | en cours | D77 |
 
 ## Prochaines étapes
 1. ~~PR #3 vers `main`~~ fusionnée (`212d5d6`), CI verte.
