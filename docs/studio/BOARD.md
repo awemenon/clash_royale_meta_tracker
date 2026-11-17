@@ -6,7 +6,7 @@
 - **Version de la spec (`docs/GDD.md`) :** v2.9
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
-- **Dernière mise à jour :** 2026-11-17 UTC (L60, L62, L64 faits ; L61, L63, L65 en cours)
+- **Dernière mise à jour :** 2026-11-17 UTC (L60, L62, L64, L65 faits ; L61, L63 en cours)
 
 ## Lots
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
@@ -78,7 +78,7 @@
 | L62 | Marges des courbes S3 (`CHART` de `config.ts`) : étiquettes d'axe lisibles à 360 px (B9) | gameplay-developer | fait | `1ff94d6` : 91 tests vitest verts (relancés par le director), build et `check:dist` verts ; 360 px : étiquettes 9,3 → 12,4 px, 0 chevauchement sur les 48 pages carte (360 et 1280) ; taille au bureau à réduire par les tokens (D78) |
 | L63 | Thème clair + bouton de bascule (D77) : tokens du thème clair, contrastes, bouton dans l'en-tête, préférence mémorisée | ui-designer | en cours | D77 |
 | L64 | Spec : bascule de thème dans §10 (textes, comportement, critères) | game-designer | fait | `docs/GDD.md` v2.9 relue : M45, texte S5, critères §10.9 ; D79 |
-| L65 | Texte S5 « Vie privée » (M45), constantes `SITE_THEME_*`, tests « stockage » ajustés, B11 (`SeriesChart` lit `CHART.axis`) | gameplay-developer | en cours | D78, D79 |
+| L65 | Texte S5 « Vie privée » (M45), constantes `SITE_THEME_*`, tests « stockage » ajustés, B11 (`SeriesChart` lit `CHART.axis`) | gameplay-developer | fait | `128a5c8` : texte S5 (`PRIVACY_THEME_NOTICE`), constantes `SITE_THEME_*`, contrôle « stockage limité à `theme` après clic » dans `check:dist`, B11 testé ; 96 tests vitest et `check:dist` verts sur HEAD + lot (agent) |
 
 ## Prochaines étapes
 1. ~~PR #3 vers `main`~~ fusionnée (`212d5d6`), CI verte.

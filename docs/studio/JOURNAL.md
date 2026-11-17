@@ -123,3 +123,4 @@
 | 2026-11-17 16:00 | L62 terminé (`1ff94d6`), vérifié. D78 : taille des étiquettes au bureau ajoutée à L63 (ui-designer). |
 | 2026-11-17 16:20 | L64 rendu (spec v2.9, M45) ; D79 : retouches renvoyées au game-designer, consignes transmises au ui-designer (L63). L65 (développeur : texte S5, constantes `SITE_THEME_*`, B11) à lancer après la v2.9 finale. |
 | 2026-11-17 16:35 | L64 terminé (GDD v2.9 avec D79), relu et commité. Délégation L65 → gameplay-developer. |
+| 2026-11-17 16:55 | L65 terminé (`128a5c8`). `check:dist` échoue sur le travail en cours de L63 (`transparent` → `#0000` pris pour un tag) : consigne envoyée au ui-designer. |
