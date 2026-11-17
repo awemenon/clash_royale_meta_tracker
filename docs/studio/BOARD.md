@@ -6,7 +6,7 @@
 - **Version de la spec (`docs/GDD.md`) :** v2.9
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
-- **Dernière mise à jour :** 2026-11-17 UTC (icônes des cartes sur `main` : PR #6, `332fc33`)
+- **Dernière mise à jour :** 2026-11-17 UTC (icônes des cartes sur `main` et vérifiées en prévisualisation ; prochaine étape : ouverture du 19/11)
 
 ## Lots
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
@@ -97,7 +97,7 @@
 5. Session neuve du studio à l'ouverture du MVP (D72 (2)).
 
 ## En attente de l'humain
-- Vercel (D88) : redéployer la prévisualisation de la branche ; remplacer l'Ignored Build Step par `git diff --quiet "${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}" HEAD -- . ../data` ; vérifier que les icônes s'affichent.
+- Vercel (D88) : remplacer l'Ignored Build Step par `git diff --quiet "${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}" HEAD -- . ../data` (redéploiement fait, icônes vérifiées par l'humain le 2026-11-17).
 - Après la fusion sur `main` : créer le job cron-job.org de la collecte en `17 */2 * * *` (UTC), corps `{"ref":"main","inputs":{"trigger":"schedule"}}` (D40).
 - Vercel : **ne pas cliquer Import** avant la fusion ; à l'import, nom de projet `cr-meta-tracker` (D58), Root Directory `site`, preset Astro.
 - Q14 : classements gardés 7 jours ? (hypothèse par défaut : non pour l'instant, à décider sur mesures avant le 2026-12-10).
