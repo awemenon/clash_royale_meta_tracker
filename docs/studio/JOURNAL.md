@@ -127,3 +127,4 @@
 | 2026-11-17 17:30 | L63 terminé (`77e2de3`), vérifié par le director. D80. L66 → game-designer (retouche M45). QA des deux thèmes à lancer après le retour de L61. |
 | 2026-11-17 17:45 | L66 terminé (GDD v2.9, D80), relu et commité. |
 | 2026-11-17 18:00 | L61 terminé (`c9d7d51`). D81. Délégations parallèles : L67 → ui-designer ; L68 → gameplay-developer. |
+| 2026-11-17 18:20 | L68 terminé sans changement (aucun correctif amont). D82 : risque accepté, à surveiller. |
