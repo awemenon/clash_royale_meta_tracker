@@ -69,3 +69,13 @@ Hypothèse par défaut : **non pour l'instant**. On mesure la taille réelle pen
 Le design system L60 ne prévoit qu'un thème sombre bleu nuit (D75).
 Hypothèse par défaut : **non pour le v1** ; un thème clair (via `prefers-color-scheme`) pourra être ajouté plus tard sans toucher aux composants, puisque tout passe par les tokens.
 Réponse : oui, un thème clair aussi, avec la possibilité de basculer (2026-11-17). → D77
+
+## Q32 — Texte distinct quand les signaux ne sont pas encore calculables ?
+Au lancement (et en début de saison), les signaux de 3 j demandent 6 jours valides et ceux de 7 j en demandent 14. Avant, S1 affiche « Aucun signal au-dessus des seuils aujourd'hui », ce qui laisse croire que rien ne bouge alors que rien n'est encore mesurable. C'est le cas le 19/11.
+Hypothèse par défaut : **oui**, un texte exact distinct (« pas encore assez de jours pour calculer des signaux : premiers signaux attendus le … »), spécifié puis codé **juste après l'ouverture** (D90). À avancer avant l'ouverture si vous le souhaitez.
+
+## Q33 — Afficher un résumé de la qualité de collecte (couverture, doublons, erreurs) ?
+Hypothèse par défaut : **reporté à v0.4** ; le site garde « jour valide / incomplet » et ses raisons.
+
+## Q34 — Afficher l'heure de mise à jour quotidienne (03:50 UTC) ?
+Hypothèse par défaut : **oui**, lue dans le snapshot, à intégrer dans la revue du parcours (L76) puis codée après l'ouverture.

@@ -4,7 +4,19 @@
 > Garant de son application : **director**.
 > Découle de `docs/studio/VISION.md` (piliers P1–P4, anti-objectifs) et couvre en détail les jalons **J0 — Faisabilité** et **MVP — Collecte fiable** de `docs/studio/ROADMAP.md`, ainsi que les **agrégats de cartes de v0.2 et le site v1** (§10, D53).
 > Adaptation D1 : ce fichier tient lieu de GDD. Les « mécaniques » `M…` sont des **règles et métriques chiffrées** ; les pages du site sont notées `S…`.
-> Version : **2.9** — 2026-11-17 (site v1 : thème clair et sombre avec bascule, M45 ; apparence décrite par `docs/DESIGN_SYSTEM.md` ; D75, D77)
+> Version : **2.10** — 2026-11-17 (site v1 : besoins utilisateur `J1`–`J15` exprimés en besoins, pas en écrans, et besoins futurs `J16`–`J23`, §10.7 bis ; D90)
+
+## Changements v2.9 → v2.10
+
+| # | Changement | Où | Décision |
+|---|---|---|---|
+| 1 | **Nouvelle section « Besoins utilisateur du site v1 »** : quinze besoins `J1`–`J15` du visiteur (ce qu'il doit pouvoir faire et voir, informations et niveau de confiance nécessaires, moment, fréquence, pilier, règles qui s'imposent), sans décider des écrans. | §10.7 bis | D90 (1) |
+| 2 | **Contraintes communes à tout parcours** (M38, P3, textes exacts, écart avant winrate brut, aucune donnée de joueur, aucun calcul dans le navigateur, fraîcheur et mentions sur chaque page, URL, accessibilité, tiers) : elles restent dans la spec et priment sur toute réorganisation. | §10.7 bis | D90 (1), (2) |
+| 3 | **Tableau pages actuelles → besoins** (S1–S5) ; la liste et l'organisation des écrans relèvent du ui-designer (`docs/design/PARCOURS.md`, L76), qui peut proposer de réorganiser S1–S5 ; aucune page n'est modifiée par cette version. | §10.7 bis | D90 (2), (3) |
+| 4 | **Besoins futurs** `J16`–`J23` (rapport quotidien, decks, alertes Discord, archives de saison, prédiction…), listés avec leur jalon, non détaillés. | §10.7 bis | D90 (1) |
+| 5 | **Critère documentaire** : chaque besoin `J1`–`J15` est servi par au moins une tâche du parcours ; questions Q32 à Q34 ajoutées (signaux pas encore calculables, qualité de collecte visible, heure de mise à jour). | §10.9, §11 | D90 |
+
+Aucune règle `M…`, aucun texte exact, aucun seuil ni aucune page ne change : cette version n'appelle aucune modification du code (D90 (3) : rien avant l'ouverture du 19/11).
 
 ## Changements v2.8 → v2.9
 
@@ -612,6 +624,71 @@ Tests sur stockage simulé, avec `DEDUP_TIME_TOLERANCE_S = 2`. Chaque cas est jo
 | Repli (M44) | Strate « dans le segment » à 399 parties (`REF_STRATUM_MIN_GAMES` = 400) | `ref_c` = `ref_wr`, `ref_stratified = false` |
 | `sides_unranked` (M33) | Un jour, aucun plafond atteint : combat 1 rang 40 contre rang 400 ; combat 2 rang 300 contre un joueur sans rang ; combat 3 rang 600 contre rang 800 | Top 100 : `decks` = 1 (côté 40), `sides_unranked` = **1** (400 > 100) ; Top 500 : `decks` = 3 (40, 400, 300), `sides_unranked` = **1** (côté 300) ; Top 1000 : `decks` = 5, `sides_unranked` = **1** (côté 300) |
 
+### 10.7 bis Besoins utilisateur du site v1 (v2.10, D90)
+
+**Qui.** Le **visiteur** du site public en lecture seule : l'humain du projet (joueur ou analyste), puis tout joueur de Clash Royale qui suit le méta, puis éventuellement une communauté (VISION, « Public »). Il n'a ni compte ni profil : il vient lire, comparer et juger.
+
+**Ce que sont ces besoins.** Ce que le visiteur doit pouvoir **faire** et **voir**, avec quelles informations, à quel moment et avec quel niveau de confiance. Ce sont des **besoins, pas des écrans** : le parcours, la liste des écrans, leur ordre et leur contenu visuel relèvent du **ui-designer** (`docs/design/PARCOURS.md`, tâches `PA…`, L76), qui peut proposer de réorganiser, fusionner ou scinder les pages S1–S5 ; ses propositions sont tranchées par le director (D90 (3)). Ce qui **reste dans la spec** et prime sur tout parcours : les règles `M…`, les **textes exacts** et les critères du §10.9 ; une proposition qui exige un nouveau texte, une nouvelle valeur affichée ou une nouvelle règle revient au game-designer avant d'être implémentée.
+
+**Notation.** `J1`, `J2`… = besoins utilisateur. Sans rapport avec le jalon « J0 — Faisabilité », les mesures `J0-n` (§8) ni la marque [J0] (valeur mesurée en J0).
+
+**Fréquence.** **Chaque visite** : le besoin se présente à presque toutes les visites (visite type : le matin, après l'analyse de 03:50 UTC, M41). **Souvent** : à une partie des visites, plusieurs fois par semaine pour un visiteur régulier. **Rare** : première visite, doute sur un chiffre, ou quelques fois par saison.
+
+**Besoins du site v1.**
+
+| ID | Le visiteur doit pouvoir… | Informations nécessaires et niveau de confiance | Quand, fréquence | Pilier(s) | Jalon | Règles qui s'imposent |
+|----|---------------------------|--------------------------------------------------|------------------|-----------|-------|------------------------|
+| J1 | **savoir en moins d'une minute ce qui bouge dans le méta aujourd'hui** : quelles cartes montent, lesquelles chutent, lesquelles ont une rupture d'un jour, ou savoir qu'il n'y a **rien** au-dessus des seuils | pour chaque signal : carte, type (RISING, FALLING, ANOMALY), segment, fenêtre, usage avant → après, delta en points, échantillon (`A1 / N1`), écart à la référence avec son intervalle ; confiance : seuls les signaux M39 et M40 (au-dessus des seuils) ; l'absence de signal est dite, jamais une liste vide muette | dès l'arrivée ; **chaque visite** | P3, P2 | site v1 | M38 (aucune tendance hors signaux), M39, M40, texte « Aucun signal au-dessus des seuils aujourd'hui » |
+| J2 | **repérer les signaux précoces**, ceux qui apparaissent chez les meilleurs joueurs avant de se diffuser | les signaux du Top 100 absents du Top 1000 le même jour (`top100_lead`), distingués des autres ; les signaux contradictoires 3 j / 7 j signalés comme tels | avec J1 ; **chaque visite** | P3 | site v1 | M39 (`top100_lead`, « contradictoires »), badge « Top 100 d'abord » |
+| J3 | **savoir si les chiffres sont à jour et complets avant de les croire** : jusqu'à quel jour ils vont, quand ils ont été calculés, quand a eu lieu la dernière collecte, d'où ils viennent, s'ils sont en retard, si le jour est incomplet, s'il s'agit de données de démonstration | jour `D`, `computed_at`, `last_run_at`, source et cadence, retard (`SITE_STALE_AFTER_H`), jour invalide et raisons, mode J0 non certifié ; confiance : une date absente ne paraît jamais fraîche | avant de lire un chiffre, sur **chaque page** ; **chaque visite** | P1 | site v1 | M42 (textes exacts, aucune cadence en dur) |
+| J4 | **voir l'état du méta d'un segment** : les cartes les plus jouées et leur force relative | usage, écart à la référence et winrate brut en secondaire, intervalles, référence du segment `ref_wr` et son `n`, statut de la fenêtre ; confiance : M38 | après J1 ; **souvent** | P3, P2 | site v1 | M38, M43, M44, écart avant winrate brut (D56), `SITE_TOP_CARDS` |
+| J5 | **trouver une carte précise** parmi ≈ 125, en moins de 15 s, y compris sur un écran de 360 px | nom de la carte (tel que l'API le donne) et son icône | à l'arrivée ou après J1–J4 ; **souvent** | P3 (accès au signal et aux chiffres de la carte suivie) | site v1 | noms de l'API (Q18) ; aucune donnée de joueur |
+| J6 | **voir l'historique d'une carte** : comment son usage et son écart ont évolué jour après jour, dans la saison en cours et les saisons passées, et quels signaux elle a eus récemment | par segment : usage quotidien avec bande de Wilson, usage sur 7 j glissants (fenêtres complètes seulement), écart quotidien autour de 0 (`games_wr ≥ WINRATE_MIN_GAMES` seulement), jours de reset, signaux des 14 derniers jours, jours sans données ; équivalent lisible sans graphique | après J1, J5 ou J7 ; **souvent** | P1, P3 | site v1 | M35, M37, M38, M44, S3 (saisons, `aria-current`) |
+| J7 | **comparer les cartes d'un segment sur une fenêtre** : les classer par usage, par delta, par écart, et ne garder que celles qui ont un signal d'un type donné | segment (Top 100, 500, 1000) et fenêtre (1, 3, 7, 14 j, saison) choisis ; pour chaque carte : usage, delta, écart, winrate brut, `games_wr`, apparitions, taux de miroir, parts en évolution et en héros, signal ; en tête : `decks`, statut de la fenêtre, `ref_wr`, `unranked_share` ; valeurs vides en fin de tri | **souvent** | P3, P2 | site v1 | M33–M38, M44 ; défauts Top 1000 et 7 j ; indicateurs de tri qui ne sont pas des tendances (M38) |
+| J8 | **comparer une même carte entre segments et entre fenêtres** (le Top 100 la joue-t-il plus que le Top 1000 ? sur 3 j ou sur la saison ?) | tableau segment × fenêtre : usage, écart, `ref_c`, winrate brut, winrate face au segment, `n`, deltas | depuis J5 ou J6 ; **souvent** | P3 | site v1 | M29 (segments emboîtés), M38, M44 |
+| J9 | **juger la fiabilité de chaque chiffre lu, sans quitter l'endroit où il est lu** : sur combien de decks ou de parties il repose, avec quelle marge, s'il est en « faible confiance », si la fenêtre est complète, si la référence est globale, si le jour est valide | `n`, intervalle de Wilson, marques « volume insuffisant (n = …) », « — », « faible confiance », « référence globale », statut de fenêtre et jours invalides exclus, validité du jour ; confiance : un chiffre sous le seuil n'est jamais montré comme une valeur | à **chaque chiffre**, **chaque visite** | P3, P1 | site v1 | M35, M37, M38, M42, statut de fenêtre (texte commun) |
+| J10 | **lire un winrate sans contresens** : comprendre que 57 % n'est pas « fort » quand un deck moyen du segment gagne 56 %, et pourquoi | écart à la référence d'abord, avec intervalle ; référence du segment ; part des decks face à un adversaire hors segment ; explication accessible depuis le chiffre | à chaque winrate ; **souvent** | P2, P3 | site v1 | D56, M43, M44, M38 (écart sans couleur, brut jamais seul) |
+| J11 | **comprendre la méthode** : ce qu'est un deck compté, un segment, une fenêtre, un signal, les seuils en vigueur et les limites connues | définitions de §10 en clair, seuils lus dans le snapshot, cinq limites | première visite, doute ; **rare** | P2, P3 | site v1 | S4 (seuils jamais recopiés, texte exact de la limite « rang ») |
+| J12 | **savoir d'où viennent les données, qui publie le site et ce qui est fait de sa visite** | source (API officielle, via le proxy RoyaleAPI), site de fan non officiel et non commercial, mention de la politique de contenu de fans, vie privée (aucun compte, cookie ni traceur ; icônes chez Supercell ; seul stockage : le thème) | première visite, doute ; **rare** ; la mention de fans est présente partout | P2, P4 | site v1 | S5 (textes exacts mot pour mot, pied de page de toutes les pages), règle « Tiers » |
+| J13 | **retrouver ou partager exactement la vue qu'il regarde** (segment, fenêtre, tri, filtre, carte, saison) et revenir en arrière | adresse de la vue ; Précédent et Suivant qui rendent les vues précédentes ; mêmes chiffres pour tous ceux qui ouvrent la même adresse le même jour | **souvent** | P2 | site v1 | §10.8 (paramètres d'URL, historique du navigateur, paramètre invalide → vue par défaut) |
+| J14 | **lire confortablement** : sur mobile (360 px) comme sur ordinateur, en thème clair ou sombre, au clavier, avec un lecteur d'écran, sans JavaScript | mêmes chiffres et mêmes textes dans tous ces cas ; un signal reste lisible sans la couleur | **chaque visite** | P3, P4 | site v1 | M45, « Accessibilité » et « Apparence » (§10.8), contrastes AA, S2 à 360 px (D59 (4)) |
+| J15 | **savoir quand revenir** : à quelle heure les chiffres du jour sont mis à jour | heure de l'analyse quotidienne (M41) ou de la prochaine mise à jour | après J3 ; **rare** | P1 | site v1 | aucun texte exact à ce jour (Q34) |
+
+**Contraintes communes à tout parcours.** Quelle que soit l'organisation des écrans proposée en L76 :
+- **Pas de tendance hors signaux (M38)** : flèches, couleurs et mots « monte », « chute » réservés aux signaux M39 et M40 ; un delta ou un écart sans signal s'affiche en nombre signé, sans couleur ; l'accent du design system ne porte jamais un sens de tendance.
+- **Pas de signal ni de valeur sous le seuil (P3, M38)** : « volume insuffisant (n = …) » ou « — » avec `n` à la place de la valeur ; aucun parcours ne met en avant une valeur non affichable.
+- **Écart avant winrate brut (D56)** : partout où un winrate de carte apparaît.
+- **Textes exacts** : fraîcheur et bandeaux (M42), statut de fenêtre, « Aucun signal au-dessus des seuils aujourd'hui », lignes de filtre et de référence (S1, S2), limites (S4), mentions et vie privée (S5), libellés du thème (M45), lien « Aller au contenu ». Un écran nouveau ou déplacé reprend ces textes mot pour mot.
+- **Sur chaque page**, quel que soit leur nombre : bloc de fraîcheur et bandeaux (M42), mention de la politique de contenu de fans (S5), bouton de thème (M45), lien d'évitement.
+- **Aucune donnée de joueur** (tag, nom, rang) ; **aucun calcul dans le navigateur** (tri, filtre et mise en forme seulement, P2) ; tout nombre affiché se retrouve dans les données publiées.
+- **Vues adressables** : segment, fenêtre, tri et filtre portés dans l'URL selon §10.8 ; défauts Top 1000 et 7 j tant que Q22 n'est pas rouverte.
+- **Tiers et stockage** : règle « Tiers » de §10.8 (un seul hôte tiers, un seul stockage local).
+
+**Pages actuelles → besoins.** État de la v2.10, pour l'audit du ui-designer ; ce tableau ne fige pas la liste des pages.
+
+| Page actuelle | Besoins servis (principal en gras) | Remarque |
+|---|---|---|
+| S1 Accueil, méta du jour `/` | **J1**, **J2**, J4, J3, J9, J10 (en partie), J13 (segment) | point d'entrée de la visite quotidienne |
+| S2 Tableau des cartes `/cartes` | **J7**, J5 (par le tri sur le nom), J4, J9, J10, J13 | cible des liens « Top {S} ({n}) » de S1 |
+| S3 Page d'une carte `/cartes/{card_id}` et pages de saison | **J6**, **J8**, J9, J10, J13 | atteinte depuis S1, S2 |
+| S4 Méthode `/methode` | **J11**, J10 (explication), J9 (seuils) | lien depuis l'en-tête de S2 |
+| S5 Mentions `/mentions` et pied de page | **J12** | mention de fans sur toutes les pages |
+| Toutes les pages (en-tête, bandeaux, pied) | **J3**, **J14**, J12, J13 | M42, M45, accessibilité |
+| Aucune | J15 | Q34 |
+
+**Besoins futurs (hors site v1).** Listés pour mémoire ; ils seront détaillés au cadrage de leur jalon.
+
+| ID | Besoin | Jalon |
+|----|--------|-------|
+| J16 | lire chaque matin un rapport court « qu'est-ce qui bouge et pourquoi », chaque affirmation avec son chiffre, son échantillon et son segment | v0.2 (rapport Claude) ; affichage sur le site en v0.4 |
+| J17 | voir les decks, archétypes et variantes qui montent, et les nouveaux decks (NEW_DECK_EMERGING) | v0.3 ; pages deck en v0.4 |
+| J18 | voir quelles cartes sont jouées ensemble et comment ces associations évoluent (co-occurrence) | v0.3 |
+| J19 | être prévenu d'un signal sans venir sur le site (alertes Discord) | v0.3 |
+| J20 | suivre des cartes choisies (favoris, alertes personnelles, compte) | hors v1, au plus tôt v0.3 (§10.8) |
+| J21 | relire le méta d'une saison dont les combats sont purgés | v0.2.1 (archivage de saison) |
+| J22 | voir une prévision de l'usage à J+7 et sa fiabilité mesurée | v1 (après ≥ 4 semaines d'historique, anti-objectif « pas de prédiction avant ») |
+| J23 | lire des signaux de winrate, voir la carte de tour, lire le site dans une autre langue, interroger une API publique | hors v1, non planifié |
+
 ### 10.8 Site v1 — pages
 
 **Règles communes.**
@@ -718,6 +795,10 @@ Clés : `SITE_SIGNALS_MAX = 10` ; `SITE_TOP_CARDS = 10` ; `SITE_DEFAULT_SEGMENT 
 - [ ] **M38 dans les deux thèmes (M45, D75)** : pour chaque thème, les critères « S1 : … ni flèche ni couleur nulle part », « Écart en premier : … aucune couleur sur un écart » et « Indicateurs de tri » passent ; un delta sans signal et un écart ont la couleur du texte courant ; l'accent jaune orangé n'est appliqué à aucune cellule d'écart, de delta ni de valeur hors signal ; chaque signal affiché porte son symbole et son mot.
 - [ ] **Contrastes (D75, D77)** : le contrôle de contrastes du design system (`docs/DESIGN_SYSTEM.md`) passe pour **chacun** des deux thèmes, au niveau AA de §10.8 (« Apparence »), bouton de thème et contour de focus compris ; S2 à 360 px de large garde ses trois colonnes visibles dans les deux thèmes.
 
+**Besoins utilisateur (v2.10, D90), contrôle documentaire.**
+- [ ] Chaque besoin `J1`–`J15` du §10.7 bis est servi par au moins une tâche `PA…` de `docs/design/PARCOURS.md`, ou y est déclaré non servi avec sa raison.
+- [ ] Toute proposition d'écran de `docs/design/PARCOURS.md` respecte les « Contraintes communes à tout parcours » du §10.7 bis ; une proposition qui demande un nouveau texte exact ou une nouvelle valeur affichée est signalée comme telle (elle passe par la spec avant le code).
+
 **Ce qui est mesurable sur les données J0.** La sonde, close à 24 h, couvre 2026-11-13 15:27 → 2026-11-15 07:17, avec un passage par heure à partir du 14/11 08:17 : le 15/11 n'est **pas clos** (aucun passage après le 16/11 01:00) ; le 14/11 n'est exploitable que si chaque intervalle entre passages qui le recouvre est ≤ `J0_MAX_GAP_H` (**7 h**, D65 (3) ; la v2.6 y appliquait les 4 h 40 de la collecte, ce que D65 (3) annule), dont la nuit du 13 au 14 (M41, D57 (4)). Il peut donc n'y avoir **aucun jour exploitable** : le compte rendu du lot qui régénère les agrégats J0 le dit, et les mesures ci-dessous portent alors sur la fenêtre disponible, marquée « non exploitable ».
 - [ ] Métriques quotidiennes M33 par segment pour chaque jour exploitable, avec les invariants vérifiés ; `delta_1` seulement si deux jours exploitables se suivent.
 - [ ] **Mesures de calibration** rapportées au director : `decks` par segment et par jour (contre les plafonds supposés de 1 000 / 5 000 / 10 000) ; part de `sides_capped` ; nombre de cartes dont le winrate passe `WINRATE_MIN_GAMES` par segment ; taux de miroir moyen ; taux d'égalités ; part des côtés avec `variants_x` renseigné ; **v2.5** : `ref_wr`, `ref_wr_in`, `ref_wr_out` et `unranked_share` par segment et par jour (volume que perdrait la normalisation (b) de M44) ; nombre de cartes avec `ref_stratified = false` ; distribution des `wr_rel` des cartes affichables (on attend une médiane proche de 0, contre ≈ +5 points pour le winrate brut moins 50 %) et nombre de cartes dont l'intervalle de l'écart exclut 0.
@@ -772,6 +853,14 @@ Clés : `SITE_SIGNALS_MAX = 10` ; `SITE_TOP_CARDS = 10` ; `SITE_DEFAULT_SEGMENT 
 
 Note (v2.9, D79 (2)) : la numérotation des questions est partagée avec `docs/studio/QUESTIONS.md` ; Q31 (thème clair) y est close par D77 ; la prochaine question de ce document sera **Q32**.
 
+**Questions pour le director (v2.10, D90).** La spec applique l'hypothèse indiquée ; aucune ne change le code avant l'ouverture du 19/11 (D90 (3)).
+
+32. **Signaux pas encore calculables** (J1, M39, S1) : en collecte, tant qu'aucune fenêtre de `SIGNAL_WINDOWS_DAYS` n'est complète dans la saison (premiers jours du MVP, 5 premiers jours de chaque saison pour 3 j, 13 pour 7 j), S1 écrit « Aucun signal au-dessus des seuils aujourd'hui », ce qui laisse croire que rien ne bouge alors que rien n'est encore mesurable ; seul le statut « Fenêtre : incomplète (… jours disponibles) » le laisse deviner (le bandeau J0 le dit, mais en mode J0 seulement). Hypothèse : texte inchangé ; si le director l'accepte, un texte exact distinct (par exemple « Pas encore de signal calculable : il faut {n} jours valides consécutifs dans la saison ») sera spécifié avec le parcours de L76.
+33. **Qualité de collecte visible** (J9, P1) : le visiteur ne voit de la qualité de collecte que la validité du jour et ses raisons (M42) ; couverture, doublons et erreurs API (M17–M26) ne sont pas affichés. Hypothèse : suffisant pour le site v1 ; un résumé lisible de `quality_daily` est un besoin à arbitrer pour v0.4.
+34. **Heure de mise à jour** (J15) : aucune page ne dit quand les chiffres du jour sont recalculés (03:50 UTC, M41). Hypothèse : non affiché en v1 ; si le director l'accepte, un texte exact lu dans le snapshot (jamais écrit en dur, comme la cadence de M42) sera spécifié.
+
+Prochaine question : **Q35**.
+
 ## 12. Journal des modifications
 | Version | Date | Changement | Raison | Décision liée |
 |---------|------|------------|--------|---------------|
@@ -790,3 +879,4 @@ Note (v2.9, D79 (2)) : la numérotation des questions est partagée avec `docs/s
 | 2.9 | 2026-11-17 | Site v1 : apparence renvoyée à `docs/DESIGN_SYSTEM.md` sans recopie de valeurs, garde-fous M38–M40 et contrastes AA (§10.8) ; nouvelle mécanique M45 « Thème d'affichage » : thème initial selon `prefers-color-scheme` (sombre sans préférence), bouton « Thème clair » / « Thème sombre » dans l'en-tête, mémorisation `localStorage` clé `theme`, site correct sans stockage, sans JavaScript thème du système et pas de bouton, règles de couleur de M38–M40 identiques dans les deux thèmes ; règle « Tiers » : un seul stockage local, jamais transmis, sans cookie ; S5 « Vie privée » : troisième paragraphe exact ; critères §10.9 ajoutés et mis à jour. Détail en tête du document. | Lot L64 : design system du site (L60) et demande de l'humain d'un thème clair avec bascule (L63 en parallèle) | D75, D77 |
 | 2.9 (complément) | 2026-11-17 | M45 : bouton de thème **sans** `aria-pressed`, libellé qui indique l'action (critère « Bascule » mis à jour) ; constantes `SITE_THEME_*` dans `site/src/config.ts`, littéraux du script en ligne vérifiés par un test (critère « Constantes du thème » ajouté) ; bouton ni affiché ni atteignable sans JavaScript, texte S5 et critères « Tiers et S5 » et « un seul stockage local » confirmés ; §11 : numérotation des questions partagée avec `docs/studio/QUESTIONS.md`, prochaine question Q32. | Réponses du director aux questions du lot L64 | D79 |
 | 2.9 (complément 2) | 2026-11-17 | M45 : thème initial **sombre si la préférence système est sombre ou indisponible** (`matchMedia` absent ou en erreur), clair si elle est claire, `SITE_THEME_DEFAULT = "dark"` valeur de repli (le cas `no-preference` disparaît) ; ordre du clavier de l'en-tête : évitement, marque, navigation, bouton de thème, y compris sur mobile où le bouton est affiché en haut à droite ; critères « Thème initial », « Bascule », « Sans stockage » et « Sans JavaScript » de §10.9 alignés. | Lot L66 : retour L63 (design system v1.1, 77e2de3) ; les navigateurs actuels n'exposent plus `no-preference` | D80 |
+| 2.10 | 2026-11-17 | Nouvelle section §10.7 bis « Besoins utilisateur du site v1 » : besoins `J1`–`J15` du visiteur (faire et voir, informations et confiance, moment, fréquence, pilier, règles), contraintes communes à tout parcours, tableau pages S1–S5 → besoins sans figer les pages, besoins futurs `J16`–`J23` avec leur jalon ; critère documentaire au §10.9 ; Q32–Q34 ajoutées. Aucune règle, aucun texte exact ni aucune page modifiés. Détail en tête du document. | Lot L75 : revue du parcours utilisateur demandée par l'humain ; les besoins précèdent le parcours du ui-designer (L76) | D90 |
