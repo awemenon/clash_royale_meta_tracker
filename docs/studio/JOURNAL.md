@@ -111,3 +111,4 @@
 | 2026-11-15 17:20 | L59b arrêté par la limite d'utilisation (renouvellement à 18:20 UTC), travail partiel conservé (`docs/ARCHITECTURE.md` en cours). Reprise prévue après 18:20. |
 | 2026-11-15 18:45 | L59b terminé : ARCHITECTURE, TASKS, README à jour ; migration relue. D72. PR vers `main` ouverte. |
 | 2026-11-15 18:40 | PR #3 fusionnée sur `main` (D73). En attente de l'humain : migrations Supabase, puis premier passage manuel de la collecte. |
+| 2026-11-17 10:55 | Migrations 20261114 et 20261115 appliquées par l'humain. Deux passages manuels de collecte verts sur `main` : 19 293 combats, puis 95 nouveaux et 19 170 doublons reconnus (T20, critère de déduplication tenu). En attente : job cron-job.org et `COLLECT_ENABLED`. |
