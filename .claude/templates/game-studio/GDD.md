@@ -26,6 +26,14 @@
 | Action | Clavier | Souris / tactile |
 |--------|---------|------------------|
 
+## 4 bis. Besoins joueur
+Ce que le joueur doit pouvoir **faire** et **voir**, sans décider des écrans : c'est le `ui-designer` qui en tire le parcours (`docs/design/PARCOURS.md`).
+
+| ID | Le joueur doit pouvoir… | Informations nécessaires | Quand | Jalon |
+|----|-------------------------|--------------------------|-------|-------|
+| J1 | lancer une partie rapidement | — | à chaque session | MVP |
+| J2 | suivre son état en jeu | vie, score, <…> | en permanence pendant la partie | MVP |
+
 ## 5. Victoire, défaite, score
 
 ## 6. Progression et difficulté

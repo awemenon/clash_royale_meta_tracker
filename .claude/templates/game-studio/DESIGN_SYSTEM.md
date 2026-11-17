@@ -43,13 +43,20 @@ Source de vérité : `src/ui/tokens.*`. Aucune couleur, police ou taille codée 
 - **Disposition :**
 - **Petit écran / tactile :**
 
-## 5. Accessibilité
+## 5. Maquettes
+Canevas Design dans Claude : <lien, ou « non publié »> — publié par le directeur ; le code reste la référence.
+
+| Écran | Maquette | Captures | Artboard du canevas |
+|-------|----------|----------|---------------------|
+| Menu | `docs/design/screens/menu.html` | `docs/design/captures/menu--bureau.png`, `menu--mobile.png` | `docs/design/canvas/project/Main.dc.html` |
+
+## 6. Accessibilité
 - [ ] Contraste du texte ≥ 4,5:1 (gros texte et éléments graphiques ≥ 3:1)
 - [ ] Information jamais portée par la couleur seule
 - [ ] Cibles tactiles ≥ 44 px, focus visible, menus navigables au clavier
 - [ ] Option « réduire les animations » respectée
 
-## 6. Journal des modifications
+## 7. Journal des modifications
 | Version | Date | Changement | Raison | Décision liée |
 |---------|------|------------|--------|---------------|
 | 1 | <date> | Création | Cadrage | — |

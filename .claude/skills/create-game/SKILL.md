@@ -21,7 +21,8 @@ Dans ce mode synchrone, c'est **toi** qui portes la vision et la roadmap et qui 
 1. **Design** — lance `game-designer` : il écrit `docs/GDD.md` pour le jalon MVP à partir de la vision. Relis-le (chaque mécanique sert un pilier, valeurs chiffrées, critères vérifiables) ; renvoie-le si besoin.
    Montre à l'utilisateur la boucle de jeu et le périmètre MVP, et demande validation avant d'aller plus loin (sauf s'il a demandé d'enchaîner sans s'arrêter).
 2. **Architecture** — lance `game-architect`. Il écrit `docs/ARCHITECTURE.md`, `docs/TASKS.md` et le squelette du projet.
-   Puis lance `ui-designer` : il écrit `docs/DESIGN_SYSTEM.md`, les tokens, les composants de base et les maquettes des écrans du MVP.
+   Puis lance `ui-designer` : il écrit `docs/design/PARCOURS.md` (tâches du joueur, carte, inventaire des écrans), `docs/DESIGN_SYSTEM.md`, les tokens, les composants de base, les maquettes HTML des écrans du MVP et leurs captures. Montre les captures à l'utilisateur.
+   Si l'outil Artifact est disponible, publie aussi les maquettes sur un canevas Design dans Claude, selon `.claude/agents/director.md` § 6 bis, et donne le lien.
 3. **Production** — lance `gameplay-developer` sur les tâches du MVP. Si elles sont nombreuses, découpe en lots (ex. T1–T4 puis T5–T8) et relance l'agent pour chaque lot.
    Une fois le gameplay en place, lance `game-artist` pour remplacer les placeholders et ajouter sons et feedback.
    Rassemble les « Besoins design system » remontés et relance `ui-designer` pour les traiter.
@@ -38,4 +39,4 @@ Résume à l'utilisateur, en français :
 - les décisions prises sur les écarts,
 - les bugs ou limites restants,
 - le prochain jalon de la roadmap.
-Joins les captures d'écran de `docs/qa/` si elles existent.
+Joins les captures d'écran de `docs/qa/` et de `docs/design/captures/` si elles existent, et le lien du canevas Design s'il y en a un.
