@@ -1,0 +1,375 @@
+/*
+ * Design system CR Meta Tracker, v1.2 (docs/DESIGN_SYSTEM.md, D75, D77, D81).
+ * SEULE SOURCE des couleurs, polices, tailles, espacements, rayons, ombres, durées et courbes.
+ * Aucun autre fichier du site ne contient de valeur de couleur ni de taille de police en dur.
+ *
+ * Structure (deux thèmes, D77) :
+ *   1. Primitives `--palette-*` : valeurs brutes, jamais utilisées directement par les composants.
+ *   2. Tokens sémantiques `--color-*`, `--chart-*`, `--signal-*`, `--shadow-*` : seuls tokens lus
+ *      par le CSS, définis par thème :
+ *        2a. sombre : `:root, [data-theme='dark']` (défaut, et sans préférence système) ;
+ *        2b. clair : `[data-theme='light']` (choix du visiteur ou préférence système, posé par le
+ *            script en ligne de Layout.astro avant le rendu) ;
+ *        2c. clair sans JavaScript : copie EXACTE de 2b sous `@media (prefers-color-scheme: light)`,
+ *            gardée par `:root:not([data-theme='dark'])` (check-contrast.mjs vérifie l'égalité).
+ *   3. Tokens indépendants du thème : typographie, espacements, rayons, durées.
+ *
+ * Valeurs en hsl() : une fois minifiées en hexadécimal, aucune ne commence par trois caractères
+ * de [0289PYLQGRJCUV] (contrôle de dist/, ARCHITECTURE §11.2). Contrastes calculés par
+ * `node src/ui/check-contrast.mjs` (résultats dans DESIGN_SYSTEM.md §5).
+ */
+
+:root {
+  /* 1. Primitives : bleu nuit, bleu roi, jaune orangé, neutres bleutés, couleurs de données. */
+  --palette-night-950: hsl(222 50% 8%);
+  --palette-night-900: hsl(222 44% 12%);
+  --palette-night-850: hsl(222 42% 14%);
+  --palette-night-800: hsl(221 40% 16%);
+  --palette-night-750: hsl(220 40% 19%);
+  --palette-night-700: hsl(220 38% 21%);
+  --palette-night-600: hsl(220 28% 26%);
+  --palette-royal-800: hsl(226 62% 20%);
+  --palette-royal-700: hsl(225 60% 26%);
+  --palette-royal-300: hsl(218 95% 76%);
+  --palette-royal-200: hsl(218 95% 84%);
+  --palette-slate-400: hsl(218 20% 52%);
+  --palette-slate-200: hsl(216 22% 74%);
+  --palette-slate-50: hsl(215 45% 95%);
+  --palette-amber-400: hsl(36 95% 56%);
+  --palette-amber-300: hsl(38 96% 66%);
+  /* Jaune citron pâle (teinte 52) : nettement distinct de l'accent orangé (teinte 36), 1,69:1 entre eux (D81). */
+  --palette-yellow-300: hsl(52 95% 76%);
+  --palette-red-400: hsl(355 85% 70%);
+  --palette-blue-400: hsl(215 85% 66%);
+  --palette-sky-400: hsl(208 90% 70%);
+  --palette-mist-300: hsl(195 25% 78%);
+  --palette-teal-400: hsl(170 60% 52%);
+  --palette-rose-400: hsl(340 85% 74%);
+  --palette-violet-300: hsl(268 85% 80%);
+  --palette-info-bg: hsl(217 50% 17%);
+  --palette-warn-bg: hsl(50 45% 13%);
+  --palette-error-bg: hsl(355 40% 16%);
+
+  /* Primitives du thème clair : papier bleuté, bleu roi soutenu, ambre foncé, données foncées. */
+  --palette-paper-0: hsl(0 0% 100%);
+  --palette-paper-50: hsl(216 38% 97%);
+  --palette-paper-100: hsl(216 40% 95%);
+  --palette-paper-150: hsl(216 38% 93%);
+  --palette-paper-200: hsl(216 45% 90%);
+  --palette-paper-250: hsl(216 34% 88%);
+  --palette-paper-300: hsl(216 26% 82%);
+  --palette-ink-900: hsl(222 47% 11%);
+  --palette-ink-600: hsl(219 22% 33%);
+  --palette-ink-500: hsl(218 18% 45%);
+  --palette-royal-600: hsl(226 70% 34%);
+  --palette-royal-650: hsl(226 72% 26%);
+  --palette-royal-550: hsl(226 74% 40%);
+  --palette-royal-100: hsl(220 85% 90%);
+  --palette-amber-700: hsl(30 100% 32%);
+  --palette-info-700: hsl(214 78% 40%);
+  --palette-info-50: hsl(214 85% 95%);
+  /* Olive foncé (teinte 50) : distinct de l'ambre foncé de l'accent clair (teinte 30), 1,61:1 entre eux (D81). */
+  --palette-warn-800: hsl(50 100% 17%);
+  --palette-warn-50: hsl(46 90% 91%);
+  --palette-error-700: hsl(355 70% 44%);
+  --palette-error-50: hsl(355 80% 96%);
+  --palette-teal-700: hsl(172 85% 24%);
+  --palette-rose-700: hsl(338 72% 41%);
+  --palette-violet-600: hsl(268 52% 47%);
+  --palette-sky-700: hsl(210 80% 38%);
+  --palette-mist-700: hsl(195 30% 34%);
+}
+
+/* 2a. Thème sombre (D75) : défaut, préférence système sombre ou absente, choix « dark ». */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Fond et surfaces élevées (niveau 0 à 3). */
+  --color-bg: var(--palette-night-950);
+  --color-surface-1: var(--palette-night-900);
+  --color-surface-2: var(--palette-night-800);
+  --color-surface-3: var(--palette-night-700);
+  --color-surface-brand: var(--palette-royal-800);
+  --color-surface-brand-strong: var(--palette-royal-700);
+  --color-row-alt: var(--palette-night-850);
+  --color-row-hover: var(--palette-night-750);
+
+  /* Bordures : `subtle` décoratif ; `strong` pour les contours de contrôles (≥ 3:1). */
+  --color-border-subtle: var(--palette-night-600);
+  --color-border-strong: var(--palette-slate-400);
+
+  /* Texte. */
+  --color-text: var(--palette-slate-50);
+  --color-text-muted: var(--palette-slate-200);
+  --color-text-on-accent: var(--palette-night-950);
+  --color-link: var(--palette-royal-300);
+  --color-link-hover: var(--palette-royal-200);
+
+  /* Accent jaune orangé : identité, navigation active, focus, interactif. Jamais une tendance (M38).
+     `--color-accent` : traits et texte sur les surfaces de page ; `--color-accent-fill` : fond sous
+     `--color-text-on-accent` (bouton primaire, lien d'évitement). Identiques en sombre. */
+  --color-accent: var(--palette-amber-400);
+  --color-accent-fill: var(--palette-amber-400);
+  --color-accent-hover: var(--palette-amber-300);
+  --color-focus: var(--palette-amber-400);
+
+  /* En-tête bleu roi (marque, navigation, bouton de thème) : tokens propres, car en clair le bandeau
+     reste foncé sous un texte clair alors que la page est claire. */
+  --color-header-text: var(--palette-slate-50);
+  --color-header-text-muted: var(--palette-slate-200);
+  --color-header-accent: var(--palette-amber-400);
+  --color-header-focus: var(--palette-amber-400);
+  --color-header-border: var(--palette-slate-400);
+  --color-header-hover: var(--palette-royal-700);
+
+  /* Bandeaux : bordure (≥ 3:1 sur le fond du bandeau) et fond teinté. */
+  --color-info: var(--palette-blue-400);
+  --color-info-bg: var(--palette-info-bg);
+  --color-warning: var(--palette-yellow-300);
+  --color-warning-bg: var(--palette-warn-bg);
+  --color-error: var(--palette-red-400);
+  --color-error-bg: var(--palette-error-bg);
+
+  /* Signaux (M39, M40) : renfort de couleur seulement ; symbole et texte portent l'information. */
+  --signal-rising: var(--palette-teal-400);
+  --signal-falling: var(--palette-rose-400);
+  --signal-anomaly: var(--palette-violet-300);
+
+  /* Données des courbes (S3). Aucune n'est l'accent ni une couleur de signal. */
+  --chart-bg: var(--color-surface-1);
+  --chart-series-1: var(--palette-sky-400);
+  --chart-series-2: var(--palette-mist-300);
+  --chart-band-opacity: 0.24;
+  --chart-grid: var(--palette-night-600);
+  --chart-axis: var(--palette-slate-200);
+  --chart-zero: var(--palette-slate-50);
+  --chart-marker: var(--palette-slate-200);
+
+  /* Ombres (niveaux d'élévation). */
+  --shadow-1: 0 1px 2px hsl(225 60% 3% / 0.5);
+  --shadow-2: 0 4px 16px hsl(225 60% 3% / 0.45);
+}
+
+/* 2b. Thème clair (D77) : choix « light » ou préférence système claire (data-theme posé par le
+   script en ligne). Garde l'identité : en-tête bleu roi, liens bleu roi, accent jaune orangé
+   (ambre foncé pour les traits et le focus sur fond clair, ambre vif en fond sous texte foncé). */
+[data-theme='light'] {
+  color-scheme: light;
+
+  --color-bg: var(--palette-paper-50);
+  --color-surface-1: var(--palette-paper-0);
+  --color-surface-2: var(--palette-paper-150);
+  --color-surface-3: var(--palette-paper-250);
+  --color-surface-brand: var(--palette-royal-600);
+  --color-surface-brand-strong: var(--palette-royal-650);
+  --color-row-alt: var(--palette-paper-100);
+  --color-row-hover: var(--palette-paper-200);
+
+  --color-border-subtle: var(--palette-paper-300);
+  --color-border-strong: var(--palette-ink-500);
+
+  --color-text: var(--palette-ink-900);
+  --color-text-muted: var(--palette-ink-600);
+  --color-text-on-accent: var(--palette-night-950);
+  --color-link: var(--palette-royal-550);
+  --color-link-hover: var(--palette-royal-650);
+
+  --color-accent: var(--palette-amber-700);
+  --color-accent-fill: var(--palette-amber-400);
+  --color-accent-hover: var(--palette-amber-300);
+  --color-focus: var(--palette-amber-700);
+
+  --color-header-text: var(--palette-slate-50);
+  --color-header-text-muted: var(--palette-royal-100);
+  --color-header-accent: var(--palette-amber-400);
+  --color-header-focus: var(--palette-amber-400);
+  --color-header-border: var(--palette-royal-100);
+  --color-header-hover: var(--palette-royal-650);
+
+  --color-info: var(--palette-info-700);
+  --color-info-bg: var(--palette-info-50);
+  --color-warning: var(--palette-warn-800);
+  --color-warning-bg: var(--palette-warn-50);
+  --color-error: var(--palette-error-700);
+  --color-error-bg: var(--palette-error-50);
+
+  --signal-rising: var(--palette-teal-700);
+  --signal-falling: var(--palette-rose-700);
+  --signal-anomaly: var(--palette-violet-600);
+
+  --chart-bg: var(--color-surface-1);
+  --chart-series-1: var(--palette-sky-700);
+  --chart-series-2: var(--palette-mist-700);
+  --chart-band-opacity: 0.16;
+  --chart-grid: var(--palette-paper-250);
+  --chart-axis: var(--palette-ink-600);
+  --chart-zero: var(--palette-ink-900);
+  --chart-marker: var(--palette-ink-600);
+
+  --shadow-1: 0 1px 2px hsl(222 40% 20% / 0.12);
+  --shadow-2: 0 4px 16px hsl(222 40% 20% / 0.2);
+}
+
+/* 2c. Thème clair sans JavaScript (préférence système), copie exacte de 2b. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    color-scheme: light;
+
+    --color-bg: var(--palette-paper-50);
+    --color-surface-1: var(--palette-paper-0);
+    --color-surface-2: var(--palette-paper-150);
+    --color-surface-3: var(--palette-paper-250);
+    --color-surface-brand: var(--palette-royal-600);
+    --color-surface-brand-strong: var(--palette-royal-650);
+    --color-row-alt: var(--palette-paper-100);
+    --color-row-hover: var(--palette-paper-200);
+
+    --color-border-subtle: var(--palette-paper-300);
+    --color-border-strong: var(--palette-ink-500);
+
+    --color-text: var(--palette-ink-900);
+    --color-text-muted: var(--palette-ink-600);
+    --color-text-on-accent: var(--palette-night-950);
+    --color-link: var(--palette-royal-550);
+    --color-link-hover: var(--palette-royal-650);
+
+    --color-accent: var(--palette-amber-700);
+    --color-accent-fill: var(--palette-amber-400);
+    --color-accent-hover: var(--palette-amber-300);
+    --color-focus: var(--palette-amber-700);
+
+    --color-header-text: var(--palette-slate-50);
+    --color-header-text-muted: var(--palette-royal-100);
+    --color-header-accent: var(--palette-amber-400);
+    --color-header-focus: var(--palette-amber-400);
+    --color-header-border: var(--palette-royal-100);
+    --color-header-hover: var(--palette-royal-650);
+
+    --color-info: var(--palette-info-700);
+    --color-info-bg: var(--palette-info-50);
+    --color-warning: var(--palette-warn-800);
+    --color-warning-bg: var(--palette-warn-50);
+    --color-error: var(--palette-error-700);
+    --color-error-bg: var(--palette-error-50);
+
+    --signal-rising: var(--palette-teal-700);
+    --signal-falling: var(--palette-rose-700);
+    --signal-anomaly: var(--palette-violet-600);
+
+    --chart-bg: var(--color-surface-1);
+    --chart-series-1: var(--palette-sky-700);
+    --chart-series-2: var(--palette-mist-700);
+    --chart-band-opacity: 0.16;
+    --chart-grid: var(--palette-paper-250);
+    --chart-axis: var(--palette-ink-600);
+    --chart-zero: var(--palette-ink-900);
+    --chart-marker: var(--palette-ink-600);
+
+    --shadow-1: 0 1px 2px hsl(222 40% 20% / 0.12);
+    --shadow-2: 0 4px 16px hsl(222 40% 20% / 0.2);
+  }
+}
+
+/* 3. Tokens indépendants du thème. */
+:root {
+  /* Typographie : pile système, chiffres tabulaires pour tableaux et KPI. */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --font-numeric: tabular-nums;
+  --font-size-xs: 0.8125rem; /* 13 px : notes, détails, intervalles */
+  --font-size-sm: 0.875rem;  /* 14 px : texte secondaire, tableaux mobiles */
+  --font-size-md: 0.9375rem; /* 15 px : tableaux bureau */
+  --font-size-base: 1rem;    /* 16 px : texte courant */
+  --font-size-lg: 1.125rem;  /* 18 px : marque, h3 */
+  --font-size-xl: 1.25rem;   /* 20 px : h2 */
+  --font-size-2xl: 1.5rem;   /* 24 px : h1 mobile, valeur KPI */
+  --font-size-3xl: 1.875rem; /* 30 px : h1 bureau */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --line-height-tight: 1.25;
+  --line-height-base: 1.5;
+  --letter-spacing-caps: 0.04em;
+  /* Courbes SVG : unités du viewBox (300 de large, CHART dans config.ts, D78) ; le SVG suit la largeur
+     de son cadre, donc la taille rendue aussi : ≈ 12,4 / 11,4 px à 360 px. Réduites plus bas aux
+     largeurs où le SVG s'agrandit (≥ 36rem, ≥ 48rem, ≥ 60rem) pour rester vers 14–24 px. */
+  --chart-font-size: 12px;
+  --chart-font-size-sm: 11px;
+  --chart-halo-width: 3px;
+
+  /* Espacements (base 4 px). */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Rayons. */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  /* Bordures et focus. */
+  --border-width: 1px;
+  --border-width-strong: 3px;
+  --border-width-banner: 6px;
+  --focus-width: 3px;
+  --focus-offset: 2px;
+
+  /* Dimensions. */
+  --target-min: 44px;
+  --content-max: 76rem;
+  --icon-card-w: 36px;
+  --icon-card-h: 43px;
+  --icon-card-w-lg: 48px;
+  --icon-card-h-lg: 58px;
+  --icon-card-w-sm: 28px; /* icône réduite, empilée au-dessus du nom dans la 1re colonne (< 48rem) */
+  --icon-card-h-sm: 34px;
+  --table-max-h: 75vh;
+  /* 1re colonne collante des tableaux. Largeur FIXE pour les tableaux de cartes (`.table-cards`),
+     bornes min / max pour les autres ; le cadre défilant en tient compte dans son `scroll-padding`,
+     pour qu'aucun élément focalisé ne passe dessous (B10, components.css). */
+  --table-first-card: 6.25rem;
+  --table-first-min: 8.5rem;
+  --table-first-max: 11rem;
+  --table-first-dates-min: 4.5rem;
+  --table-first-dates-max: 7rem;
+
+  /* Animation. */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+}
+
+/* Étiquettes des courbes selon la largeur rendue du SVG (D78). Une colonne de 36 à 60rem (SVG de
+   ≈ 525 à 910 px, échelle 1,75 à 3) ; deux colonnes au-delà de 60rem (échelle ≈ 1,45 à 1,9).
+   Rendu mesuré (axes) : 12,4 px à 360, 17,2 à 480, 14,7 à 600, 19,1 à 767, 16,3 à 800, 19,7 à 959, 13,2 à 960,
+   17 px à 1280 et au-delà. */
+@media (min-width: 36rem) {
+  :root { --chart-font-size: 8px; --chart-font-size-sm: 7.25px; --chart-halo-width: 2px; }
+}
+@media (min-width: 48rem) {
+  :root {
+    --chart-font-size: 6.5px; --chart-font-size-sm: 6px;
+    --table-first-card: 11rem; --table-first-min: 11rem; --table-first-max: 14rem;
+    --table-first-dates-min: 7rem; --table-first-dates-max: 10rem;
+  }
+}
+@media (min-width: 60rem) {
+  :root { --chart-font-size: 9px; --chart-font-size-sm: 8.25px; }
+}
+
+/* Réduire les animations : toutes les durées passent à 0 (aucune animation n'est porteuse de sens). */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+  }
+}

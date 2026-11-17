@@ -18,10 +18,10 @@ const { plot } = model;
       {model.yTicks.map((t) => <line x1={plot.left} x2={plot.right} y1={t.y} y2={t.y} />)}
     </g>
     <g class="axis-label" text-anchor="end">
-      {model.yTicks.map((t) => <text x={plot.left - 4} y={t.y + 4}>{t.label}</text>)}
+      {model.yTicks.map((t) => <text x={plot.left - CHART.axis.yLabelGap} y={t.y + 4}>{t.label}</text>)}
     </g>
     <g class="axis-label" text-anchor="middle">
-      {model.xLabels.map((l) => <text x={l.x} y={plot.bottom + 16}>{l.label}</text>)}
+      {model.xLabels.map((l) => <text x={l.x} y={plot.bottom + CHART.axis.xLabelOffset}>{l.label}</text>)}
     </g>
     {model.markers.map((m) => (
       <g class="marker">

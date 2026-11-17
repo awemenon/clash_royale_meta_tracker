@@ -1,7 +1,7 @@
 ---
 // S5 : mentions. Le texte obligatoire est aussi dans le pied de page de chaque page.
 import Layout from '../components/Layout.astro';
-import { FAN_CONTENT_POLICY_TEXT, FAN_CONTENT_POLICY_URL, FAN_SITE_NOTICE_PARTS, PRIVACY_ICONS_NOTICE, PRIVACY_NOTICE, SUPERCELL_NOTICE } from '../lib/legal';
+import { FAN_CONTENT_POLICY_TEXT, FAN_CONTENT_POLICY_URL, FAN_SITE_NOTICE_PARTS, PRIVACY_ICONS_NOTICE, PRIVACY_NOTICE, PRIVACY_THEME_NOTICE, SUPERCELL_NOTICE } from '../lib/legal';
 const [before, after] = SUPERCELL_NOTICE.split(FAN_CONTENT_POLICY_TEXT);
 ---
 <Layout title="Mentions">
@@ -14,4 +14,5 @@ const [before, after] = SUPERCELL_NOTICE.split(FAN_CONTENT_POLICY_TEXT);
   <h2>Vie privée</h2>
   <p data-privacy>{PRIVACY_NOTICE}</p>
   <p data-privacy-icons>{PRIVACY_ICONS_NOTICE}</p>
+  <p data-privacy-theme>{PRIVACY_THEME_NOTICE}</p>
 </Layout>

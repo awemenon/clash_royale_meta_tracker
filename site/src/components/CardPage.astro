@@ -9,7 +9,7 @@ import { buildChart } from '../lib/chart';
 import { cardDays, endpoints, partialDays, usagePoints, wrRelPoints } from '../lib/cardseries';
 import { loadSeries, loadSnapshot, readSnapshot, seriesSeasons, signalHistory, snapshotFiles, SIGNAL_HISTORY_DAYS } from '../lib/data';
 import { referenceText, usageCell, winrateCell, windowStatus, wrRelCell, type Cell } from '../lib/display';
-import { day, EMPTY, int, interval, pct, points, segmentLabel, windowLabel } from '../lib/format';
+import { day, EMPTY, int, interval, nEquals, pct, points, segmentLabel, windowLabel } from '../lib/format';
 import { SIGNAL_LABELS, signalDisplay } from '../lib/signals';
 import { cardName, iconMap, nameMap } from '../lib/table';
 import type { SeriesCard } from '../lib/types';
@@ -39,7 +39,7 @@ const history = signalHistory(dir, snapshot.D)
 
 function usageDayCell(r: SeriesCard | null, valid: boolean): Cell {
   if (!r) return { main: EMPTY, note: 'aucune apparition' };
-  if (r.display.usage !== 'shown' || r.usage === null) return { main: EMPTY, note: `volume insuffisant (n = ${int(r.decks)})` };
+  if (r.display.usage !== 'shown' || r.usage === null) return { main: EMPTY, note: `volume insuffisant (${nEquals(r.decks)})` };
   return { main: pct(r.usage), detail: interval(r.usage_ci), ...(valid ? {} : { note: 'jour invalide, non tracé' }) };
 }
 
@@ -80,7 +80,7 @@ const charts = segments.map((segment) => {
     <section aria-labelledby={`fenetres seg-${segment}`}>
       <h3 id={`seg-${segment}`}>{segmentLabel(segment)}</h3>
       <p class="small">Référence du segment ({windowLabel(String(snapshot.thresholds.SITE_DEFAULT_WINDOW))}) : {referenceText(snapshot.segments[segment]!.windows[String(snapshot.thresholds.SITE_DEFAULT_WINDOW)]!.reference)}</p>
-      <div class="table-scroll" tabindex="0" role="region" aria-labelledby={`cap-${segment}`}>
+      <div class="table-scroll table-dates" tabindex="0" role="region" aria-labelledby={`cap-${segment}`}>
         <table>
           <caption id={`cap-${segment}`}>{name}, {segmentLabel(segment)}, par fenêtre</caption>
           <thead>
@@ -154,7 +154,7 @@ const charts = segments.map((segment) => {
       </div>
       <details>
         <summary>Tableau des données, {segmentLabel(c.segment)}</summary>
-        <div class="table-scroll" tabindex="0" role="region" aria-labelledby={`data-${c.segment}`}>
+        <div class="table-scroll table-dates" tabindex="0" role="region" aria-labelledby={`data-${c.segment}`}>
           <table>
             <caption id={`data-${c.segment}`}>{name}, {segmentLabel(c.segment)}, saison {season}, par jour</caption>
             <thead>
@@ -202,15 +202,15 @@ const charts = segments.map((segment) => {
   {history.length === 0 ? (
     <p>Aucun signal pour cette carte sur les {SIGNAL_HISTORY_DAYS} derniers jours.</p>
   ) : (
-    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="hist-cap">
+    <div class="table-scroll table-dates" tabindex="0" role="region" aria-labelledby="hist-cap">
       <table>
         <caption id="hist-cap">Signaux de {name}, du plus récent au plus ancien</caption>
         <thead>
           <tr>
             <th scope="col">Jour</th>
-            <th scope="col">Signal</th>
-            <th scope="col">Segment</th>
-            <th scope="col">Fenêtre</th>
+            <th scope="col" class="cell-text">Signal</th>
+            <th scope="col" class="cell-text">Segment</th>
+            <th scope="col" class="cell-text">Fenêtre</th>
             <th scope="col">Usage</th>
             <th scope="col">Delta</th>
             <th scope="col">n (A1 / N1)</th>
@@ -221,9 +221,9 @@ const charts = segments.map((segment) => {
           {history.map(({ day: d, signal: s, display }) => (
             <tr>
               <th scope="row">{day(d)}</th>
-              <td><span aria-hidden="true">{SIGNAL_LABELS[s.type].symbol}</span> {s.type}{s.top100_lead && <span class="note">Top 100 d'abord</span>}</td>
-              <td>{segmentLabel(String(s.segment))}</td>
-              <td>{windowLabel(s.window)}</td>
+              <td class={`cell-text signal-${s.type.toLowerCase()}`}><span class="signal-symbol" aria-hidden="true">{SIGNAL_LABELS[s.type].symbol}</span> {s.type}{s.top100_lead && <span class="note">Top 100 d'abord</span>}</td>
+              <td class="cell-text">{segmentLabel(String(s.segment))}</td>
+              <td class="cell-text">{windowLabel(s.window)}</td>
               <td>{pct(s.u0)} → {pct(s.u1)}</td>
               <td>{points(s.delta)}</td>
               <td>{int(s.a1)} / {int(s.n1)}</td>

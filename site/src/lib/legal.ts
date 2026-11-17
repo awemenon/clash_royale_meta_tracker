@@ -22,8 +22,11 @@ export const FAN_SITE_NOTICE_PARTS: { text: string; strong: boolean }[] = [
 
 export const FAN_SITE_NOTICE = FAN_SITE_NOTICE_PARTS.map((p) => p.text).join('');
 
-/** S5, section « Vie privée » (GDD v2.7, D63 (4), (5)), mot pour mot. */
+/** S5, section « Vie privée » (GDD v2.7, D63 (4), (5)), deux premiers paragraphes, mot pour mot. */
 export const PRIVACY_NOTICE =
   'Aucun compte, aucun cookie, aucun traceur ni publicité. Aucune donnée de joueur (tag, nom, rang) n\'est publiée : seuls des agrégats par carte.';
 export const PRIVACY_ICONS_NOTICE =
   "Les icônes des cartes sont chargées depuis le serveur d'images de Supercell (api-assets.clashroyale.com) : en affichant une page qui les montre, votre navigateur lui demande ces images, et ce serveur voit donc votre adresse IP. Le site ne lui transmet rien d'autre (ni cookie, ni adresse de la page consultée).";
+/** S5, « Vie privée », troisième paragraphe (GDD v2.9, D77, M45) : la préférence de thème, mot pour mot. */
+export const PRIVACY_THEME_NOTICE =
+  'Le seul élément enregistré dans votre navigateur est votre choix de thème (clair ou sombre), dans son stockage local, sous la clé « theme ». Il reste sur votre appareil, n\'est jamais transmis et n\'est pas un cookie. Sans ce choix, ou si le stockage est bloqué, le site suit le réglage de votre système.';

@@ -1,8 +1,11 @@
 ---
+import '../ui/tokens.css';
+import '../ui/components.css';
 import '../styles/global.css';
 import Footer from './Footer.astro';
 import Freshness from './Freshness.astro';
 import { SITE_NAME } from '../config';
+import { THEME_BOOT_SCRIPT, THEME_TOGGLE_SCRIPT } from '../scripts/theme';
 
 interface Props { title: string; description?: string }
 const { title, description = `${SITE_NAME} : méta des cartes Clash Royale du Top 1000 Path of Legends (usage, écart à la référence, signaux). Site de fan non officiel.` } = Astro.props;
@@ -19,7 +22,9 @@ const current = (href: string) => (href === '/' ? path === '/' : path === href |
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
+    <script is:inline set:html={THEME_BOOT_SCRIPT} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="description" content={description} />
     <meta name="robots" content="index, follow" />
     <title>{title === SITE_NAME ? SITE_NAME : `${title} · ${SITE_NAME}`}</title>
@@ -37,6 +42,8 @@ const current = (href: string) => (href === '/' ? path === '/' : path === href |
             ))}
           </ul>
         </nav>
+        <button type="button" id="theme-toggle" class="theme-toggle" hidden><span class="theme-to-light">Thème clair</span><span class="theme-to-dark">Thème sombre</span></button>
+        <script is:inline set:html={THEME_TOGGLE_SCRIPT} />
       </div>
     </header>
     <main id="contenu" class="wrap" tabindex="-1">

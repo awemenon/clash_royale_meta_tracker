@@ -108,11 +108,21 @@ export function markerOf(x: number, day: string, width: number): ChartModel['mar
   };
 }
 
+/**
+ * Retrait du premier jour par rapport à `plot.left` (B9) : la date centrée sous ce jour commence
+ * `labelGap` unités à droite de l'étiquette de la graduation basse de l'axe y (alignée à droite sur
+ * `plot.left - yLabelGap`), qu'elle chevaucherait sinon en hauteur.
+ */
+export function xInset(): number {
+  const { xLabelWidth, yLabelGap, labelGap } = CHART.axis;
+  return Math.max(0, xLabelWidth / 2 - yLabelGap + labelGap);
+}
+
 export function buildChart(input: ChartInput): ChartModel {
   const { width, height, margin } = CHART;
   const plot = { left: margin.left, right: width - margin.right, top: margin.top, bottom: height - margin.bottom };
   const n = input.days.length;
-  const sx = scale(0, Math.max(1, n - 1), plot.left, plot.right);
+  const sx = scale(0, Math.max(1, n - 1), plot.left + xInset(), plot.right);
   const xs = input.days.map((_, i) => sx(i));
   // Une bande n'est tracée qu'aux jours où la valeur l'est.
   const series = input.series.map((s) => ({

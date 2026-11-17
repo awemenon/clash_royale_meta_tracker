@@ -8,6 +8,8 @@ import type { Interval } from './types';
 
 export const EMPTY = '—';
 const NNBSP = ' '; // espace fine insécable (milliers, avant %)
+/** Espace insécable (U+00A0) autour du « = » de « n = … » : jamais de coupure de ligne (D83 (1)). */
+export const NBSP = ' ';
 const MINUS = '−';
 const PERCENT = 100; // fraction → pourcentage ou points
 const DECIMALS = 1;
@@ -66,6 +68,11 @@ export function int(value: number | null | undefined): string {
   if (value === null || value === undefined) return EMPTY;
   const digits = Math.round(Math.abs(value)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, NNBSP);
   return value < 0 ? `${MINUS}${digits}` : digits;
+}
+
+/** Effectif « n = 12 345 », insécable de bout en bout (U+00A0 autour de « = », U+202F aux milliers). */
+export function nEquals(value: number | null | undefined): string {
+  return `n${NBSP}=${NBSP}${int(value)}`;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');

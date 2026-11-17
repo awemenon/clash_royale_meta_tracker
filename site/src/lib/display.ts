@@ -2,7 +2,7 @@
  * M38 (GDD §10.4) : règles d'affichage. Les décisions (`display.*`, `ref_display`) sont prises
  * par `tracker.analyze` et lues dans le snapshot : aucun seuil n'est écrit dans le site.
  */
-import { day, EMPTY, int, interval, pct, points, pointsInterval } from './format';
+import { day, EMPTY, interval, nEquals, pct, points, pointsInterval } from './format';
 import type { CardDisplay, CardRow, Interval, Reference, WindowStats } from './types';
 
 export interface Cell {
@@ -20,7 +20,7 @@ export const GLOBAL_REFERENCE = 'référence globale';
 /** Usage + intervalle, ou « volume insuffisant (n = …) ». */
 export function usageCell(row: CardRow, window: WindowStats): Cell {
   if (row.display.usage !== 'shown' || row.usage === null) {
-    return { main: EMPTY, note: `volume insuffisant (n = ${int(window.totals.decks)})` };
+    return { main: EMPTY, note: `volume insuffisant (${nEquals(window.totals.decks)})` };
   }
   return { main: pct(row.usage), detail: interval(row.usage_ci) };
 }
@@ -35,7 +35,7 @@ export function wrRelCell(row: { wr_rel: number | null; wr_rel_ci: Interval | nu
   display: CardRow['display']['winrate'];
   ref_stratified?: boolean | null;
 }): Cell {
-  if (!winrateShown(row.display)) return { main: EMPTY, detail: `n = ${int(row.games_wr)}` };
+  if (!winrateShown(row.display)) return { main: EMPTY, detail: nEquals(row.games_wr) };
   if (row.wr_rel === null) return { main: EMPTY };
   const notes = [];
   if (row.display === 'low_confidence') notes.push(LOW_CONFIDENCE);
@@ -52,7 +52,7 @@ export function winrateCell(row: { winrate: number | null; winrate_ci: Interval 
   display: CardRow['display']['winrate'];
 }): Cell {
   if (!winrateShown(row.display) || row.winrate === null) {
-    return { main: EMPTY, detail: `n = ${int(row.games_wr)}` };
+    return { main: EMPTY, detail: nEquals(row.games_wr) };
   }
   return {
     main: pct(row.winrate),
@@ -63,9 +63,9 @@ export function winrateCell(row: { winrate: number | null; winrate_ci: Interval 
 
 /** M43 : « 55,0 % [54,0 – 56,0] (n = …) », règle M38 appliquée à la référence elle-même. */
 export function referenceText(reference: Reference): string {
-  if (reference.display === 'hidden' || reference.ref_wr === null) return `${EMPTY} (non publiée, n = ${int(reference.ref_wr_n)})`;
+  if (reference.display === 'hidden' || reference.ref_wr === null) return `${EMPTY} (non publiée, ${nEquals(reference.ref_wr_n)})`;
   const low = reference.display === 'low_confidence' ? `, ${LOW_CONFIDENCE}` : '';
-  return `${pct(reference.ref_wr)} ${interval(reference.ref_wr_ci)} (n = ${int(reference.ref_wr_n)}${low})`;
+  return `${pct(reference.ref_wr)} ${interval(reference.ref_wr_ci)} (${nEquals(reference.ref_wr_n)}${low})`;
 }
 
 /** M33 : « 60,0 % des decks face à un adversaire hors segment ». */

@@ -117,3 +117,19 @@
 | 2026-11-17 12:50 | Job cron-job.org de la collecte corrigé (401 → en-têtes, fuseau Paris → UTC) ; passage planifié de test vert à 12:42 UTC. Site public prévu le 19/11 après validation du 18/11. |
 | 2026-11-17 13:30 | Prévisualisation Vercel sur la fixture (D74) : variable posée par l'humain pour Preview ; `site/README.md` ajouté, ce qui déclenche le build de la branche. |
 | 2026-11-17 14:25 | Premier passage automatique à 14:17 UTC (cron-job.org, fuseau UTC) : vert (run 44101419372). Collecte planifiée en régime normal. |
+| 2026-11-17 15:00 | Demande de l'humain : design system du site (D75). Délégation L60 → ui-designer, en arrière-plan. |
+| 2026-11-17 15:20 | L60 terminé (`6b8b0a0`), vérifié par le director (vitest, contrastes). D76. Délégations parallèles : L61 → qa-tester ; L62 → gameplay-developer. |
+| 2026-11-17 15:40 | Q31 répondue (D77) : thème clair + bascule. Délégations parallèles : L63 → ui-designer ; L64 → game-designer. |
+| 2026-11-17 16:00 | L62 terminé (`1ff94d6`), vérifié. D78 : taille des étiquettes au bureau ajoutée à L63 (ui-designer). |
+| 2026-11-17 16:20 | L64 rendu (spec v2.9, M45) ; D79 : retouches renvoyées au game-designer, consignes transmises au ui-designer (L63). L65 (développeur : texte S5, constantes `SITE_THEME_*`, B11) à lancer après la v2.9 finale. |
+| 2026-11-17 16:35 | L64 terminé (GDD v2.9 avec D79), relu et commité. Délégation L65 → gameplay-developer. |
+| 2026-11-17 16:55 | L65 terminé (`128a5c8`). `check:dist` échoue sur le travail en cours de L63 (`transparent` → `#0000` pris pour un tag) : consigne envoyée au ui-designer. |
+| 2026-11-17 17:30 | L63 terminé (`77e2de3`), vérifié par le director. D80. L66 → game-designer (retouche M45). QA des deux thèmes à lancer après le retour de L61. |
+| 2026-11-17 17:45 | L66 terminé (GDD v2.9, D80), relu et commité. |
+| 2026-11-17 18:00 | L61 terminé (`c9d7d51`). D81. Délégations parallèles : L67 → ui-designer ; L68 → gameplay-developer. |
+| 2026-11-17 18:20 | L68 terminé sans changement (aucun correctif amont). D82 : risque accepté, à surveiller. |
+| 2026-11-17 19:00 | L67 terminé (`158b249`), vérifié. D83. Délégations parallèles : L69 → qa-tester (QA finale) ; L70 → gameplay-developer. |
+| 2026-11-17 19:30 | L70 terminé (`fb1ae11`, `063ca69`), vérifié. Reste L69 (QA finale). |
+| 2026-11-17 19:40 | Pause demandée par l'humain (limite d'usage) : L69 interrompu, à relancer à la reprise. |
+| 2026-11-17 | Reprise demandée par l'humain. L69 → qa-tester relancé sur `3cb7c3e`. |
+| 2026-11-17 | L69 terminé (`2b1f5a2`) : GO. D84. |

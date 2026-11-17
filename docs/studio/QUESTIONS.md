@@ -64,3 +64,8 @@ Réponse : oui, par une PR quand c'est prêt (2026-11-15). → D60
 ## Q14 — Garder les classements (`player_rankings`) seulement 7 jours ?
 Avec 2 h et une grâce de 3 j (D62), le pic estimé est de 322 Mo, 64,3 % du quota : sous l'alerte de 70 %, au-dessus de la cible de 60 %. Ne garder que 7 jours de classements le ramènerait à 292 Mo, 58,4 %.
 Hypothèse par défaut : **non pour l'instant**. On mesure la taille réelle pendant les premiers jours du MVP et on décide avant le premier pic (purge de la saison de novembre le 2026-12-10).
+
+## Q31 — Faut-il aussi un thème clair pour le site ?
+Le design system L60 ne prévoit qu'un thème sombre bleu nuit (D75).
+Hypothèse par défaut : **non pour le v1** ; un thème clair (via `prefers-color-scheme`) pourra être ajouté plus tard sans toucher aux composants, puisque tout passe par les tokens.
+Réponse : oui, un thème clair aussi, avec la possibilité de basculer (2026-11-17). → D77

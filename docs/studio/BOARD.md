@@ -3,10 +3,10 @@
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** MVP — Collecte fiable (J0 clos le 2026-11-15, voir `ROADMAP.md`)
 - **Phase :** préparation de la mise en service (spec v2.6, config, retrait de la sonde), puis PR vers `main`
-- **Version de la spec (`docs/GDD.md`) :** v2.8
+- **Version de la spec (`docs/GDD.md`) :** v2.9
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
-- **Dernière mise à jour :** 2026-11-15 10:00 UTC
+- **Dernière mise à jour :** 2026-11-17 UTC (design system L60–L70 fait, QA finale GO ; reste la PR vers `main` avant le 19/11)
 
 ## Lots
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
@@ -73,6 +73,17 @@
 | L58 | Site : derniers écarts à la spec v2.7 (limite « niveau des cartes, archétypes », S4 sans cadence, Vie privée et icônes, `referrerpolicy`) | gameplay-developer | fait | `853a0b2`, `08878b8` : 83 tests vitest verts (relancés par le director), 35 contrôles Chromium ; textes comparés à la spec par les tests ; aucun écart connu avec la v2.7 |
 | L59a | Spec v2.8 : rattrapage du jour du reset (M41, M27), purge pendant un report, levée de la garde, chiffres des exemples A, C, F ; Q29, Q30 fermées | game-designer | fait | `docs/GDD.md` v2.8 relue : M41 (4) rattrapage, M27 purge à `C` pendant un report et levée de la garde, exemples recalculés (1,83 / 4,80 / 6,44 %), critères (a)–(f) ; textes du site inchangés |
 | L59b | ARCHITECTURE, TASKS, README : `season_cutoff`, 3e migration, colonne `runs_degraded_m20`, D61 (1), D64 (3), T35 | game-architect | fait | `59b7c59`, `efbc3bb`, `ccfa8db` : 861 tests verts sans base, 932 avec Postgres 16 (agent) ; migration 20261115 relue et testée ; procédure de rejeu (§11.8) ; actions humaines ordonnées (§11.9) ; D72 |
+| L60 | Design system du site v1 : thème sombre bleu nuit/roi, accent jaune orangé, lecture de statistiques et tableaux de bord ; tokens, composants, application au site (style seulement) | ui-designer | fait | `6b8b0a0` : `docs/DESIGN_SYSTEM.md` v1.0, `site/src/ui/` (tokens, composants, contrôle des contrastes : 74 paires conformes) ; 83 tests vitest verts (relancés par le director), build et `check:dist` verts, axe-core sans violation ; captures `docs/design/screens/` ; écarts GDD : aucun |
+| L61 | QA du design system : conformité DESIGN_SYSTEM et M38, Lighthouse, 360/1280 px | qa-tester | fait | `c9d7d51`, `docs/qa/DESIGN_SYSTEM_V1.md` : Lighthouse 100 sur 14 vues, axe 0 violation, M38 conforme ; 1 majeur (B10), 4 mineurs (B12–B15), E10, U1–U5 ; tranchés en D81 |
+| L67 | Design system v1.2 : B10, B12, B13, B14, B15 (favicon), E10, U1–U5, accent/avertissement trop proches (R) | ui-designer | fait | `158b249` : DESIGN_SYSTEM v1.2 ; 106 tests, build, `check:dist`, contrastes (170 paires) verts, relancés par le director ; axe 0 violation (28 analyses) ; B10, B12–B15, E10, U1–U5, R corrigés et mesurés |
+| L69 | QA finale des deux thèmes (v1.2) avant l'ouverture du 19/11 | qa-tester | fait | `2b1f5a2`, `docs/qa/DESIGN_SYSTEM_V1_2.md` : **GO** ; Lighthouse 100 sur 28 rapports, axe 0 violation sur 56, M38 et M45 conformes, tous les re-tests passent ; B16 mineur ; B10 vérifié dans Chromium seulement ; D84 |
+| L70 | R5 : espace insécable dans « n = … » (S1, `SignalList.astro`) | gameplay-developer | fait | `fb1ae11`, `063ca69` : `nEquals`, 0 « n = » à espaces normales dans `dist/` (2 607 insécables) ; 124 tests vitest verts (relancés par le director), build et `check:dist` verts |
+| L68 | Dépendances du site : 13 vulnérabilités « high » (`picomatch`) | gameplay-developer | fait (sans changement) | aucune version corrigée de picomatch (≤ 4.0.7 = dernière publiée) ; 106 tests, build, `check:dist` verts ; risque accepté en D82 |
+| L62 | Marges des courbes S3 (`CHART` de `config.ts`) : étiquettes d'axe lisibles à 360 px (B9) | gameplay-developer | fait | `1ff94d6` : 91 tests vitest verts (relancés par le director), build et `check:dist` verts ; 360 px : étiquettes 9,3 → 12,4 px, 0 chevauchement sur les 48 pages carte (360 et 1280) ; taille au bureau à réduire par les tokens (D78) |
+| L63 | Thème clair + bouton de bascule (D77) : tokens du thème clair, contrastes, bouton dans l'en-tête, préférence mémorisée | ui-designer | fait | `77e2de3` : DESIGN_SYSTEM v1.1 ; 106 tests vitest, build, `check:dist` (stockage compris) et contrastes des deux thèmes (158 paires) verts, relancés par le director ; axe-core 0 violation (20 analyses) ; étiquettes des courbes 17 px à 1280 ; D80 |
+| L66 | Spec v2.9 : M45 « sombre si préférence sombre ou indisponible », ordre clavier de l'en-tête (D80) | game-designer | fait | `docs/GDD.md` v2.9 (complément 2) relu : thème initial et ordre clavier ; aucun texte visible changé |
+| L64 | Spec : bascule de thème dans §10 (textes, comportement, critères) | game-designer | fait | `docs/GDD.md` v2.9 relue : M45, texte S5, critères §10.9 ; D79 |
+| L65 | Texte S5 « Vie privée » (M45), constantes `SITE_THEME_*`, tests « stockage » ajustés, B11 (`SeriesChart` lit `CHART.axis`) | gameplay-developer | fait | `128a5c8` : texte S5 (`PRIVACY_THEME_NOTICE`), constantes `SITE_THEME_*`, contrôle « stockage limité à `theme` après clic » dans `check:dist`, B11 testé ; 96 tests vitest et `check:dist` verts sur HEAD + lot (agent) |
 
 ## Prochaines étapes
 1. ~~PR #3 vers `main`~~ fusionnée (`212d5d6`), CI verte.
