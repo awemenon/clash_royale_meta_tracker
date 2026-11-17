@@ -4,6 +4,16 @@
  */
 export const SITE_NAME = 'CR Meta Tracker';
 
+/**
+ * Thème d'affichage (GDD M45 (7), D79 (3)). Le script en ligne de `<head>` écrit ces valeurs en
+ * littéraux ; un test vérifie qu'elles sont identiques. `SITE_THEME_STORAGE_KEY` est la seule clé
+ * permise dans `localStorage` (§10.8 « Tiers », contrôlé par `scripts/check-dist.mjs`).
+ */
+export const SITE_THEME_STORAGE_KEY = 'theme';
+export const SITE_THEME_VALUES = ['light', 'dark'] as const;
+/** Thème sans choix mémorisé ni préférence système (D75). */
+export const SITE_THEME_DEFAULT = 'dark';
+
 /** Courbes de S3 (dimensions du viewBox SVG, en unités utilisateur ; l'image s'adapte à la largeur). */
 export const CHART = {
   /**
@@ -16,8 +26,8 @@ export const CHART = {
   /** Gauche : la plus longue étiquette d'axe y (« −100,0 pt », 56 unités mesurées) + `axis.yLabelGap`, avec réserve ; droite : demi-date « JJ/MM ». */
   margin: { top: 12, right: 20, bottom: 34, left: 68 },
   /**
-   * Placement des étiquettes d'axe (mêmes décalages que `SeriesChart.astro` : y à `plot.left - 4`,
-   * x centrées à `plot.bottom + 16`). `xLabelWidth` : largeur réservée à « JJ/MM » (35,4 unités
+   * Placement des étiquettes d'axe, lu par `SeriesChart.astro` (B11) : y à `plot.left - yLabelGap`,
+   * x centrées à `plot.bottom + xLabelOffset`. `xLabelWidth` : largeur réservée à « JJ/MM » (35,4 unités
    * mesurées). Le premier jour est décalé de `plot.left` pour que sa date ne touche pas l'étiquette
    * de la graduation basse de l'axe y, de `labelGap` unités au moins (B9).
    */
