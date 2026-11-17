@@ -138,3 +138,4 @@
 | 2026-11-17 21:40 | L72 terminé (`7be8cd4`). Chargement des icônes à confirmer sur la prévisualisation Vercel. |
 | 2026-11-17 22:00 | L73 terminé (`62b2845`), vérifié. PR vers `main` proposée à l'humain. |
 | 2026-11-17 22:30 | PR #6 fusionnée sur `main` (`332fc33`). D87. |
+| 2026-11-17 22:45 | Prévisualisation sans icônes : build Vercel sauté (D88). Redéploiement et changement de l'Ignored Build Step demandés à l'humain. |
