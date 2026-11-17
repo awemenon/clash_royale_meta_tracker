@@ -75,7 +75,7 @@
 | L59b | ARCHITECTURE, TASKS, README : `season_cutoff`, 3e migration, colonne `runs_degraded_m20`, D61 (1), D64 (3), T35 | game-architect | fait | `59b7c59`, `efbc3bb`, `ccfa8db` : 861 tests verts sans base, 932 avec Postgres 16 (agent) ; migration 20261115 relue et testée ; procédure de rejeu (§11.8) ; actions humaines ordonnées (§11.9) ; D72 |
 | L60 | Design system du site v1 : thème sombre bleu nuit/roi, accent jaune orangé, lecture de statistiques et tableaux de bord ; tokens, composants, application au site (style seulement) | ui-designer | fait | `6b8b0a0` : `docs/DESIGN_SYSTEM.md` v1.0, `site/src/ui/` (tokens, composants, contrôle des contrastes : 74 paires conformes) ; 83 tests vitest verts (relancés par le director), build et `check:dist` verts, axe-core sans violation ; captures `docs/design/screens/` ; écarts GDD : aucun |
 | L61 | QA du design system : conformité DESIGN_SYSTEM et M38, Lighthouse, 360/1280 px | qa-tester | en cours | |
-| L62 | Marges des courbes S3 (`CHART` de `config.ts`) : étiquettes d'axe lisibles à 360 px (B9) | gameplay-developer | en cours | D76 |
+| L62 | Marges des courbes S3 (`CHART` de `config.ts`) : étiquettes d'axe lisibles à 360 px (B9) | gameplay-developer | fait | `1ff94d6` : 91 tests vitest verts (relancés par le director), build et `check:dist` verts ; 360 px : étiquettes 9,3 → 12,4 px, 0 chevauchement sur les 48 pages carte (360 et 1280) ; taille au bureau à réduire par les tokens (D78) |
 | L63 | Thème clair + bouton de bascule (D77) : tokens du thème clair, contrastes, bouton dans l'en-tête, préférence mémorisée | ui-designer | en cours | D77 |
 | L64 | Spec : bascule de thème dans §10 (textes, comportement, critères) | game-designer | en cours | D77 |
 

@@ -120,3 +120,4 @@
 | 2026-11-17 15:00 | Demande de l'humain : design system du site (D75). Délégation L60 → ui-designer, en arrière-plan. |
 | 2026-11-17 15:20 | L60 terminé (`6b8b0a0`), vérifié par le director (vitest, contrastes). D76. Délégations parallèles : L61 → qa-tester ; L62 → gameplay-developer. |
 | 2026-11-17 15:40 | Q31 répondue (D77) : thème clair + bascule. Délégations parallèles : L63 → ui-designer ; L64 → game-designer. |
+| 2026-11-17 16:00 | L62 terminé (`1ff94d6`), vérifié. D78 : taille des étiquettes au bureau ajoutée à L63 (ui-designer). |
