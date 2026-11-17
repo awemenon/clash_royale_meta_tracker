@@ -133,3 +133,4 @@
 | 2026-11-17 19:40 | Pause demandée par l'humain (limite d'usage) : L69 interrompu, à relancer à la reprise. |
 | 2026-11-17 | Reprise demandée par l'humain. L69 → qa-tester relancé sur `3cb7c3e`. |
 | 2026-11-17 | L69 terminé (`2b1f5a2`) : GO. D84. |
+| 2026-11-17 21:05 | PR #5 fusionnée sur `main` (`f8c3200`). D85. |

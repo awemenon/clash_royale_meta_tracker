@@ -6,7 +6,7 @@
 - **Version de la spec (`docs/GDD.md`) :** v2.9
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
-- **Dernière mise à jour :** 2026-11-17 UTC (design system L60–L70 fait, QA finale GO ; reste la PR vers `main` avant le 19/11)
+- **Dernière mise à jour :** 2026-11-17 UTC (design system v1.2 fusionné sur `main` : PR #5, `f8c3200`)
 
 ## Lots
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
@@ -78,6 +78,7 @@
 | L67 | Design system v1.2 : B10, B12, B13, B14, B15 (favicon), E10, U1–U5, accent/avertissement trop proches (R) | ui-designer | fait | `158b249` : DESIGN_SYSTEM v1.2 ; 106 tests, build, `check:dist`, contrastes (170 paires) verts, relancés par le director ; axe 0 violation (28 analyses) ; B10, B12–B15, E10, U1–U5, R corrigés et mesurés |
 | L69 | QA finale des deux thèmes (v1.2) avant l'ouverture du 19/11 | qa-tester | fait | `2b1f5a2`, `docs/qa/DESIGN_SYSTEM_V1_2.md` : **GO** ; Lighthouse 100 sur 28 rapports, axe 0 violation sur 56, M38 et M45 conformes, tous les re-tests passent ; B16 mineur ; B10 vérifié dans Chromium seulement ; D84 |
 | L70 | R5 : espace insécable dans « n = … » (S1, `SignalList.astro`) | gameplay-developer | fait | `fb1ae11`, `063ca69` : `nEquals`, 0 « n = » à espaces normales dans `dist/` (2 607 insécables) ; 124 tests vitest verts (relancés par le director), build et `check:dist` verts |
+| L71 | PR #5 vers `main` (design system v1.2, spec v2.9) | director | fait | fusionnée (`f8c3200`) avec l'accord de l'humain, CI verte (test, postgres, site, Vercel) ; D85 |
 | L68 | Dépendances du site : 13 vulnérabilités « high » (`picomatch`) | gameplay-developer | fait (sans changement) | aucune version corrigée de picomatch (≤ 4.0.7 = dernière publiée) ; 106 tests, build, `check:dist` verts ; risque accepté en D82 |
 | L62 | Marges des courbes S3 (`CHART` de `config.ts`) : étiquettes d'axe lisibles à 360 px (B9) | gameplay-developer | fait | `1ff94d6` : 91 tests vitest verts (relancés par le director), build et `check:dist` verts ; 360 px : étiquettes 9,3 → 12,4 px, 0 chevauchement sur les 48 pages carte (360 et 1280) ; taille au bureau à réduire par les tokens (D78) |
 | L63 | Thème clair + bouton de bascule (D77) : tokens du thème clair, contrastes, bouton dans l'en-tête, préférence mémorisée | ui-designer | fait | `77e2de3` : DESIGN_SYSTEM v1.1 ; 106 tests vitest, build, `check:dist` (stockage compris) et contrastes des deux thèmes (158 paires) verts, relancés par le director ; axe-core 0 violation (20 analyses) ; étiquettes des courbes 17 px à 1280 ; D80 |
