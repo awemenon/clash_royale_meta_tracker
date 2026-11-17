@@ -6,7 +6,7 @@
 - **Version de la spec (`docs/GDD.md`) :** v2.9
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
-- **Dernière mise à jour :** 2026-11-17 UTC (L72, L73 faits : icônes des cartes ; PR vers `main` en attente de l'accord de l'humain)
+- **Dernière mise à jour :** 2026-11-17 UTC (icônes des cartes sur `main` : PR #6, `332fc33`)
 
 ## Lots
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
@@ -81,6 +81,7 @@
 | L71 | PR #5 vers `main` (design system v1.2, spec v2.9) | director | fait | fusionnée (`f8c3200`) avec l'accord de l'humain, CI verte (test, postgres, site, Vercel) ; D85 |
 | L72 | Fixture du site avec les vrais liens d'icônes de l'API (prévisualisation réaliste) | gameplay-developer | fait | `7be8cd4` : 23 vrais liens (archive `archive-2026-11`, run 2) + Tornado à `null` ; `card-icons.json` versionné ; 129 tests, build, `check:dist` verts ; chargement réel non vérifiable ici (proxy), à confirmer en prévisualisation Vercel |
 | L73 | Repli d'icône de carte (image absente ou en échec) aux couleurs du thème | ui-designer | fait | `62b2845` : DESIGN_SYSTEM v1.3, repli d'icône (chargée / absente / en échec) ; 129 tests, build, `check:dist`, contrastes (86 paires par thème) verts, relancés par le director ; 16 vues Playwright sans image cassée ni décalage, axe 0 violation ; limite : sans JavaScript, Chromium dessine son pictogramme d'image cassée |
+| L74 | PR #6 vers `main` (icônes, repli, design system v1.3) | director | fait | fusionnée (`332fc33`) avec l'accord de l'humain, CI verte (test, postgres, site, Vercel) ; D87 |
 | L68 | Dépendances du site : 13 vulnérabilités « high » (`picomatch`) | gameplay-developer | fait (sans changement) | aucune version corrigée de picomatch (≤ 4.0.7 = dernière publiée) ; 106 tests, build, `check:dist` verts ; risque accepté en D82 |
 | L62 | Marges des courbes S3 (`CHART` de `config.ts`) : étiquettes d'axe lisibles à 360 px (B9) | gameplay-developer | fait | `1ff94d6` : 91 tests vitest verts (relancés par le director), build et `check:dist` verts ; 360 px : étiquettes 9,3 → 12,4 px, 0 chevauchement sur les 48 pages carte (360 et 1280) ; taille au bureau à réduire par les tokens (D78) |
 | L63 | Thème clair + bouton de bascule (D77) : tokens du thème clair, contrastes, bouton dans l'en-tête, préférence mémorisée | ui-designer | fait | `77e2de3` : DESIGN_SYSTEM v1.1 ; 106 tests vitest, build, `check:dist` (stockage compris) et contrastes des deux thèmes (158 paires) verts, relancés par le director ; axe-core 0 violation (20 analyses) ; étiquettes des courbes 17 px à 1280 ; D80 |
