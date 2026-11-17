@@ -115,3 +115,4 @@
 | 2026-11-17 11:05 | L'humain a créé le job cron-job.org de la collecte et `COLLECT_ENABLED = true`. Collecte planifiée en service ; jalon MVP ouvert. |
 | 2026-11-17 12:40 | Vercel configuré par l'humain (import, Ignored Build Step, domaine `cr-meta-tracker.vercel.app`, Deploy Hook et secret). Passage planifié de 12:17 UTC absent : vérification du job cron-job.org demandée à l'humain. |
 | 2026-11-17 12:50 | Job cron-job.org de la collecte corrigé (401 → en-têtes, fuseau Paris → UTC) ; passage planifié de test vert à 12:42 UTC. Site public prévu le 19/11 après validation du 18/11. |
+| 2026-11-17 13:30 | Prévisualisation Vercel sur la fixture (D74) : variable posée par l'humain pour Preview ; `site/README.md` ajouté, ce qui déclenche le build de la branche. |
