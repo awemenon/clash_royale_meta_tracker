@@ -76,7 +76,7 @@
 
 ## Prochaines étapes
 1. ~~PR #3 vers `main`~~ fusionnée (`212d5d6`), CI verte.
-2. Mise en service : migrations appliquées par l'humain (2026-11-17) ; deux passages manuels verts (runs 44067744440 et 44068223430 : 1 000/1 000 joueurs, 19 293 puis 95 combats nouveaux, 19 170 doublons reconnus, ~2 min, archive dans `archive-2026-11`). Job cron-job.org `17 */2 * * *` et `COLLECT_ENABLED = true` créés par l'humain (2026-11-17) ; premier passage planifié à vérifier à 12:17 UTC. Reste : Vercel. À vérifier au 1er jour complet : avertissement `DB_DAYS_TO_WARN_MIN` (0,1 j, croissance extrapolée sur 3 min) et ligne `quality_daily` du 16/11 (jour avant la mise en service, compté invalide).
+2. Mise en service : migrations appliquées par l'humain (2026-11-17) ; deux passages manuels verts (runs 44067744440 et 44068223430 : 1 000/1 000 joueurs, 19 293 puis 95 combats nouveaux, 19 170 doublons reconnus, ~2 min, archive dans `archive-2026-11`). Job cron-job.org `17 */2 * * *` et `COLLECT_ENABLED = true` créés par l'humain (2026-11-17) ; **passage planifié de 12:17 UTC absent** (aucun appel reçu : fuseau du job cron-job.org à vérifier). Vercel : projet importé, Ignored Build Step, domaine `cr-meta-tracker.vercel.app`, secret `VERCEL_DEPLOY_HOOK_URL` faits par l'humain (2026-11-17). À vérifier au 1er jour complet : avertissement `DB_DAYS_TO_WARN_MIN` (0,1 j, croissance extrapolée sur 3 min) et ligne `quality_daily` du 16/11 (jour avant la mise en service, compté invalide).
 3. Jalon MVP : 7 jours consécutifs valides, vérifiés par le QA. Pendant le MVP : type `unknown`, J0-5 et J0-10 remesurés, Q14 avant le 2026-12-10.
 4. Session neuve du studio à l'ouverture du MVP (D72 (2)).
 
