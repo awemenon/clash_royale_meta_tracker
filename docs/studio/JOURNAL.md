@@ -110,3 +110,10 @@
 | 2026-11-15 17:10 | L59a terminé : spec v2.8 relue et acceptée ; D71. Procédure de rejeu d'un jour sans ligne confiée à L59b. |
 | 2026-11-15 17:20 | L59b arrêté par la limite d'utilisation (renouvellement à 18:20 UTC), travail partiel conservé (`docs/ARCHITECTURE.md` en cours). Reprise prévue après 18:20. |
 | 2026-11-15 18:45 | L59b terminé : ARCHITECTURE, TASKS, README à jour ; migration relue. D72. PR vers `main` ouverte. |
+| 2026-11-15 18:40 | PR #3 fusionnée sur `main` (D73). En attente de l'humain : migrations Supabase, puis premier passage manuel de la collecte. |
+| 2026-11-17 10:55 | Migrations 20261114 et 20261115 appliquées par l'humain. Deux passages manuels de collecte verts sur `main` : 19 293 combats, puis 95 nouveaux et 19 170 doublons reconnus (T20, critère de déduplication tenu). En attente : job cron-job.org et `COLLECT_ENABLED`. |
+| 2026-11-17 11:05 | L'humain a créé le job cron-job.org de la collecte et `COLLECT_ENABLED = true`. Collecte planifiée en service ; jalon MVP ouvert. |
+| 2026-11-17 12:40 | Vercel configuré par l'humain (import, Ignored Build Step, domaine `cr-meta-tracker.vercel.app`, Deploy Hook et secret). Passage planifié de 12:17 UTC absent : vérification du job cron-job.org demandée à l'humain. |
+| 2026-11-17 12:50 | Job cron-job.org de la collecte corrigé (401 → en-têtes, fuseau Paris → UTC) ; passage planifié de test vert à 12:42 UTC. Site public prévu le 19/11 après validation du 18/11. |
+| 2026-11-17 13:30 | Prévisualisation Vercel sur la fixture (D74) : variable posée par l'humain pour Preview ; `site/README.md` ajouté, ce qui déclenche le build de la branche. |
+| 2026-11-17 14:25 | Premier passage automatique à 14:17 UTC (cron-job.org, fuseau UTC) : vert (run 44101419372). Collecte planifiée en régime normal. |

@@ -3,8 +3,8 @@
 - **Jeu :** <titre> — <pitch>
 - **Jalon en cours :** MVP (voir `ROADMAP.md`)
 - **Phase :** vision | design | fondations | production | stabilisation | revue de jalon
-- **Version du GDD :** v1
-- **Écarts GDD non tranchés :** 0
+- **Version du GDD :** v1 — **du design system :** v1
+- **Écarts non tranchés :** GDD 0 — design system 0
 - **Lancer le jeu :** `<commande>`
 - **Dernière mise à jour :** <date heure>
 

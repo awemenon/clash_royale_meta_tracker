@@ -75,10 +75,11 @@
 | L59b | ARCHITECTURE, TASKS, README : `season_cutoff`, 3e migration, colonne `runs_degraded_m20`, D61 (1), D64 (3), T35 | game-architect | fait | `59b7c59`, `efbc3bb`, `ccfa8db` : 861 tests verts sans base, 932 avec Postgres 16 (agent) ; migration 20261115 relue et testée ; procédure de rejeu (§11.8) ; actions humaines ordonnées (§11.9) ; D72 |
 
 ## Prochaines étapes
-1. PR vers `main` (accord D60), fusion après CI verte.
-2. Mise en service par l'humain : ARCHITECTURE §11.9 (migrations, premier passage manuel, cron-job.org, `COLLECT_ENABLED`, Vercel).
+1. ~~PR #3 vers `main`~~ fusionnée (`212d5d6`), CI verte.
+2. Mise en service : migrations appliquées par l'humain (2026-11-17) ; deux passages manuels verts (runs 44067744440 et 44068223430 : 1 000/1 000 joueurs, 19 293 puis 95 combats nouveaux, 19 170 doublons reconnus, ~2 min, archive dans `archive-2026-11`). Job cron-job.org `17 */2 * * *` et `COLLECT_ENABLED = true` créés par l'humain (2026-11-17) ; job cron-job.org corrigé par l'humain (en-têtes d'authentification, fuseau UTC) ; passage planifié de test vert à 12:42 UTC (run 44085617431) ; premier passage automatique attendu à 14:17 UTC. Vercel : projet importé, Ignored Build Step, domaine `cr-meta-tracker.vercel.app`, secret `VERCEL_DEPLOY_HOOK_URL` faits par l'humain (2026-11-17). À vérifier au 1er jour complet : avertissement `DB_DAYS_TO_WARN_MIN` (0,1 j, croissance extrapolée sur 3 min) et ligne `quality_daily` du 16/11 (jour avant la mise en service, compté invalide).
 3. Jalon MVP : 7 jours consécutifs valides, vérifiés par le QA. Pendant le MVP : type `unknown`, J0-5 et J0-10 remesurés, Q14 avant le 2026-12-10.
-4. Session neuve du studio à l'ouverture du MVP (D72 (2)).
+4. Site public : le 19/11, si le 18/11 est valide dans `quality_daily`, l'humain pose `SITE_DATA_ENABLED = true` et active le job cron-job.org de 03:50 UTC ; première exécution de `site-data.yml` lancée à la main par le director.
+5. Session neuve du studio à l'ouverture du MVP (D72 (2)).
 
 ## En attente de l'humain
 - Après la fusion sur `main` : créer le job cron-job.org de la collecte en `17 */2 * * *` (UTC), corps `{"ref":"main","inputs":{"trigger":"schedule"}}` (D40).
