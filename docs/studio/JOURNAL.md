@@ -118,3 +118,4 @@
 | 2026-11-17 13:30 | Prévisualisation Vercel sur la fixture (D74) : variable posée par l'humain pour Preview ; `site/README.md` ajouté, ce qui déclenche le build de la branche. |
 | 2026-11-17 14:25 | Premier passage automatique à 14:17 UTC (cron-job.org, fuseau UTC) : vert (run 44101419372). Collecte planifiée en régime normal. |
 | 2026-11-17 15:00 | Demande de l'humain : design system du site (D75). Délégation L60 → ui-designer, en arrière-plan. |
+| 2026-11-17 15:20 | L60 terminé (`6b8b0a0`), vérifié par le director (vitest, contrastes). D76. Délégations parallèles : L61 → qa-tester ; L62 → gameplay-developer. |
