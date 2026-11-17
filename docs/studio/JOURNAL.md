@@ -131,3 +131,4 @@
 | 2026-11-17 19:00 | L67 terminé (`158b249`), vérifié. D83. Délégations parallèles : L69 → qa-tester (QA finale) ; L70 → gameplay-developer. |
 | 2026-11-17 19:30 | L70 terminé (`fb1ae11`, `063ca69`), vérifié. Reste L69 (QA finale). |
 | 2026-11-17 19:40 | Pause demandée par l'humain (limite d'usage) : L69 interrompu, à relancer à la reprise. |
+| 2026-11-17 | Reprise demandée par l'humain. L69 → qa-tester relancé sur `3cb7c3e`. |
