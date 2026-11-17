@@ -1,5 +1,5 @@
 /* Base et mise en page du site. Toutes les valeurs viennent de src/ui/tokens.css (design system
-   v1.0, docs/DESIGN_SYSTEM.md) ; les composants sont dans src/ui/components.css.
+   v1.1, docs/DESIGN_SYSTEM.md) ; les composants sont dans src/ui/components.css.
    Mobile d'abord (360 px), contrastes AA calculés, focus visible. Aucune couleur en dur ici :
    les valeurs de tokens.css sont choisies pour qu'aucune valeur hexadécimale minifiée ne
    ressemble à un tag joueur (contrôle de dist/, ARCHITECTURE §11.2). */

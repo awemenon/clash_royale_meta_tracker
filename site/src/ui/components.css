@@ -1,5 +1,5 @@
 /*
- * Composants du design system v1.0 (catalogue : docs/DESIGN_SYSTEM.md §3).
+ * Composants du design system v1.1 (catalogue : docs/DESIGN_SYSTEM.md §3), thèmes sombre et clair.
  * Ne lit que les tokens de `tokens.css` : aucune couleur ni taille de police en dur.
  * M38 : aucune couleur sur un écart ni sur un delta ; l'accent n'est jamais une tendance ;
  * seules les classes `.signal-*` portent une couleur de signal, toujours avec symbole et texte.
@@ -34,21 +34,22 @@ a:active { color: var(--color-text); }
 .btn:hover { background: var(--color-surface-3); border-color: var(--color-text-muted); color: var(--color-text); }
 .btn:active { background: var(--color-surface-1); }
 .btn:disabled, .btn[aria-disabled='true'] { opacity: 1; color: var(--color-text-muted); border-color: var(--color-border-subtle); background: var(--color-surface-1); cursor: default; }
-.btn-primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-text-on-accent); }
+.btn-primary { background: var(--color-accent-fill); border-color: var(--color-accent-fill); color: var(--color-text-on-accent); }
 .btn-primary:hover { background: var(--color-accent-hover); border-color: var(--color-accent-hover); color: var(--color-text-on-accent); }
-.btn-primary:active { background: var(--color-accent); }
+.btn-primary:active { background: var(--color-accent-fill); }
 .btn-primary:focus-visible { outline-color: var(--color-text); }
 
 /* Lien d'évitement : bouton primaire, visible au focus. */
 .skip {
   position: absolute; left: -999px; top: var(--space-2); z-index: 10;
   min-height: var(--target-min); padding: var(--space-2) var(--space-4); line-height: 1.75rem;
-  background: var(--color-accent); color: var(--color-text-on-accent);
+  background: var(--color-accent-fill); color: var(--color-text-on-accent);
   font-weight: var(--font-weight-semibold); border-radius: var(--radius-md); box-shadow: var(--shadow-2);
 }
 .skip:hover { color: var(--color-text-on-accent); }
 .skip:focus { left: var(--space-2); }
-.skip:focus-visible { outline-color: var(--color-text); }
+/* Posé sur l'en-tête : anneau de la couleur du texte de l'en-tête (clair dans les deux thèmes). */
+.skip:focus-visible { outline-color: var(--color-header-text); }
 
 /* ---------- En-tête et navigation ---------- */
 header.site {
@@ -56,26 +57,59 @@ header.site {
   border-bottom: var(--border-width) solid var(--color-surface-brand-strong);
   box-shadow: var(--shadow-1);
 }
-header.site .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-5); padding-block: var(--space-1); }
+/* 360 px : marque et bouton de thème sur la 1re ligne, navigation sur la 2e ; au bureau, une ligne.
+   Ordre du DOM (et du clavier) : marque, navigation, bouton de thème. */
+header.site .wrap {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'brand toggle' 'nav nav';
+  align-items: center; gap: 0 var(--space-3); padding-block: var(--space-1);
+}
+header.site .brand { grid-area: brand; justify-self: start; }
+header.site nav { grid-area: nav; }
+header.site .theme-toggle { grid-area: toggle; }
+header.site :focus-visible { outline-color: var(--color-header-focus); }
 .brand {
   display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target-min);
   font-weight: var(--font-weight-bold); font-size: var(--font-size-lg); letter-spacing: 0.01em;
-  color: var(--color-text); text-decoration: none;
+  color: var(--color-header-text); text-decoration: none;
 }
 .brand::before {
   content: ''; flex: none; width: 0.875rem; height: 0.875rem;
-  border-radius: var(--radius-sm); background: var(--color-accent);
-  box-shadow: inset 0 0 0 3px var(--color-surface-brand), 0 0 0 2px var(--color-accent);
+  border-radius: var(--radius-sm); background: var(--color-header-accent);
+  box-shadow: inset 0 0 0 3px var(--color-surface-brand), 0 0 0 2px var(--color-header-accent);
 }
-.brand:hover { color: var(--color-text); }
+.brand:hover { color: var(--color-header-text); }
 nav ul { list-style: none; display: flex; flex-wrap: wrap; gap: 0 var(--space-3); margin: 0; padding: 0; }
 nav a {
   display: inline-flex; align-items: center; min-height: var(--target-min); padding: 0 var(--space-1);
-  color: var(--color-text-muted); text-decoration: none; font-weight: var(--font-weight-medium);
+  color: var(--color-header-text-muted); text-decoration: none; font-weight: var(--font-weight-medium);
   border-bottom: var(--border-width-strong) solid transparent; border-top: var(--border-width-strong) solid transparent;
 }
-nav a:hover { color: var(--color-text); border-bottom-color: var(--color-border-strong); }
-nav a[aria-current='page'] { color: var(--color-text); font-weight: var(--font-weight-bold); border-bottom-color: var(--color-accent); }
+nav a:hover { color: var(--color-header-text); border-bottom-color: var(--color-header-border); }
+nav a[aria-current='page'] { color: var(--color-header-text); font-weight: var(--font-weight-bold); border-bottom-color: var(--color-header-accent); }
+
+/* ---------- Bouton de thème (M45, D77, D79) ----------
+   `hidden` dans le HTML : absent sans JavaScript (ni affiché ni atteignable). Libellé = action :
+   « Thème clair » en sombre, « Thème sombre » en clair (le libellé masqué est en display:none, donc
+   hors du nom accessible). Pas d'aria-pressed (D79). Pictogramme demi-disque décoratif sans texte. */
+.theme-toggle {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  min-height: var(--target-min); padding: 0 var(--space-3);
+  font: inherit; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); white-space: nowrap;
+  color: var(--color-header-text); background: none; cursor: pointer;
+  border: var(--border-width) solid var(--color-header-border); border-radius: var(--radius-pill);
+  transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
+}
+.theme-toggle[hidden] { display: none; }
+.theme-toggle::before {
+  content: ''; flex: none; width: 0.875rem; height: 0.875rem; border-radius: 50%;
+  /* Demi-disque : ombre intérieure décalée (pas de `transparent`, que le minifieur écrit #0000). */
+  border: 2px solid currentColor; box-shadow: inset 0.4375rem 0 0 currentColor;
+}
+.theme-toggle:hover { background: var(--color-header-hover); border-color: var(--color-header-text); }
+.theme-toggle:active { background: var(--color-surface-brand-strong); }
+.theme-to-dark { display: none; }
+[data-theme='light'] .theme-to-light { display: none; }
+[data-theme='light'] .theme-to-dark { display: inline; }
 
 /* ---------- Panneau ---------- */
 .panel {
@@ -281,6 +315,7 @@ code {
 }
 
 @media (min-width: 48rem) {
+  header.site .wrap { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'brand nav toggle'; column-gap: var(--space-5); }
   .card img { width: var(--icon-card-w-lg); height: var(--icon-card-h-lg); }
   table { font-size: var(--font-size-md); }
   th:first-child, td:first-child { min-width: 11rem; max-width: 14rem; }
