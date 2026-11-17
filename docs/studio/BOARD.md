@@ -99,7 +99,7 @@
 5. Session neuve du studio à l'ouverture du MVP (D72 (2)).
 
 ## En attente de l'humain
-- Vercel (D88) : remplacer l'Ignored Build Step par `git diff --quiet "${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}" HEAD -- . ../data` (redéploiement fait, icônes vérifiées par l'humain le 2026-11-17).
+- Vercel (D91, remplace D88) : Ignored Build Step = `git diff --quiet "$VERCEL_GIT_PREVIOUS_SHA" HEAD -- . ../data 2>/dev/null && exit 0 || exit 1`, puis redéployer la branche et `main`.
 - Après la fusion sur `main` : créer le job cron-job.org de la collecte en `17 */2 * * *` (UTC), corps `{"ref":"main","inputs":{"trigger":"schedule"}}` (D40).
 - Vercel : **ne pas cliquer Import** avant la fusion ; à l'import, nom de projet `cr-meta-tracker` (D58), Root Directory `site`, preset Astro.
 - Q14 : classements gardés 7 jours ? (hypothèse par défaut : non pour l'instant, à décider sur mesures avant le 2026-12-10).

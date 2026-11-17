@@ -143,3 +143,4 @@
 | 2026-11-17 23:55 | PR #7 fusionnée sur `main` (`3ee5221`). D89. |
 | 2026-11-18 | L'humain a redéployé la prévisualisation Vercel : les icônes des cartes s'affichent (L72, L73 confirmés en conditions réelles). |
 | 2026-11-18 | D90. Délégation L75 → game-designer (besoins `J…`) ; L76 → ui-designer ensuite. |
+| 2026-11-18 | Déploiement de prévisualisation `00ddaea` en échec (code 128 dans l'Ignored Build Step de D88). D91 : commande corrigée, transmise à l'humain. |
