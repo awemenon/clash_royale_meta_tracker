@@ -140,3 +140,4 @@
 | 2026-11-17 22:30 | PR #6 fusionnée sur `main` (`332fc33`). D87. |
 | 2026-11-17 22:45 | Prévisualisation sans icônes : build Vercel sauté (D88). Redéploiement et changement de l'Ignored Build Step demandés à l'humain. |
 | 2026-11-17 23:00 | Équipe game-studio mise à jour depuis Mon_equipe_dev (`f41242b`) à la demande de l'humain : parcours joueur (`PARCOURS.md`), canevas Design, script `capture-screens.mjs`. |
+| 2026-11-17 23:55 | PR #7 fusionnée sur `main` (`3ee5221`). D89. |
