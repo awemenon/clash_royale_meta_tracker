@@ -1,5 +1,5 @@
 /*
- * Composants du design system v1.2 (catalogue : docs/DESIGN_SYSTEM.md §3), thèmes sombre et clair.
+ * Composants du design system v1.3 (catalogue : docs/DESIGN_SYSTEM.md §3), thèmes sombre et clair.
  * Ne lit que les tokens de `tokens.css` : aucune couleur ni taille de police en dur.
  * M38 : aucune couleur sur un écart ni sur un delta ; l'accent n'est jamais une tendance ;
  * seules les classes `.signal-*` portent une couleur de signal, toujours avec symbole et texte.
@@ -173,12 +173,30 @@ nav a[aria-current='page'] { color: var(--color-header-text); font-weight: var(-
    Chaque lien est une cible de 44 px de haut (B13), sans changer le texte. */
 .link-row a { display: inline-flex; align-items: center; min-height: var(--target-min); }
 
-/* ---------- Carte (icône + nom) ---------- */
-.card { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: var(--space-2); min-width: 0; }
-.card img {
-  width: var(--icon-card-w); height: var(--icon-card-h); object-fit: contain; flex: none;
-  background: var(--color-surface-2); border-radius: var(--radius-sm); font-size: var(--font-size-xs); overflow: hidden;
+/* ---------- Carte (icône + nom) et repli d'icône (v1.3, D86 (2)) ----------
+   Grille : l'icône et son repli occupent la même case (1 / 1), le nom la case voisine. Le repli
+   (`::before`, sans texte, hors de l'arbre d'accessibilité) est toujours dessiné : une carte neutre
+   (surface 2, bordure discrète, silhouette intérieure). L'image, posée dessus avec un fond opaque, le
+   cache quand elle charge ; absente (`icon = null`) ou en échec (`img.is-broken`, script de
+   CardName.astro), le repli reste seul visible, de la même taille : aucun saut de mise en page. */
+.card {
+  display: inline-grid; grid-template-columns: auto minmax(0, auto); align-items: center;
+  column-gap: var(--space-2); min-width: 0;
 }
+.card::before, .card img { grid-area: 1 / 1; width: var(--icon-card-w); height: var(--icon-card-h); }
+.card::before {
+  content: ''; box-sizing: border-box;
+  background: var(--color-icon-fallback-bg); border: var(--border-width) solid var(--color-icon-fallback-border);
+  border-radius: var(--radius-sm);
+  outline: var(--icon-fallback-stroke) solid var(--color-icon-fallback-mark);
+  outline-offset: calc(-1 * var(--icon-fallback-inset));
+}
+.card img {
+  object-fit: contain;
+  background: var(--color-icon-fallback-bg); border-radius: var(--radius-sm); font-size: var(--font-size-xs); overflow: hidden;
+}
+.card img.is-broken { visibility: hidden; }
+.card > a, .card > span { grid-area: 1 / 2; }
 .card a, .card span { overflow-wrap: anywhere; }
 .card a { display: inline-flex; align-items: center; min-height: var(--target-min); font-weight: var(--font-weight-semibold); }
 
@@ -391,13 +409,18 @@ code {
   .table-scroll:focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
   th, td { padding-inline: var(--space-1) var(--space-2); }
   th:first-child, td:first-child { padding-inline: var(--space-2); }
-  .table-cards tbody th .card { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
-  .table-cards tbody th .card img { width: var(--icon-card-w-sm); height: var(--icon-card-h-sm); }
+  .table-cards tbody th .card { grid-template-columns: minmax(0, auto); justify-items: start; row-gap: var(--space-1); }
+  .table-cards tbody th .card > a, .table-cards tbody th .card > span { grid-area: 2 / 1; }
+  .table-cards tbody th .card::before, .table-cards tbody th .card img {
+    width: var(--icon-card-w-sm); height: var(--icon-card-h-sm);
+  }
+  .table-cards tbody th .card::before { --icon-fallback-inset: var(--icon-fallback-inset-sm); }
 }
 
 @media (min-width: 48rem) {
   header.site .wrap { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'brand nav toggle'; column-gap: var(--space-5); }
-  .card img { width: var(--icon-card-w-lg); height: var(--icon-card-h-lg); }
+  .card::before, .card img { width: var(--icon-card-w-lg); height: var(--icon-card-h-lg); }
+  .card::before { --icon-fallback-inset: var(--icon-fallback-inset-lg); }
   table { font-size: var(--font-size-md); }
   /* En-tête collant (tableau long de S2) : le conteneur défile verticalement au-delà de 75 % de l'écran. */
   /* Même bande centrale en vertical : un lien focalisé en Maj+Tab ne reste pas sous l'en-tête collant. */
