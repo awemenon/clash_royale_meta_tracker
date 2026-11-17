@@ -121,3 +121,4 @@
 | 2026-11-17 15:20 | L60 terminé (`6b8b0a0`), vérifié par le director (vitest, contrastes). D76. Délégations parallèles : L61 → qa-tester ; L62 → gameplay-developer. |
 | 2026-11-17 15:40 | Q31 répondue (D77) : thème clair + bascule. Délégations parallèles : L63 → ui-designer ; L64 → game-designer. |
 | 2026-11-17 16:00 | L62 terminé (`1ff94d6`), vérifié. D78 : taille des étiquettes au bureau ajoutée à L63 (ui-designer). |
+| 2026-11-17 16:20 | L64 rendu (spec v2.9, M45) ; D79 : retouches renvoyées au game-designer, consignes transmises au ui-designer (L63). L65 (développeur : texte S5, constantes `SITE_THEME_*`, B11) à lancer après la v2.9 finale. |
