@@ -6,7 +6,7 @@
 - **Version de la spec (`docs/GDD.md`) :** v2.9
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
-- **Dernière mise à jour :** 2026-11-17 UTC (L60, L62, L64, L65 faits ; L61, L63 en cours)
+- **Dernière mise à jour :** 2026-11-17 UTC (L60, L62–L65 faits ; L61, L66 en cours)
 
 ## Lots
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
@@ -76,7 +76,8 @@
 | L60 | Design system du site v1 : thème sombre bleu nuit/roi, accent jaune orangé, lecture de statistiques et tableaux de bord ; tokens, composants, application au site (style seulement) | ui-designer | fait | `6b8b0a0` : `docs/DESIGN_SYSTEM.md` v1.0, `site/src/ui/` (tokens, composants, contrôle des contrastes : 74 paires conformes) ; 83 tests vitest verts (relancés par le director), build et `check:dist` verts, axe-core sans violation ; captures `docs/design/screens/` ; écarts GDD : aucun |
 | L61 | QA du design system : conformité DESIGN_SYSTEM et M38, Lighthouse, 360/1280 px | qa-tester | en cours | |
 | L62 | Marges des courbes S3 (`CHART` de `config.ts`) : étiquettes d'axe lisibles à 360 px (B9) | gameplay-developer | fait | `1ff94d6` : 91 tests vitest verts (relancés par le director), build et `check:dist` verts ; 360 px : étiquettes 9,3 → 12,4 px, 0 chevauchement sur les 48 pages carte (360 et 1280) ; taille au bureau à réduire par les tokens (D78) |
-| L63 | Thème clair + bouton de bascule (D77) : tokens du thème clair, contrastes, bouton dans l'en-tête, préférence mémorisée | ui-designer | en cours | D77 |
+| L63 | Thème clair + bouton de bascule (D77) : tokens du thème clair, contrastes, bouton dans l'en-tête, préférence mémorisée | ui-designer | fait | `77e2de3` : DESIGN_SYSTEM v1.1 ; 106 tests vitest, build, `check:dist` (stockage compris) et contrastes des deux thèmes (158 paires) verts, relancés par le director ; axe-core 0 violation (20 analyses) ; étiquettes des courbes 17 px à 1280 ; D80 |
+| L66 | Spec v2.9 : M45 « sombre si préférence sombre ou indisponible », ordre clavier de l'en-tête (D80) | game-designer | en cours | D80 |
 | L64 | Spec : bascule de thème dans §10 (textes, comportement, critères) | game-designer | fait | `docs/GDD.md` v2.9 relue : M45, texte S5, critères §10.9 ; D79 |
 | L65 | Texte S5 « Vie privée » (M45), constantes `SITE_THEME_*`, tests « stockage » ajustés, B11 (`SeriesChart` lit `CHART.axis`) | gameplay-developer | fait | `128a5c8` : texte S5 (`PRIVACY_THEME_NOTICE`), constantes `SITE_THEME_*`, contrôle « stockage limité à `theme` après clic » dans `check:dist`, B11 testé ; 96 tests vitest et `check:dist` verts sur HEAD + lot (agent) |
 
