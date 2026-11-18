@@ -170,3 +170,4 @@
 | 2026-11-18 | D106 : exploration de refonte du front (test). L89 → ui-designer. |
 | 2026-11-18 | Canevas dédié à la refonte créé à la demande de l'humain : https://claude.ai/artifact/VyJ2RZVfm9k4mQeiGokjoP ; consigne de L89 modifiée en conséquence. |
 | 2026-11-18 | L89 terminé et publié sur le canevas de refonte. Décision reportée à la discussion avec l'humain (D106). |
+| 2026-11-18 | Job cron-job.org de `site-data.yml` (03:50 UTC) créé par l'humain. Sans `SITE_DATA_ENABLED`, il est sauté. |
