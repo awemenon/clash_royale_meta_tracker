@@ -160,3 +160,4 @@
 | 2026-11-18 | CI `site` rouge depuis la spec v2.11 (D100) : L86 → gameplay-developer. |
 | 2026-11-18 | L86 terminé (`2cc575c`) : CI du site réparé. |
 | 2026-11-18 | L84 terminé (`c1ce0ad`, `5162f2e`), vérifié. D101. PR vers `main` et réparation proposées à l'humain. |
+| 2026-11-18 | PR #8 fusionnée (`158bfe6`). Réparation lancée en simulation. |
