@@ -91,6 +91,7 @@ Réponse : absorbée par la refonte de l'accueil (D95, Q37).
 ## Q36 — R6 : ajouter une recherche de carte ?
 Aujourd'hui, trouver une carte demande de trier le tableau de ~125 cartes (≈ 8 écrans à faire défiler sur mobile). Proposition : un champ « Chercher une carte » sur l'accueil (fonctionne sans JavaScript, mène à `/cartes?q=…`) et un filtre par nom sur la page Cartes. Coût : sur mobile, les signaux de l'accueil descendent d'environ 190 px (≈ 60 px si le champ n'est que sur la page Cartes). Maquettes : `docs/design/captures/l76-s2-cartes--{mobile,bureau}.png`.
 Hypothèse par défaut : **oui, sur les deux pages**, après l'ouverture.
+Réponse : intégrée à la variante C (encadré « Explorer les cartes ») et à S2 (D96).
 
 ## Q37 — Quelle variante pour le nouvel accueil ?
 Captures : `docs/design/captures/l77-s1-{a,b,c}--{mobile,bureau}.png` (thème clair : suffixe `-clair`), jour d'ouverture : `l77-s1-c-ouverture--*.png`.
@@ -98,3 +99,4 @@ Captures : `docs/design/captures/l77-s1-{a,b,c}--{mobile,bureau}.png` (thème cl
 - **B, résumé du jour** : 3 blocs (monte / chute / rupture), 5 cartes max chacun, n et delta visibles ; le tableau des cartes les plus jouées part sur la page Cartes ; 76 nombres, 2,7 écrans.
 - **C, épurée** : une phrase-titre calculée par règles fixes (« ▲ 4 cartes montent, ▼ 1 carte chute… »), une ligne par carte, chiffres dépliables sur place ; 44 nombres, 2,0 écrans sur mobile, 1 écran au bureau.
 Hypothèse par défaut : **C** (recommandation du ui-designer et du director), B en repli.
+Réponse : C (2026-11-18). → D96
