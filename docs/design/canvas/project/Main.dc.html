@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Accueil</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#88b2fc;text-decoration-thickness:1px;text-underline-offset:0.18em}a:hover{color:#afccfd;text-decoration-thickness:2px}
+</style>
+</helmet>
+<div style="width: 100%; max-width: 120rem; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; background: {{c.bg}}; color: {{c.text}}; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 16px; line-height: 1.5; overflow-wrap: break-word;">
+<header style="background: {{c.brand}}; border-bottom: 1px solid {{c.brandStrong}}; box-shadow: {{c.shadow1}};">
+<div style="max-width: 76rem; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; padding: 4px 1rem; box-sizing: border-box;">
+<a href="#" style="display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; font-weight: 700; font-size: 1.125rem; letter-spacing: 0.01em; white-space: nowrap; text-decoration: none; color: {{c.headerText}};"><span aria-hidden="true" style="flex: none; width: 0.875rem; height: 0.875rem; border-radius: 4px; background: {{c.headerAccent}}; box-shadow: inset 0 0 0 3px {{c.brand}}, 0 0 0 2px {{c.headerAccent}};"></span>CR Meta Tracker</a>
+<nav aria-label="Navigation principale" style="flex: 1 1 auto;"><ul style="list-style: none; display: flex; flex-wrap: wrap; gap: 0 0.75rem; margin: 0; padding: 0;"><li style="margin: 0;"><a href="#" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; text-decoration: none; box-sizing: border-box; border-top: 3px solid transparent; color: {{c.headerText}}; font-weight: 700; border-bottom: 3px solid {{c.headerAccent}};">Accueil</a></li><li style="margin: 0;"><a href="#" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; text-decoration: none; box-sizing: border-box; border-top: 3px solid transparent; color: {{c.headerMuted}}; font-weight: 500; border-bottom: 3px solid transparent;">Cartes</a></li><li style="margin: 0;"><a href="#" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; text-decoration: none; box-sizing: border-box; border-top: 3px solid transparent; color: {{c.headerMuted}}; font-weight: 500; border-bottom: 3px solid transparent;">Méthode</a></li><li style="margin: 0;"><a href="#" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; text-decoration: none; box-sizing: border-box; border-top: 3px solid transparent; color: {{c.headerMuted}}; font-weight: 500; border-bottom: 3px solid transparent;">Mentions</a></li></ul></nav>
+<button type="button" style="display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 0.75rem; font: inherit; font-size: 0.875rem; font-weight: 600; white-space: nowrap; cursor: pointer; color: {{c.headerText}}; background: none; border: 1px solid {{c.headerBorder}}; border-radius: 999px;"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="2"></circle><path d="M7 1 A6 6 0 0 0 7 13 Z" fill="currentColor"></path></svg><sc-if value="{{isDark}}" hint-placeholder-val="{{ true }}"><span>Thème clair</span></sc-if><sc-if value="{{isLight}}" hint-placeholder-val="{{ false }}"><span>Thème sombre</span></sc-if></button>
+</div>
+</header>
+<main id="contenu" style="flex: 1 0 auto; width: 100%; max-width: 76rem; margin: 0 auto; padding: 1rem 1rem 2rem; box-sizing: border-box;">
+<section aria-label="Fraîcheur des données">
+<p role="note" style="margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid {{c.warning}}; border-left: 6px solid {{c.warning}}; border-radius: 4px; background: {{c.warningBg}}; color: {{c.text}};">Données synthétiques d'exemple (fixture de test) : aucun chiffre réel.</p>
+<p style="margin: 0 0 0.75rem; font-size: 0.875rem; color: {{c.muted}}; font-variant-numeric: tabular-nums;">Données jusqu'au 20/11/2026 23:59 UTC · calculées le 21/11/2026 03:52 UTC · dernière collecte 21/11/2026 03:17 UTC · source : collecte (Top 1000, toutes les 2 h) · mise à jour chaque jour vers 03:50 UTC</p>
+</section>
+<h1 style="font-size: 1.875rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; margin: 0.5rem 0 1rem; color: {{c.text}};">CR Meta Tracker<span style="display: block; margin-top: 4px; font-size: 1rem; font-weight: 400; letter-spacing: 0; color: {{c.muted}};">Méta des cartes du 20/11/2026</span></h1>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 2rem;">
+<section aria-labelledby="signaux" style="position: relative; flex: 2 1 30rem; min-width: 0;">
+<h2 id="signaux" style="position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;">Signaux du jour</h2>
+<p style="margin: 0 0 0.5rem; font-size: 1.25rem; font-weight: 600; line-height: 1.25; color: {{c.text}};"><span style="white-space: nowrap;"><span aria-hidden="true" style="font-size: 1rem; color: {{c.rising}};">▲</span> 4 cartes montent</span>, <span style="white-space: nowrap;"><span aria-hidden="true" style="font-size: 1rem; color: {{c.falling}};">▼</span> 1 carte chute</span> et <span style="white-space: nowrap;"><span aria-hidden="true" style="font-size: 1rem; color: {{c.anomaly}};">◆</span> 1 carte a une rupture d’un jour</span>.</p>
+<p style="margin: 0 0 0.75rem; font-size: 0.875rem;">Dont 1 repérée d’abord dans le Top 100. Tous segments, au-dessus des seuils (voir <a href="#" style="color: {{c.link}};">Méthode</a>). Ouvrez une ligne pour ses chiffres.</p>
+<ul aria-label="Signaux du jour" style="list-style: none; padding: 0; margin: 0.75rem 0 0.5rem; display: grid; gap: 0.5rem; font-variant-numeric: tabular-nums;">
+<sc-for list="{{signals}}" as="item" hint-placeholder-count="6">
+<li style="margin: 0; background: {{c.s1}}; border: 1px solid {{c.borderSubtle}}; border-left: 3px solid {{item.color}}; border-radius: 8px;">
+<details style="margin: 0;">
+<summary style="display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; min-height: 44px; padding: 4px 0.75rem; box-sizing: border-box; list-style: none; cursor: pointer; color: {{c.text}};"><span aria-hidden="true" style="color: {{item.color}};">{{item.sym}}</span><span style="font-weight: 600;">{{item.name}}</span><span style="font-size: 0.875rem; color: {{c.muted}};">{{item.what}}</span><sc-if value="{{item.lead}}" hint-placeholder-val="{{ true }}"><span style="display: inline-block; padding: 0 0.5rem; font-size: 0.8125rem; font-weight: 600; line-height: 1.5rem; color: {{c.text}}; background: {{c.s3}}; border: 1px solid {{c.borderStrong}}; border-radius: 999px;">Top 100 d’abord</span></sc-if><span style="margin-inline-start: auto; font-size: 0.875rem; text-decoration: underline; color: {{c.link}};">Chiffres</span></summary>
+<div style="padding: 0 0.75rem 0.5rem;">
+<sc-for list="{{item.lines}}" as="line" hint-placeholder-count="2">
+<div style="padding: 0.5rem 0; border-top: 1px solid {{line.sep}};">
+<div style="font-size: 0.875rem;">{{line.a}}</div>
+<div style="font-size: 0.875rem; margin-top: 4px;">Écart à la référence : <strong>{{line.ecart}}</strong> {{line.ci}}<sc-if value="{{line.hasNote}}" hint-placeholder-val="{{ false }}"><span style="margin-inline-start: 4px; font-size: 0.8125rem; color: {{c.muted}};">{{line.note}}</span></sc-if><span style="color: {{c.muted}};"> · winrate brut : {{line.wr}}</span></div>
+</div>
+</sc-for>
+<p style="margin: 4px 0 0; font-size: 0.875rem;"><a href="#" style="display: inline-flex; align-items: center; min-height: 44px; color: {{c.link}};">Fiche de la carte {{item.name}}</a></p>
+</div>
+</details>
+</li>
+</sc-for>
+</ul>
+</section>
+<section aria-labelledby="explorer" style="margin-top: 1.5rem; flex: 1 1 18rem; min-width: 0;">
+<h2 id="explorer" style="font-size: 1.25rem; font-weight: 700; line-height: 1.25; margin: 0 0 0.75rem; padding-bottom: 0.5rem; border-bottom: 1px solid {{c.borderSubtle}}; color: {{c.text}};">Explorer les cartes</h2>
+<form role="search" method="get" action="#" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; margin: 0 0 1rem; max-width: 32rem;">
+<label style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 12rem; font-size: 0.875rem; font-weight: 600; color: {{c.muted}};">Chercher une carte <input type="search" name="q" maxlength="40" autocomplete="off" spellcheck="false" style="box-sizing: border-box; width: 100%; min-height: 44px; padding: 0.5rem 0.75rem; font: inherit; font-size: 1rem; font-weight: 400; color: {{c.text}}; background: {{c.s2}}; border: 1px solid {{c.borderStrong}}; border-radius: 8px;"></label>
+<button type="submit" style="display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.5rem 1rem; font: inherit; font-weight: 600; cursor: pointer; color: {{c.text}}; background: {{c.s2}}; border: 1px solid {{c.borderStrong}}; border-radius: 8px;">Chercher</button>
+</form>
+<p style="margin: 0 0 0.75rem; font-size: 0.875rem;">Cartes les plus jouées (7 j) : <a href="#" style="color: {{c.link}}; display: inline-flex; align-items: center; min-height: 44px;">Top 100</a> · <a href="#" style="color: {{c.link}}; display: inline-flex; align-items: center; min-height: 44px;">Top 500</a> · <a href="#" style="color: {{c.link}}; display: inline-flex; align-items: center; min-height: 44px;">Top 1000</a></p>
+</section>
+</div>
+</main>
+<footer style="border-top: 1px solid {{c.borderSubtle}}; background: {{c.s1}}; color: {{c.muted}}; font-size: 0.875rem; padding: 1rem 0;">
+<div style="max-width: 76rem; margin: 0 auto; padding: 0 1rem; box-sizing: border-box;">
+<p lang="en" style="margin: 0 0 0.5rem;">This content is not affiliated with, endorsed, sponsored, or specifically approved by Supercell and Supercell is not responsible for it. For more information see Supercell's Fan Content Policy: <a href="#" style="color: {{c.link}};">www.supercell.com/fan-content-policy</a>.</p>
+<p style="margin: 0 0 0.5rem;">Site de fan <strong style="color: {{c.text}};">non officiel</strong> et <strong style="color: {{c.text}};">non commercial</strong> : gratuit, sans publicité, sans compte ni paiement. Clash Royale est une marque de Supercell. Données : API officielle Clash Royale, via le proxy RoyaleAPI.</p>
+<p style="margin: 0;"><a href="#" style="color: {{c.link}}; display: inline-block; min-height: 44px; line-height: 44px;">Mentions</a></p>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+renderVals() {
+const dark = {"bg": "#0a101f", "s1": "#11192c", "s2": "#182339", "s3": "#212f4a", "brand": "#132253", "brandStrong": "#1b2e6a", "rowAlt": "#151e33", "borderSubtle": "#303c55", "borderStrong": "#6c7e9d", "text": "#edf1f8", "muted": "#aebacb", "link": "#88b2fc", "accent": "#f9a424", "headerText": "#edf1f8", "headerMuted": "#aebacb", "headerAccent": "#f9a424", "headerBorder": "#6c7e9d", "info": "#5f9cf2", "infoBg": "#162641", "warning": "#fcec88", "warningBg": "#302b12", "rising": "#3bceb6", "falling": "#f584aa", "anomaly": "#c9a1f7", "shadow1": "0 1px 2px rgba(3, 5, 12, 0.5)"};
+const light = {"bg": "#f4f7fa", "s1": "#ffffff", "s2": "#e6ecf4", "s3": "#d6deeb", "brand": "#1a3693", "brandStrong": "#132972", "rowAlt": "#edf1f7", "borderSubtle": "#c5cfdd", "borderStrong": "#5e6d87", "text": "#0f1729", "muted": "#424f67", "link": "#1b3eb1", "accent": "#a35200", "headerText": "#edf1f8", "headerMuted": "#d0defb", "headerAccent": "#f9a424", "headerBorder": "#d0defb", "info": "#165bb6", "infoBg": "#e7f1fd", "warning": "#574800", "warningBg": "#fdf3d3", "rising": "#097163", "falling": "#b41d54", "anomaly": "#743ab6", "shadow1": "0 1px 2px rgba(31, 43, 71, 0.12)"};
+const isLight = (this.props.theme ?? 'dark') === 'light';
+const t = isLight ? light : dark;
+const colorOf = { RISING: t.rising, FALLING: t.falling, ANOMALY: t.anomaly };
+const signals = [{"type": "RISING", "name": "Balloon", "what": "RISING · Top 100", "lead": true, "lines": [{"a": "Top 100 · 7 j · 13,9\u202f% → 21,7\u202f% · +7,8\u202fpt · n\u00a0=\u00a0283 / 1\u202f305", "ecart": "+3,7\u202fpt", "ci": "[−2,5 ; +9,5]", "wr": "63,9\u202f% [57,7 – 69,7]", "hasNote": true, "note": "faible confiance, référence globale"}], "sym": "▲"}, {"type": "RISING", "name": "Hog Rider", "what": "RISING · Top 1 000, Top 500", "lead": false, "lines": [{"a": "Top 1 000 · 7 j · 7,6\u202f% → 10,3\u202f% · +2,6\u202fpt · n\u00a0=\u00a05\u202f456 / 53\u202f228", "ecart": "+3,5\u202fpt", "ci": "[+2,2 ; +4,9]", "wr": "60,7\u202f% [59,4 – 62,1]", "hasNote": false, "note": ""}, {"a": "Top 500 · 7 j · 7,4\u202f% → 10,4\u202f% · +2,9\u202fpt · n\u00a0=\u00a02\u202f454 / 23\u202f664", "ecart": "+3,3\u202fpt", "ci": "[+1,2 ; +5,2]", "wr": "61,7\u202f% [59,7 – 63,6]", "hasNote": false, "note": ""}], "sym": "▲"}, {"type": "RISING", "name": "Goblin Barrel", "what": "RISING · Top 1 000, Top 500", "lead": false, "lines": [{"a": "Top 1 000 · 3 j · 5,3\u202f% → 6,9\u202f% · +1,7\u202fpt · n\u00a0=\u00a01\u202f589 / 22\u202f871", "ecart": "+4,4\u202fpt", "ci": "[+1,9 ; +6,8]", "wr": "61,6\u202f% [59,1 – 64,0]", "hasNote": false, "note": ""}, {"a": "Top 500 · 3 j · 5,3\u202f% → 6,5\u202f% · +1,2\u202fpt · n\u00a0=\u00a0677 / 10\u202f410", "ecart": "+2,1\u202fpt", "ci": "[−1,8 ; +5,8]", "wr": "60,5\u202f% [56,6 – 64,2]", "hasNote": false, "note": ""}], "sym": "▲"}, {"type": "RISING", "name": "Tornado", "what": "RISING · Top 1 000, Top 500", "lead": false, "lines": [{"a": "Top 1 000 · 7 j · 4,7\u202f% → 5,7\u202f% · +1,0\u202fpt · n\u00a0=\u00a03\u202f020 / 53\u202f228", "ecart": "−2,1\u202fpt", "ci": "[−3,9 ; −0,2]", "wr": "55,2\u202f% [53,3 – 57,0]", "hasNote": false, "note": ""}, {"a": "Top 500 · 3 j · 4,7\u202f% → 6,9\u202f% · +2,2\u202fpt · n\u00a0=\u00a0714 / 10\u202f410", "ecart": "−1,2\u202fpt", "ci": "[−4,9 ; +2,5]", "wr": "57,2\u202f% [53,5 – 60,9]", "hasNote": false, "note": ""}], "sym": "▲"}, {"type": "FALLING", "name": "Witch", "what": "FALLING · Top 1 000, Top 500, Top 100", "lead": false, "lines": [{"a": "Top 1 000 · 7 j · 10,8\u202f% → 6,7\u202f% · −4,1\u202fpt · n\u00a0=\u00a03\u202f574 / 53\u202f228", "ecart": "+2,7\u202fpt", "ci": "[+1,0 ; +4,3]", "wr": "59,9\u202f% [58,2 – 61,5]", "hasNote": false, "note": ""}, {"a": "Top 500 · 7 j · 11,1\u202f% → 6,8\u202f% · −4,2\u202fpt · n\u00a0=\u00a01\u202f613 / 23\u202f664", "ecart": "+3,2\u202fpt", "ci": "[+0,7 ; +5,6]", "wr": "61,6\u202f% [59,1 – 64,0]", "hasNote": false, "note": ""}, {"a": "Top 100 · 7 j · 10,8\u202f% → 6,9\u202f% · −3,9\u202fpt · n\u00a0=\u00a090 / 1\u202f305", "ecart": "—", "ci": "n\u00a0=\u00a087", "wr": "—", "hasNote": false, "note": ""}], "sym": "▼"}, {"type": "ANOMALY", "name": "Goblin Barrel", "what": "ANOMALY · Top 1 000, Top 500", "lead": false, "lines": [{"a": "Top 1 000 · 1 j · 5,2\u202f% → 9,9\u202f% · +4,7\u202fpt · n\u00a0=\u00a0796 / 8\u202f039", "ecart": "+5,6\u202fpt", "ci": "[+2,1 ; +9,0]", "wr": "62,8\u202f% [59,3 – 66,2]", "hasNote": false, "note": ""}, {"a": "Top 500 · 1 j · 5,3\u202f% → 9,6\u202f% · +4,3\u202fpt · n\u00a0=\u00a0305 / 3\u202f183", "ecart": "+1,8\u202fpt", "ci": "[−4,0 ; +7,3]", "wr": "60,2\u202f% [54,4 – 65,7]", "hasNote": true, "note": "faible confiance"}], "sym": "◆"}].map((s) => ({ ...s, color: colorOf[s.type], lines: s.lines.map((l, i) => ({ ...l, sep: i === 0 ? t.s1 : t.borderSubtle })) }));
+return { c: t, isDark: !isLight, isLight, signals };
+}
+}
+</script>
+</body>
+</html>

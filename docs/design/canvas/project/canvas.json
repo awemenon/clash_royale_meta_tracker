@@ -1,0 +1,27 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-11-18T12:18:51Z" },
+  "title": "CR Meta Tracker — écrans",
+  "launch": { "view": "canvas" },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": { "x": 0, "y": 0, "w": 1440, "h": 940, "title": "Accueil — bureau (variante C)", "expand": "fill" },
+    "Accueil-mobile.dc.html": { "x": 1520, "y": 0, "w": 390, "h": 1640, "title": "Accueil — téléphone" },
+    "Accueil-ouverture.dc.html": { "x": 1990, "y": 0, "w": 390, "h": 1300, "title": "Accueil — jour d’ouverture (téléphone)" },
+    "Cartes.dc.html": { "x": 0, "y": 1760, "w": 1440, "h": 1100, "title": "Cartes — tableau avec recherche", "expand": "fill" },
+    "Carte.dc.html": { "x": 1520, "y": 1760, "w": 1440, "h": 1880, "title": "Fiche d’une carte — Hog Rider", "expand": "fill" }
+  },
+  "order": [
+    "Main.dc.html",
+    "Accueil-mobile.dc.html",
+    "Accueil-ouverture.dc.html",
+    "Cartes.dc.html",
+    "Carte.dc.html"
+  ],
+  "notes": {
+    "titre-accueil": { "kind": "title1", "x": 0, "y": -230, "maxW": 2380, "text": "Accueil" },
+    "titre-cartes": { "kind": "title1", "x": 0, "y": 1530, "maxW": 2960, "text": "Cartes et fiche" },
+    "postit-theme": { "x": 2460, "y": 0, "w": 360, "text": "Thème sombre/clair : bouton Tweaks de chaque écran. Le code et docs/DESIGN_SYSTEM.md restent la référence." }
+  },
+  "designSystems": []
+}

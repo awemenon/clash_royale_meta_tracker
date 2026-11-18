@@ -163,3 +163,4 @@
 | 2026-11-18 | PR #8 fusionnée (`158bfe6`). Réparation lancée en simulation. |
 | 2026-11-18 08:30 | Réparation D99 exécutée sur Supabase (D103). Contrôle d'idempotence en simulation lancé. |
 | 2026-11-18 08:37 | Contrôle d'idempotence (run 44267952395) : 39 974 combats ok, 0 correction, statistiques inchangées. Réparation D99 close. |
+| 2026-11-18 | L88 : canevas Design publié (5 écrans). D104. |
