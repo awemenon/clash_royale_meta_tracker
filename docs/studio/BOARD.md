@@ -3,7 +3,7 @@
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** MVP — Collecte fiable (collecte en service depuis le 2026-11-17) ; site v1 public le 2026-11-19
 - **Phase :** site v1 prêt pour l'ouverture (design system v1.3 sur `main`) ; nouvel accueil (variante C) en spécification ; étude decks (v0.3/v0.4) en cours
-- **Version de la spec (`docs/GDD.md`) :** v2.10 (v2.11 en cours)
+- **Version de la spec (`docs/GDD.md`) :** v2.11
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; site : `cd site && npm ci && SITE_ALLOW_FIXTURE=1 npm run build && npm run preview`
 - **Dernière mise à jour :** 2026-11-18 UTC (L78 spec v2.11 et L82 étude decks en cours)
@@ -85,10 +85,10 @@
 | L75 | Spec : besoins utilisateur `J…` du site (v2.10) | game-designer | fait | `docs/GDD.md` v2.10 relue : J1–J15 (+ J16–J23 futurs), pages → besoins, Q32–Q34 ; aucun texte exact ni règle changés |
 | L76 | Revue du parcours utilisateur : `docs/design/PARCOURS.md`, audit S1–S5, propositions et maquettes (sans code) | ui-designer | fait | `0041729` : `docs/design/PARCOURS.md` v1 (PA1–PA14 mesurées à 360 et 1280 px), audit A1–A12, propositions R1–R11, 5 maquettes et captures ; DESIGN_SYSTEM v1.4 (doc) ; aucun code du site modifié ; D94 |
 | L77 | Refonte allégée de l'accueil S1 : 3 variantes maquettées, comparées en charge et en étapes | ui-designer | fait | `c0da73e` : variantes A, B, C (+ jour d'ouverture), mesures : 355 → 197 / 76 / 44 nombres, 6,8 → 5,0 / 2,7 / 2,0 écrans à 360 px ; recommandation C, repli B ; Q37 |
-| L78 | Spec v2.11 : nouvel accueil C, R1, R2, R3 (S3), R5, R6, R8, M39 sur S1, `signal_readiness`, `ANALYZE_TIME_UTC` | game-designer | en cours | D96 |
+| L78 | Spec v2.11 : nouvel accueil C, R1, R2, R3 (S3), R5, R6, R8, M39 sur S1, `signal_readiness`, `ANALYZE_TIME_UTC` | game-designer | fait | `docs/GDD.md` v2.11 relue : M46 `signal_readiness`, M47 accueil C, M48 recherche `q`, R1/R3/R7/R8, M38–M42 ajustées, critères v2.11 ; Q38, Q39 tranchées en D98 |
 | L79 | Code : analyze (snapshot) + site (S1 variante C, S2 recherche, S3 R3/R8) | gameplay-developer | à faire (après L78, après l'ouverture) | D96 |
 | L80 | R9–R11 (CSS/tokens) + composants du nouvel accueil | ui-designer | à faire (après l'ouverture) | D94, D96 |
-| L81 | Étude decks (v0.3/v0.4) : besoins, métriques, archétypes, constitution, seuils — `docs/etudes/DECKS.md` | game-designer | à faire (après L78) | D97 |
+| L81 | Étude decks (v0.3/v0.4) : besoins, métriques, archétypes, constitution, seuils — `docs/etudes/DECKS.md` | game-designer | en cours | D97 |
 | L82 | Étude decks, faisabilité technique et mesures sur données réelles — `docs/etudes/DECKS_TECHNIQUE.md` | game-architect | en cours | D97 |
 | L83 | Étude decks, impact sur le parcours et le site (pages, navigation, maquettes) | ui-designer | à faire (après L81, L82) | D97 |
 | L68 | Dépendances du site : 13 vulnérabilités « high » (`picomatch`) | gameplay-developer | fait (sans changement) | aucune version corrigée de picomatch (≤ 4.0.7 = dernière publiée) ; 106 tests, build, `check:dist` verts ; risque accepté en D82 |

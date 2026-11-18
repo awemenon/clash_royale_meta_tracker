@@ -100,3 +100,9 @@ Captures : `docs/design/captures/l77-s1-{a,b,c}--{mobile,bureau}.png` (thème cl
 - **C, épurée** : une phrase-titre calculée par règles fixes (« ▲ 4 cartes montent, ▼ 1 carte chute… »), une ligne par carte, chiffres dépliables sur place ; 44 nombres, 2,0 écrans sur mobile, 1 écran au bureau.
 Hypothèse par défaut : **C** (recommandation du ui-designer et du director), B en repli.
 Réponse : C (2026-11-18). → D96
+
+## Q38 — Schéma du snapshot : `card_snapshot/2` ou clé optionnelle dans `/1` ?
+Réponse (director, D98) : `card_snapshot/2` ; le site continue de lire les snapshots `/1` (historique) et revient au comportement v2.10 si les nouvelles clés manquent. Forme exacte : game-architect, dans L79.
+
+## Q39 — La recherche ne parcourt que les cartes de la vue en cours
+Réponse (director, D98) : accepté pour la v1 (hypothèse du designer).
