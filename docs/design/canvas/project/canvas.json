@@ -1,27 +1,137 @@
 {
   "v": 3,
-  "createdOnFiles": { "v": 1, "at": "2026-11-18T12:18:51Z" },
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-18T12:18:51Z"
+  },
   "title": "CR Meta Tracker — écrans",
-  "launch": { "view": "canvas" },
+  "launch": {
+    "view": "canvas"
+  },
   "pages": [],
   "boards": {
-    "Main.dc.html": { "x": 0, "y": 0, "w": 1440, "h": 940, "title": "Accueil — bureau (variante C)", "expand": "fill" },
-    "Accueil-mobile.dc.html": { "x": 1520, "y": 0, "w": 390, "h": 1640, "title": "Accueil — téléphone" },
-    "Accueil-ouverture.dc.html": { "x": 1990, "y": 0, "w": 390, "h": 1300, "title": "Accueil — jour d’ouverture (téléphone)" },
-    "Cartes.dc.html": { "x": 0, "y": 1760, "w": 1440, "h": 1100, "title": "Cartes — tableau avec recherche", "expand": "fill" },
-    "Carte.dc.html": { "x": 1520, "y": 1760, "w": 1440, "h": 1880, "title": "Fiche d’une carte — Hog Rider", "expand": "fill" }
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 940,
+      "title": "Accueil — bureau (variante C)",
+      "expand": "fill"
+    },
+    "Accueil-mobile.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 390,
+      "h": 1640,
+      "title": "Accueil — téléphone"
+    },
+    "Accueil-ouverture.dc.html": {
+      "x": 1990,
+      "y": 0,
+      "w": 390,
+      "h": 1300,
+      "title": "Accueil — jour d’ouverture (téléphone)"
+    },
+    "Cartes.dc.html": {
+      "x": 0,
+      "y": 1760,
+      "w": 1440,
+      "h": 1100,
+      "title": "Cartes — tableau avec recherche",
+      "expand": "fill"
+    },
+    "Carte.dc.html": {
+      "x": 1520,
+      "y": 1760,
+      "w": 1440,
+      "h": 1880,
+      "title": "Fiche d’une carte — Hog Rider",
+      "expand": "fill"
+    },
+    "Archetypes.dc.html": {
+      "x": 0,
+      "y": 3900,
+      "w": 1440,
+      "h": 2240,
+      "title": "Archétypes d’un segment — vision decks",
+      "expand": "fill"
+    },
+    "Archetype.dc.html": {
+      "x": 1520,
+      "y": 3900,
+      "w": 1440,
+      "h": 3440,
+      "title": "Page d’un archétype — Balloon · Baby Dragon · Tornado",
+      "expand": "fill"
+    },
+    "Carte-compagnons.dc.html": {
+      "x": 3040,
+      "y": 3900,
+      "w": 1440,
+      "h": 2060,
+      "title": "Fiche d’une carte — compagnons et archétypes (extrait)"
+    },
+    "Deck.dc.html": {
+      "x": 4560,
+      "y": 3900,
+      "w": 390,
+      "h": 3200,
+      "title": "Page d’un deck exact — téléphone (v0.4)"
+    },
+    "Navigation-decks.dc.html": {
+      "x": 5030,
+      "y": 3900,
+      "w": 1440,
+      "h": 1600,
+      "title": "En-tête — entrée Archétypes (proposition, à trancher)"
+    }
   },
   "order": [
     "Main.dc.html",
     "Accueil-mobile.dc.html",
     "Accueil-ouverture.dc.html",
     "Cartes.dc.html",
-    "Carte.dc.html"
+    "Carte.dc.html",
+    "Archetypes.dc.html",
+    "Archetype.dc.html",
+    "Carte-compagnons.dc.html",
+    "Deck.dc.html",
+    "Navigation-decks.dc.html"
   ],
   "notes": {
-    "titre-accueil": { "kind": "title1", "x": 0, "y": -230, "maxW": 2380, "text": "Accueil" },
-    "titre-cartes": { "kind": "title1", "x": 0, "y": 1530, "maxW": 2960, "text": "Cartes et fiche" },
-    "postit-theme": { "x": 2460, "y": 0, "w": 360, "text": "Thème sombre/clair : bouton Tweaks de chaque écran. Le code et docs/DESIGN_SYSTEM.md restent la référence." }
+    "titre-accueil": {
+      "kind": "title1",
+      "x": 0,
+      "y": -230,
+      "maxW": 2380,
+      "text": "Accueil"
+    },
+    "titre-cartes": {
+      "kind": "title1",
+      "x": 0,
+      "y": 1530,
+      "maxW": 2960,
+      "text": "Cartes et fiche"
+    },
+    "postit-theme": {
+      "x": 2460,
+      "y": 0,
+      "w": 360,
+      "text": "Thème sombre/clair : bouton Tweaks de chaque écran. Le code et docs/DESIGN_SYSTEM.md restent la référence."
+    },
+    "titre-decks": {
+      "kind": "title1",
+      "x": 0,
+      "y": 3670,
+      "maxW": 6470,
+      "text": "Decks — vision (étude, sans engagement)"
+    },
+    "postit-decks": {
+      "x": 6550,
+      "y": 3900,
+      "w": 380,
+      "text": "Garde-fous : un deck n’est publié qu’au-delà de 5 joueurs distincts et 30 parties ; un signal de deck demande ≥ 10 joueurs ; Top 100 : archétypes seulement. Chiffres illustratifs."
+    }
   },
   "designSystems": []
 }

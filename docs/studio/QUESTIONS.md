@@ -106,3 +106,7 @@ Réponse (director, D98) : `card_snapshot/2` ; le site continue de lire les snap
 
 ## Q39 — La recherche ne parcourt que les cartes de la vue en cours
 Réponse (director, D98) : accepté pour la v1 (hypothèse du designer).
+
+## Q51 — Navigation quand les archétypes arriveront (v0.3b) ?
+Canevas, artboard « En-tête — entrée Archétypes ». A : ajouter « Archétypes » (5 entrées ; sur téléphone l'en-tête passe probablement sur 2 lignes). B : « Archétypes » remplace « Mentions » dans l'en-tête (Mentions reste dans le pied de page de chaque page). C : navigation inchangée, accès par la page Cartes (2 actions).
+Hypothèse par défaut : **B** (recommandation du ui-designer), décision à prendre au cadrage de v0.3b.
