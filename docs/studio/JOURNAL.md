@@ -156,3 +156,4 @@
 | 2026-11-18 | L81 rendu (`docs/etudes/DECKS.md`, volumes [À MESURER] en attendant L82). |
 | 2026-11-18 | L82 terminé (`915264f`). D99 : correctif héros, délégations parallèles L84 → gameplay-developer, L85 → game-designer. |
 | 2026-11-18 | Redémarrage du conteneur : L84 et L85 interrompus sans rien écrire, relancés. |
+| 2026-11-18 | L85 terminé (GDD v2.12, M14), relu et commité. |
