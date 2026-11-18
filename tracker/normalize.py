@@ -10,6 +10,7 @@ Codage M14 : la carte d'indice `i` (ordre trié par `id`, comme `deck_*`) occupe
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from collections.abc import Callable
 from typing import Any
 
 from tracker import config
@@ -199,7 +200,12 @@ def normalize_battle(
 
 VARIANT_NORMAL = 0
 VARIANT_EVOLUTION = 1
-VARIANT_HERO = 2  # M14 : marqueur héros inconnu de l'API à ce jour [J0]
+VARIANT_HERO = 2
+
+# M14 v2.12 (D99, E1) : valeur de `evolutionLevel` de la carte jouée → variante. Mesuré sur les
+# archives M16 : 1 = évolution, 2 = héros. Toute autre valeur (dont 3, vue seulement en
+# `boatBattle` sur des cartes `maxEvolutionLevel = 3`) est inconnue → `None`.
+_EVOLUTION_LEVEL_TO_VARIANT = {0: VARIANT_NORMAL, 1: VARIANT_EVOLUTION, 2: VARIANT_HERO}
 
 
 def normalized_level(card: dict[str, Any]) -> int | None:
@@ -219,17 +225,18 @@ def normalized_level(card: dict[str, Any]) -> int | None:
 
 
 def card_variant(card: dict[str, Any]) -> int | None:
-    """M14 : 0 normale, 1 évolution (`evolutionLevel` ≥ 1), 2 héros (champ inconnu [J0]).
+    """M14 v2.12 (D99) : variante lue sur `evolutionLevel` de la carte du deck joué.
 
-    `evolutionLevel` absent = carte normale (l'API ne l'envoie que pour une carte évoluée [J0]).
-    Une valeur présente mais illisible (non entière, négative) → `None`.
+    Absent ou `0` → normale ; `1` → évolution ; `2` → héros ; toute autre valeur (entier ≥ 3,
+    négatif, non entier, booléen) → `None` (inconnue : `variants_x` vide pour le côté).
+    `maxEvolutionLevel` (champ de bits du référentiel) n'intervient pas.
     """
     evolution = card.get("evolutionLevel")
     if evolution is None:
         return VARIANT_NORMAL
-    if not _is_int(evolution) or evolution < 0:
+    if not _is_int(evolution):
         return None
-    return VARIANT_EVOLUTION if evolution >= 1 else VARIANT_NORMAL
+    return _EVOLUTION_LEVEL_TO_VARIANT.get(evolution)
 
 
 def _pack(values: list[int | None], bits: int) -> int | None:
@@ -259,9 +266,15 @@ def unpack_levels(packed: int, count: int | None = None) -> tuple[int, ...]:
     return _unpack(packed, config.LEVEL_BITS, count)
 
 
-def pack_variants(cards_sorted: list[dict[str, Any]]) -> int | None:
-    """M14 : `VARIANT_BITS` par carte (0 normale, 1 évolution, 2 héros) ; `None` si inconnu."""
-    return _pack([card_variant(card) for card in cards_sorted], config.VARIANT_BITS)
+def pack_variants(
+    cards_sorted: list[dict[str, Any]],
+    variant_of: Callable[[dict[str, Any]], int | None] = card_variant,
+) -> int | None:
+    """M14 : `VARIANT_BITS` par carte (0 normale, 1 évolution, 2 héros) ; `None` si inconnu.
+
+    `variant_of` : règle de lecture d'une carte (défaut `card_variant`) ; seule la réparation
+    D99 (`tracker.repair_variants`) en passe une autre, l'ancienne règle, pour comparer."""
+    return _pack([variant_of(card) for card in cards_sorted], config.VARIANT_BITS)
 
 
 def unpack_variants(packed: int, count: int | None = None) -> tuple[int, ...]:

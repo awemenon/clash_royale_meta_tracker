@@ -84,6 +84,20 @@ class BattleRow:
     first_run_id: int | None = None
 
 
+@dataclass(frozen=True)
+class VariantFix:
+    """D99 : correction ciblée de `variants_a/b` d'un combat existant (compare-and-set).
+
+    Appliquée seulement si la ligne a encore exactement `old_a`/`old_b` ; aucune autre colonne
+    n'est touchée (exception à M10 décidée par D99, réservée à `tracker.repair_variants`)."""
+
+    battle_id: int
+    old_a: int | None
+    old_b: int | None
+    new_a: int | None
+    new_b: int | None
+
+
 @dataclass
 class PlayerState:
     """Ligne technique de `players` (aucune donnée de profil)."""

@@ -1,0 +1,62 @@
+# Réparation D99 (E1, lot L84) : variants_a/b des combats écrits avant le correctif de M14 v2.12,
+# recalculés depuis les archives M16 (releases archive-AAAA-MM), puis card_daily_* recalculées.
+# Lancement à la main SEULEMENT (onglet Actions, branche main) ; aucune planification (D36).
+# Par défaut en simulation (dry_run = true) : rien n'est écrit, le résumé dit ce qui changerait.
+# Ordre : 1) le correctif de normalize.py est sur main (sinon les passages suivants réécrivent des
+# variantes fausses) ; 2) lancer avec dry_run = true et lire le résumé ; 3) relancer avec
+# dry_run = false ; 4) relancer site-data.yml pour publier. Idempotent : une 2e exécution ne change rien.
+# Secret : SUPABASE_DB_URL n'est exposé qu'à l'étape de réparation.
+name: Repair variants (D99)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "true = simulation, rien n'est écrit"
+        type: boolean
+        default: true
+      releases:
+        description: "releases d'archive à lire, séparées par des espaces (archive-AAAA-MM)"
+        type: string
+        default: "archive-2026-11"
+
+permissions:
+  contents: read  # lecture des assets de release
+
+# Même groupe que site-data.yml : jamais deux écritures de card_daily_* en même temps.
+concurrency:
+  group: site-data
+  cancel-in-progress: false
+
+jobs:
+  repair:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Installer
+        run: pip install ".[postgres]"
+
+      - name: Télécharger les archives M16
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASES: ${{ inputs.releases }}
+        run: |
+          mkdir -p archives
+          for tag in $RELEASES; do
+            gh release download "$tag" --pattern 'run-*.jsonl.gz' --dir archives --skip-existing
+          done
+          echo "archives : $(ls archives | wc -l) fichiers, $(du -sh archives | cut -f1)"
+
+      - name: Réparation (tracker.repair_variants)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then FLAG=--dry-run; else FLAG=; fi
+          python -m tracker.repair_variants --storage postgres --archives archives $FLAG

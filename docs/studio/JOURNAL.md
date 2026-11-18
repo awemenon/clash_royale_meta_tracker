@@ -140,3 +140,23 @@
 | 2026-11-17 22:30 | PR #6 fusionnée sur `main` (`332fc33`). D87. |
 | 2026-11-17 22:45 | Prévisualisation sans icônes : build Vercel sauté (D88). Redéploiement et changement de l'Ignored Build Step demandés à l'humain. |
 | 2026-11-17 23:00 | Équipe game-studio mise à jour depuis Mon_equipe_dev (`f41242b`) à la demande de l'humain : parcours joueur (`PARCOURS.md`), canevas Design, script `capture-screens.mjs`. |
+| 2026-11-17 23:55 | PR #7 fusionnée sur `main` (`3ee5221`). D89. |
+| 2026-11-18 | L'humain a redéployé la prévisualisation Vercel : les icônes des cartes s'affichent (L72, L73 confirmés en conditions réelles). |
+| 2026-11-18 | D90. Délégation L75 → game-designer (besoins `J…`) ; L76 → ui-designer ensuite. |
+| 2026-11-18 | Déploiement de prévisualisation `00ddaea` en échec (code 128 dans l'Ignored Build Step de D88). D91 : commande corrigée, transmise à l'humain. |
+| 2026-11-18 | L75 terminé (GDD v2.10), relu et commité. D92. Délégation L76 → ui-designer. |
+| 2026-11-18 | Q32–Q34 répondues par l'humain (D93). |
+| 2026-11-18 | L76 terminé (`0041729`). D94. Q35 (R4) et Q36 (R6) posées à l'humain. |
+| 2026-11-18 | Retour de l'humain : accueil trop chargé (D95). Délégation L77 → ui-designer. |
+| 2026-11-18 | L77 terminé (`c0da73e`) : 3 variantes de l'accueil ; Q37 posée à l'humain. |
+| 2026-11-18 | Q37 : variante C choisie (D96). Délégation L78 → game-designer. |
+| 2026-11-18 | D97 : étude decks. Délégation L82 → game-architect ; L81 → game-designer après L78 (même propriétaire, en cours sur le GDD). |
+| 2026-11-18 | Tour du studio resynchronisée (projet, agents, état) après 3 jours sans mise à jour ; en-tête et prochaines étapes de BOARD rafraîchis. Le director la met à jour à chaque lot (D28). |
+| 2026-11-18 | L78 terminé (GDD v2.11), relu et commité. D98. Délégation L81 → game-designer (étude decks). |
+| 2026-11-18 | L81 rendu (`docs/etudes/DECKS.md`, volumes [À MESURER] en attendant L82). |
+| 2026-11-18 | L82 terminé (`915264f`). D99 : correctif héros, délégations parallèles L84 → gameplay-developer, L85 → game-designer. |
+| 2026-11-18 | Redémarrage du conteneur : L84 et L85 interrompus sans rien écrire, relancés. |
+| 2026-11-18 | L85 terminé (GDD v2.12, M14), relu et commité. |
+| 2026-11-18 | CI `site` rouge depuis la spec v2.11 (D100) : L86 → gameplay-developer. |
+| 2026-11-18 | L86 terminé (`2cc575c`) : CI du site réparé. |
+| 2026-11-18 | L84 terminé (`c1ce0ad`, `5162f2e`), vérifié. D101. PR vers `main` et réparation proposées à l'humain. |

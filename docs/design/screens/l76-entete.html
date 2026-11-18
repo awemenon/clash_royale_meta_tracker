@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>En-tête (proposé) — maquette L76</title>
+  <!-- Vrais tokens et composants du site (design system v1.3), liés en relatif. -->
+  <link rel="stylesheet" href="../../../site/src/ui/tokens.css">
+  <link rel="stylesheet" href="../../../site/src/ui/components.css">
+  <link rel="stylesheet" href="../../../site/src/styles/global.css">
+  <style>
+    /* ===== Propositions L76 (maquette seulement : rien de ceci n'est dans site/ avant décision) ===== */
+    /* R10 (B16) : le bouton de thème prend la largeur du libellé le plus long (les deux libellés dans
+       la même case, l'inactif en visibility:hidden, donc hors du nom accessible) ; la marque ne se coupe plus
+       dès 360 px (en dessous, elle passe sur deux lignes dans les deux thèmes : hauteur stable aussi). */
+    .theme-toggle { display: inline-grid; grid-template-columns: auto auto; justify-content: start; }
+    .theme-toggle::before { grid-area: 1 / 1; }
+    .theme-toggle .theme-to-light, .theme-toggle .theme-to-dark { grid-area: 1 / 2; display: inline; }
+    .theme-toggle .theme-to-dark { visibility: hidden; }
+    [data-theme='light'] .theme-toggle .theme-to-light { display: inline; visibility: hidden; }
+    [data-theme='light'] .theme-toggle .theme-to-dark { visibility: visible; }
+    @media (min-width: 22.5rem) { .brand { white-space: nowrap; } }
+    /* R9 : notes « faible confiance », « référence globale » en romain (plus d'italique). */
+    .note { font-style: normal; }
+    /* R4 : carte de signal regroupée (une carte, une ligne par segment). */
+    .signal-line + .signal-line { border-top: var(--border-width) solid var(--color-border-subtle); margin-top: var(--space-2); padding-top: var(--space-2); }
+    .signal-line .small + .small { margin-top: var(--space-1); }
+    /* R6 : champ de recherche de carte (même gabarit que les sélecteurs). */
+    .search { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; margin: 0 0 var(--space-4); }
+    .search label { display: flex; flex-direction: column; gap: var(--space-1); flex: 1 1 12rem; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--color-text-muted); }
+    .search input {
+      font: inherit; font-size: var(--font-size-base); width: 100%; min-height: var(--target-min);
+      padding: var(--space-2) var(--space-3); color: var(--color-text); background: var(--color-surface-2);
+      border: var(--border-width) solid var(--color-border-strong); border-radius: var(--radius-md);
+    }
+    .search input:hover { border-color: var(--color-text-muted); }
+    /* R7 : tuile KPI, seul le nombre en grand, la suite de la phrase en petit. */
+    dd.kpi-num .kpi-rest { display: block; font-size: var(--font-size-xs); font-weight: var(--font-weight-regular); color: var(--color-text-muted); }
+    /* Encadré d'annotation de la maquette (hors site). */
+    .maquette-note { max-width: var(--content-max); margin: var(--space-5) auto; padding: var(--space-3) var(--space-4); border: 2px dashed var(--color-border-strong); color: var(--color-text-muted); font-size: var(--font-size-sm); }
+    .maquette-note strong { color: var(--color-text); }
+    /* R7 (suite) : de 20 à 44em, les quatre tuiles en 2 × 2 (decks | fenêtre, winrate | adversaires). */
+    @container page (min-width: 20em) and (max-width: 43.99em) {
+      dl.kpis dt:nth-of-type(3) { grid-area: 3 / 1; }
+      dl.kpis dd:nth-of-type(3) { grid-area: 4 / 1; }
+      dl.kpis dt:nth-of-type(4) { grid-area: 3 / 2; }
+      dl.kpis dd:nth-of-type(4) { grid-area: 4 / 2; }
+    }
+    /* R4 (bureau, ≥ 60rem) : les trois listes côte à côte, une colonne chacune ; recherche à largeur limitée. */
+    @media (min-width: 60rem) {
+      .signals-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--space-4); align-items: start; }
+      .signals-columns > h2, .signals-columns > p { grid-column: 1 / -1; }
+      .signals-columns .signals { grid-template-columns: minmax(0, 1fr); }
+      .search { max-width: 32rem; }
+    }
+
+  </style>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="site"><div class="wrap"><a class="brand" href="#">CR Meta Tracker</a><nav aria-label="Navigation principale"><ul><li><a href="#" aria-current="page">Accueil</a></li><li><a href="#">Cartes</a></li><li><a href="#">Méthode</a></li><li><a href="#">Mentions</a></li></ul></nav><button type="button" id="theme-toggle" class="theme-toggle"><span class="theme-to-light">Thème clair</span><span class="theme-to-dark">Thème sombre</span></button></div></header>
+<main id="contenu" class="wrap" tabindex="-1">
+<h1>En-tête et symbole RISING <span class="subtitle">Propositions R10 (B16) et R11</span></h1><figure style="margin:0 var(--space-2) var(--space-4) 0;display:inline-block;vertical-align:top"><figcaption class="small muted" style="max-width:360px">Sombre, 360 px : « Thème clair », largeur réservée au libellé le plus long</figcaption><iframe title="Sombre, 360 px : « Thème clair », largeur réservée au libellé le plus long" src="cadres/entete.html?w=360#dark" width="362" height="230" scrolling="no" loading="eager" style="border:1px solid var(--color-border-strong);display:block"></iframe></figure><figure style="margin:0 var(--space-2) var(--space-4) 0;display:inline-block;vertical-align:top"><figcaption class="small muted" style="max-width:360px">Clair, 360 px : « Thème sombre », même largeur, même hauteur d’en-tête ; R11 appliqué</figcaption><iframe title="Clair, 360 px : « Thème sombre », même largeur, même hauteur d’en-tête ; R11 appliqué" src="cadres/entete.html?w=360&r11#light" width="362" height="230" scrolling="no" loading="eager" style="border:1px solid var(--color-border-strong);display:block"></iframe></figure><figure style="margin:0 var(--space-2) var(--space-4) 0;display:inline-block;vertical-align:top"><figcaption class="small muted" style="max-width:320px">Sombre, 320 px</figcaption><iframe title="Sombre, 320 px" src="cadres/entete.html?w=320#dark" width="322" height="230" scrolling="no" loading="eager" style="border:1px solid var(--color-border-strong);display:block"></iframe></figure><figure style="margin:0 var(--space-2) var(--space-4) 0;display:inline-block;vertical-align:top"><figcaption class="small muted" style="max-width:320px">Clair, 320 px ; R11 appliqué</figcaption><iframe title="Clair, 320 px ; R11 appliqué" src="cadres/entete.html?w=320&r11#light" width="322" height="230" scrolling="no" loading="eager" style="border:1px solid var(--color-border-strong);display:block"></iframe></figure>
+</main>
+<footer class="site"><div class="wrap"><p lang="en">This content is not affiliated with, endorsed, sponsored, or specifically approved by Supercell and Supercell is not responsible for it. For more information see Supercell's Fan Content Policy: <a href="#">www.supercell.com/fan-content-policy</a>.</p><p>Site de fan <strong>non officiel</strong> et <strong>non commercial</strong> : gratuit, sans publicité, sans compte ni paiement. Clash Royale est une marque de Supercell. Données : API officielle Clash Royale, via le proxy RoyaleAPI.</p><p><a href="#">Mentions</a></p></div></footer>
+<aside class="maquette-note" aria-label="Annotation de la maquette"><strong>Maquette L76 — R10 (B16) et R11.</strong> Cadres de 360 et 320 px (vraie largeur de téléphone). Le bouton de thème réserve la largeur du libellé le plus long (les deux libellés dans la même case, l’inactif masqué par visibility:hidden, donc hors du nom accessible) et la marque ne se coupe plus : l’en-tête garde la même hauteur quand on bascule. R11 : en clair, --signal-rising passe de hsl(172 85% 24%) à hsl(172 85% 22%) : 4,56:1 → 5,19:1 sur le fond de survol (surcharge locale du token dans les cadres clairs ; le site n’est pas modifié).</aside>
+</body>
+</html>

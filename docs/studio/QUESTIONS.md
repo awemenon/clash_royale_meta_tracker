@@ -69,3 +69,40 @@ Hypothèse par défaut : **non pour l'instant**. On mesure la taille réelle pen
 Le design system L60 ne prévoit qu'un thème sombre bleu nuit (D75).
 Hypothèse par défaut : **non pour le v1** ; un thème clair (via `prefers-color-scheme`) pourra être ajouté plus tard sans toucher aux composants, puisque tout passe par les tokens.
 Réponse : oui, un thème clair aussi, avec la possibilité de basculer (2026-11-17). → D77
+
+## Q32 — Texte distinct quand les signaux ne sont pas encore calculables ?
+Au lancement (et en début de saison), les signaux de 3 j demandent 6 jours valides et ceux de 7 j en demandent 14. Avant, S1 affiche « Aucun signal au-dessus des seuils aujourd'hui », ce qui laisse croire que rien ne bouge alors que rien n'est encore mesurable. C'est le cas le 19/11.
+Hypothèse par défaut : **oui**, un texte exact distinct (« pas encore assez de jours pour calculer des signaux : premiers signaux attendus le … »), spécifié puis codé **juste après l'ouverture** (D90). À avancer avant l'ouverture si vous le souhaitez.
+Réponse : d'accord avec l'hypothèse (2026-11-18). → D93
+
+## Q33 — Afficher un résumé de la qualité de collecte (couverture, doublons, erreurs) ?
+Hypothèse par défaut : **reporté à v0.4** ; le site garde « jour valide / incomplet » et ses raisons.
+Réponse : d'accord avec l'hypothèse (2026-11-18). → D93
+
+## Q34 — Afficher l'heure de mise à jour quotidienne (03:50 UTC) ?
+Hypothèse par défaut : **oui**, lue dans le snapshot, à intégrer dans la revue du parcours (L76) puis codée après l'ouverture.
+Réponse : d'accord avec l'hypothèse (2026-11-18). → D93
+
+## Q35 — R4 : regrouper les signaux de l'accueil par carte ?
+Aujourd'hui l'accueil liste chaque signal séparément (une même carte peut apparaître 3 fois : segments, fenêtres). Proposition : une carte de signal par (carte, type), une ligne par segment ; au bureau, RISING / FALLING / ANOMALY côte à côte. À 360 px, lire ce qui bouge passe de 3,5 à 2,6 écrans ; au bureau, les trois types tiennent dans le premier écran. Maquettes : `docs/design/captures/l76-s1-accueil--{mobile,bureau}.png` (avant : `reel-v1-3--s1--360.png`).
+Hypothèse par défaut : **oui**, après l'ouverture.
+Réponse : absorbée par la refonte de l'accueil (D95, Q37).
+
+## Q36 — R6 : ajouter une recherche de carte ?
+Aujourd'hui, trouver une carte demande de trier le tableau de ~125 cartes (≈ 8 écrans à faire défiler sur mobile). Proposition : un champ « Chercher une carte » sur l'accueil (fonctionne sans JavaScript, mène à `/cartes?q=…`) et un filtre par nom sur la page Cartes. Coût : sur mobile, les signaux de l'accueil descendent d'environ 190 px (≈ 60 px si le champ n'est que sur la page Cartes). Maquettes : `docs/design/captures/l76-s2-cartes--{mobile,bureau}.png`.
+Hypothèse par défaut : **oui, sur les deux pages**, après l'ouverture.
+Réponse : intégrée à la variante C (encadré « Explorer les cartes ») et à S2 (D96).
+
+## Q37 — Quelle variante pour le nouvel accueil ?
+Captures : `docs/design/captures/l77-s1-{a,b,c}--{mobile,bureau}.png` (thème clair : suffixe `-clair`), jour d'ouverture : `l77-s1-c-ouverture--*.png`.
+- **A, compacte** : structure actuelle, une ligne par signal ; 197 nombres, 5,0 écrans sur mobile.
+- **B, résumé du jour** : 3 blocs (monte / chute / rupture), 5 cartes max chacun, n et delta visibles ; le tableau des cartes les plus jouées part sur la page Cartes ; 76 nombres, 2,7 écrans.
+- **C, épurée** : une phrase-titre calculée par règles fixes (« ▲ 4 cartes montent, ▼ 1 carte chute… »), une ligne par carte, chiffres dépliables sur place ; 44 nombres, 2,0 écrans sur mobile, 1 écran au bureau.
+Hypothèse par défaut : **C** (recommandation du ui-designer et du director), B en repli.
+Réponse : C (2026-11-18). → D96
+
+## Q38 — Schéma du snapshot : `card_snapshot/2` ou clé optionnelle dans `/1` ?
+Réponse (director, D98) : `card_snapshot/2` ; le site continue de lire les snapshots `/1` (historique) et revient au comportement v2.10 si les nouvelles clés manquent. Forme exacte : game-architect, dans L79.
+
+## Q39 — La recherche ne parcourt que les cartes de la vue en cours
+Réponse (director, D98) : accepté pour la v1 (hypothèse du designer).

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>S1 Accueil — variante B, jour d’ouverture (L77)</title>
+  <!-- Vrais tokens et composants du site (design system v1.4), liés en relatif. -->
+  <link rel="stylesheet" href="../../../site/src/ui/tokens.css">
+  <link rel="stylesheet" href="../../../site/src/ui/components.css">
+  <link rel="stylesheet" href="../../../site/src/styles/global.css">
+  <style>
+    /* ===== Propositions L77 (maquette seulement : rien de ceci n'est dans site/ avant décision) =====
+       Uniquement des tokens existants (aucune couleur nouvelle). */
+    /* R10 (B16, L76) : bouton de thème à largeur stable ; marque sans retour à la ligne dès 22,5rem. */
+    .theme-toggle { display: inline-grid; grid-template-columns: auto auto; justify-content: start; }
+    .theme-toggle::before { grid-area: 1 / 1; }
+    .theme-toggle .theme-to-light, .theme-toggle .theme-to-dark { grid-area: 1 / 2; display: inline; }
+    .theme-toggle .theme-to-dark { visibility: hidden; }
+    [data-theme='light'] .theme-toggle .theme-to-light { display: inline; visibility: hidden; }
+    [data-theme='light'] .theme-toggle .theme-to-dark { visibility: visible; }
+    @media (min-width: 22.5rem) { .brand { white-space: nowrap; } }
+    /* R9 (L76) : notes en romain. */
+    .note { font-style: normal; }
+    /* R6 (L76) : champ de recherche de carte (gabarit des sélecteurs, cible de 44 px). */
+    .search { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; margin: 0 0 var(--space-4); max-width: 32rem; }
+    .search label { display: flex; flex-direction: column; gap: var(--space-1); flex: 1 1 12rem; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--color-text-muted); }
+    .search input {
+      font: inherit; font-size: var(--font-size-base); width: 100%; min-height: var(--target-min);
+      padding: var(--space-2) var(--space-3); color: var(--color-text); background: var(--color-surface-2);
+      border: var(--border-width) solid var(--color-border-strong); border-radius: var(--radius-md);
+    }
+    .search input:hover { border-color: var(--color-text-muted); }
+    /* Ligne de détail d'un segment (R4, L76), reprise dans le dépliant de la variante C. */
+    .signal-line + .signal-line { border-top: var(--border-width) solid var(--color-border-subtle); margin-top: var(--space-2); padding-top: var(--space-2); }
+    .signal-line .small + .small { margin-top: var(--space-1); }
+    /* Titre lu par les lecteurs d'écran seulement (classe à ajouter au design system si retenue). */
+    .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    /* Annotation de la maquette (hors site). */
+    .maquette-note { max-width: var(--content-max); margin: var(--space-5) auto; padding: var(--space-3) var(--space-4); border: 2px dashed var(--color-border-strong); color: var(--color-text-muted); font-size: var(--font-size-sm); }
+    .maquette-note strong { color: var(--color-text); }
+    /* B : résumé du jour. Une carte de signal par (carte, type), deux lignes au plus : la ligne du segment
+       au plus grand |z| (valeur clé + n), puis « Aussi : » les autres segments du même type. */
+    .signal-card .signal-head { margin-bottom: 0; }
+    .signal-card .key { font-size: var(--font-size-sm); }
+    .signal-card .also { font-size: var(--font-size-xs); color: var(--color-text-muted); margin-top: var(--space-1); }
+    .signals-columns > section { margin-bottom: var(--space-2); }
+    .explore { margin-top: var(--space-5); }
+    @media (min-width: 60rem) {
+      .signals-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--space-4); align-items: start; }
+      .signals-columns > h2, .signals-columns > p { grid-column: 1 / -1; }
+      .signals-columns .signals { grid-template-columns: minmax(0, 1fr); }
+      .explore { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); align-items: end; }
+      .explore .search { flex: 0 1 32rem; margin: 0; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="site"><div class="wrap"><a class="brand" href="#">CR Meta Tracker</a><nav aria-label="Navigation principale"><ul><li><a href="#" aria-current="page">Accueil</a></li><li><a href="#">Cartes</a></li><li><a href="#">Méthode</a></li><li><a href="#">Mentions</a></li></ul></nav><button type="button" id="theme-toggle" class="theme-toggle"><span class="theme-to-light">Thème clair</span><span class="theme-to-dark">Thème sombre</span></button></div></header>
+<main id="contenu" class="wrap" tabindex="-1">
+<section aria-label="Fraîcheur des données"><p class="freshness">Données jusqu'au 18/11/2026 23:59 UTC · calculées le 19/11/2026 03:52 UTC · dernière collecte 19/11/2026 03:17 UTC · source : collecte (Top 1000, toutes les 2 h) · mise à jour chaque jour vers 03:50 UTC</p></section>
+<h1>CR Meta Tracker <span class="subtitle">Méta des cartes du 18/11/2026</span></h1>
+<section aria-labelledby="signaux" data-m="signaux"><h2 id="signaux">Signaux du jour</h2><div class="banner" role="note" data-m="pas-encore"><p><strong>Pas encore assez de jours pour calculer des signaux.</strong> Jours valides consécutifs dans la saison : 3.</p><p class="small">Premiers signaux possibles, s'il ne manque aucun jour : sur 3 jours le 22/11/2026 ; ruptures d'un jour (ANOMALY) le 24/11/2026 ; sur 7 jours le 30/11/2026.</p></div><p class="small muted">Un signal n'est publié qu'au-dessus des seuils de volume et d'écart (voir <a href="#">Méthode</a>).</p></section><div data-m="fin-signaux"></div>
+<section aria-labelledby="explorer" class="explore" data-m="explorer"><h2 id="explorer" class="visually-hidden">Explorer les cartes</h2><form class="search" role="search" action="#" method="get" data-m="recherche"><label>Chercher une carte <input type="search" name="q" autocomplete="off" spellcheck="false"></label><button class="btn" type="submit">Chercher</button></form><p class="small link-row" data-m="plus-jouees">Cartes les plus jouées (7 j) : <a href="#">Top 100</a> · <a href="#">Top 500</a> · <a href="#">Top 1000</a></p></section>
+</main>
+<footer class="site" data-m="pied"><div class="wrap"><p lang="en">This content is not affiliated with, endorsed, sponsored, or specifically approved by Supercell and Supercell is not responsible for it. For more information see Supercell's Fan Content Policy: <a href="#">www.supercell.com/fan-content-policy</a>.</p><p>Site de fan <strong>non officiel</strong> et <strong>non commercial</strong> : gratuit, sans publicité, sans compte ni paiement. Clash Royale est une marque de Supercell. Données : API officielle Clash Royale, via le proxy RoyaleAPI.</p><p><a href="#">Mentions</a></p></div></footer>
+<aside class="maquette-note" aria-label="Annotation de la maquette"><strong>Maquette L77 — S1 variante B, jour d’ouverture (R2, Q32).</strong> Aucun type de signal n’est encore calculable : un seul encadré remplace les trois blocs (textes de R2, L76, inchangés ; nombre de jours et dates lus dans le snapshot, champ <code>signal_readiness</code> ; valeurs d’illustration). Dès qu’un type devient calculable, son bloc revient, avec « Aucun signal au-dessus des seuils aujourd’hui » s’il est vide. La recherche et les liens « Cartes les plus jouées » restent : S2 y affiche « Fenêtre : incomplète (3 jours disponibles) ».</aside>
+</body>
+</html>

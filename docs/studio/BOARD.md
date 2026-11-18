@@ -1,12 +1,12 @@
 # Tableau de bord du studio
 
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
-- **Jalon en cours :** MVP — Collecte fiable (J0 clos le 2026-11-15, voir `ROADMAP.md`)
-- **Phase :** préparation de la mise en service (spec v2.6, config, retrait de la sonde), puis PR vers `main`
-- **Version de la spec (`docs/GDD.md`) :** v2.9
+- **Jalon en cours :** MVP — Collecte fiable (collecte en service depuis le 2026-11-17) ; site v1 public le 2026-11-19
+- **Phase :** site v1 prêt pour l'ouverture (design system v1.3 sur `main`) ; nouvel accueil (variante C) en spécification ; étude decks (v0.3/v0.4) en cours
+- **Version de la spec (`docs/GDD.md`) :** v2.12
 - **Écarts spec non tranchés :** 0
-- **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
-- **Dernière mise à jour :** 2026-11-17 UTC (icônes des cartes sur `main` : PR #6, `332fc33`)
+- **Lancer :** `python -m pytest` ; site : `cd site && npm ci && SITE_ALLOW_FIXTURE=1 npm run build && npm run preview`
+- **Dernière mise à jour :** 2026-11-18 UTC (L78 spec v2.11 et L82 étude decks en cours)
 
 ## Lots
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
@@ -82,6 +82,18 @@
 | L72 | Fixture du site avec les vrais liens d'icônes de l'API (prévisualisation réaliste) | gameplay-developer | fait | `7be8cd4` : 23 vrais liens (archive `archive-2026-11`, run 2) + Tornado à `null` ; `card-icons.json` versionné ; 129 tests, build, `check:dist` verts ; chargement réel non vérifiable ici (proxy), à confirmer en prévisualisation Vercel |
 | L73 | Repli d'icône de carte (image absente ou en échec) aux couleurs du thème | ui-designer | fait | `62b2845` : DESIGN_SYSTEM v1.3, repli d'icône (chargée / absente / en échec) ; 129 tests, build, `check:dist`, contrastes (86 paires par thème) verts, relancés par le director ; 16 vues Playwright sans image cassée ni décalage, axe 0 violation ; limite : sans JavaScript, Chromium dessine son pictogramme d'image cassée |
 | L74 | PR #6 vers `main` (icônes, repli, design system v1.3) | director | fait | fusionnée (`332fc33`) avec l'accord de l'humain, CI verte (test, postgres, site, Vercel) ; D87 |
+| L75 | Spec : besoins utilisateur `J…` du site (v2.10) | game-designer | fait | `docs/GDD.md` v2.10 relue : J1–J15 (+ J16–J23 futurs), pages → besoins, Q32–Q34 ; aucun texte exact ni règle changés |
+| L76 | Revue du parcours utilisateur : `docs/design/PARCOURS.md`, audit S1–S5, propositions et maquettes (sans code) | ui-designer | fait | `0041729` : `docs/design/PARCOURS.md` v1 (PA1–PA14 mesurées à 360 et 1280 px), audit A1–A12, propositions R1–R11, 5 maquettes et captures ; DESIGN_SYSTEM v1.4 (doc) ; aucun code du site modifié ; D94 |
+| L77 | Refonte allégée de l'accueil S1 : 3 variantes maquettées, comparées en charge et en étapes | ui-designer | fait | `c0da73e` : variantes A, B, C (+ jour d'ouverture), mesures : 355 → 197 / 76 / 44 nombres, 6,8 → 5,0 / 2,7 / 2,0 écrans à 360 px ; recommandation C, repli B ; Q37 |
+| L78 | Spec v2.11 : nouvel accueil C, R1, R2, R3 (S3), R5, R6, R8, M39 sur S1, `signal_readiness`, `ANALYZE_TIME_UTC` | game-designer | fait | `docs/GDD.md` v2.11 relue : M46 `signal_readiness`, M47 accueil C, M48 recherche `q`, R1/R3/R7/R8, M38–M42 ajustées, critères v2.11 ; Q38, Q39 tranchées en D98 |
+| L79 | Code : analyze (snapshot) + site (S1 variante C, S2 recherche, S3 R3/R8) | gameplay-developer | à faire (après L78, après l'ouverture) | D96 |
+| L80 | R9–R11 (CSS/tokens) + composants du nouvel accueil | ui-designer | à faire (après l'ouverture) | D94, D96 |
+| L81 | Étude decks (v0.3/v0.4) : besoins, métriques, archétypes, constitution, seuils — `docs/etudes/DECKS.md` | game-designer | fait (v1, volumes à compléter avec L82) | `docs/etudes/DECKS.md` : besoins J17/J18 + J24–J31, règles candidates DK1–DK12, archétype = pivot à ≤ 2 cartes d'écart, garde-fous joueurs distincts et vie privée, découpe v0.3-0 → v0.4, Q40–Q50 |
+| L82 | Étude decks, faisabilité technique et mesures sur données réelles — `docs/etudes/DECKS_TECHNIQUE.md` | game-architect | fait | `915264f` : 2 jours réels mesurés (744 decks distincts/jour en Top 1000, ≈ 115–127 decks ≥ 100 apparitions à 7 j ; Top 100 trop mince par deck) ; une table `deck_daily_stats` (+1,9 pt de quota), paires dérivées ; anomalie E1 (héros) → D99 |
+| L83 | Étude decks, impact sur le parcours et le site (pages, navigation, maquettes) | ui-designer | à faire (après L81, L82) | D97 |
+| L84 | **Correctif héros (E1)** : `evolutionLevel = 2` = héros ; tests ; plan de réparation des données déjà collectées | gameplay-developer | fait | `c1ce0ad`, `5162f2e` : 893 tests verts sans base, 965 avec Postgres (agent) ; `tracker.repair_variants` + workflow « Repair variants (D99) » (simulation par défaut, `main` seulement) ; sur Postgres local : 37 447 combats corrigés, base identique à un rejeu de zéro, idempotent ; non exécuté sur Supabase ; D101 |
+| L85 | Spec M14 : `evolutionLevel` (1 = évolution, 2 = héros), conséquences sur M31 et le site | game-designer | fait | `docs/GDD.md` v2.12 relue : M14 (1 = évolution, 2 = héros, autre = inconnue → côté vide), `maxEvolutionLevel` champ de bits, M31, S2, critères §10.9 ; TASKS ligne 54 à mettre à jour par l'architecte |
+| L86 | CI `site` rouge depuis la spec v2.11 : test qui lisait « Fenêtre : {statut} » dans S1 | gameplay-developer | fait | `2cc575c` : test adapté à la v2.11 (statut de fenêtre sur S2) ; 129 tests, build, `check:dist` verts ; tests à migrer avec L79 listés |
 | L68 | Dépendances du site : 13 vulnérabilités « high » (`picomatch`) | gameplay-developer | fait (sans changement) | aucune version corrigée de picomatch (≤ 4.0.7 = dernière publiée) ; 106 tests, build, `check:dist` verts ; risque accepté en D82 |
 | L62 | Marges des courbes S3 (`CHART` de `config.ts`) : étiquettes d'axe lisibles à 360 px (B9) | gameplay-developer | fait | `1ff94d6` : 91 tests vitest verts (relancés par le director), build et `check:dist` verts ; 360 px : étiquettes 9,3 → 12,4 px, 0 chevauchement sur les 48 pages carte (360 et 1280) ; taille au bureau à réduire par les tokens (D78) |
 | L63 | Thème clair + bouton de bascule (D77) : tokens du thème clair, contrastes, bouton dans l'en-tête, préférence mémorisée | ui-designer | fait | `77e2de3` : DESIGN_SYSTEM v1.1 ; 106 tests vitest, build, `check:dist` (stockage compris) et contrastes des deux thèmes (158 paires) verts, relancés par le director ; axe-core 0 violation (20 analyses) ; étiquettes des courbes 17 px à 1280 ; D80 |
@@ -90,14 +102,14 @@
 | L65 | Texte S5 « Vie privée » (M45), constantes `SITE_THEME_*`, tests « stockage » ajustés, B11 (`SeriesChart` lit `CHART.axis`) | gameplay-developer | fait | `128a5c8` : texte S5 (`PRIVACY_THEME_NOTICE`), constantes `SITE_THEME_*`, contrôle « stockage limité à `theme` après clic » dans `check:dist`, B11 testé ; 96 tests vitest et `check:dist` verts sur HEAD + lot (agent) |
 
 ## Prochaines étapes
-1. ~~PR #3 vers `main`~~ fusionnée (`212d5d6`), CI verte.
-2. Mise en service : migrations appliquées par l'humain (2026-11-17) ; deux passages manuels verts (runs 44067744440 et 44068223430 : 1 000/1 000 joueurs, 19 293 puis 95 combats nouveaux, 19 170 doublons reconnus, ~2 min, archive dans `archive-2026-11`). Job cron-job.org `17 */2 * * *` et `COLLECT_ENABLED = true` créés par l'humain (2026-11-17) ; job cron-job.org corrigé par l'humain (en-têtes d'authentification, fuseau UTC) ; passage planifié de test vert à 12:42 UTC (run 44085617431) ; premier passage automatique attendu à 14:17 UTC. Vercel : projet importé, Ignored Build Step, domaine `cr-meta-tracker.vercel.app`, secret `VERCEL_DEPLOY_HOOK_URL` faits par l'humain (2026-11-17). À vérifier au 1er jour complet : avertissement `DB_DAYS_TO_WARN_MIN` (0,1 j, croissance extrapolée sur 3 min) et ligne `quality_daily` du 16/11 (jour avant la mise en service, compté invalide).
-3. Jalon MVP : 7 jours consécutifs valides, vérifiés par le QA. Pendant le MVP : type `unknown`, J0-5 et J0-10 remesurés, Q14 avant le 2026-12-10.
-4. Site public : le 19/11, si le 18/11 est valide dans `quality_daily`, l'humain pose `SITE_DATA_ENABLED = true` et active le job cron-job.org de 03:50 UTC ; première exécution de `site-data.yml` lancée à la main par le director.
-5. Session neuve du studio à l'ouverture du MVP (D72 (2)).
+1. **Ouverture du site public (2026-11-19)** : si le 18/11 est valide dans `quality_daily`, l'humain pose `SITE_DATA_ENABLED = true` et active le job cron-job.org de 03:50 UTC ; le director lance la première exécution de `site-data.yml`.
+2. **Nouvel accueil (variante C, D96)** : spec v2.11 (L78), puis code (L79, L80) et QA, après l'ouverture ; PR vers `main` avec l'accord de l'humain.
+3. **Étude decks (D97)** : L82 (technique, en cours), L81 (besoins et métriques), L83 (parcours et maquettes) ; puis ajustement de la roadmap v0.3/v0.4.
+4. **Jalon MVP** : 7 jours consécutifs valides, vérifiés par le QA ; Q14 à trancher avant le 2026-12-10.
+5. **Après l'ouverture** : B16 et remarques d'ergonomie (D84) dans L80 ; surveiller picomatch (D82).
 
 ## En attente de l'humain
-- Vercel (D88) : redéployer la prévisualisation de la branche ; remplacer l'Ignored Build Step par `git diff --quiet "${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}" HEAD -- . ../data` ; vérifier que les icônes s'affichent.
+- Vercel (D91, remplace D88) : Ignored Build Step = `git diff --quiet "$VERCEL_GIT_PREVIOUS_SHA" HEAD -- . ../data 2>/dev/null && exit 0 || exit 1`, puis redéployer la branche et `main`.
 - Après la fusion sur `main` : créer le job cron-job.org de la collecte en `17 */2 * * *` (UTC), corps `{"ref":"main","inputs":{"trigger":"schedule"}}` (D40).
 - Vercel : **ne pas cliquer Import** avant la fusion ; à l'import, nom de projet `cr-meta-tracker` (D58), Root Directory `site`, preset Astro.
 - Q14 : classements gardés 7 jours ? (hypothèse par défaut : non pour l'instant, à décider sur mesures avant le 2026-12-10).

@@ -8,7 +8,15 @@ from collections.abc import Iterable
 from datetime import date, datetime
 from typing import Any, Protocol
 
-from tracker.models import BattleRow, PlayerState, PurgeResult, RankingEntry, RunMetrics, UpsertResult
+from tracker.models import (
+    BattleRow,
+    PlayerState,
+    PurgeResult,
+    RankingEntry,
+    RunMetrics,
+    UpsertResult,
+    VariantFix,
+)
 
 # Colonnes de `quality_daily` (migration MVP) hors `day` : liste blanche des clés acceptées
 # par `upsert_quality_daily`, source unique des deux stockages (D25 (2), T16b). Vérifiée
@@ -149,6 +157,14 @@ class Storage(Protocol):
         """M10 : `ON CONFLICT (battle_id)` sans jamais écraser ; OR sur seen_by_*,
         rangs remplis s'ils étaient vides ; conflit couronnes/decks → `merge_conflicts`.
         Les lignes reçues sont déjà dédupliquées dans le passage."""
+        ...
+
+    def repair_battle_variants(self, fixes: Iterable[VariantFix]) -> int:
+        """D99 (seule exception à M10, réservée à `tracker.repair_variants`) : pour chaque
+        correction, remplace `variants_a`/`variants_b` du combat **seulement** si la ligne a encore
+        exactement `old_a`/`old_b` (NULL compris). Aucune autre colonne n'est touchée ; combat
+        absent ou déjà modifié : ignoré. En une transaction. Renvoie le nombre de lignes modifiées
+        (0 à la deuxième exécution : idempotent)."""
         ...
 
     def get_battles(self, ids: Iterable[int]) -> dict[int, BattleRow]:

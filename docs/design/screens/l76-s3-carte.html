@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>S3 Page d'une carte (proposé) — maquette L76</title>
+  <!-- Vrais tokens et composants du site (design system v1.3), liés en relatif. -->
+  <link rel="stylesheet" href="../../../site/src/ui/tokens.css">
+  <link rel="stylesheet" href="../../../site/src/ui/components.css">
+  <link rel="stylesheet" href="../../../site/src/styles/global.css">
+  <style>
+    /* ===== Propositions L76 (maquette seulement : rien de ceci n'est dans site/ avant décision) ===== */
+    /* R10 (B16) : le bouton de thème prend la largeur du libellé le plus long (les deux libellés dans
+       la même case, l'inactif en visibility:hidden, donc hors du nom accessible) ; la marque ne se coupe plus
+       dès 360 px (en dessous, elle passe sur deux lignes dans les deux thèmes : hauteur stable aussi). */
+    .theme-toggle { display: inline-grid; grid-template-columns: auto auto; justify-content: start; }
+    .theme-toggle::before { grid-area: 1 / 1; }
+    .theme-toggle .theme-to-light, .theme-toggle .theme-to-dark { grid-area: 1 / 2; display: inline; }
+    .theme-toggle .theme-to-dark { visibility: hidden; }
+    [data-theme='light'] .theme-toggle .theme-to-light { display: inline; visibility: hidden; }
+    [data-theme='light'] .theme-toggle .theme-to-dark { visibility: visible; }
+    @media (min-width: 22.5rem) { .brand { white-space: nowrap; } }
+    /* R9 : notes « faible confiance », « référence globale » en romain (plus d'italique). */
+    .note { font-style: normal; }
+    /* R4 : carte de signal regroupée (une carte, une ligne par segment). */
+    .signal-line + .signal-line { border-top: var(--border-width) solid var(--color-border-subtle); margin-top: var(--space-2); padding-top: var(--space-2); }
+    .signal-line .small + .small { margin-top: var(--space-1); }
+    /* R6 : champ de recherche de carte (même gabarit que les sélecteurs). */
+    .search { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; margin: 0 0 var(--space-4); }
+    .search label { display: flex; flex-direction: column; gap: var(--space-1); flex: 1 1 12rem; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--color-text-muted); }
+    .search input {
+      font: inherit; font-size: var(--font-size-base); width: 100%; min-height: var(--target-min);
+      padding: var(--space-2) var(--space-3); color: var(--color-text); background: var(--color-surface-2);
+      border: var(--border-width) solid var(--color-border-strong); border-radius: var(--radius-md);
+    }
+    .search input:hover { border-color: var(--color-text-muted); }
+    /* R7 : tuile KPI, seul le nombre en grand, la suite de la phrase en petit. */
+    dd.kpi-num .kpi-rest { display: block; font-size: var(--font-size-xs); font-weight: var(--font-weight-regular); color: var(--color-text-muted); }
+    /* Encadré d'annotation de la maquette (hors site). */
+    .maquette-note { max-width: var(--content-max); margin: var(--space-5) auto; padding: var(--space-3) var(--space-4); border: 2px dashed var(--color-border-strong); color: var(--color-text-muted); font-size: var(--font-size-sm); }
+    .maquette-note strong { color: var(--color-text); }
+    /* R7 (suite) : de 20 à 44em, les quatre tuiles en 2 × 2 (decks | fenêtre, winrate | adversaires). */
+    @container page (min-width: 20em) and (max-width: 43.99em) {
+      dl.kpis dt:nth-of-type(3) { grid-area: 3 / 1; }
+      dl.kpis dd:nth-of-type(3) { grid-area: 4 / 1; }
+      dl.kpis dt:nth-of-type(4) { grid-area: 3 / 2; }
+      dl.kpis dd:nth-of-type(4) { grid-area: 4 / 2; }
+    }
+    /* R4 (bureau, ≥ 60rem) : les trois listes côte à côte, une colonne chacune ; recherche à largeur limitée. */
+    @media (min-width: 60rem) {
+      .signals-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--space-4); align-items: start; }
+      .signals-columns > h2, .signals-columns > p { grid-column: 1 / -1; }
+      .signals-columns .signals { grid-template-columns: minmax(0, 1fr); }
+      .search { max-width: 32rem; }
+    }
+
+  </style>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="site"><div class="wrap"><a class="brand" href="#">CR Meta Tracker</a><nav aria-label="Navigation principale"><ul><li><a href="#">Accueil</a></li><li><a href="#" aria-current="page">Cartes</a></li><li><a href="#">Méthode</a></li><li><a href="#">Mentions</a></li></ul></nav><button type="button" id="theme-toggle" class="theme-toggle"><span class="theme-to-light">Thème clair</span><span class="theme-to-dark">Thème sombre</span></button></div></header>
+<main id="contenu" class="wrap" tabindex="-1">
+<section aria-label="Fraîcheur des données"><p class="freshness">Données jusqu'au 20/11/2026 23:59 UTC · calculées le 21/11/2026 03:52 UTC · dernière collecte 21/11/2026 03:17 UTC · source : collecte (Top 1000, toutes les 2 h) · <strong>mise à jour chaque jour vers 03:50 UTC</strong></p></section><h1><span class="card"><span>Hog Rider</span></span></h1><div role="navigation" aria-label="Sur cette page"><p class="small link-row">Aller à : <a href="#segments">Les 3 segments</a> · <a href="#fenetres">Par fenêtre</a> · <a href="#courbes">Courbes</a> · <a href="#historique">Signaux (14 j)</a></p></div><section aria-labelledby="segments"><h2 id="segments">Les trois segments sur 7 j, au 20/11/2026</h2><div class="table-scroll table-dates" tabindex="0" role="region" aria-labelledby="cap-seg"><table><caption id="cap-seg">Hog Rider, 7 j, par segment</caption><thead><tr><th scope="col">Segment</th><th scope="col">Usage</th><th scope="col">Delta usage</th><th scope="col">Écart à la référence</th><th scope="col">n (apparitions / decks)</th></tr></thead><tbody><tr><th scope="row">Top 100</th><td>10,3 %<span class="detail">[8,7 – 12,0]</span></td><td>+2,9 pt</td><td>+5,1 pt<span class="detail">[−3,5 ; +12,8]</span><span class="note">faible confiance, référence globale</span></td><td>134 / 1 305</td></tr><tr><th scope="row">Top 500</th><td>10,4 %<span class="detail">[10,0 – 10,8]</span></td><td>+2,9 pt</td><td>+3,3 pt<span class="detail">[+1,2 ; +5,2]</span></td><td>2 454 / 23 664</td></tr><tr><th scope="row">Top 1000</th><td>10,3 %<span class="detail">[10,0 – 10,5]</span></td><td>+2,6 pt</td><td>+3,5 pt<span class="detail">[+2,2 ; +4,9]</span></td><td>5 456 / 53 228</td></tr></tbody></table></div><p class="small muted">Signal du jour : ▲ RISING en Top 1000 et en Top 500 (7 j). Détail par fenêtre et winrate brut : <a href="#fenetres">par fenêtre</a>.</p></section><section aria-labelledby="fenetres"><h2 id="fenetres">Par segment et par fenêtre, au 20/11/2026</h2><h3>Top 100</h3><p class="small">Référence du segment (7 j) : 60,3 % [57,5 – 62,9] (n = 1 278)</p><div class="table-scroll table-dates" tabindex="0" role="region" aria-labelledby="cap-100"><table><caption id="cap-100">Hog Rider, Top 100, par fenêtre</caption><thead><tr><th scope="col">Fenêtre</th><th scope="col">Usage</th><th scope="col">Écart à la référence</th><th scope="col">Référence de la carte</th><th scope="col">Winrate brut</th></tr></thead><tbody><tr><th scope="row">7 j</th><td>10,3 %<span class="detail">[8,7 – 12,0]</span></td><td>+5,1 pt<span class="detail">[−3,5 ; +12,8]</span><span class="note">faible confiance, référence globale</span></td><td>60,3 %<span class="note">référence globale</span></td><td class="muted">65,4 %<span class="detail">[56,7 – 73,1]</span><span class="note">faible confiance</span></td></tr></tbody></table></div><p class="small muted">(extrait : les autres fenêtres et segments suivent, inchangés)</p></section><section aria-labelledby="historique"><h2 id="historique">Signaux des 14 derniers jours</h2><div class="table-scroll table-dates" tabindex="0" role="region" aria-labelledby="hist-cap"><table><caption id="hist-cap">Signaux de Hog Rider, du plus récent au plus ancien</caption><thead><tr><th scope="col">Jour</th><th scope="col" class="cell-text">Signal</th><th scope="col" class="cell-text">Segment</th><th scope="col" class="cell-text">Fenêtre</th><th scope="col">Usage</th><th scope="col">Delta</th><th scope="col">n (A1 / N1)</th><th scope="col">Écart à la référence</th></tr></thead><tbody><tr><td>20/11/2026</td><td class="cell-text signal-rising"><span class="signal-symbol" aria-hidden="true">▲</span> RISING</td><td class="cell-text">Top 500</td><td class="cell-text">7 j</td><td>7,4 % → 10,4 %</td><td>+2,9 pt</td><td>2 454 / 23 664</td><td>+3,3 pt<span class="detail">[+1,2 ; +5,2]</span></td></tr><tr><td>20/11/2026</td><td class="cell-text signal-rising"><span class="signal-symbol" aria-hidden="true">▲</span> RISING</td><td class="cell-text">Top 1000</td><td class="cell-text">7 j</td><td>7,6 % → 10,3 %</td><td>+2,6 pt</td><td>5 456 / 53 228</td><td>+3,5 pt<span class="detail">[+2,2 ; +4,9]</span></td></tr><tr><td>17/11/2026</td><td class="cell-text signal-rising"><span class="signal-symbol" aria-hidden="true">▲</span> RISING</td><td class="cell-text">Top 500</td><td class="cell-text">7 j</td><td>6,8 % → 9,2 %</td><td>+2,4 pt</td><td>2 133 / 23 263</td><td>+3,1 pt<span class="detail">[+0,9 ; +5,2]</span></td></tr><tr><td>17/11/2026</td><td class="cell-text signal-rising"><span class="signal-symbol" aria-hidden="true">▲</span> RISING</td><td class="cell-text">Top 1000</td><td class="cell-text">7 j</td><td>6,9 % → 8,9 %</td><td>+2,1 pt</td><td>4 857 / 54 334</td><td>+3,9 pt<span class="detail">[+2,5 ; +5,3]</span></td></tr></tbody></table></div></section>
+</main>
+<footer class="site"><div class="wrap"><p lang="en">This content is not affiliated with, endorsed, sponsored, or specifically approved by Supercell and Supercell is not responsible for it. For more information see Supercell's Fan Content Policy: <a href="#">www.supercell.com/fan-content-policy</a>.</p><p>Site de fan <strong>non officiel</strong> et <strong>non commercial</strong> : gratuit, sans publicité, sans compte ni paiement. Clash Royale est une marque de Supercell. Données : API officielle Clash Royale, via le proxy RoyaleAPI.</p><p><a href="#">Mentions</a></p></div></footer>
+<aside class="maquette-note" aria-label="Annotation de la maquette"><strong>Maquette L76 — S3 proposé (Hog Rider).</strong> R8 tableau « Les trois segments sur 7 j » en tête (mêmes valeurs que les tableaux par fenêtre, aucune nouvelle donnée) et rangée « Aller à » ; R9 notes en romain. Les courbes (inchangées) ne sont pas redessinées ici.</aside>
+</body>
+</html>
