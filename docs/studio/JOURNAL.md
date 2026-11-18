@@ -151,3 +151,4 @@
 | 2026-11-18 | L77 terminé (`c0da73e`) : 3 variantes de l'accueil ; Q37 posée à l'humain. |
 | 2026-11-18 | Q37 : variante C choisie (D96). Délégation L78 → game-designer. |
 | 2026-11-18 | D97 : étude decks. Délégation L82 → game-architect ; L81 → game-designer après L78 (même propriétaire, en cours sur le GDD). |
+| 2026-11-18 | Tour du studio resynchronisée (projet, agents, état) après 3 jours sans mise à jour ; en-tête et prochaines étapes de BOARD rafraîchis. Le director la met à jour à chaque lot (D28). |

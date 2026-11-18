@@ -1,12 +1,12 @@
 # Tableau de bord du studio
 
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
-- **Jalon en cours :** MVP — Collecte fiable (J0 clos le 2026-11-15, voir `ROADMAP.md`)
-- **Phase :** préparation de la mise en service (spec v2.6, config, retrait de la sonde), puis PR vers `main`
-- **Version de la spec (`docs/GDD.md`) :** v2.9
+- **Jalon en cours :** MVP — Collecte fiable (collecte en service depuis le 2026-11-17) ; site v1 public le 2026-11-19
+- **Phase :** site v1 prêt pour l'ouverture (design system v1.3 sur `main`) ; nouvel accueil (variante C) en spécification ; étude decks (v0.3/v0.4) en cours
+- **Version de la spec (`docs/GDD.md`) :** v2.10 (v2.11 en cours)
 - **Écarts spec non tranchés :** 0
-- **Lancer :** `python -m pytest` ; `python -m tracker.probe --check` (base de test Postgres : `initdb -E UTF8 --no-locale`)
-- **Dernière mise à jour :** 2026-11-17 UTC (accueil C choisi ; spec v2.11 en cours ; code après l'ouverture du 19/11)
+- **Lancer :** `python -m pytest` ; site : `cd site && npm ci && SITE_ALLOW_FIXTURE=1 npm run build && npm run preview`
+- **Dernière mise à jour :** 2026-11-18 UTC (L78 spec v2.11 et L82 étude decks en cours)
 
 ## Lots
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
@@ -99,11 +99,11 @@
 | L65 | Texte S5 « Vie privée » (M45), constantes `SITE_THEME_*`, tests « stockage » ajustés, B11 (`SeriesChart` lit `CHART.axis`) | gameplay-developer | fait | `128a5c8` : texte S5 (`PRIVACY_THEME_NOTICE`), constantes `SITE_THEME_*`, contrôle « stockage limité à `theme` après clic » dans `check:dist`, B11 testé ; 96 tests vitest et `check:dist` verts sur HEAD + lot (agent) |
 
 ## Prochaines étapes
-1. ~~PR #3 vers `main`~~ fusionnée (`212d5d6`), CI verte.
-2. Mise en service : migrations appliquées par l'humain (2026-11-17) ; deux passages manuels verts (runs 44067744440 et 44068223430 : 1 000/1 000 joueurs, 19 293 puis 95 combats nouveaux, 19 170 doublons reconnus, ~2 min, archive dans `archive-2026-11`). Job cron-job.org `17 */2 * * *` et `COLLECT_ENABLED = true` créés par l'humain (2026-11-17) ; job cron-job.org corrigé par l'humain (en-têtes d'authentification, fuseau UTC) ; passage planifié de test vert à 12:42 UTC (run 44085617431) ; premier passage automatique attendu à 14:17 UTC. Vercel : projet importé, Ignored Build Step, domaine `cr-meta-tracker.vercel.app`, secret `VERCEL_DEPLOY_HOOK_URL` faits par l'humain (2026-11-17). À vérifier au 1er jour complet : avertissement `DB_DAYS_TO_WARN_MIN` (0,1 j, croissance extrapolée sur 3 min) et ligne `quality_daily` du 16/11 (jour avant la mise en service, compté invalide).
-3. Jalon MVP : 7 jours consécutifs valides, vérifiés par le QA. Pendant le MVP : type `unknown`, J0-5 et J0-10 remesurés, Q14 avant le 2026-12-10.
-4. Site public : le 19/11, si le 18/11 est valide dans `quality_daily`, l'humain pose `SITE_DATA_ENABLED = true` et active le job cron-job.org de 03:50 UTC ; première exécution de `site-data.yml` lancée à la main par le director.
-5. Session neuve du studio à l'ouverture du MVP (D72 (2)).
+1. **Ouverture du site public (2026-11-19)** : si le 18/11 est valide dans `quality_daily`, l'humain pose `SITE_DATA_ENABLED = true` et active le job cron-job.org de 03:50 UTC ; le director lance la première exécution de `site-data.yml`.
+2. **Nouvel accueil (variante C, D96)** : spec v2.11 (L78), puis code (L79, L80) et QA, après l'ouverture ; PR vers `main` avec l'accord de l'humain.
+3. **Étude decks (D97)** : L82 (technique, en cours), L81 (besoins et métriques), L83 (parcours et maquettes) ; puis ajustement de la roadmap v0.3/v0.4.
+4. **Jalon MVP** : 7 jours consécutifs valides, vérifiés par le QA ; Q14 à trancher avant le 2026-12-10.
+5. **Après l'ouverture** : B16 et remarques d'ergonomie (D84) dans L80 ; surveiller picomatch (D82).
 
 ## En attente de l'humain
 - Vercel (D91, remplace D88) : Ignored Build Step = `git diff --quiet "$VERCEL_GIT_PREVIOUS_SHA" HEAD -- . ../data 2>/dev/null && exit 0 || exit 1`, puis redéployer la branche et `main`.
