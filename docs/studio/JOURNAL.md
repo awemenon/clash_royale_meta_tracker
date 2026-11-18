@@ -159,3 +159,4 @@
 | 2026-11-18 | L85 terminé (GDD v2.12, M14), relu et commité. |
 | 2026-11-18 | CI `site` rouge depuis la spec v2.11 (D100) : L86 → gameplay-developer. |
 | 2026-11-18 | L86 terminé (`2cc575c`) : CI du site réparé. |
+| 2026-11-18 | L84 terminé (`c1ce0ad`, `5162f2e`), vérifié. D101. PR vers `main` et réparation proposées à l'humain. |
