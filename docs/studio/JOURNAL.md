@@ -154,3 +154,4 @@
 | 2026-11-18 | Tour du studio resynchronisée (projet, agents, état) après 3 jours sans mise à jour ; en-tête et prochaines étapes de BOARD rafraîchis. Le director la met à jour à chaque lot (D28). |
 | 2026-11-18 | L78 terminé (GDD v2.11), relu et commité. D98. Délégation L81 → game-designer (étude decks). |
 | 2026-11-18 | L81 rendu (`docs/etudes/DECKS.md`, volumes [À MESURER] en attendant L82). |
+| 2026-11-18 | L82 terminé (`915264f`). D99 : correctif héros, délégations parallèles L84 → gameplay-developer, L85 → game-designer. |
