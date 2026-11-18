@@ -375,13 +375,21 @@ def test_unpack_levels_rejects_out_of_range(bad):
         (_card(1), 0),
         (_card(1, evolution=0), 0),
         (_card(1, evolution=1), 1),
-        (_card(1, evolution=2), 1),
+        (_card(1, evolution=2), 2),  # M14 v2.12 (D99) : 2 = héros
+        (_card(1, evolution=3), None),  # vu seulement en boatBattle : inconnu
+        (_card(1, evolution=4), None),
         ({"id": 1, "maxEvolutionLevel": 1}, 0),  # évolution possible mais non jouée
+        ({"id": 1, "maxEvolutionLevel": 3}, 0),  # champ de bits du référentiel : ignoré
+        ({"id": 1, "evolutionLevel": 1, "maxEvolutionLevel": 2}, 1),  # seul evolutionLevel compte
         ({"id": 1, "evolutionLevel": "1"}, None),
+        ({"id": 1, "evolutionLevel": "2"}, None),
+        ({"id": 1, "evolutionLevel": 1.5}, None),
+        ({"id": 1, "evolutionLevel": 2.0}, None),
         ({"id": 1, "evolutionLevel": True}, None),
         ({"id": 1, "evolutionLevel": -1}, None),
     ],
-    ids=["absent", "zero", "one", "two", "max-only", "str", "bool", "negative"],
+    ids=["absent", "zero", "one", "two-hero", "three", "four", "max-only", "max-3-only",
+         "max-ignored", "str", "str-2", "float", "float-int", "bool", "negative"],
 )
 def test_card_variant(card, expected):
     assert card_variant(card) == expected
@@ -397,8 +405,8 @@ def test_pack_unpack_variants_round_trip(variants):
         packed |= v << (i * config.VARIANT_BITS)
     assert 0 <= packed < 1 << USEFUL_VARIANT_BITS
     assert unpack_variants(packed) == variants
-    # Valeurs produisibles depuis l'API aujourd'hui : 0 et 1 (héros inconnu, 3 réservé).
-    if set(variants) <= {0, 1}:
+    # Valeurs produisibles depuis l'API : 0, 1 et 2 (`evolutionLevel` = variante) ; 3 réservé.
+    if set(variants) <= {0, 1, 2}:
         cards = [_card(i, evolution=v) for i, v in enumerate(variants)]
         assert pack_variants(cards) == packed
 
@@ -410,6 +418,21 @@ def test_pack_variants_none_when_unreadable():
     assert pack_variants(cards) is None
 
 
+@pytest.mark.parametrize("bad", [3, -1, "2", 1.5])
+def test_pack_variants_one_unknown_card_empties_side(bad):
+    cards = [_card(i, evolution=v) for i, v in enumerate((2, 1, 0, 0, 0, 0, 0, 0))]
+    assert unpack_variants(pack_variants(cards)) == (2, 1, 0, 0, 0, 0, 0, 0)
+    cards[7]["evolutionLevel"] = bad
+    assert pack_variants(cards) is None
+
+
+def test_pack_variants_never_writes_reserved_3():
+    for a in (None, 0, 1, 2):
+        for b in (None, 0, 1, 2):
+            cards = [_card(0, evolution=a), _card(1, evolution=b)] + [_card(i) for i in range(2, 8)]
+            assert 3 not in unpack_variants(pack_variants(cards))
+
+
 def test_fixture_levels_and_variants(log_a):
     # log_a[0], côté A : Hog Rider (rare 14/14), Musketeer évoluée, Ice Spirit (commune 16/16)…
     cards = _sorted_cards(log_a[0]["team"][0])
@@ -417,9 +440,8 @@ def test_fixture_levels_and_variants(log_a):
     assert levels == tuple(normalized_level(c) for c in cards)
     assert all(lvl == config.MAX_CARD_LEVEL for lvl in levels)
     variants = unpack_variants(pack_variants(cards))
-    evolved = {c["id"] for c in cards if c.get("evolutionLevel", 0) >= 1}
-    assert 26000014 in evolved
-    assert variants == tuple(1 if c["id"] in evolved else 0 for c in cards)
+    assert 26000014 in {c["id"] for c in cards if c.get("evolutionLevel") == 1}
+    assert variants == tuple(c.get("evolutionLevel", 0) for c in cards)
 
 
 def test_normalize_battle_levels_follow_sorted_deck(log_a):
