@@ -167,3 +167,4 @@
 | 2026-11-18 | Demande de l'humain : vision decks sur le canevas. L83 → ui-designer. |
 | 2026-11-18 | L83 terminé : vision decks publiée sur le canevas (rangée 3). Q51 posée. |
 | 2026-11-18 | Q51 répondue : navigation enrichie pour les decks (D105). |
+| 2026-11-18 | D106 : exploration de refonte du front (test). L89 → ui-designer. |
