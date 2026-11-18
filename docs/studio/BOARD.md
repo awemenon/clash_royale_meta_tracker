@@ -88,6 +88,9 @@
 | L78 | Spec v2.11 : nouvel accueil C, R1, R2, R3 (S3), R5, R6, R8, M39 sur S1, `signal_readiness`, `ANALYZE_TIME_UTC` | game-designer | en cours | D96 |
 | L79 | Code : analyze (snapshot) + site (S1 variante C, S2 recherche, S3 R3/R8) | gameplay-developer | à faire (après L78, après l'ouverture) | D96 |
 | L80 | R9–R11 (CSS/tokens) + composants du nouvel accueil | ui-designer | à faire (après l'ouverture) | D94, D96 |
+| L81 | Étude decks (v0.3/v0.4) : besoins, métriques, archétypes, constitution, seuils — `docs/etudes/DECKS.md` | game-designer | à faire (après L78) | D97 |
+| L82 | Étude decks, faisabilité technique et mesures sur données réelles — `docs/etudes/DECKS_TECHNIQUE.md` | game-architect | en cours | D97 |
+| L83 | Étude decks, impact sur le parcours et le site (pages, navigation, maquettes) | ui-designer | à faire (après L81, L82) | D97 |
 | L68 | Dépendances du site : 13 vulnérabilités « high » (`picomatch`) | gameplay-developer | fait (sans changement) | aucune version corrigée de picomatch (≤ 4.0.7 = dernière publiée) ; 106 tests, build, `check:dist` verts ; risque accepté en D82 |
 | L62 | Marges des courbes S3 (`CHART` de `config.ts`) : étiquettes d'axe lisibles à 360 px (B9) | gameplay-developer | fait | `1ff94d6` : 91 tests vitest verts (relancés par le director), build et `check:dist` verts ; 360 px : étiquettes 9,3 → 12,4 px, 0 chevauchement sur les 48 pages carte (360 et 1280) ; taille au bureau à réduire par les tokens (D78) |
 | L63 | Thème clair + bouton de bascule (D77) : tokens du thème clair, contrastes, bouton dans l'en-tête, préférence mémorisée | ui-designer | fait | `77e2de3` : DESIGN_SYSTEM v1.1 ; 106 tests vitest, build, `check:dist` (stockage compris) et contrastes des deux thèmes (158 paires) verts, relancés par le director ; axe-core 0 violation (20 analyses) ; étiquettes des courbes 17 px à 1280 ; D80 |
