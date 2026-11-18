@@ -168,3 +168,4 @@
 | 2026-11-18 | L83 terminé : vision decks publiée sur le canevas (rangée 3). Q51 posée. |
 | 2026-11-18 | Q51 répondue : navigation enrichie pour les decks (D105). |
 | 2026-11-18 | D106 : exploration de refonte du front (test). L89 → ui-designer. |
+| 2026-11-18 | Canevas dédié à la refonte créé à la demande de l'humain : https://claude.ai/artifact/VyJ2RZVfm9k4mQeiGokjoP ; consigne de L89 modifiée en conséquence. |
