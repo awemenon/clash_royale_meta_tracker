@@ -3,7 +3,8 @@
 > Propriétaire unique : **ui-designer** (seul à modifier ce fichier, `site/src/ui/tokens.css`, `site/src/ui/components.css`, `site/src/ui/check-contrast.mjs` et `site/src/scripts/theme.ts`).
 > Garant de son application : **director**.
 > Découle de `docs/studio/VISION.md` (P1 données fiables, P3 signal tôt, pas bruit), de `docs/GDD.md` §10 (M38–M40, M42, pages S1–S5) et de `docs/ARCHITECTURE.md` §11.2 (Astro statique, rendu DOM et SVG). Décisions : D75 (bleu nuit / bleu roi, accent jaune orangé), D77 et D79 (thème clair, bouton de bascule, M45), D78 (taille des étiquettes de courbes), D81 (corrections après la QA L61 : focus, cibles, texte agrandi, colonnes de S2 à 360 px, favicon, accent ≠ avertissement), D86 (2) (repli d'icône de carte).
-> **Version : 1.3 — 2026-11-17**
+> **Version : 1.4 — 2026-11-18**
+> Parcours visiteur (tâches `PA…`, inventaire des écrans, revues) : `docs/design/PARCOURS.md`.
 
 Emplacement : le site est dans `site/`, donc le design system vit dans `site/src/ui/` (et non `src/ui/`). Les composants sont des **classes CSS** (pas de composants Astro supplémentaires) : le balisage des pages est fixé par la spec et vérifié par les tests, seuls les attributs `class` changent.
 
@@ -461,6 +462,24 @@ Tout vaut **dans les deux thèmes**.
 - Géométrie des courbes dans `site/src/config.ts` (`CHART` : viewBox 300 × 180, marges {12, 20, 34, 68}, rayon des points, D78) : hors du périmètre du design system ; elle fixe la marge gauche qui limite la taille des étiquettes d'axes.
 - Pictogramme du bouton de thème (0.875rem, ombre intérieure de 0.4375rem) ; aucun `transparent` dans un dégradé (le minifieur l'écrit `#0000`, motif de tag).
 
+## 6 bis. Maquettes
+
+Maquettes HTML autonomes (ouvertes sans serveur ni réseau, 360 à 1440 px), qui lient en relatif les **vrais** `site/src/ui/tokens.css`, `components.css` et `site/src/styles/global.css` ; les styles proposés (non encore dans `site/`) sont dans un bloc `<style>` commenté « Propositions L76 » en tête de chaque fichier, sur tokens existants uniquement. Captures par `node .claude/scripts/game-studio/capture-screens.mjs docs/design/screens docs/design/captures` (1280 × 800 « bureau », 390 × 844 « mobile », aucune alerte). Les PNG de `docs/design/screens/*.png` (L60–L73) restent les captures historiques du site.
+
+| Écran | Maquette | Captures | Propositions (`PARCOURS.md` §5) | Statut |
+|---|---|---|---|---|
+| S1 Accueil, jour avec signaux | `docs/design/screens/l76-s1-accueil.html` | `docs/design/captures/l76-s1-accueil--bureau.png`, `--mobile.png` | R1, R3, R4, R5, R6, R9, R10 | proposé (R4, R6 à trancher) |
+| S1 Accueil, jour d'ouverture | `docs/design/screens/l76-s1-ouverture.html` | `l76-s1-ouverture--bureau.png`, `--mobile.png` | R2 (Q32), R1, R3 | proposé |
+| S2 Tableau des cartes, recherche active | `docs/design/screens/l76-s2-cartes.html` | `l76-s2-cartes--bureau.png`, `--mobile.png` | R6, R7 | proposé (R6 à trancher) |
+| S3 Page d'une carte | `docs/design/screens/l76-s3-carte.html` | `l76-s3-carte--bureau.png`, `--mobile.png` | R8, R3, R9 | proposé |
+| En-tête (B16) et symbole RISING | `docs/design/screens/l76-entete.html` (+ cadre `docs/design/screens/cadres/entete.html` chargé en `iframe` de 360 et 320 px) | `l76-entete--bureau.png`, `--mobile.png` | R10, R11 | proposé (mineur) |
+
+Références « avant » (site réel v1.3, fixture, 360 px sauf mention, pleine page, thème sombre, icônes bloquées) : `docs/design/captures/reel-v1-3--s1--360.png`, `reel-v1-3--s1--1280.png`, `reel-v1-3--s1-sans-signal--360.png` (fixture J0 : trois « Aucun signal »), `reel-v1-3--s2--360.png`, `reel-v1-3--s3--360.png`.
+
+Limite connue : dans `l76-entete--mobile.png`, le 4e cadre (clair, 320 px), hors du premier écran, n'est pas peint par la capture pleine page d'`iframe` ; la capture bureau montre les quatre cadres.
+
+**Composants proposés (non appliqués, v1.5 après décision)** : `.signal-line` (ligne d'un segment dans une carte de signal regroupée, séparée par une bordure subtile), `.signals-columns` (trois listes en colonnes ≥ 60rem), `.search` (champ de recherche : gabarit de `select`, cible de 44 px, bouton `.btn` réservé jusqu'ici), `dd.kpi-num .kpi-rest` (suite de la valeur KPI en `xs`), `.note` sans italique, bouton de thème à largeur stable, `.brand` sans retour à la ligne dès 22,5rem, `--palette-teal-700` à `hsl(172 85% 22%)`.
+
 ## 7. Journal des modifications
 | Version | Date | Changement | Raison | Décision liée |
 |---------|------|------------|--------|---------------|
@@ -468,3 +487,4 @@ Tout vaut **dans les deux thèmes**.
 | 1.1 | 2026-11-17 | Thème clair (bloc `[data-theme='light']` + copie `@media (prefers-color-scheme: light)` sans JavaScript) ; nouveaux tokens `--color-accent-fill`, `--color-header-text`, `-text-muted`, `-accent`, `-focus`, `-border`, `-hover` et primitives `paper-*`, `ink-*`, `royal-550/600/650/100`, `amber-700`, `info-*`, `warn-*`, `error-*`, `teal-700`, `rose-700`, `violet-600`, `sky-700`, `mist-700` ; composant bouton de thème ; en-tête en grille (bouton à droite) ; bouton primaire et lien d'évitement sur `--color-accent-fill` ; `check-contrast.mjs` sur les deux thèmes ; `theme.ts` (choix du thème, scripts en ligne) ; étiquettes de courbes réduites au-delà de 36, 48 et 60rem (viewBox 300, 17 px à 1280 px) | Lot L63, demande de l'humain (thème clair + bascule) ; agrandissement des étiquettes après L62 | D77, D78, D79 |
 | 1.2 | 2026-11-17 | Corrections de la QA L61, dans les deux thèmes : **B10** bande de `scroll-padding` des cadres de tableau (focus jamais sous la colonne ou l'en-tête collants) et `scroll-padding-block` de la page ; **B12** le focus ne change plus le rayon (`:where(a, summary, th button)`) ; **B13** `.link-row` (liens hors phrase de 44 px) ; **B14** tuiles KPI en requête de conteneur `page` en `em`, `overflow-wrap: break-word` sur la page ; **B15** `favicon.svg` + `favicon.ico` et `<link rel="icon">` ; **E10** tableaux en pleine largeur < 48rem, 1re colonne de carte fixe (`--table-first-card` 6.25rem), icône réduite au-dessus du nom (`--icon-card-*-sm`), cellules 4 / 8 px, libellés d'en-tête sur deux lignes ; **U2** `dd.kpi-num` ; **U3** `.cell-text`, `.table-signal-last` ; **U4** `.panel`, `.btn`, `.btn-primary` marqués non utilisés (réservés) ; **U1, U5** §6 et §2.3 complétés ; **R4** avertissement jaune citron (`yellow-300`, sombre) / olive foncé (`warn-800`, clair), `warn-bg` sombre en teinte 50, paires de distinction dans `check-contrast.mjs` ; R1 `.table-dates` ; R2 tableau de S2 sans défilement horizontal à 1280 px ; R5 note « faible confiance » en ligne | Rapport QA `docs/qa/DESIGN_SYSTEM_V1.md`, ouverture publique du 19/11 | D81 |
 | 1.3 | 2026-11-17 | **Repli d'icône de carte** : `.card` en grille, icône et repli `::before` dans la même case (36×43, 48×58, 28×34), image opaque posée dessus, `img.is-broken` masquée ; script de `CardName.astro` (écouteur `error` en capture + rattrapage, couvre l'îlot de S2) ; tokens `--icon-fallback-stroke`, `--icon-fallback-inset(-lg, -sm)`, `--color-icon-fallback-bg/-border/-mark` ; paire silhouette / fond dans `check-contrast.mjs` (3,82:1 sombre, 4,40:1 clair) | Lot L73 : icône absente (`icon = null`) ou en échec → plus d'image cassée ni de décalage | D86 (2) |
+| 1.4 | 2026-11-18 | Documentation seulement (aucun token ni composant du site modifié, D90 (3)) : § 6 bis « Maquettes » (maquettes L76 de S1, S1 jour d'ouverture, S2, S3, en-tête ; captures « avant » du site réel), renvoi à `docs/design/PARCOURS.md` ; composants proposés listés pour la v1.5 | Revue du parcours L76 | D90, D92 |

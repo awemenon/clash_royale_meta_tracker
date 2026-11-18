@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>S1 Accueil, jour d'ouverture (proposé) — maquette L76</title>
+  <!-- Vrais tokens et composants du site (design system v1.3), liés en relatif. -->
+  <link rel="stylesheet" href="../../../site/src/ui/tokens.css">
+  <link rel="stylesheet" href="../../../site/src/ui/components.css">
+  <link rel="stylesheet" href="../../../site/src/styles/global.css">
+  <style>
+    /* ===== Propositions L76 (maquette seulement : rien de ceci n'est dans site/ avant décision) ===== */
+    /* R10 (B16) : le bouton de thème prend la largeur du libellé le plus long (les deux libellés dans
+       la même case, l'inactif en visibility:hidden, donc hors du nom accessible) ; la marque ne se coupe plus
+       dès 360 px (en dessous, elle passe sur deux lignes dans les deux thèmes : hauteur stable aussi). */
+    .theme-toggle { display: inline-grid; grid-template-columns: auto auto; justify-content: start; }
+    .theme-toggle::before { grid-area: 1 / 1; }
+    .theme-toggle .theme-to-light, .theme-toggle .theme-to-dark { grid-area: 1 / 2; display: inline; }
+    .theme-toggle .theme-to-dark { visibility: hidden; }
+    [data-theme='light'] .theme-toggle .theme-to-light { display: inline; visibility: hidden; }
+    [data-theme='light'] .theme-toggle .theme-to-dark { visibility: visible; }
+    @media (min-width: 22.5rem) { .brand { white-space: nowrap; } }
+    /* R9 : notes « faible confiance », « référence globale » en romain (plus d'italique). */
+    .note { font-style: normal; }
+    /* R4 : carte de signal regroupée (une carte, une ligne par segment). */
+    .signal-line + .signal-line { border-top: var(--border-width) solid var(--color-border-subtle); margin-top: var(--space-2); padding-top: var(--space-2); }
+    .signal-line .small + .small { margin-top: var(--space-1); }
+    /* R6 : champ de recherche de carte (même gabarit que les sélecteurs). */
+    .search { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; margin: 0 0 var(--space-4); }
+    .search label { display: flex; flex-direction: column; gap: var(--space-1); flex: 1 1 12rem; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--color-text-muted); }
+    .search input {
+      font: inherit; font-size: var(--font-size-base); width: 100%; min-height: var(--target-min);
+      padding: var(--space-2) var(--space-3); color: var(--color-text); background: var(--color-surface-2);
+      border: var(--border-width) solid var(--color-border-strong); border-radius: var(--radius-md);
+    }
+    .search input:hover { border-color: var(--color-text-muted); }
+    /* R7 : tuile KPI, seul le nombre en grand, la suite de la phrase en petit. */
+    dd.kpi-num .kpi-rest { display: block; font-size: var(--font-size-xs); font-weight: var(--font-weight-regular); color: var(--color-text-muted); }
+    /* Encadré d'annotation de la maquette (hors site). */
+    .maquette-note { max-width: var(--content-max); margin: var(--space-5) auto; padding: var(--space-3) var(--space-4); border: 2px dashed var(--color-border-strong); color: var(--color-text-muted); font-size: var(--font-size-sm); }
+    .maquette-note strong { color: var(--color-text); }
+    /* R7 (suite) : de 20 à 44em, les quatre tuiles en 2 × 2 (decks | fenêtre, winrate | adversaires). */
+    @container page (min-width: 20em) and (max-width: 43.99em) {
+      dl.kpis dt:nth-of-type(3) { grid-area: 3 / 1; }
+      dl.kpis dd:nth-of-type(3) { grid-area: 4 / 1; }
+      dl.kpis dt:nth-of-type(4) { grid-area: 3 / 2; }
+      dl.kpis dd:nth-of-type(4) { grid-area: 4 / 2; }
+    }
+    /* R4 (bureau, ≥ 60rem) : les trois listes côte à côte, une colonne chacune ; recherche à largeur limitée. */
+    @media (min-width: 60rem) {
+      .signals-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--space-4); align-items: start; }
+      .signals-columns > h2, .signals-columns > p { grid-column: 1 / -1; }
+      .signals-columns .signals { grid-template-columns: minmax(0, 1fr); }
+      .search { max-width: 32rem; }
+    }
+
+  </style>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="site"><div class="wrap"><a class="brand" href="#">CR Meta Tracker</a><nav aria-label="Navigation principale"><ul><li><a href="#" aria-current="page">Accueil</a></li><li><a href="#">Cartes</a></li><li><a href="#">Méthode</a></li><li><a href="#">Mentions</a></li></ul></nav><button type="button" id="theme-toggle" class="theme-toggle"><span class="theme-to-light">Thème clair</span><span class="theme-to-dark">Thème sombre</span></button></div></header>
+<main id="contenu" class="wrap" tabindex="-1">
+<section aria-label="Fraîcheur des données"><p class="freshness">Données jusqu'au 18/11/2026 23:59 UTC · calculées le 19/11/2026 03:52 UTC · dernière collecte 19/11/2026 03:17 UTC · source : collecte (Top 1000, toutes les 2 h) · <strong>mise à jour chaque jour vers 03:50 UTC</strong></p></section><h1>CR Meta Tracker <span class="subtitle">Méta des cartes du 18/11/2026</span></h1><div role="navigation" aria-label="Sur cette page"><p class="small link-row">Aller à : <a href="#signaux">Signaux du jour</a> · <a href="#top-cartes">Cartes les plus jouées</a></p></div><form class="search" role="search" action="#" method="get"><label>Chercher une carte <input type="search" name="q" autocomplete="off" spellcheck="false"></label><button class="btn" type="submit">Chercher</button></form><section aria-labelledby="signaux"><h2 id="signaux">Signaux du jour</h2><div class="banner" role="note"><p><strong>Pas encore assez de jours pour calculer des signaux.</strong> Jours valides consécutifs dans la saison : 3.</p><p class="small">Premiers signaux possibles, s'il ne manque aucun jour : sur 3 jours le 22/11/2026 ; ruptures d'un jour (ANOMALY) le 24/11/2026 ; sur 7 jours le 30/11/2026.</p></div><p class="small muted">Un signal n'est publié qu'au-dessus des seuils de volume et d'écart (voir <a href="#">Méthode</a>).</p></section><section aria-labelledby="top-cartes"><h2 id="top-cartes">Les 10 cartes les plus jouées (7 j)</h2><div class="controls"><label>Segment <select><option>Top 100</option><option>Top 500</option><option selected>Top 1000</option></select></label></div><p class="small">Référence du segment : 57,2 % [56,8 – 57,6] (n = 52 163) · 60,0 % des decks face à un adversaire hors segment · Fenêtre : incomplète (3 jours disponibles)</p><div class="table-scroll table-cards" tabindex="0" role="region" aria-labelledby="top-cap"><table><caption id="top-cap">Cartes les plus jouées, Top 1000, 7 j</caption><thead><tr><th scope="col">Carte</th><th scope="col">Usage</th><th scope="col">Écart à la référence</th><th scope="col">Winrate brut</th></tr></thead><tbody><tr><th scope="row"><span class="card"><a href="#">Knight</a></span></th><td>41,5 %<span class="detail">[41,1 – 42,0]</span></td><td>+3,4 pt<span class="detail">[+2,7 ; +4,1]</span></td><td class="muted">60,6 %<span class="detail">[59,9 – 61,3]</span></td></tr><tr><th scope="row"><span class="card"><a href="#">Archers</a></span></th><td>30,8 %<span class="detail">[30,4 – 31,1]</span></td><td>+0,9 pt<span class="detail">[+0,1 ; +1,8]</span></td><td class="muted">58,1 %<span class="detail">[57,3 – 59,0]</span></td></tr><tr><th scope="row"><span class="card"><a href="#">Goblins</a></span></th><td>25,1 %<span class="detail">[24,7 – 25,5]</span></td><td>+3,7 pt<span class="detail">[+2,8 ; +4,6]</span></td><td class="muted">60,9 %<span class="detail">[60,0 – 61,8]</span></td></tr><tr><th scope="row"><span class="card"><a href="#">Giant</a></span></th><td>20,5 %<span class="detail">[20,1 – 20,8]</span></td><td>−0,1 pt<span class="detail">[−1,1 ; +0,9]</span></td><td class="muted">57,1 %<span class="detail">[56,1 – 58,1]</span></td></tr><tr><th scope="row"><span class="card"><a href="#">P.E.K.K.A</a></span></th><td>17,5 %<span class="detail">[17,1 – 17,8]</span></td><td>+0,1 pt<span class="detail">[−1,0 ; +1,1]</span></td><td class="muted">57,3 %<span class="detail">[56,2 – 58,3]</span></td></tr><tr><th scope="row"><span class="card"><a href="#">Minions</a></span></th><td>15,4 %<span class="detail">[15,1 – 15,7]</span></td><td>−2,3 pt<span class="detail">[−3,5 ; −1,2]</span></td><td class="muted">54,9 %<span class="detail">[53,7 – 56,0]</span></td></tr><tr><th scope="row"><span class="card"><a href="#">Balloon</a></span></th><td>13,6 %<span class="detail">[13,3 – 13,9]</span></td><td>+3,8 pt<span class="detail">[+2,6 ; +5,0]</span></td><td class="muted">61,0 %<span class="detail">[59,9 – 62,2]</span></td></tr><tr><th scope="row"><span class="card"><a href="#">Skeletons</a></span></th><td>11,0 %<span class="detail">[10,8 – 11,3]</span></td><td>+1,2 pt<span class="detail">[−0,1 ; +2,5]</span></td><td class="muted">58,4 %<span class="detail">[57,1 – 59,7]</span></td></tr><tr><th scope="row"><span class="card"><a href="#">Hog Rider</a></span></th><td>10,3 %<span class="detail">[10,0 – 10,5]</span></td><td>+3,5 pt<span class="detail">[+2,2 ; +4,9]</span></td><td class="muted">60,7 %<span class="detail">[59,4 – 62,1]</span></td></tr><tr><th scope="row"><span class="card"><a href="#">Valkyrie</a></span></th><td>10,0 %<span class="detail">[9,8 – 10,3]</span></td><td>−3,6 pt<span class="detail">[−5,0 ; −2,2]</span></td><td class="muted">53,6 %<span class="detail">[52,2 – 55,0]</span></td></tr></tbody></table></div><p class="small link-row"><a href="#">Toutes les cartes du Top 1000</a></p></section>
+</main>
+<footer class="site"><div class="wrap"><p lang="en">This content is not affiliated with, endorsed, sponsored, or specifically approved by Supercell and Supercell is not responsible for it. For more information see Supercell's Fan Content Policy: <a href="#">www.supercell.com/fan-content-policy</a>.</p><p>Site de fan <strong>non officiel</strong> et <strong>non commercial</strong> : gratuit, sans publicité, sans compte ni paiement. Clash Royale est une marque de Supercell. Données : API officielle Clash Royale, via le proxy RoyaleAPI.</p><p><a href="#">Mentions</a></p></div></footer>
+<aside class="maquette-note" aria-label="Annotation de la maquette"><strong>Maquette L76 — S1 le jour de l'ouverture (R2, Q32).</strong> Les trois listes « Aucun signal au-dessus des seuils aujourd'hui » sont remplacées par un seul encadré qui dit que rien n'est encore mesurable, et quand ce le sera. Le nombre de jours et les dates sont <strong>lus dans le snapshot</strong> (nouveau champ à publier par analyze) ; ici valeurs d'illustration. Le tableau des 10 cartes reprend les chiffres de la fixture pour la mise en page.</aside>
+</body>
+</html>
