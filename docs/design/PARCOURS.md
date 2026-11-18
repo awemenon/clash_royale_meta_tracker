@@ -2,7 +2,7 @@
 
 > Propriétaire unique : **ui-designer** (UX/UI). Les restructurations sont tranchées par le **director** (impact fort : avis de l'humain, D90 (3)).
 > Répond aux besoins utilisateur `J1`–`J15` du GDD v2.10 (§10.7 bis). Ici, « joueur » = **visiteur** du site public en lecture seule.
-> Version : **1.1 — 2026-11-18** (lot L77, D95 ; v1 : lot L76, D90, D92). Design system de référence : v1.4.1 (`docs/DESIGN_SYSTEM.md`).
+> Version : **1.2 — 2026-11-18** (lot L89, D106 : exploration seulement ; v1.1 : lot L77, D95 ; v1 : lot L76, D90, D92). Design system de référence : v1.4.1 (`docs/DESIGN_SYSTEM.md`).
 > **Aucun changement du code du site dans ce lot** (ouverture publique le 2026-11-19, D90 (3)) : tout ce qui suit est mesuré sur le site réel v1.3 et proposé pour après l'ouverture.
 
 ## 0. Méthode de mesure
@@ -236,8 +236,15 @@ Communs : bloc de fraîcheur (M42 + R1), R2, « Aucun signal au-dessus des seuil
 - **B** : en-tête de bloc « ({mot}, {k} cartes) » / « ({mot}, 1 carte) » ; ligne principale « {segment} · {w} j · {delta} pt · n = {N1} » (segment au plus grand \|z\|) ; « Aussi : {Top S}, {Top S} » ; au-delà de 5 cartes : « Et {k} autres cartes dans la liste complète. » ; « Cartes les plus jouées ({SITE_DEFAULT_WINDOW} j) : Top 100 · Top 500 · Top 1000 » (liens `/cartes?segment={S}`) ; titre lu seulement par lecteur d'écran « Explorer les cartes ».
 - **C** : phrase-titre = parties non nulles, dans l'ordre RISING, FALLING, ANOMALY, chacune précédée de son symbole, jointes par « , » et « et » avant la dernière, terminée par « . » : « {k} cartes montent » / « 1 carte monte » ; « {k} cartes chutent » / « 1 carte chute » ; « {k} cartes ont une rupture d'un jour » / « 1 carte a une rupture d'un jour » ; `k` = cartes distinctes du type après la règle M39 ; aucune partie → « Aucun signal au-dessus des seuils aujourd'hui. » ; jour invalide → « Pas de signal aujourd'hui : le jour {D} est incomplet. » (avec le bandeau M42) ; aucun type calculable → titre R2 « Pas encore assez de jours pour calculer des signaux. » et ses deux phrases ; certains types seulement calculables → la phrase ne compte que ceux-là, suivie de la phrase R2 des dates limitée aux autres. Phrase de contexte : « Dont {l} repérée d'abord dans le Top 100. » / « Dont {l} repérées d'abord dans le Top 100. » (omise si `l` = 0) ; « Dont {c} avec des signaux contradictoires. » (omise si 0) ; « Tous segments, au-dessus des seuils (voir Méthode). Ouvrez une ligne pour ses chiffres. » Ligne : « {TYPE} · {Top S}, {Top S} » ; commande du dépliant « Chiffres » / « Masquer » ; lien « Fiche de la carte {nom} » ; titre « Explorer les cartes » ; « Cartes les plus jouées (7 j) : … » comme B ; au-delà de 5 cartes d'un type : « Et {k} autres {TYPE} : Top {S} ({n}) · … ».
 
+### Revue L89 — exploration « refonte de zéro » (test, D106) — 2026-11-18
+Demande de l'humain : un parcours repensé de zéro, plus aéré, avec jauges et éléments de tableau de bord, **pour évaluer** une refonte complète ; aucune décision. Détail complet (tâches avant / après, carte, inventaire R0–R6, composants, coûts, risques) : `docs/design/PARCOURS-refonte.md` ; artboards sur un canevas à part (`docs/design/canvas-refonte/`).
+- **Options** : (1) refonte totale (R0–R5 redessinés, barre d'onglets mobile) ; (2) refonte progressive (jauges et panneau santé ajoutés aux écrans actuels) ; (3) ne rien refaire.
+- **Mesure clé** : accueil refonte ≈ 165 nombres contre 44 pour C ; PA1 à 390 px 0 + 0,6 écran pour les comptes (C : 0 + 0,2), mais `n` et avant → après visibles sans toucher ; PA8 au bureau 0 + 0,5 avec trois segments à la même échelle ; PA4 sur téléphone allongée (rangées ≈ 230 px contre 99) ; PA11 sur téléphone : Mentions en pied seulement.
+- **Recommandation** : (2) refonte progressive, variante C gardée. **Restructuration** : rien n'est appliqué ; inventaire §3 inchangé.
+
 ## 6. Journal des modifications
 | Version | Date | Changement | Raison | Décision liée |
 |---------|------|------------|--------|---------------|
 | 1 | 2026-11-18 | Création : tâches PA1–PA14 mesurées sur le site réel v1.3 (360 et 1280 px), carte du parcours, inventaire S1–S5 + en-tête, règles, revue L76 (audit A1–A12, propositions R1–R11, maquettes `l76-*`) | Revue du parcours demandée par l'humain, besoins J1–J15 de la spec v2.10 | D90, D92 |
 | 1.1 | 2026-11-18 | Revue L77 : refonte de S1 en trois variantes (A prudente, B résumé du jour, C épurée), mesures (nombres, hauteur à 360 et 1280 px, PA1, PA1b, PA2, PA4, PA5), éléments déplacés, besoins moins bien servis, textes nouveaux, recommandation C (repli B) ; maquettes `l77-s1-*` ; inventaire S1 mis à jour | Retour de l'humain : accueil trop chargé | D95 |
+| 1.2 | 2026-11-18 | Revue L89 : exploration d'une refonte complète du front (test), renvoi vers `PARCOURS-refonte.md` ; aucun écran de l'inventaire modifié | Demande de l'humain, sans engagement | D106 |
