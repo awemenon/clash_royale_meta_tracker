@@ -158,3 +158,4 @@
 | 2026-11-18 | Redémarrage du conteneur : L84 et L85 interrompus sans rien écrire, relancés. |
 | 2026-11-18 | L85 terminé (GDD v2.12, M14), relu et commité. |
 | 2026-11-18 | CI `site` rouge depuis la spec v2.11 (D100) : L86 → gameplay-developer. |
+| 2026-11-18 | L86 terminé (`2cc575c`) : CI du site réparé. |
