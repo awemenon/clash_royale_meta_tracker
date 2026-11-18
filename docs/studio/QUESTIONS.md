@@ -110,3 +110,4 @@ Réponse (director, D98) : accepté pour la v1 (hypothèse du designer).
 ## Q51 — Navigation quand les archétypes arriveront (v0.3b) ?
 Canevas, artboard « En-tête — entrée Archétypes ». A : ajouter « Archétypes » (5 entrées ; sur téléphone l'en-tête passe probablement sur 2 lignes). B : « Archétypes » remplace « Mentions » dans l'en-tête (Mentions reste dans le pied de page de chaque page). C : navigation inchangée, accès par la page Cartes (2 actions).
 Hypothèse par défaut : **B** (recommandation du ui-designer), décision à prendre au cadrage de v0.3b.
+Réponse : il faut d'autres entrées, sinon les pages deviennent lourdes (2026-11-18). → D105

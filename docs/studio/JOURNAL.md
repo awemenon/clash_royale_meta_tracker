@@ -166,3 +166,4 @@
 | 2026-11-18 | L88 : canevas Design publié (5 écrans). D104. |
 | 2026-11-18 | Demande de l'humain : vision decks sur le canevas. L83 → ui-designer. |
 | 2026-11-18 | L83 terminé : vision decks publiée sur le canevas (rangée 3). Q51 posée. |
+| 2026-11-18 | Q51 répondue : navigation enrichie pour les decks (D105). |
