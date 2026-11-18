@@ -106,8 +106,22 @@ describe('M42 : textes comparés à la spec v2.7 (docs/GDD.md)', () => {
     expect(quotes).toContain('jours exploitables, non certifiés : aucun');
     expect(j0Banner({ ...j0, j0: { ...j0.j0, days_exploitable: [] } })).toContain('jours exploitables, non certifiés : aucun');
   });
-  it('S1 : « Fenêtre : {statut} »', () => {
-    const s1 = gdd.split('\n').find((line) => line.startsWith('| S1 |'))!;
-    expect(s1).toContain('« Fenêtre : {statut} »');
+  // Spec v2.11 (D96, M47) : le statut de la fenêtre quitte S1 et passe sur S2 (tuiles d'en-tête),
+  // au texte commun du §10.8. Le site affiche encore « Fenêtre : {statut} » sur S1 jusqu'au lot L79 :
+  // ce test ne contrôle que la spec ; le contrôle de l'absence sur S1 viendra avec L79.
+  it('statut de la fenêtre (v2.11) : règle commune M35, sur S2 et non plus sur S1', () => {
+    const lines = gdd.split('\n');
+    const rule = lines.find((line) => line.startsWith('- **Statut d\'une fenêtre (M35)**'))!;
+    expect(rule).toContain('« complète ({n} jours) » ou « incomplète ({n} jours disponibles) »');
+    expect(rule).toContain('« 1 jour », « 1 jour disponible »');
+    expect(rule).toContain('« , {k} jours invalides exclus ({dates}) »');
+    const s2 = lines.find((line) => line.startsWith('| S2 |'))!;
+    expect(s2).toContain('le statut de la fenêtre (`complete`, `days_used`)');
+    const s1 = lines.find((line) => line.startsWith('| S1 |'))!;
+    expect(s1).toMatch(/\*\*Quittent S1\*\*[^.]*le statut de la fenêtre/);
+    expect(s1).not.toContain('« Fenêtre : {statut} »');
+    const criterion = lines.find((line) => line.startsWith('- [ ] **Statut de fenêtre (§10.8, E6 ; v2.11 : sur S2)**'))!;
+    expect(criterion).toContain('« incomplète (… jours disponibles) »');
+    expect(criterion).toContain('« complète (7 jours) »');
   });
 });
