@@ -10,6 +10,7 @@ Codage M14 : la carte d'indice `i` (ordre trié par `id`, comme `deck_*`) occupe
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from collections.abc import Callable
 from typing import Any
 
 from tracker import config
@@ -265,9 +266,15 @@ def unpack_levels(packed: int, count: int | None = None) -> tuple[int, ...]:
     return _unpack(packed, config.LEVEL_BITS, count)
 
 
-def pack_variants(cards_sorted: list[dict[str, Any]]) -> int | None:
-    """M14 : `VARIANT_BITS` par carte (0 normale, 1 évolution, 2 héros) ; `None` si inconnu."""
-    return _pack([card_variant(card) for card in cards_sorted], config.VARIANT_BITS)
+def pack_variants(
+    cards_sorted: list[dict[str, Any]],
+    variant_of: Callable[[dict[str, Any]], int | None] = card_variant,
+) -> int | None:
+    """M14 : `VARIANT_BITS` par carte (0 normale, 1 évolution, 2 héros) ; `None` si inconnu.
+
+    `variant_of` : règle de lecture d'une carte (défaut `card_variant`) ; seule la réparation
+    D99 (`tracker.repair_variants`) en passe une autre, l'ancienne règle, pour comparer."""
+    return _pack([variant_of(card) for card in cards_sorted], config.VARIANT_BITS)
 
 
 def unpack_variants(packed: int, count: int | None = None) -> tuple[int, ...]:

@@ -28,7 +28,7 @@ import pytest
 from conftest import TAG_A, TAG_B, TAG_D
 from tracker import config, quality
 from tracker.ids import battle_id, deck_hash
-from tracker.models import BattleRow, PlayerState, RankingEntry, RunMetrics, RunStatus
+from tracker.models import BattleRow, PlayerState, RankingEntry, RunMetrics, RunStatus, VariantFix
 from tracker.storage.base import (
     CARD_DAILY_STATS_COLUMNS,
     CARD_DAILY_TOTALS_COLUMNS,
@@ -311,6 +311,30 @@ def test_upsert_duplicate_inside_batch_counts_like_two_calls(storage):
 
 
 # --------------------------------------------------------------------------- D23 : lectures
+
+
+def test_repair_battle_variants_compare_and_set(storage):
+    """D99 : seules `variants_a/b` changent, et seulement si la ligne a encore l'ancienne valeur."""
+    run_id = storage.begin_run(run_metrics())
+    rows = [replace(battle(run_id, at=T0 + timedelta(minutes=k)), variants_a=1, variants_b=None) for k in range(3)]
+    storage.upsert_battles(rows)
+    before = storage.get_battles(r.battle_id for r in rows)
+    fixes = [
+        VariantFix(rows[0].battle_id, 1, None, 2, 0),  # appliquée
+        VariantFix(rows[1].battle_id, 0, None, 2, 2),  # ancienne valeur fausse : ignorée
+        VariantFix(rows[2].battle_id, 1, None, 1, None),  # rien à changer
+        VariantFix(battle_id(T0 - timedelta(days=1), TYPE, TAG_A, TAG_B), 1, 1, 2, 2),  # absent
+    ]
+    assert storage.repair_battle_variants(fixes) == 1
+    after = storage.get_battles(r.battle_id for r in rows)
+    assert (after[rows[0].battle_id].variants_a, after[rows[0].battle_id].variants_b) == (2, 0)
+    assert replace(after[rows[0].battle_id], variants_a=1, variants_b=None) == before[rows[0].battle_id]
+    assert after[rows[1].battle_id] == before[rows[1].battle_id]
+    assert after[rows[2].battle_id] == before[rows[2].battle_id]
+    assert storage.repair_battle_variants(fixes) == 0  # idempotent
+    assert storage.repair_battle_variants([VariantFix(rows[0].battle_id, 2, 0, None, None)]) == 1
+    assert storage.get_battles([rows[0].battle_id])[rows[0].battle_id].variants_a is None
+    assert storage.repair_battle_variants([]) == 0
 
 
 def test_get_battles_roundtrip_and_missing_ids(storage):

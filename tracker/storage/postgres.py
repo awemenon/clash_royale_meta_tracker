@@ -40,6 +40,7 @@ from tracker.models import (
     RunMetrics,
     RunStatus,
     UpsertResult,
+    VariantFix,
 )
 from tracker.storage.base import (
     CARD_DAILY_STATS_COLUMNS,
@@ -59,6 +60,9 @@ _PLAYER_COLUMNS = tuple(f.name for f in dataclasses.fields(PlayerState))
 
 # Champs comparés pour détecter un conflit de fusion (M10 : couronnes ou decks).
 _CONFLICT_FIELDS = ("crowns_a", "crowns_b", "deck_a", "deck_b")
+
+# D99 : corrections de variantes par instruction (taille des tableaux passés à `unnest`).
+_REPAIR_CHUNK = 5000
 
 # Colonnes `quality_daily` en jsonb (liste blanche des colonnes : `base.QUALITY_DAILY_COLUMNS`).
 _QUALITY_JSONB = frozenset({"reasons"})
@@ -403,6 +407,30 @@ class PostgresStorage:
             if first != signature:
                 result.merge_conflicts += 1  # première version conservée
         return result
+
+    def repair_battle_variants(self, fixes: Iterable[VariantFix]) -> int:
+        """Compare-and-set en une instruction par lot, dans une seule transaction ; seules
+        `variants_a`/`variants_b` sont écrites (D99)."""
+        batch = [f for f in fixes if (f.old_a, f.old_b) != (f.new_a, f.new_b)]
+        if not batch:
+            return 0
+        changed = 0
+        conn = self._connection()
+        with conn.transaction(), conn.cursor() as cur:
+            for start in range(0, len(batch), _REPAIR_CHUNK):
+                chunk = batch[start:start + _REPAIR_CHUNK]
+                cur.execute(
+                    "UPDATE battles AS b SET variants_a = f.new_a, variants_b = f.new_b "
+                    "FROM unnest(%s::bigint[], %s::integer[], %s::integer[], %s::integer[], %s::integer[]) "
+                    "AS f(battle_id, old_a, old_b, new_a, new_b) "
+                    "WHERE b.battle_id = f.battle_id "
+                    "AND b.variants_a IS NOT DISTINCT FROM f.old_a "
+                    "AND b.variants_b IS NOT DISTINCT FROM f.old_b",
+                    tuple([getattr(f, name) for f in chunk]
+                          for name in ("battle_id", "old_a", "old_b", "new_a", "new_b")),
+                )
+                changed += cur.rowcount
+        return changed
 
     def get_battles(self, ids: Iterable[int]) -> dict[int, BattleRow]:
         wanted = list(dict.fromkeys(ids))

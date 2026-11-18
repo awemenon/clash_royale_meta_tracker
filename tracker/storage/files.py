@@ -29,6 +29,7 @@ from tracker.models import (
     RunMetrics,
     RunStatus,
     UpsertResult,
+    VariantFix,
     is_replay,
 )
 from tracker.storage.base import (
@@ -283,6 +284,21 @@ class FileStorage:
                     existing[rank] = incoming[rank]
         self._flush(_BATTLES)
         return result
+
+    def repair_battle_variants(self, fixes: Iterable[VariantFix]) -> int:
+        battles: dict[str, dict[str, Any]] = self._table(_BATTLES)
+        changed = 0
+        for fix in fixes:
+            row = battles.get(str(fix.battle_id))
+            if row is None or (row["variants_a"], row["variants_b"]) != (fix.old_a, fix.old_b):
+                continue
+            if (fix.old_a, fix.old_b) == (fix.new_a, fix.new_b):
+                continue
+            row["variants_a"], row["variants_b"] = fix.new_a, fix.new_b
+            changed += 1
+        if changed:
+            self._flush(_BATTLES)
+        return changed
 
     def get_battles(self, ids: Iterable[int]) -> dict[int, BattleRow]:
         battles: dict[str, dict[str, Any]] = self._table(_BATTLES)

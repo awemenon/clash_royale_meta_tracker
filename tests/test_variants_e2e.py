@@ -63,11 +63,11 @@ def test_rows_store_hero_as_2_and_unknown_as_empty(tmp_path, log_a):
     b1, b2, b3 = rows
     assert b1.tag_a == TAG_A
     deck = b1.deck_a
-    v1 = dict(zip(deck, unpack_variants(b1.variants_a)))
+    v1 = dict(zip(deck, unpack_variants(b1.variants_a), strict=True))
     assert (v1[HOG], v1[MUSKETEER]) == (2, 1)
-    v2 = dict(zip(deck, unpack_variants(b2.variants_a)))
+    v2 = dict(zip(deck, unpack_variants(b2.variants_a), strict=True))
     assert (v2[HOG], v2[MUSKETEER]) == (0, 2)
-    assert dict(zip(b2.deck_b, unpack_variants(b2.variants_b)))[OPP_EVO] == 2
+    assert dict(zip(b2.deck_b, unpack_variants(b2.variants_b), strict=True))[OPP_EVO] == 2
     assert b3.variants_a is None and b3.variants_b is not None
 
 
