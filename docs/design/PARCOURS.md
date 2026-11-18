@@ -2,7 +2,7 @@
 
 > Propriétaire unique : **ui-designer** (UX/UI). Les restructurations sont tranchées par le **director** (impact fort : avis de l'humain, D90 (3)).
 > Répond aux besoins utilisateur `J1`–`J15` du GDD v2.10 (§10.7 bis). Ici, « joueur » = **visiteur** du site public en lecture seule.
-> Version : **1 — 2026-11-18** (lot L76, D90, D92). Design system de référence : v1.4 (`docs/DESIGN_SYSTEM.md`).
+> Version : **1.1 — 2026-11-18** (lot L77, D95 ; v1 : lot L76, D90, D92). Design system de référence : v1.4.1 (`docs/DESIGN_SYSTEM.md`).
 > **Aucun changement du code du site dans ce lot** (ouverture publique le 2026-11-19, D90 (3)) : tout ce qui suit est mesuré sur le site réel v1.3 et proposé pour après l'ouverture.
 
 ## 0. Méthode de mesure
@@ -78,7 +78,7 @@ S3 Carte ─┬─ « Les trois segments sur 7 j » (tête de page)
 
 | Écran | Rôle (une phrase) | Tâches servies | Maquette | Statut |
 |-------|-------------------|----------------|----------|--------|
-| S1 Accueil, méta du jour `/` | Dire en un coup d'œil ce qui bouge aujourd'hui, avec quelle confiance, et ouvrir sur les cartes et les segments. | PA1, PA1b, PA2, PA3, PA4, (PA5 avec R6) | `docs/design/screens/l76-s1-accueil.html`, `l76-s1-ouverture.html` | actif ; **contenu proposé** (R4 regroupement, R6 recherche : à trancher) |
+| S1 Accueil, méta du jour `/` | Dire en un coup d'œil ce qui bouge aujourd'hui, avec quelle confiance, et ouvrir sur les cartes et les segments. | PA1, PA1b, PA2, PA3, PA4, (PA5 avec R6) | L77 : `docs/design/screens/l77-s1-a.html`, `l77-s1-b.html`, `l77-s1-c.html` (+ `l77-s1-b-ouverture.html`, `l77-s1-c-ouverture.html`) ; L76 : `l76-s1-accueil.html`, `l76-s1-ouverture.html` | actif ; **refonte proposée** (3 variantes L77, R4 absorbée ; R6 à trancher) : à trancher par l'humain (D95) |
 | S2 Tableau des cartes `/cartes` | Classer, filtrer et retrouver les cartes d'un segment sur une fenêtre. | PA5, PA7, PA9, PA12 | `docs/design/screens/l76-s2-cartes.html` | actif ; **ajout proposé** (R6, R7) |
 | S3 Page d'une carte `/cartes/{id}` (+ pages de saison) | Tout savoir d'une carte : segments, fenêtres, courbes, signaux récents. | PA6, PA8, PA9 | `docs/design/screens/l76-s3-carte.html` | actif ; **ajout proposé** (R8) |
 | S4 Méthode `/methode` | Expliquer les définitions, les seuils lus dans le snapshot et les limites. | PA10 | — (inchangé) | actif |
@@ -167,7 +167,77 @@ Les propositions R1–R8 n'introduisent **aucune couleur** : composants existant
 2. R1, R2 (déjà acceptées sur le principe en D92), R3, R5, R7, R8 (faibles ; textes via la spec v2.11).
 3. R4, R6 après décision de l'humain.
 
+### Revue L77 — refonte de l'accueil S1 (« la première page est tellement surchargée ») — 2026-11-18
+- **Déclencheur :** retour de l'humain (D95). L76 allégeait S1 de 3,5 à 2,6 écrans à 360 px et de 355 à 297 nombres : pas assez. Objectif : répondre à J1 (« ce qui bouge aujourd'hui, en moins d'une minute ») d'un coup d'œil. R4 (Q35) est absorbée par cette refonte.
+- **Besoins concernés :** J1, J2, J3, J4, J5, J9, J15 (et J7 pour les liens vers S2 filtrée).
+- **Parcours relu en entier :** S1 → S3 (fiche), S1 → S2 (filtrée ou par segment), navigation « Cartes ». Le détail chiffré d'un signal existe déjà sur S3 (« Signaux des 14 derniers jours », tableau des 3 segments R8) et sur S2 filtrée ; le tableau des cartes les plus jouées d'un segment est exactement S2 dans sa vue par défaut (tri par usage décroissant). L'accueil peut donc ne garder que la réponse à J1 et des portes d'une action.
+- **Contraintes tenues dans les trois variantes :** P3 (signaux au-dessus des seuils seulement ; `n` visible en A et B, à une interaction en C) ; M38 (couleur et symbole ▲ ▼ ◆ seulement sur les signaux, aucun delta coloré, aucun ▲▼ ailleurs) ; M39 (une carte et un segment : 7 j sinon 3 j ; « contradictoires » marqué par un badge, la carte apparaît dans les deux types) ; bloc de fraîcheur M42 avec l'heure de mise à jour (R1) en tête ; état « pas encore calculable » (R2, Q32) ; bandeaux de qualité au-dessus du bloc de fraîcheur, inchangés ; mention Supercell du pied de page ; deux thèmes (maquettes `-clair`) ; 360 px d'abord ; cibles de 44 px ; sans JavaScript tout reste lisible (le dépliant de C est un `details`). Aucune couleur nouvelle.
+- **Données :** fixture « collecte », `D` = 20/11/2026 : 15 signaux, **12 affichés après la règle M39**, sur **6 couples (carte, type)** : RISING Balloon (Top 100 d'abord), Hog Rider, Goblin Barrel, Tornado ; FALLING Witch ; ANOMALY Goblin Barrel. (L76 plaçait Tornado avant Goblin Barrel : au plus grand |z| après la règle M39, Goblin Barrel, 7,44, passe devant Tornado, 7,16 ; corrigé ici.)
+
+#### Les trois variantes
+
+| Variante | Ce qui reste sur S1 | Ce qui quitte S1, et où | `n` |
+|---|---|---|---|
+| **A — prudente** (`l77-s1-a.html`) | Structure L76 (fraîcheur, « Aller à », recherche, trois listes, 10 cartes les plus jouées). Chaque signal affiché tient en **une ligne** : carte, segment, fenêtre, delta en points, `n`. | Usage avant → après, `A1`, écart à la référence, winrate brut de chaque signal → S3 (nom de la carte) ou S2 filtrée (« Liste complète »), une action. | visible (`n = N1`, decks de la fenêtre courante) |
+| **B — résumé du jour** (`l77-s1-b.html`) | Trois blocs RISING / FALLING / ANOMALY (en colonnes au bureau), **au plus 5 cartes** chacun ; une carte par (carte, type) : la ligne du segment au plus grand \|z\| (segment, fenêtre, delta, `n`), puis « Aussi : » les autres segments du même type ; « Liste complète » par segment ; recherche ; liens « Cartes les plus jouées (7 j) : Top 100 · Top 500 · Top 1000 ». | En plus de A : le tableau des 10 cartes les plus jouées → S2 du segment (vue par défaut, triée par usage), une action ; la rangée « Aller à » disparaît (inutile). | visible pour la ligne principale ; à une action (S3, S2 filtrée) pour les segments « Aussi » |
+| **C — épurée** (`l77-s1-c.html`) | Une **phrase-titre par règles fixes** (« ▲ 4 cartes montent, ▼ 1 carte chute et ◆ 1 carte a une rupture d'un jour. »), une phrase de contexte, puis **une ligne par (carte, type)** : symbole, nom, type, segments concernés, badge ; toucher « Chiffres » déplie sur place les lignes complètes de L76 (usage avant → après, delta, `n = A1 / N1`, écart, winrate brut) et un lien vers S3. Encadré « Explorer les cartes » : recherche, liens « Cartes les plus jouées ». | En plus de B : les liens « Liste complète » (seulement si un type dépasse 5 cartes : « Et {k} autres {TYPE} : … ») ; tous les chiffres de signal derrière le dépliant (même page). | **à une interaction** (dépliant, sans quitter la page, sans JavaScript) |
+
+#### Mesures (méthode du §0 ; maquettes mesurées dans Chromium, thème sombre, icônes en repli)
+
+« Nombres » = suites de chiffres du texte visible de `main` (dates, heures, segments compris ; contenu d'un `details` fermé exclu). Avec cette règle la maquette L76 compte 300 nombres (297 dans la revue L76) ; la valeur v1.3 est celle de L76. Hauteur = bas du pied de page (L76 remesurée de la même façon entre parenthèses). Positions des repères marqués `data-m` dans les maquettes.
+
+| Mesure | v1.3 (site réel) | L76 (proposé) | **A** | **B** | **C** |
+|---|---|---|---|---|---|
+| Nombres affichés sur S1 | 355 | 297 (300) | **197** | **76** | **44** |
+| Signaux à l'écran | 15 cartes de signal | 6 cartes, 12 lignes | 12 lignes | 6 cartes | 6 lignes |
+| Hauteur de page, 360 × 740 | 5 017 px = 6,8 écrans | ≈ 4 050 px = 5,5 (4 362) | 3 698 px = **5,0** | 2 017 px = **2,7** | 1 460 px = **2,0** |
+| Hauteur de page, 1280 × 800 | 3 012 px = 3,8 écrans | ≈ 2 790 px = 3,5 (2 972) | 2 492 px = **3,1** | 1 228 px = **1,5** | 829 px = **1,0** |
+| Fin des signaux, 360 / 1280 | 3 297 / 1 674 px | 2 663 / 1 634 px | 1 979 / 1 122 | 1 477 / 918 | **862 / 612** |
+| **PA1** lire ce qui bouge, 360 | 0 action + 3,5 écrans | 0 + 2,6 | 0 + **1,7** | 0 + **1,0** | 0 + **0,2** (les chiffres d'une carte : + 1 toucher) |
+| **PA1** bureau | 0 + 1,1 (FALLING, ANOMALY hors du 1er écran) | 0 + 1,0, 3 types au 1er écran | 0 + 0,4, 3 types au 1er écran | 0 + 0,1, 3 types au 1er écran | **0 + 0**, tout au 1er écran |
+| **PA1b** jour d'ouverture | 0 + 0, message faux | 0 + 0, message juste (R2) | idem L76 | 0 + 0, R2 (page 1 166 px à 360) | 0 + 0, R2 à la place de la phrase-titre (1 192 px) |
+| **PA2** signal précoce (Top 100 d'abord), contradictoires | 7e carte, à 1,0 écran ; « contradictoires » absent | 1re carte, 1er écran | 1re ligne de RISING, 1er écran ; badge | 1re carte, 1er écran ; badge | 1re ligne, 1er écran ; badge, + « Dont 1 repérée d'abord dans le Top 100. » dans la phrase |
+| **PA4** 10 cartes les plus jouées, 360 | 1 action + 3,8 écrans | 2 + 0 (« Aller à », segment) | 2 + 0 | Top 1000 : 1 (« Cartes ») + 1,7 sur S2 ; autre segment : 1 (lien de S1, à 1,1 écran) + 2,8 | Top 1000 : 1 + 1,7 ; autre : 1 + 2,1 (lien à 0,4 écran) |
+| **PA4** bureau | 1 + 1,3 | 2 + 0 | 2 + 0 | 1 + 0,9 ; autre : 1 + 1,1 | 1 + 0,9 (lien au 1er écran) |
+| **PA5** trouver une carte, 360 | 3 + ≈ 8,4 écrans | 3 + 0,5 | 3 + 0,5 (champ au 1er écran) | 3 + 1,6 depuis le champ de S1 (à 1,1 écran) ; 3 + 0,5 par « Cartes » (champ de S2, R6) | 3 + 0,9 depuis S1 ; 3 + 0,5 par « Cartes » |
+| **PA5** bureau | 3 (avec Ctrl+F) | 3 + 0 | 3 + 0 | 3 + 0,3 | 3 + 0 |
+
+PA4 sur S2 : extrapolé avec les mesures L76 (1re rangée à 972 px à 360 avec R6 et R7, 658 px au bureau ; rangées de 99 / 82 px) : lire 10 rangées = 1,7 écran à 360, 0,9 au bureau.
+
+#### Ce qui est déplacé, et où (une action)
+| Élément de S1 v1.3 | A | B | C |
+|---|---|---|---|
+| Usage avant → après, `A1`, écart à la référence (+ intervalle, « faible confiance »), winrate brut d'un signal | S3 (nom) ou S2 filtrée | S3 ou S2 filtrée | **sur place**, dans le dépliant (1 toucher) ; puis S3 |
+| `n` d'un signal | sur la ligne | ligne principale ; segments « Aussi » : S3 / S2 filtrée | dépliant (1 toucher) |
+| Liens « Liste complète : Top S (n) » (S2 filtrée) | gardés | gardés | seulement au-delà de 5 cartes ; sinon S2 → filtre de signal |
+| 10 cartes les plus jouées (référence du segment, statut de fenêtre, tableau, sélecteur `?segment=`) | gardés | S2 du segment (lien), où référence, statut de fenêtre et tableau existent déjà | idem B |
+| Rangée « Aller à » (R3, S1) | gardée | retirée | retirée |
+
+#### Besoins moins bien servis
+- **J4** (B, C) : le tableau des cartes les plus jouées n'est plus sur l'accueil : 1 action, puis 1,7 écran de S2 à 360 (contre 2 actions et 0 écran en L76). Mieux que v1.3 en actions, moins bien que L76 en distance.
+- **J1, J9** (C) : la magnitude (delta) et `n` ne sont plus lus d'un coup d'œil, mais à un toucher par carte, sur place (6 touchers pour tout lire ici). « Sans quitter l'endroit » reste vrai (dépliant).
+- **J1** (A, B) : l'écart à la référence d'un signal passe à une action (S3 ou S2 filtrée).
+- **J5** (B) : le champ de recherche de S1 descend à 1,1 écran à 360 ; la route « Cartes » + champ de S2 garde 3 actions + 0,5 écran (si R6 est retenue sur S2).
+- **J7** (C) : plus de lien direct vers S2 filtrée par signal tant qu'aucun type ne dépasse 5 cartes ; S2 garde son filtre (+ 1 action).
+
+#### Choix et raison (recommandation)
+**Variante C**, avec B comme repli si l'humain veut voir delta et `n` sans toucher.
+1. C est la seule qui répond au retour « tellement surchargée » d'un coup d'œil : à 360 px, la phrase-titre et les 6 cartes concernées tiennent presque entières dans le **1er écran** (fin des signaux à 862 px, 0,2 écran) ; au bureau, **toute la page** tient dans un écran ; 44 nombres au lieu de 355 (−88 %), dont 19 dans le bloc de fraîcheur obligatoire.
+2. Rien de ce que demande J1 ne quitte la page : tout est dans le dépliant de chaque ligne, sans JavaScript, sans navigation, `n = A1 / N1` compris (P3 : « à une interaction »). J2 est mieux servi que partout ailleurs (badge + phrase).
+3. La phrase-titre ne dit que des comptes publiés, avec des règles d'accord fixes (aucune génération par modèle de langue, aucun calcul de tendance nouveau) ; elle donne aussi la bonne place au cas « rien » (« Aucun signal au-dessus des seuils aujourd'hui. », texte exact actuel) et au jour d'ouverture (texte R2).
+4. Coûts assumés : J4 à 1 action + 1,7 écran sur S2 (S2 est l'écran fait pour ça) ; la magnitude d'un signal à un toucher.
+B garde `n` et le delta visibles, coupe 79 % des nombres et tient en 1,0 écran de signaux à 360 : c'est le bon choix si le principe P3 est lu « `n` toujours visible ». A ne suffit pas (5,0 écrans à 360, encore 197 nombres) : c'est L76 resserrée.
+
+- **Type de changement :** **restructuration à trancher** (contenu de la page d'accueil, tâche quotidienne PA1, PA4 rallongée, paramètre `?segment=` de S1 retiré en B et C) → director puis humain (D95). Aucun écran ajouté ni supprimé ; navigation principale inchangée. Rien n'est appliqué dans `site/` (ouverture du 19/11).
+
+#### Textes exacts nouveaux (à faire passer par la spec v2.11)
+Communs : bloc de fraîcheur (M42 + R1), R2, « Aucun signal au-dessus des seuils aujourd'hui », « Top 100 d'abord », « Liste complète : Top {S} ({n}) », mention de fans : inchangés. Badge **« contradictoires »** (mot de M39) désormais affiché sur S1, sur la ligne (A), la carte (B) ou la ligne (C) de chacun des deux signaux.
+- **A** : ligne de signal « {segment} · {w} j · {delta} pt · n = {N1} » (fenêtre ANOMALY : « 1 j ») ; compte d'en-tête de liste « ({mot}, {k}) », `k` = signaux affichés après la règle M39 ; rangée « Aller à » : `{k}` idem.
+- **B** : en-tête de bloc « ({mot}, {k} cartes) » / « ({mot}, 1 carte) » ; ligne principale « {segment} · {w} j · {delta} pt · n = {N1} » (segment au plus grand \|z\|) ; « Aussi : {Top S}, {Top S} » ; au-delà de 5 cartes : « Et {k} autres cartes dans la liste complète. » ; « Cartes les plus jouées ({SITE_DEFAULT_WINDOW} j) : Top 100 · Top 500 · Top 1000 » (liens `/cartes?segment={S}`) ; titre lu seulement par lecteur d'écran « Explorer les cartes ».
+- **C** : phrase-titre = parties non nulles, dans l'ordre RISING, FALLING, ANOMALY, chacune précédée de son symbole, jointes par « , » et « et » avant la dernière, terminée par « . » : « {k} cartes montent » / « 1 carte monte » ; « {k} cartes chutent » / « 1 carte chute » ; « {k} cartes ont une rupture d'un jour » / « 1 carte a une rupture d'un jour » ; `k` = cartes distinctes du type après la règle M39 ; aucune partie → « Aucun signal au-dessus des seuils aujourd'hui. » ; jour invalide → « Pas de signal aujourd'hui : le jour {D} est incomplet. » (avec le bandeau M42) ; aucun type calculable → titre R2 « Pas encore assez de jours pour calculer des signaux. » et ses deux phrases ; certains types seulement calculables → la phrase ne compte que ceux-là, suivie de la phrase R2 des dates limitée aux autres. Phrase de contexte : « Dont {l} repérée d'abord dans le Top 100. » / « Dont {l} repérées d'abord dans le Top 100. » (omise si `l` = 0) ; « Dont {c} avec des signaux contradictoires. » (omise si 0) ; « Tous segments, au-dessus des seuils (voir Méthode). Ouvrez une ligne pour ses chiffres. » Ligne : « {TYPE} · {Top S}, {Top S} » ; commande du dépliant « Chiffres » / « Masquer » ; lien « Fiche de la carte {nom} » ; titre « Explorer les cartes » ; « Cartes les plus jouées (7 j) : … » comme B ; au-delà de 5 cartes d'un type : « Et {k} autres {TYPE} : Top {S} ({n}) · … ».
+
 ## 6. Journal des modifications
 | Version | Date | Changement | Raison | Décision liée |
 |---------|------|------------|--------|---------------|
 | 1 | 2026-11-18 | Création : tâches PA1–PA14 mesurées sur le site réel v1.3 (360 et 1280 px), carte du parcours, inventaire S1–S5 + en-tête, règles, revue L76 (audit A1–A12, propositions R1–R11, maquettes `l76-*`) | Revue du parcours demandée par l'humain, besoins J1–J15 de la spec v2.10 | D90, D92 |
+| 1.1 | 2026-11-18 | Revue L77 : refonte de S1 en trois variantes (A prudente, B résumé du jour, C épurée), mesures (nombres, hauteur à 360 et 1280 px, PA1, PA1b, PA2, PA4, PA5), éléments déplacés, besoins moins bien servis, textes nouveaux, recommandation C (repli B) ; maquettes `l77-s1-*` ; inventaire S1 mis à jour | Retour de l'humain : accueil trop chargé | D95 |
