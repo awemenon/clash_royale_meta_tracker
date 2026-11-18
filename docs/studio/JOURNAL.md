@@ -161,3 +161,4 @@
 | 2026-11-18 | L86 terminé (`2cc575c`) : CI du site réparé. |
 | 2026-11-18 | L84 terminé (`c1ce0ad`, `5162f2e`), vérifié. D101. PR vers `main` et réparation proposées à l'humain. |
 | 2026-11-18 | PR #8 fusionnée (`158bfe6`). Réparation lancée en simulation. |
+| 2026-11-18 08:30 | Réparation D99 exécutée sur Supabase (D103). Contrôle d'idempotence en simulation lancé. |
