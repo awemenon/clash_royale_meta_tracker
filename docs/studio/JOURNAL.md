@@ -147,3 +147,4 @@
 | 2026-11-18 | L75 terminé (GDD v2.10), relu et commité. D92. Délégation L76 → ui-designer. |
 | 2026-11-18 | Q32–Q34 répondues par l'humain (D93). |
 | 2026-11-18 | L76 terminé (`0041729`). D94. Q35 (R4) et Q36 (R6) posées à l'humain. |
+| 2026-11-18 | Retour de l'humain : accueil trop chargé (D95). Délégation L77 → ui-designer. |
