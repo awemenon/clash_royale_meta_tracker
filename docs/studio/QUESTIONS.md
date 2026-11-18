@@ -82,3 +82,11 @@ Réponse : d'accord avec l'hypothèse (2026-11-18). → D93
 ## Q34 — Afficher l'heure de mise à jour quotidienne (03:50 UTC) ?
 Hypothèse par défaut : **oui**, lue dans le snapshot, à intégrer dans la revue du parcours (L76) puis codée après l'ouverture.
 Réponse : d'accord avec l'hypothèse (2026-11-18). → D93
+
+## Q35 — R4 : regrouper les signaux de l'accueil par carte ?
+Aujourd'hui l'accueil liste chaque signal séparément (une même carte peut apparaître 3 fois : segments, fenêtres). Proposition : une carte de signal par (carte, type), une ligne par segment ; au bureau, RISING / FALLING / ANOMALY côte à côte. À 360 px, lire ce qui bouge passe de 3,5 à 2,6 écrans ; au bureau, les trois types tiennent dans le premier écran. Maquettes : `docs/design/captures/l76-s1-accueil--{mobile,bureau}.png` (avant : `reel-v1-3--s1--360.png`).
+Hypothèse par défaut : **oui**, après l'ouverture.
+
+## Q36 — R6 : ajouter une recherche de carte ?
+Aujourd'hui, trouver une carte demande de trier le tableau de ~125 cartes (≈ 8 écrans à faire défiler sur mobile). Proposition : un champ « Chercher une carte » sur l'accueil (fonctionne sans JavaScript, mène à `/cartes?q=…`) et un filtre par nom sur la page Cartes. Coût : sur mobile, les signaux de l'accueil descendent d'environ 190 px (≈ 60 px si le champ n'est que sur la page Cartes). Maquettes : `docs/design/captures/l76-s2-cartes--{mobile,bureau}.png`.
+Hypothèse par défaut : **oui, sur les deux pages**, après l'ouverture.
