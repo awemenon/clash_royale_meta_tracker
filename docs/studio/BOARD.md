@@ -88,7 +88,7 @@
 | L78 | Spec v2.11 : nouvel accueil C, R1, R2, R3 (S3), R5, R6, R8, M39 sur S1, `signal_readiness`, `ANALYZE_TIME_UTC` | game-designer | fait | `docs/GDD.md` v2.11 relue : M46 `signal_readiness`, M47 accueil C, M48 recherche `q`, R1/R3/R7/R8, M38–M42 ajustées, critères v2.11 ; Q38, Q39 tranchées en D98 |
 | L79 | Code : analyze (snapshot) + site (S1 variante C, S2 recherche, S3 R3/R8) | gameplay-developer | à faire (après L78, après l'ouverture) | D96 |
 | L80 | R9–R11 (CSS/tokens) + composants du nouvel accueil | ui-designer | à faire (après l'ouverture) | D94, D96 |
-| L81 | Étude decks (v0.3/v0.4) : besoins, métriques, archétypes, constitution, seuils — `docs/etudes/DECKS.md` | game-designer | en cours | D97 |
+| L81 | Étude decks (v0.3/v0.4) : besoins, métriques, archétypes, constitution, seuils — `docs/etudes/DECKS.md` | game-designer | fait (v1, volumes à compléter avec L82) | `docs/etudes/DECKS.md` : besoins J17/J18 + J24–J31, règles candidates DK1–DK12, archétype = pivot à ≤ 2 cartes d'écart, garde-fous joueurs distincts et vie privée, découpe v0.3-0 → v0.4, Q40–Q50 |
 | L82 | Étude decks, faisabilité technique et mesures sur données réelles — `docs/etudes/DECKS_TECHNIQUE.md` | game-architect | en cours | D97 |
 | L83 | Étude decks, impact sur le parcours et le site (pages, navigation, maquettes) | ui-designer | à faire (après L81, L82) | D97 |
 | L68 | Dépendances du site : 13 vulnérabilités « high » (`picomatch`) | gameplay-developer | fait (sans changement) | aucune version corrigée de picomatch (≤ 4.0.7 = dernière publiée) ; 106 tests, build, `check:dist` verts ; risque accepté en D82 |
