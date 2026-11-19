@@ -137,6 +137,15 @@ export function seriesUsable(series: Pick<Series, 'season_id' | 'card_stats_meth
   return series.season_id !== current.season_id || seriesMethod(series) === snapshotMethod(current);
 }
 
+/**
+ * Q54 (b), D115 : série d'une **saison passée** calculée avec une autre méthode que le snapshot du
+ * jour. Elle est tracée avec sa propre méthode (`seriesUsable` vrai) et la page la nomme ; H2 ne
+ * vaut que pour la saison du snapshot du jour.
+ */
+export function seriesPastOtherMethod(series: Pick<Series, 'season_id' | 'card_stats_method'>, current: Pick<Snapshot, 'season_id' | 'thresholds'>): boolean {
+  return series.season_id !== current.season_id && seriesMethod(series) !== snapshotMethod(current);
+}
+
 /** Jours `[D − days + 1, D]`, du plus récent au plus ancien. */
 export function historyDays(D: string, days = SIGNAL_HISTORY_DAYS): string[] {
   const base = Date.parse(`${D}T00:00:00Z`);

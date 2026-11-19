@@ -4,9 +4,10 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   FIXTURE_DIR, historyDays, historyNoData, latestSnapshotFile, LEGACY_METHOD, locateData, readSeries, readSnapshot, seriesMethod,
-  seriesSeasons, seriesUsable, signalHistory, snapshotFiles, snapshotMethod, validateSeries, validateSnapshot,
+  seriesPastOtherMethod, seriesSeasons, seriesUsable, signalHistory, snapshotFiles, snapshotMethod, validateSeries, validateSnapshot,
 } from './data';
 import { COLLECT_DIR, COLLECT_SNAPSHOT, J0_DIR, J0_SNAPSHOT } from './fixtures';
+import { historyNoDataText } from './display';
 import { daySignals } from './signals';
 
 const daySignalsCount = (s: Parameters<typeof daySignals>[0]) => daySignals(s).length;
@@ -160,5 +161,19 @@ describe('M41 v2.13 : aucune série ni historique S3 ne mélange deux méthodes'
     expect(seriesUsable(v1, legacy)).toBe(true);
     const past = readSeries(`${COLLECT_DIR}/site/series-2026-10.json`);
     expect(seriesUsable({ ...past, card_stats_method: LEGACY_METHOD }, current)).toBe(true);
+  });
+  it('Q54 (b), D115 : seule une saison passée d’une autre méthode est nommée ; H2 ne vaut que pour la saison du jour', () => {
+    const series = readSeries(`${COLLECT_DIR}/site/series-2026-11.json`);
+    const past = readSeries(`${COLLECT_DIR}/site/series-2026-10.json`);
+    expect(seriesPastOtherMethod(past, current)).toBe(false);
+    expect(seriesPastOtherMethod({ ...past, card_stats_method: LEGACY_METHOD }, current)).toBe(true);
+    // saison du jour d'une autre méthode : H2 (non tracée), pas la phrase de Q54
+    expect(seriesPastOtherMethod({ ...series, card_stats_method: LEGACY_METHOD }, current)).toBe(false);
+    expect(seriesUsable({ ...series, card_stats_method: LEGACY_METHOD }, current)).toBe(false);
+  });
+  it('H1 sur les données collectées : plages chronologiques (12/11 d’une autre méthode compté comme manquant)', () => {
+    expect(historyNoDataText(historyNoData(COLLECT_DIR, current.D, METHOD))).toBe(
+      'Pas de données : du 07/11/2026 au 16/11/2026, du 18/11/2026 au 19/11/2026.',
+    );
   });
 });

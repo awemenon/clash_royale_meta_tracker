@@ -17,7 +17,7 @@ describe('check:dist : comptes décimaux visibles (§10.8 v2.13)', () => {
       nEquals(199.6), nEquals(0.25), `${int(10552.999999)} / ${int(74520)}`, '14/11/2026 03:52 UTC',
     ].join(' · ');
     expect(decimalCounts(visibleText(ok))).toEqual([]);
-    expect(visibleText(nEquals(0.25))).toContain('< 1');
+    expect(visibleText(nEquals(0.25)).replace(/\u00a0/g, ' ')).toBe('n < 1');
   });
   it('textes de l’ancienne méthode détectés', () => {
     expect(OLD_METHOD.test('Plafond : au plus 10 combats')).toBe(true);

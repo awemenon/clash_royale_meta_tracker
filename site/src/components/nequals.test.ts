@@ -33,7 +33,9 @@ describe('D83 (1) : « n = » insécable dans les composants et les pages', () =
   it('CardPage (S3) : « volume insuffisant » passe par nEquals', () => {
     expect(code(new URL('./CardPage.astro', import.meta.url))).toMatch(/volume insuffisant \(\$\{nEquals\(r\.decks\)\}\)/);
   });
-  it('SignalList (S1) : l’effectif passe par nEquals', () => {
-    expect(code(new URL('./SignalList.astro', import.meta.url))).toMatch(/\{nEquals\(s\.a1\)\} \/ \{int\(s\.n1\)\}/);
+  it('SignalList (S1) : l’effectif en rapport passe par nRatio (« n = < 1 / 1 203 », v2.15)', () => {
+    const src = code(new URL('./SignalList.astro', import.meta.url));
+    expect(src).toMatch(/\{nRatio\(s\.a1, s\.n1\)\}/);
+    expect(src).not.toMatch(/nEquals\(s\.a1\)/);
   });
 });

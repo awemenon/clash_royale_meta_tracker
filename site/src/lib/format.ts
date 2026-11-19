@@ -80,9 +80,22 @@ export function int(value: number | null | undefined): string {
   return value < 0 ? `${MINUS}${digits}` : digits;
 }
 
-/** Effectif « n = 12 345 », insécable de bout en bout (U+00A0 autour de « = », U+202F aux milliers). */
+/**
+ * Effectif `n` **seul** « n = 12 345 », insécable de bout en bout (U+00A0 autour de « = », U+202F
+ * aux milliers). Strictement entre 0 et 1, le signe « = » disparaît : « n < 1 », jamais
+ * « n = < 1 » (§10.8 v2.15, E4). « n = 0 » est inchangé.
+ */
 export function nEquals(value: number | null | undefined): string {
+  if (typeof value === 'number' && value > 0 && value < 1) return `n${NBSP}<${NBSP}1`;
   return `n${NBSP}=${NBSP}${int(value)}`;
+}
+
+/**
+ * Effectif en **rapport** « n = {a} / {b} » (signaux) : chaque terme garde l'écriture de `int`,
+ * « < 1 » compris (« n = < 1 / 1 203 », §10.8 v2.15). Le « n = » reste insécable.
+ */
+export function nRatio(a: number | null | undefined, b: number | null | undefined): string {
+  return `n${NBSP}=${NBSP}${int(a)} / ${int(b)}`;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -99,6 +112,28 @@ export function dateTimeUtc(iso: string | null | undefined): string {
 export function day(isoDay: string): string {
   const [y, m, d] = isoDay.split('-');
   return `${d}/${m}/${y}`;
+}
+
+const DAY_MS = 86_400_000;
+const dayNumber = (isoDay: string) => Math.round(Date.parse(`${isoDay}T00:00:00Z`) / DAY_MS);
+
+/**
+ * Jours « AAAA-MM-JJ » (dans n'importe quel ordre, doublons ignorés) regroupés en plages, dans
+ * l'ordre chronologique et séparés par « , » : au moins 2 jours consécutifs → « du {premier} au
+ * {dernier} », un jour isolé → « {date} », au format `JJ/MM/AAAA` (H1, §10.8 S3 v2.15).
+ */
+export function dayRanges(isoDays: readonly string[]): string {
+  const sorted = [...new Set(isoDays)].sort();
+  const parts: string[] = [];
+  let start = 0;
+  for (let i = 1; i <= sorted.length; i += 1) {
+    if (i < sorted.length && dayNumber(sorted[i]) === dayNumber(sorted[i - 1]) + 1) continue;
+    const first = sorted[start];
+    const last = sorted[i - 1];
+    parts.push(first === last ? day(first) : `du ${day(first)} au ${day(last)}`);
+    start = i;
+  }
+  return parts.join(', ');
 }
 
 /** Libellé d'un segment : « Top 1000 ». */
