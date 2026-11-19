@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateTimeUtc, day, int, interval, nEquals, pct, points, pointsInterval, round, windowLabel } from './format';
+import { dateTimeUtc, day, dayRanges, int, interval, nEquals, nRatio, pct, points, pointsInterval, round, windowLabel } from './format';
 
 const N = ' ';
 
@@ -42,6 +42,43 @@ describe('formats §10.8', () => {
     expect(int(21650)).toBe(`21${N}650`);
     expect(int(999)).toBe('999');
     expect(int(1234567)).toBe(`1${N}234${N}567`);
+  });
+  it('§10.8 v2.13 : comptes pondérés tronqués à l’entier, « < 1 » entre 0 et 1, « 0 » pour 0', () => {
+    expect(int(199.6)).toBe('199');
+    expect(int(10552.999999)).toBe(`10${N}552`);
+    expect(int(199.000001)).toBe('199');
+    expect(int(0.25)).toBe('< 1');
+    expect(int(0.999999)).toBe('< 1');
+    expect(int(0.000001)).toBe('< 1');
+    expect(int(0)).toBe('0');
+    expect(int(1)).toBe('1');
+    expect(int(1.5)).toBe('1');
+    expect(int(Number.NaN)).toBe('—');
+    // un n affiché sous un seuil entier reste sous ce seuil : 99,9 sous 100 → « 99 »
+    expect(int(99.9)).toBe('99');
+    expect(nEquals(199.6)).toBe('n = 199');
+    // v2.15 (E4) : « n < 1 » pour un n seul, « < 1 » gardé dans un rapport
+    expect(nEquals(0.25).replace(/\u00a0/g, ' ')).toBe('n < 1');
+    expect(nEquals(0.25)).not.toMatch(/[ \t\n]/);
+    expect(nEquals(0.999999).replace(/\u00a0/g, ' ')).toBe('n < 1');
+    expect(nEquals(0).replace(/\u00a0/g, ' ')).toBe('n = 0');
+    expect(nEquals(1).replace(/\u00a0/g, ' ')).toBe('n = 1');
+    expect(nRatio(0.47619, 1203.5).replace(/\u00a0/g, ' ')).toBe(`n = < 1 / 1${N}203`);
+    expect(nRatio(152.75, 1203.5).replace(/\u00a0/g, ' ')).toBe(`n = 152 / 1${N}203`);
+    expect(`${int(0.47619)} / ${int(799.748863)}`).toBe('< 1 / 799');
+    // aucune autre valeur n'est tronquée : les fractions gardent l'arrondi « moitié loin de zéro »
+    expect(pct(0.6255)).toBe(`62,6${N}%`);
+  });
+  it('H1 v2.15 : jours regroupés en plages, ordre chronologique', () => {
+    expect(dayRanges([])).toBe('');
+    expect(dayRanges(['2026-11-17'])).toBe('17/11/2026');
+    expect(dayRanges(['2026-11-17', '2026-11-16'])).toBe('du 16/11/2026 au 17/11/2026');
+    expect(dayRanges(['2026-11-19', '2026-11-12', '2026-11-11', '2026-11-14', '2026-11-13', '2026-11-07'])).toBe(
+      '07/11/2026, du 11/11/2026 au 14/11/2026, 19/11/2026',
+    );
+    // changement de mois et d'année : jours consécutifs au sens du calendrier
+    expect(dayRanges(['2026-11-01', '2026-10-31', '2027-01-01', '2026-12-31'])).toBe('du 31/10/2026 au 01/11/2026, du 31/12/2026 au 01/01/2027');
+    expect(dayRanges(['2026-11-17', '2026-11-17'])).toBe('17/11/2026');
   });
   it('dates UTC', () => {
     expect(dateTimeUtc('2026-11-14T03:52:00Z')).toBe('14/11/2026 03:52 UTC');

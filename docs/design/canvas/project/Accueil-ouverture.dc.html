@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Accueil — jour d’ouverture</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#88b2fc;text-decoration-thickness:1px;text-underline-offset:0.18em}a:hover{color:#afccfd;text-decoration-thickness:2px}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1300px; display: flex; flex-direction: column; background: {{c.bg}}; color: {{c.text}}; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 16px; line-height: 1.5; overflow-wrap: break-word;">
+<header style="background: {{c.brand}}; border-bottom: 1px solid {{c.brandStrong}}; box-shadow: {{c.shadow1}};">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'brand toggle' 'nav nav'; align-items: center; gap: 0 0.75rem; padding: 4px 1rem; box-sizing: border-box;">
+<a href="#" style="display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; font-weight: 700; font-size: 1.125rem; letter-spacing: 0.01em; white-space: nowrap; text-decoration: none; color: {{c.headerText}}; grid-area: brand; justify-self: start;"><span aria-hidden="true" style="flex: none; width: 0.875rem; height: 0.875rem; border-radius: 4px; background: {{c.headerAccent}}; box-shadow: inset 0 0 0 3px {{c.brand}}, 0 0 0 2px {{c.headerAccent}};"></span>CR Meta Tracker</a>
+<nav aria-label="Navigation principale" style="grid-area: nav;"><ul style="list-style: none; display: flex; flex-wrap: wrap; gap: 0 0.75rem; margin: 0; padding: 0;"><li style="margin: 0;"><a href="#" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; text-decoration: none; box-sizing: border-box; border-top: 3px solid transparent; color: {{c.headerText}}; font-weight: 700; border-bottom: 3px solid {{c.headerAccent}};">Accueil</a></li><li style="margin: 0;"><a href="#" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; text-decoration: none; box-sizing: border-box; border-top: 3px solid transparent; color: {{c.headerMuted}}; font-weight: 500; border-bottom: 3px solid transparent;">Cartes</a></li><li style="margin: 0;"><a href="#" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; text-decoration: none; box-sizing: border-box; border-top: 3px solid transparent; color: {{c.headerMuted}}; font-weight: 500; border-bottom: 3px solid transparent;">Méthode</a></li><li style="margin: 0;"><a href="#" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; text-decoration: none; box-sizing: border-box; border-top: 3px solid transparent; color: {{c.headerMuted}}; font-weight: 500; border-bottom: 3px solid transparent;">Mentions</a></li></ul></nav>
+<button type="button" style="display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 0.75rem; font: inherit; font-size: 0.875rem; font-weight: 600; white-space: nowrap; cursor: pointer; color: {{c.headerText}}; background: none; border: 1px solid {{c.headerBorder}}; border-radius: 999px; grid-area: toggle;"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="2"></circle><path d="M7 1 A6 6 0 0 0 7 13 Z" fill="currentColor"></path></svg><sc-if value="{{isDark}}" hint-placeholder-val="{{ true }}"><span>Thème clair</span></sc-if><sc-if value="{{isLight}}" hint-placeholder-val="{{ false }}"><span>Thème sombre</span></sc-if></button>
+</div>
+</header>
+<main id="contenu" style="flex: 1 0 auto; width: 100%; max-width: 76rem; margin: 0 auto; padding: 1rem 1rem 2rem; box-sizing: border-box;">
+<section aria-label="Fraîcheur des données">
+<p role="note" style="margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid {{c.warning}}; border-left: 6px solid {{c.warning}}; border-radius: 4px; background: {{c.warningBg}}; color: {{c.text}};">Données synthétiques d'exemple (fixture de test) : aucun chiffre réel.</p>
+<p style="margin: 0 0 0.75rem; font-size: 0.875rem; color: {{c.muted}}; font-variant-numeric: tabular-nums;">Données jusqu'au 18/11/2026 23:59 UTC · calculées le 19/11/2026 03:52 UTC · dernière collecte 19/11/2026 03:17 UTC · source : collecte (Top 1000, toutes les 2 h) · mise à jour chaque jour vers 03:50 UTC</p>
+</section>
+<h1 style="font-size: 1.5rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; margin: 0.5rem 0 1rem; color: {{c.text}};">CR Meta Tracker<span style="display: block; margin-top: 4px; font-size: 1rem; font-weight: 400; letter-spacing: 0; color: {{c.muted}};">Méta des cartes du 18/11/2026</span></h1>
+<div>
+<section aria-labelledby="signaux" style="position: relative;">
+<h2 id="signaux" style="position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;">Signaux du jour</h2>
+<div role="note" style="margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid {{c.info}}; border-left: 6px solid {{c.info}}; border-radius: 4px; background: {{c.infoBg}}; color: {{c.text}};">
+<p style="margin: 0 0 0.5rem; font-size: 1.25rem; font-weight: 600; line-height: 1.25; color: {{c.text}};">Pas encore assez de jours pour calculer des signaux.</p>
+<p style="margin: 0 0 0.75rem;">Jours valides consécutifs dans la saison : 3.</p>
+<p style="margin: 0; font-size: 0.875rem;">Premiers signaux possibles, s'il ne manque aucun jour : sur 3 jours le 22/11/2026 ; ruptures d'un jour (ANOMALY) le 24/11/2026 ; sur 7 jours le 30/11/2026.</p>
+</div>
+<p style="margin: 0 0 0.75rem; font-size: 0.875rem; color: {{c.muted}};">Un signal n'est publié qu'au-dessus des seuils de volume et d'écart (voir <a href="#" style="color: {{c.link}};">Méthode</a>).</p>
+</section>
+<section aria-labelledby="explorer" style="margin-top: 1.5rem;">
+<h2 id="explorer" style="font-size: 1.25rem; font-weight: 700; line-height: 1.25; margin: 2rem 0 0.75rem; padding-bottom: 0.5rem; border-bottom: 1px solid {{c.borderSubtle}}; color: {{c.text}};">Explorer les cartes</h2>
+<form role="search" method="get" action="#" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; margin: 0 0 1rem; max-width: 32rem;">
+<label style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 12rem; font-size: 0.875rem; font-weight: 600; color: {{c.muted}};">Chercher une carte <input type="search" name="q" maxlength="40" autocomplete="off" spellcheck="false" style="box-sizing: border-box; width: 100%; min-height: 44px; padding: 0.5rem 0.75rem; font: inherit; font-size: 1rem; font-weight: 400; color: {{c.text}}; background: {{c.s2}}; border: 1px solid {{c.borderStrong}}; border-radius: 8px;"></label>
+<button type="submit" style="display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.5rem 1rem; font: inherit; font-weight: 600; cursor: pointer; color: {{c.text}}; background: {{c.s2}}; border: 1px solid {{c.borderStrong}}; border-radius: 8px;">Chercher</button>
+</form>
+<p style="margin: 0 0 0.75rem; font-size: 0.875rem;">Cartes les plus jouées (7 j) : <a href="#" style="color: {{c.link}}; display: inline-flex; align-items: center; min-height: 44px;">Top 100</a> · <a href="#" style="color: {{c.link}}; display: inline-flex; align-items: center; min-height: 44px;">Top 500</a> · <a href="#" style="color: {{c.link}}; display: inline-flex; align-items: center; min-height: 44px;">Top 1000</a></p>
+</section>
+</div>
+</main>
+<footer style="border-top: 1px solid {{c.borderSubtle}}; background: {{c.s1}}; color: {{c.muted}}; font-size: 0.875rem; padding: 1rem 0;">
+<div style="max-width: 76rem; margin: 0 auto; padding: 0 1rem; box-sizing: border-box;">
+<p lang="en" style="margin: 0 0 0.5rem;">This content is not affiliated with, endorsed, sponsored, or specifically approved by Supercell and Supercell is not responsible for it. For more information see Supercell's Fan Content Policy: <a href="#" style="color: {{c.link}};">www.supercell.com/fan-content-policy</a>.</p>
+<p style="margin: 0 0 0.5rem;">Site de fan <strong style="color: {{c.text}};">non officiel</strong> et <strong style="color: {{c.text}};">non commercial</strong> : gratuit, sans publicité, sans compte ni paiement. Clash Royale est une marque de Supercell. Données : API officielle Clash Royale, via le proxy RoyaleAPI.</p>
+<p style="margin: 0;"><a href="#" style="color: {{c.link}}; display: inline-block; min-height: 44px; line-height: 44px;">Mentions</a></p>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":390,"height":1300}}'>
+class Component extends DCLogic {
+renderVals() {
+const dark = {"bg": "#0a101f", "s1": "#11192c", "s2": "#182339", "s3": "#212f4a", "brand": "#132253", "brandStrong": "#1b2e6a", "rowAlt": "#151e33", "borderSubtle": "#303c55", "borderStrong": "#6c7e9d", "text": "#edf1f8", "muted": "#aebacb", "link": "#88b2fc", "accent": "#f9a424", "headerText": "#edf1f8", "headerMuted": "#aebacb", "headerAccent": "#f9a424", "headerBorder": "#6c7e9d", "info": "#5f9cf2", "infoBg": "#162641", "warning": "#fcec88", "warningBg": "#302b12", "rising": "#3bceb6", "falling": "#f584aa", "anomaly": "#c9a1f7", "shadow1": "0 1px 2px rgba(3, 5, 12, 0.5)"};
+const light = {"bg": "#f4f7fa", "s1": "#ffffff", "s2": "#e6ecf4", "s3": "#d6deeb", "brand": "#1a3693", "brandStrong": "#132972", "rowAlt": "#edf1f7", "borderSubtle": "#c5cfdd", "borderStrong": "#5e6d87", "text": "#0f1729", "muted": "#424f67", "link": "#1b3eb1", "accent": "#a35200", "headerText": "#edf1f8", "headerMuted": "#d0defb", "headerAccent": "#f9a424", "headerBorder": "#d0defb", "info": "#165bb6", "infoBg": "#e7f1fd", "warning": "#574800", "warningBg": "#fdf3d3", "rising": "#097163", "falling": "#b41d54", "anomaly": "#743ab6", "shadow1": "0 1px 2px rgba(31, 43, 71, 0.12)"};
+const isLight = (this.props.theme ?? 'dark') === 'light';
+const t = isLight ? light : dark;
+return { c: t, isDark: !isLight, isLight };
+}
+}
+</script>
+</body>
+</html>

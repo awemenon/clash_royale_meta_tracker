@@ -8,7 +8,9 @@ const cv = document.getElementById('c');
 const g = cv.getContext('2d');
 
 // ---- Données : snapshot 2026-11-18, segment Top 1000, fenêtre 1 jour ----
-// battles = combats Path of Legends collectés ce jour-là ; decks = côtés comptés (M28) après plafond de 10/joueur/jour (M30)
+// battles = combats Path of Legends collectés ce jour-là ; decks = côtés comptés (M28), somme des poids de la pondération M30 (D108) :
+// au plus CAP parties de poids par joueur et par jour, au-delà chaque partie compte pour CAP / n.
+// À RELIRE après le recalcul de la saison en player_weight_v1 : DECKS, CARDS (usage, wr, app, evo, hero), REF_WR, textes 10 553.
 const BATTLES = 21515, DECKS = 10553, CAP = 10, REF_WR = 0.610769;
 const CARDS = [
   {rank:1, key:"barbarian-barrel", name:"Fût à barbare", elixir:2, rarity:"epic", type:"spell", usage:0.357623, wr:0.617374, app:3774, evo:0, hero:0.063858},
@@ -156,19 +158,19 @@ function context(t){ // local depuis T_CTX, durée T_CARDS-T_CTX = 11 s
   g.beginPath();g.moveTo(W/2-70,650);g.lineTo(W/2+70,650);g.lineTo(W/2+18,720);g.lineTo(W/2+18,760);g.lineTo(W/2-18,775);g.lineTo(W/2-18,720);g.closePath();
   g.fillStyle="rgba(255,207,63,.85)";g.fill();
   rr(110,800,860,190,28);g.fillStyle="rgba(255,255,255,.06)";g.fill();g.strokeStyle="rgba(255,207,63,.45)";g.lineWidth=2;g.stroke();
-  text("MAXIMUM 10 PARTIES",W/2,870,{size:52,weight:900,align:"center",color:GOLD,font:"Inter Display"});
-  text("par joueur et par jour",W/2,920,{size:36,weight:600,align:"center"});
-  text("pour qu'un joueur très actif ne pèse pas trop lourd",W/2,962,{size:27,weight:500,align:"center",color:MUTED});
+  text(`${CAP} PARTIES AU PLUS`,W/2,870,{size:52,weight:900,align:"center",color:GOLD,font:"Inter Display"});
+  text("de poids par joueur et par jour",W/2,920,{size:36,weight:600,align:"center"});
+  text(`au-delà, chaque partie compte pour ${CAP} / n`,W/2,962,{size:27,weight:500,align:"center",color:MUTED});
   g.restore();
   // Bloc 2 : decks
   const c=p(t,4.6,5.3);
   text("SOIT",W/2,1090,{size:34,weight:700,align:"center",alpha:c,color:MUTED,spacing:6});
   g.save();g.shadowColor=GOLD;g.shadowBlur=50;
   text(nfr(DECKS*eOut(p(t,4.8,6.6))),W/2,1270,{size:210,weight:900,align:"center",alpha:c,color:GOLD,font:"Inter Display"});g.restore();
-  text("DECKS ANALYSÉS",W/2,1350,{size:60,weight:800,align:"center",alpha:c,spacing:10});
-  // Explication 1 deck = 1 joueur dans 1 partie
+  text("DECKS PONDÉRÉS",W/2,1350,{size:60,weight:800,align:"center",alpha:c,spacing:10});
+  // Explication 1 deck = 1 partie d'un joueur du Top 1000, pondérée
   const d=p(t,6.6,7.3), e=p(t,7.6,8.3);
-  text("1 deck = 1 joueur du Top 1000 dans 1 partie",W/2,1450,{size:36,weight:600,align:"center",alpha:d});
+  text("1 deck = 1 partie d'un joueur du Top 1000, pondérée",W/2,1450,{size:34,weight:600,align:"center",alpha:d});
   const row=(y,al,lab2,col2,res)=>{g.save();g.globalAlpha*=al;
     rr(90,y,900,150,24);g.fillStyle="rgba(255,255,255,.06)";g.fill();
     miniDeck(130,y+44,GOLD,"",1);text("Top 1000",182,y+132,{size:22,weight:700,align:"center",color:GOLD});
@@ -290,7 +292,7 @@ function outro(t){
   text("présent dans plus d'un deck sur trois",W/2,1180,{size:40,weight:600,align:"center",color:GOLD});
   text("35,8 %",W/2,1250,{size:56,weight:900,align:"center",color:GOLD,font:"Inter Display"});
   const b=p(t,.8,1.6);
-  const L=["Données : API officielle Clash Royale","Top 1000 mondial · Path of Legends · 18 nov. 2026","21 515 parties collectées · 10 553 decks analysés","Clash Royale Meta Tracker"];
+  const L=["Données : API officielle Clash Royale","Top 1000 mondial · Path of Legends · 18 nov. 2026","21 515 parties collectées · 10 553 decks pondérés","Clash Royale Meta Tracker"];
   L.forEach((s,i)=>text(s,W/2,1440+i*48,{size:29,weight:500,align:"center",color:MUTED,alpha:b}));
   text("Contenu de fan, non affilié à Supercell ni approuvé par Supercell.",W/2,1700,{size:22,weight:500,align:"center",color:"#6a7299",alpha:b});
   g.restore();

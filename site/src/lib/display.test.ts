@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { GLOBAL_REFERENCE, LOW_CONFIDENCE, referenceText, unrankedText, usageCell, windowStatus, windowStatusLine, winrateCell, wrRelCell } from './display';
+import {
+  GLOBAL_REFERENCE, historyNoDataText, LOW_CONFIDENCE, METHOD_NAMES, referenceText, seasonMethodText, SERIES_OTHER_METHOD_TEXT, unrankedText, usageCell,
+  windowStatus, windowStatusLine, winrateCell, wrRelCell,
+} from './display';
 import type { CardRow, Reference, WindowStats } from './types';
 
 const N = '\u202f';
@@ -28,8 +31,8 @@ const ref = (over: Partial<Reference> = {}): Reference => ({
 const win = (decks = 1000, over: Partial<WindowStats['window']> = {}): WindowStats => ({
   window: { length: 7, start: '2026-11-14', end: '2026-11-20', complete: true, days_used: 7, days_invalid: [], ...over },
   totals: {
-    decks, sides_capped: 0, sides_unranked: 400, wins: 0, losses: 0, draws: 0, wins_opp_out: 0, losses_opp_out: 0,
-    variant_known: 0, unranked_share: 0.4, capped_share: 0,
+    decks, sides_raw: decks, sides_unranked: 400, wins: 0, losses: 0, draws: 0, wins_opp_out: 0, losses_opp_out: 0,
+    variant_known: 0, unranked_share: 0.4, weight_removed_share: 0,
   },
   reference: ref(), cards: [],
 });
@@ -66,6 +69,17 @@ describe('M38 : décisions d’affichage lues dans le snapshot', () => {
     for (const r of [ref(), ref({ display: 'low_confidence' }), ref({ display: 'hidden', ref_wr_n: 42 })]) unbreakable(referenceText(r));
     expect(unrankedText(win())).toBe(`40,0${N}% des decks face à un adversaire hors segment`);
   });
+  it('§10.8 v2.13 : comptes pondérés tronqués dans « n = … » (usage, winrate, référence)', () => {
+    const insufficient = usageCell(row({ display: { usage: 'insufficient', winrate: 'hidden', winrate_in: 'hidden' } }), win(199.6));
+    expect(spec(insufficient.note)).toBe('volume insuffisant (n = 199)');
+    const r = row({ games_wr: 0.25, display: { usage: 'shown', winrate: 'hidden', winrate_in: 'hidden' } });
+    // v2.15 (E4) : un n seul entre 0 et 1 s'écrit « n < 1 », jamais « n = < 1 »
+    expect(spec(wrRelCell({ ...r, display: r.display.winrate }).detail)).toBe('n < 1');
+    expect(spec(winrateCell({ ...r, display: r.display.winrate }).detail)).toBe('n < 1');
+    expect(spec(winrateCell({ ...r, games_wr: 0, display: r.display.winrate }).detail)).toBe('n = 0');
+    expect(spec(referenceText(ref({ ref_wr_n: 10552.999999 })))).toBe(`55,0${N}% [54,0 – 56,0] (n = 10${N}552)`);
+    expect(spec(referenceText(ref({ display: 'hidden', ref_wr_n: 41.9 })))).toBe('— (non publiée, n = 41)');
+  });
   it('statut de fenêtre (M35)', () => {
     expect(windowStatus(win())).toBe('complète (7 jours)');
     expect(windowStatus(win(1000, { complete: false, days_used: 2 }))).toBe('incomplète (2 jours disponibles)');
@@ -76,5 +90,49 @@ describe('M38 : décisions d’affichage lues dans le snapshot', () => {
   it('E6 : S1 affiche toujours le statut de la fenêtre (texte commun M35)', () => {
     expect(windowStatusLine(win())).toBe('Fenêtre : complète (7 jours)');
     expect(windowStatusLine(win(1000, { complete: false, days_used: 1 }))).toBe('Fenêtre : incomplète (1 jour disponible)');
+  });
+});
+
+describe('§10.8 v2.15 (E4) : « n < 1 » pour un n seul (critère Affichage M38)', () => {
+  it('games_wr 0,47619 sous le seuil → « — » suivi de « n < 1 » ; decks 0,25 → « volume insuffisant (n < 1) »', () => {
+    const r = row({ games_wr: 0.47619, display: { usage: 'shown', winrate: 'hidden', winrate_in: 'hidden' } });
+    const cell = winrateCell({ ...r, display: r.display.winrate });
+    expect(cell.main).toBe('—');
+    expect(spec(cell.detail)).toBe('n < 1');
+    expect(cell.detail).toBe('n\u00a0<\u00a01');
+    const insufficient = usageCell(row({ display: { usage: 'insufficient', winrate: 'hidden', winrate_in: 'hidden' } }), win(0.25));
+    expect(spec(insufficient.note)).toBe('volume insuffisant (n < 1)');
+    expect(spec(referenceText(ref({ display: 'hidden', ref_wr_n: 0.5 })))).toBe('— (non publiée, n < 1)');
+  });
+});
+
+describe('S3 v2.15 : textes exacts H1 et H2', () => {
+  it('H1 : jours manquants regroupés en plages (exemples de la spec)', () => {
+    expect(historyNoDataText(['2026-11-17'])).toBe('Pas de données : 17/11/2026.');
+    const days = ['2026-11-17', ...Array.from({ length: 10 }, (_, i) => `2026-11-${String(15 - i).padStart(2, '0')}`)];
+    expect(historyNoDataText(days)).toBe('Pas de données : du 06/11/2026 au 15/11/2026, 17/11/2026.');
+  });
+  it('H1 omise si aucun jour ne manque', () => {
+    expect(historyNoDataText([])).toBeNull();
+  });
+  it('H2 inchangé', () => {
+    expect(SERIES_OTHER_METHOD_TEXT).toBe(
+      'Pas de données : la série de cette saison a été calculée avec une autre méthode de comptage que les chiffres du jour.',
+    );
+  });
+});
+
+describe('Q54 (b), D115 : phrase provisoire qui nomme la méthode d’une saison passée', () => {
+  it('méthode connue : nom lisible et clé ; inconnue : clé seule', () => {
+    expect(seasonMethodText('recent_cap_v1')).toBe(
+      `Méthode de comptage de cette saison : ${METHOD_NAMES.recent_cap_v1} (\`recent_cap_v1\`), différente de celle des chiffres du jour.`,
+    );
+    expect(seasonMethodText('player_weight_v1')).toBe(
+      'Méthode de comptage de cette saison : pondération par joueur (`player_weight_v1`), différente de celle des chiffres du jour.',
+    );
+    expect(seasonMethodText('other_v0')).toBe('Méthode de comptage de cette saison : `other_v0`, différente de celle des chiffres du jour.');
+  });
+  it('les noms ne réutilisent pas les textes de l’ancienne méthode (check:dist)', () => {
+    for (const name of Object.values(METHOD_NAMES)) expect(name).not.toMatch(/plafond|les plus récents/i);
   });
 });

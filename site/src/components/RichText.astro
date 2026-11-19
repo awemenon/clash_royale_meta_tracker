@@ -1,0 +1,7 @@
+---
+// Texte de la spec (S4) : `**gras**` → <strong>, `` `code` `` → <code>, le reste tel quel.
+import { richParts } from '../lib/method';
+interface Props { text: string }
+const { text } = Astro.props;
+---
+{richParts(text).map((p) => (p.kind === 'strong' ? <strong>{p.text}</strong> : p.kind === 'code' ? <code>{p.text}</code> : p.text))}

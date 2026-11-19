@@ -1,6 +1,7 @@
 /**
- * Données lues par le site au build : snapshot `card_snapshot/1` (`data/snapshots/AAAA-MM-JJ.json`)
- * et séries `card_series/1` (`data/site/series-<saison>.json`). Schéma de référence :
+ * Données lues par le site au build : snapshot `card_snapshot/1|2` (`data/snapshots/AAAA-MM-JJ.json`)
+ * et séries `card_series/1|2` (`data/site/series-<saison>.json`) ; `/2` (D108) : comptes pondérés
+ * (nombres décimaux), Σw², `sides_raw`, méthode et `signal_readiness` (M46). Schéma de référence :
  * `docs/snapshot.schema.json` (ARCHITECTURE §11.7). Toutes les valeurs sont produites par
  * `tracker.analyze` : le site ne calcule aucune métrique (P2), il trie, filtre et met en forme.
  * Taux, intervalles, écarts et deltas sont des fractions (0,02 = 2 points) ; un champ vide vaut null.
@@ -42,6 +43,9 @@ export interface CardMetrics extends CardCounts {
   winrate_ci: Interval | null;
   g_in: number;
   g_out: number;
+  /** `/2` (D108) : Σw² de `games_wr` et de `g_out` (absents des fichiers `/1`). */
+  games_wr_w2?: number;
+  g_out_w2?: number;
   winrate_in: number | null;
   winrate_in_ci: Interval | null;
   ref_c: number | null;
@@ -73,7 +77,6 @@ export interface WindowMeta {
 
 export interface Totals {
   decks: number;
-  sides_capped: number;
   sides_unranked: number;
   wins: number;
   losses: number;
@@ -82,7 +85,24 @@ export interface Totals {
   losses_opp_out: number;
   variant_known: number;
   unranked_share: number | null; // M33 : part des decks face à un adversaire hors segment
-  capped_share: number | null;
+  /** `/2` (D108) : côtés candidats bruts, part de poids retirée, Σw² (absents d'un `/1`, qui reste lu). */
+  sides_raw?: number;
+  weight_removed_share?: number | null;
+  decks_w2?: number;
+  games_w2?: number;
+  games_opp_out_w2?: number;
+}
+
+/** M46 (`/2`) : calculabilité des signaux. */
+export interface ReadinessGroup {
+  ready: boolean;
+  first_day: string | null;
+  first_publication: string | null;
+}
+export interface SignalReadiness {
+  reference_segment: number;
+  valid_streak: number;
+  groups: Record<string, ReadinessGroup>;
 }
 
 /** M43 : winrate moyen d'un deck du segment, global et par strate d'adversaire. */
@@ -153,7 +173,7 @@ export interface CardRef {
 export type Threshold = number | string | boolean | number[] | string[] | Record<string, number>;
 
 export interface Snapshot {
-  schema: 'card_snapshot/1';
+  schema: 'card_snapshot/1' | 'card_snapshot/2';
   D: string; // AAAA-MM-JJ
   season_id: string;
   computed_at: string | null;
@@ -172,6 +192,8 @@ export interface Snapshot {
   windows: WindowKey[];
   segments: Record<SegmentKey, SegmentStats>;
   signals: Signal[];
+  /** `/2` seulement ; absent d'un `/1` = « tous les types calculables » (M46, compatibilité). */
+  signal_readiness?: SignalReadiness;
   cards: Record<string, CardRef>;
   calibration: Record<string, unknown> | null;
 }
@@ -208,7 +230,9 @@ export interface SeriesCard extends CardMetrics {
 }
 
 export interface Series {
-  schema: 'card_series/1';
+  schema: 'card_series/1' | 'card_series/2';
+  /** `/2` : méthode de comptage des lignes (M41 v2.13) ; absente d'un `/1` = `recent_cap_v1`. */
+  card_stats_method?: string;
   season_id: string;
   until: string;
   source: 'collect' | 'j0_probe';

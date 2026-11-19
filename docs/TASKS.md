@@ -1,7 +1,7 @@
 # Tâches — J0 (Faisabilité) puis MVP (Collecte fiable)
 
 > Propriétaire : **game-architect**. Exécutant : **gameplay-developer** (sauf mention humain / director).
-> Références : `docs/GDD.md` (spec v2.8 au lot L59b ; règles M…, critères §9.2, §9.3, §10.9), `docs/ARCHITECTURE.md`.
+> Références : `docs/GDD.md` (spec v2.8 au lot L59b, v2.13 pour T50–T59 ; règles M…, critères §9.2, §9.3, §10.9), `docs/ARCHITECTURE.md`.
 > Chaque tâche fait au plus une demi-journée. « Fin » = commande ou test vérifiable.
 > Tous les tests sont hors réseau et sans secret, sauf T10, T12, T19b, T20, T35 (exécution) et T36
 > (exécutions réelles). Mise en service : liste ordonnée des actions humaines en ARCHITECTURE §11.9.
@@ -28,6 +28,7 @@ agents différents. Une vague commence quand ses dépendances sont faites.
 | 9 | **T24** (après T23), **T26** (après T22) | collect.py + collect.yml · retention.py + storage + collect.yml |
 | 10 | **T19** → **T19b** → **T20** ; **T21** (fait) | après le rapport J0 ; T20 attend T22–T26, T26b, T16c |
 | 11 (site v1) | **T28**, **T29**, **T32**, **T33** en parallèle ; puis **T30**, **T31**, **T34** ; puis **T35** → **T36** → **T37** | migration · analyze.py · cards.py · site/ ; voir « Site v1 » |
+| 12 (D108, pondération) | **T50** → **T51**, **T52** (en série : analyze.py) → **T53** ; **T54**, **T55** après T52 ; **T56** (site), **T57** (motion) en parallèle dès la spec v2.13 ; puis **T58** (bascule) → **T59** (QA) | analyze.py · storage/ · demo_aggregates + fixtures · repair_variants.py · site/ · motion/ ; voir « Pondération M30 » |
 
 Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en vague 1 ; T11 avant la fin de T12).
 
@@ -50,8 +51,10 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Fichiers : `tracker/normalize.py` (`pack_levels`, `pack_variants`, branchement dans `normalize_battle`), `tests/test_normalize.py`
   - Dépend de : T1 (même fichier)
   - Détail : niveau normalisé `level + (MAX_CARD_LEVEL − maxLevel)` (hypothèse [J0], une fonction isolée
-    pour changer de règle), `LEVEL_BITS` par carte dans l'ordre trié ; variantes `VARIANT_BITS` (1 si
-    `evolutionLevel` ≥ 1 ; héros = 2 quand le champ sera connu). `None` si l'information manque.
+    pour changer de règle), `LEVEL_BITS` par carte dans l'ordre trié ; variantes `VARIANT_BITS` lues sur
+    `evolutionLevel` de la carte du deck joué (M14 v2.12, D99) : absent ou `0` → 0 normale, `1` → 1
+    évolution, `2` → 2 héros, toute autre valeur (dont `3`, vu seulement en `boatBattle`, D101 (2)) →
+    inconnue, `variants_x` vide pour le côté. `None` si l'information manque.
   - Fin : tests aller-retour (pack puis unpack) ; 40 bits utiles max ; `None` sur une carte sans `level`.
 
 - [x] **T3 — Seau à jetons, backoff, coupe-circuit** · M4, M5
@@ -577,3 +580,127 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     `dist/`, sur fixtures ; 0 bloquant, 0 majeur, B1–B8 et E1–E9 tranchés (D63). Reste, après la mise en
     ligne : recomptages sur données de collecte, 20 nombres du site retrouvés dans le snapshot, accès
     anonyme sur Supabase, mesures de calibration.
+
+## Pondération M30 — comptes pondérés (D108, spec v2.13, ARCHITECTURE §5.4, §6.2, §11.7, §11.10)
+
+> Chantier complet sur la branche, **PR relue par l'humain** avant fusion (D108). Migration 4 et schéma
+> `/2` faits (L91). Noms de colonnes et de champs : ARCHITECTURE §5.4 et §11.7, alignés sur M33/M41 v2.13.
+> Tant que T51 n'est pas fait, le job `postgres` de `ci.yml` (qui applique toutes les migrations) a
+> 11 tests rouges qui attendent `sides_capped` (liste en ARCHITECTURE §6.2), et
+> `test_previous_migration_untouched` l'est aussi sans base.
+
+- [x] **T49b — Migration 4, schéma `/2`, architecture** · M30, M33, M37, M41 · *game-architect* (L91)
+  - Fichiers : `supabase/migrations/20261119000000_card_counts_weighted_d108.sql`,
+    `docs/snapshot.schema.json`, `docs/ARCHITECTURE.md`, `tracker/config.py` (`CARD_STATS_METHOD`,
+    `WEIGHT_DECIMALS`, `WEIGHT_TOL_REL`, `WEIGHT_TOL_PER_TERM`), `.github/workflows/analyze-preview.yml`
+  - Fait : migration idempotente testée sur PostgreSQL 16 local (1–3, lignes du plafond, 4 deux fois,
+    contraintes, droits `anon`, retour arrière) ; schéma à quatre formes (`/1` lus, `/2` produits).
+
+- [x] **T50 — Poids exacts et comptes quotidiens pondérés** · M30, M33, M34, M31
+  - Fichiers : `tracker/analyze.py` (`apply_cap` → `side_weights`, `compute_daily`, `daily_rows`,
+    `check_invariants`), `tests/test_analyze_daily.py`
+  - Détail : `n(p, d)` sur les côtés candidats tous segments confondus, `w = Fraction(10, n)` borné à 1
+    (`w = 1` si `PER_PLAYER_DAILY_CAP_ENABLED = false`) ; comptage d'entiers par valeur de `n` puis une
+    somme de fractions par clé (§11.10, « Durée ») ; Σw² (`games_wr_w2`, `games_opp_out_w2`, `decks_w2`,
+    `games_w2`), `sides_raw` (entier, côtés candidats du segment) ; arrondi unique à `WEIGHT_DECIMALS`
+    (`ROUND_HALF_UP`) en `Decimal` ; `method = CARD_STATS_METHOD` sur chaque ligne ; invariants en mémoire
+    (exacts, borne `WEIGHT_TOL_REL`) et sur valeurs arrondies (`WEIGHT_TOL_PER_TERM × t`), dont
+    `decks ≤ sides_raw`, Σw² ≤ Σw, `games_opp_out_w2 ≤ games_w2 ≤ decks_w2`, `decks² / decks_w2 ≤ sides_raw`,
+    emboîtement de `sides_raw` et `decks_w2`, Σw = `min(n, 10)` par joueur-jour.
+  - Fin : critères §10.9 v2.13 « Pondération (M30) » (12 combats → 12 côtés à 0,833333, poids total 10),
+    jour du reset (6 + 14 parties → `w = 0,5`, 3 et 7 decks), cap désactivé (`decks = sides_raw`,
+    Σw² = Σw), « Invariants (M33) » sur 1 000 combats aléatoires avec des joueurs de 1 à 60 parties ;
+    mêmes combats mélangés → lignes identiques (déterminisme) ; en Top 1000, `decks` pondéré = ancien
+    `decks` plafonné sur le même jeu.
+
+- [x] **T51 — Stockages fichiers et Postgres, tests de schéma** · M33, M41 · ARCHITECTURE §5.4, §6.2
+  - Fichiers : `tracker/storage/base.py` (colonnes, `card_daily_check`, `card_daily_methods`),
+    `tracker/storage/files.py` (`Decimal` à la lecture et à l'écriture), `tracker/storage/postgres.py`,
+    `tests/test_storage_contract.py`, `tests/test_retention.py` (lignes de totaux des tests de garde)
+  - Dépend de : T50 (forme des lignes)
+  - Fin : contrat vert sur les deux stockages, base migrée 1–4 (`ci.yml` inchangé) : comptes relus égaux
+    en `Decimal` avec des poids 10/12 et 10/7, ligne violant un invariant refusée par les deux,
+    `card_daily_methods` ; `test_previous_migration_untouched` → « une seule migration crée
+    `card_daily_stats` » ; `test_card_daily_columns_match_migration` lit aussi les `add column` /
+    `drop column` de la migration 4 ; `test_anon_reads_only_aggregates` écrit avec les nouvelles colonnes.
+  - Fait (L92) : contraintes de ligne de la migration 4 appliquées par les deux stockages
+    (`card_daily_row_errors`), `Decimal` relu des deux côtés, `card_daily_methods(season, since)` ;
+    suite verte sans base et sur PostgreSQL 16 migré 1–4.
+
+- [x] **T52 — Fenêtres, Wilson sur `n_eff`, seuils, signaux, snapshot et séries `/2`** · M35–M40, M43, M44, M46
+  - Fichiers : `tracker/analyze.py` (`wilson`, `references`, `card_window_metrics`, `window`,
+    `trend_signal`, `anomaly_signal`, `build_snapshot`, `build_series`, `SNAPSHOT_SCHEMA = "card_snapshot/2"`,
+    `SERIES_SCHEMA = "card_series/2"`, `CARD_STATS_METHOD` dans `SNAPSHOT_THRESHOLD_KEYS`),
+    `tests/test_analyze_signals.py`, `tests/test_analyze_daily.py`
+  - Dépend de : T50 ; **M46 `signal_readiness`** (L79) : si son code n'est pas encore fait, il entre ici
+    (le schéma `/2` l'exige, ARCHITECTURE §11.7)
+  - Détail : fenêtres = sommes des valeurs stockées (`Decimal`) ; Wilson (M37) avec `p = Σw succès / Σw`
+    et `n_eff = (Σw)² / Σw²` (règle de Q53 dans une seule fonction, `n_eff`) ; seuils M38–M40, M44, M46
+    comparés aux valeurs stockées ; `z` des signaux sur `W` (Q52) ; champs `/2` : `sides_raw`,
+    `weight_removed_share`, `decks_w2`, `games_w2`, `games_opp_out_w2` (totaux), `games_wr_w2`, `g_out_w2`
+    (cartes), `card_stats_method` (séries).
+  - Fin : exemples de M37 (sans poids, (a) → [0,4524 ; 0,6439], (b) → [0,3810 ; 0,6190], (c)) ; critères
+    §10.9 v2.13 M38, M43 (victoire entre deux côtés comptés = `w_gagnant` / `w_perdant`) ; snapshot et
+    séries valides contre `docs/snapshot.schema.json` en `/2`.
+  - Fait (L92) : `WILSON_N_MODE = "sum_w"` (v2.14, D111), `"kish"` en mesure seulement, garde-fou de
+    publication ; `signal_readiness` (M46) ; M35 lu littéralement (un jour invalide sans ligne de totaux
+    rend une fenêtre de longueur fixe incomplète, comme les exemples de M46).
+
+- [x] **T53 — Recalcul de saison sur changement de méthode, `--dry-run`** · M41 v2.13 · ARCHITECTURE §11.10
+  - Fichiers : `tracker/analyze.py` (`run_collect`, `publish_collect`, `main`), `tests/test_analyze_daily.py`
+    ou nouveau `tests/test_method_change.py`
+  - Dépend de : T51, T52
+  - Fin : base de test avec des lignes `recent_cap_v1` de la saison → tous les jours de la saison ≥ `C`
+    recalculés en une transaction, toutes les lignes en `player_weight_v1`, snapshot conservé d'une autre
+    méthode régénéré (même `D`, `last_run_at` repris), séries `/2` ; 2e exécution : fenêtre normale
+    `D − 2 … D`, aucun fichier réécrit ; jour < `C` d'une autre méthode : non recalculé et ne redéclenche
+    pas le recalcul ; `--dry-run` : aucune écriture (tables et fichiers identiques), résumé par jour
+    (`decks` avant → après, `sides_raw`, `weight_removed_share`, violations) ; lecture jour par jour.
+
+- [x] **T54 — Mode J0, données de démonstration et fixtures du site** · M41 (J0), T34
+  - Fichiers : `tracker/demo_aggregates.py`, `tests/test_analyze_j0.py`, `tests/test_demo_aggregates.py`,
+    `site/test/fixtures/` (`generate.mjs`, `collect/`, `j0/`), `tests/test_site_fixtures.py`
+  - Dépend de : T52
+  - Fin : `run_j0` produit du `/2` ; fixtures régénérées en `/2` (plus une fixture `/1` gardée pour le test
+    de lecture des anciens fichiers) ; `tests/test_site_fixtures.py` vert.
+  - Fait (L92) : fixtures `/2` (comptes ×7/8), `collect/snapshots/2026-11-12.json` gardé en `/1` ; site :
+    lecture `/1` et `/2` (types et `SNAPSHOT_SCHEMAS`/`SERIES_SCHEMAS`) ; affichage et textes : T56.
+
+- [x] **T55 — `repair_variants` et rejeu** · M14, M41 · D99, D101
+  - Fichiers : `tracker/repair_variants.py` (`recompute` : nouvelles colonnes, `method`, comparaison des
+    seules colonnes de variantes en `Decimal`), `tests/test_repair_variants.py`, `tests/test_replay.py`
+  - Dépend de : T51
+  - Fin : réparation en simulation et réelle sur base de test pondérée : seules les colonnes de variantes
+    changent ; rejeu d'une archive (`collect --replay`) puis `analyze` → lignes identiques à un calcul
+    direct ; aucune ligne écrite sans `method`.
+
+- [x] **T56 — Site : lecture `/1` et `/2`, affichage des comptes pondérés, textes** · §10.8, S3, S4 · *L93*
+  - Fichiers : `site/src/lib/data.ts` (`SNAPSHOT_SCHEMAS = ['card_snapshot/1', 'card_snapshot/2']`, idem
+    séries), `site/src/lib/types.ts`, composants des comptes et de S4, tests vitest
+  - Dépend de : spec v2.13 ; fixtures de T54 pour la CI
+  - Fin : comptes pondérés tronqués à l'entier (« < 1 » entre 0 et 1) ; textes exacts de S4 v2.13
+    (« Pondération », `weight_removed_share`, sixième limite) ; historique S3 : un snapshot d'une autre
+    méthode que celui du jour → « pas de données » ; build sur fixtures `/1` et `/2`.
+
+- [ ] **T57 — Vidéos `motion/` et `motion/portrait/`** · *game-artist, L94*
+  - Fichiers : `motion/index.html`, `motion/render.js`, `motion/portrait/…`
+  - Dépend de : spec v2.13 ; nouveau rendu sur un snapshot `/2` publié après T58 (§11.10 étape 7, B20 :
+    lot dédié après le recalcul réel de la saison)
+  - Fin : scène « parties → decks » décrivant la pondération (plus « 10 dernières parties ») ; MP4 rendus
+    à nouveau depuis les chiffres pondérés (usage, winrate, `REF_WR`, total de decks du snapshot `/2`).
+
+- [ ] **T58 — Bascule en production** · *humain + director* · ARCHITECTURE §11.10
+  - Dépend de : T50–T56 fusionnés après relecture de l'humain ; **avant le 2026-12-07 08:00**
+  - Étapes : `SITE_DATA_ENABLED = false` → migration 4 (SQL Editor) + contrôles → fusion → « Analyze
+    preview (simulation) » → `SITE_DATA_ENABLED = true` → « Site data » à la main ; fusion → publication
+    enchaînées en moins d'une heure (A1). Arrêt seulement sur violation d'invariant ou contrôle Σmin(n, 10)
+    en échec ; alors revert de la PR → retour arrière SQL → publication au plafond (A2, D114).
+  - Fin : toutes les lignes de 2026-11 en `player_weight_v1` ; `data/` de la saison en `/2` ; 2e
+    exécution de `site-data.yml` sans recalcul de saison (commit seulement si un passage de collecte a eu
+    lieu entre-temps) ; site déployé ; T57 (vidéos) lancée.
+
+- [ ] **T59 — QA v2.13** · §10.9 · *qa-tester*
+  - Dépend de : T58
+  - Fin : recomptage pondéré indépendant (3 cartes × 3 segments × 1 jour : `decks`, `A`, `wins`,
+    `losses`, `draws`, `Mi`, `games_wr_w2`…) ; mesures de calibration (`weight_removed_share`, `n_eff`
+    contre `sides_raw`, pour Q53) transmises au director.

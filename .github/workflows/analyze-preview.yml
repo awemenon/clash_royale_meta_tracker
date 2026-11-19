@@ -1,0 +1,48 @@
+# Aperçu (simulation) de la publication des agrégats de cartes (D108, lot L91 ; ARCHITECTURE §11.10).
+# Exécute exactement le calcul de site-data.yml (tracker.analyze --storage postgres --root .) avec --dry-run :
+# rien n'est écrit, ni en base ni dans data/, aucun commit, aucun déploiement. Le résumé dit ce que la
+# prochaine publication ferait : jour D, jours recalculés, recalcul de toute la saison si des lignes portent
+# une autre méthode que CARD_STATS_METHOD (M41 v2.13), snapshots régénérés, comptes par jour et segment
+# avant → après (decks, sides_raw, weight_removed_share), invariants M33.
+# Usage prévu : la bascule D108 (étape « aperçu », après la migration 4 et la fusion, avant de remettre
+# SITE_DATA_ENABLED). Réutilisable avant toute publication délicate.
+# Lancement à la main SEULEMENT (onglet Actions, branche main) ; aucune planification (D36). Pas de garde
+# SITE_DATA_ENABLED : l'aperçu tourne justement pendant que la publication est coupée.
+# Même groupe de concurrence que site-data.yml : il lit les tables que la publication écrit.
+name: Analyze preview (simulation)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-data
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # git_sha du snapshot = dernier commit hors data/, comme site-data.yml
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Installer
+        run: pip install ".[postgres]"
+
+      - name: Commit du code (hors data/)
+        run: |
+          CODE_SHA=$(git log -1 --format=%H -- . ':(exclude)data')
+          echo "CODE_SHA=${CODE_SHA:-$GITHUB_SHA}" >> "$GITHUB_ENV"
+
+      - name: Simulation (tracker.analyze --dry-run)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: python -m tracker.analyze --storage postgres --root . --git-sha "$CODE_SHA" --dry-run

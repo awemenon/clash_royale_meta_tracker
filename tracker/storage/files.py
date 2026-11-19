@@ -17,6 +17,7 @@ import os
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -33,9 +34,12 @@ from tracker.models import (
     is_replay,
 )
 from tracker.storage.base import (
+    CARD_DAILY_STATS_DECIMALS,
     CARD_DAILY_STATS_KEY,
+    CARD_DAILY_TOTALS_DECIMALS,
     CARD_DAILY_TOTALS_KEY,
     card_daily_check,
+    card_decimal,
     quality_daily_data,
 )
 
@@ -48,6 +52,8 @@ _BATTLES = "battles"
 _QUALITY = "quality_daily"
 _CARD_STATS = "card_daily_stats"
 _CARD_TOTALS = "card_daily_totals"
+
+_CARD_DECIMALS = {_CARD_STATS: CARD_DAILY_STATS_DECIMALS, _CARD_TOTALS: CARD_DAILY_TOTALS_DECIMALS}
 
 # Champs comparés pour détecter un conflit de fusion (M10 : couronnes ou decks).
 _CONFLICT_FIELDS = ("crowns_a", "crowns_b", "deck_a", "deck_b")
@@ -63,6 +69,10 @@ def _to_json(value: Any) -> Any:
         return value.astimezone(timezone.utc).isoformat()
     if isinstance(value, date):
         return value.isoformat()
+    if isinstance(value, Decimal):
+        # nombre JSON de même écriture décimale (≤ 14 chiffres, numeric(14, 6)) : relu exactement en
+        # `Decimal` (`parse_float=Decimal`, D108, ARCHITECTURE §5.4)
+        return int(value) if value == value.to_integral_value() else float(value)
     if isinstance(value, tuple):
         return [_to_json(v) for v in value]
     if isinstance(value, list):
@@ -70,6 +80,14 @@ def _to_json(value: Any) -> Any:
     if isinstance(value, dict):
         return {str(k): _to_json(v) for k, v in value.items()}
     return value  # StrEnum est un str : sérialisé tel quel
+
+
+def _card_row(row: dict[str, Any], decimals: tuple[str, ...]) -> dict[str, Any]:
+    """Ligne `card_daily_*` en mémoire : comptes en `Decimal` à 6 décimales (comme `numeric(14, 6)`),
+    dates en ISO 8601. Le fichier JSON les écrit en nombres (`_to_json`)."""
+    out = {k: _to_json(v) for k, v in row.items() if k not in decimals}
+    out.update({k: card_decimal(row[k]) for k in decimals})
+    return out
 
 
 def _dump(obj: Any) -> dict[str, Any]:
@@ -113,7 +131,16 @@ class FileStorage:
         if table not in self._tables:
             path = self._path(table)
             empty: Any = [] if table in (_RUNS, _RANKINGS, _CARD_STATS, _CARD_TOTALS) else {}
-            self._tables[table] = json.loads(path.read_text("utf-8")) if path.exists() else empty
+            if not path.exists():
+                self._tables[table] = empty
+            elif table in _CARD_DECIMALS:  # comptes pondérés relus en Decimal à 6 décimales (§5.4)
+                rows = json.loads(path.read_text("utf-8"), parse_float=Decimal)
+                for row in rows:
+                    for col in _CARD_DECIMALS[table]:
+                        row[col] = card_decimal(row[col])
+                self._tables[table] = rows
+            else:
+                self._tables[table] = json.loads(path.read_text("utf-8"))
         return self._tables[table]
 
     def _flush(self, table: str) -> None:
@@ -121,7 +148,7 @@ class FileStorage:
         path = self._path(table)
         tmp = path.with_suffix(".json.tmp")
         tmp.write_text(
-            json.dumps(self._tables[table], ensure_ascii=False, sort_keys=True, indent=0), "utf-8"
+            json.dumps(self._tables[table], ensure_ascii=False, sort_keys=True, indent=0, default=_to_json), "utf-8"
         )
         os.replace(tmp, path)
 
@@ -350,7 +377,8 @@ class FileStorage:
         self, days: Iterable[date], stats: Iterable[dict[str, Any]], totals: Iterable[dict[str, Any]]
     ) -> None:
         wanted, stats_rows, totals_rows = card_daily_check(days, stats, totals)
-        encoded = [[_to_json(r) for r in stats_rows], [_to_json(r) for r in totals_rows]]
+        encoded = [[_card_row(r, CARD_DAILY_STATS_DECIMALS) for r in stats_rows],
+                   [_card_row(r, CARD_DAILY_TOTALS_DECIMALS) for r in totals_rows]]
         keep = {d.isoformat() for d in wanted}
         replaced = []
         for table, key, new in ((_CARD_STATS, CARD_DAILY_STATS_KEY, encoded[0]),
@@ -374,6 +402,11 @@ class FileStorage:
     def card_totals_last_day(self, season_id: str) -> date | None:
         days = [r["day"] for r in self._table(_CARD_TOTALS) if r["season_id"] == season_id]
         return date.fromisoformat(max(days)) if days else None
+
+    def card_daily_methods(self, season_id: str, since: date | None = None) -> set[str]:
+        lo = since.isoformat() if since is not None else ""
+        return {r["method"] for table in (_CARD_STATS, _CARD_TOTALS) for r in self._table(table)
+                if r["season_id"] == season_id and r["day"] >= lo}
 
     # ----------------------------------------------------------------- M25, M26
 

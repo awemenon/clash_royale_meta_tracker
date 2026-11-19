@@ -4,8 +4,10 @@ garantit seulement la sémantique d'upsert de M10 et les lectures nécessaires."
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Protocol
 
 from tracker.models import (
@@ -50,36 +52,106 @@ QUALITY_DAILY_COLUMNS: frozenset[str] = frozenset(
 )
 
 
-# Agrégats de cartes (M33, M41, migration `*_card_stats.sql`) : clé puis colonnes, dans l'ordre du
-# schéma. Vérifiées contre `supabase/migrations/` par `tests/test_storage_contract.py`.
+# Agrégats de cartes (M33, M41 ; migrations `*_card_stats.sql` et 4 `*_card_counts_weighted_d108.sql`) : clé
+# puis colonnes, dans l'ordre du schéma (colonnes de la migration 4 ajoutées en fin de table, `sides_capped`
+# retirée). Vérifiées contre `supabase/migrations/` par `tests/test_storage_contract.py`.
 CARD_DAILY_STATS_KEY: tuple[str, ...] = ("season_id", "day", "segment", "card_id")
 CARD_DAILY_STATS_COLUMNS: tuple[str, ...] = CARD_DAILY_STATS_KEY + (
     "appearances", "mirror_appearances", "wins", "losses", "draws", "wins_opp_out", "losses_opp_out",
     "evo_appearances", "hero_appearances", "variant_known",
     "partial_day", "hours", "config_hash", "computed_at",
+    "games_wr_w2", "games_opp_out_w2", "method",
 )
 CARD_DAILY_TOTALS_KEY: tuple[str, ...] = ("season_id", "day", "segment")
 CARD_DAILY_TOTALS_COLUMNS: tuple[str, ...] = CARD_DAILY_TOTALS_KEY + (
-    "decks", "sides_capped", "sides_unranked", "wins", "losses", "draws",
+    "decks", "sides_unranked", "wins", "losses", "draws",
     "wins_opp_out", "losses_opp_out",
     "variant_known", "partial_day", "hours", "config_hash", "computed_at",
+    "decks_w2", "games_w2", "games_opp_out_w2", "sides_raw", "method",
 )
+# D108, migration 4 : comptes pondérés et Σw², `numeric(14, 6)` ; relus en `Decimal` à 6 décimales par
+# les deux stockages (ARCHITECTURE §5.4). `sides_raw` reste un entier.
+CARD_DAILY_STATS_DECIMALS: tuple[str, ...] = (
+    "appearances", "mirror_appearances", "wins", "losses", "draws", "wins_opp_out", "losses_opp_out",
+    "evo_appearances", "hero_appearances", "variant_known", "games_wr_w2", "games_opp_out_w2",
+)
+CARD_DAILY_TOTALS_DECIMALS: tuple[str, ...] = (
+    "decks", "sides_unranked", "wins", "losses", "draws", "wins_opp_out", "losses_opp_out", "variant_known",
+    "decks_w2", "games_w2", "games_opp_out_w2",
+)
+CARD_DAILY_DECIMAL_PLACES = 6  # numeric(14, 6) (WEIGHT_DECIMALS, M33)
+_Q = Decimal(1).scaleb(-CARD_DAILY_DECIMAL_PLACES)
+_METHOD = re.compile(r"^[a-z0-9_]+$")
+
+
+def card_decimal(value: Any) -> Decimal:
+    """Compte relu : `Decimal` à 6 décimales (entier, chaîne ou `Decimal` ; un flottant passe par son
+    écriture décimale la plus courte, exacte pour ≤ 15 chiffres significatifs)."""
+    if isinstance(value, bool) or value is None:
+        raise ValueError(f"compte invalide : {value!r}")
+    d = value if isinstance(value, Decimal) else Decimal(str(value))
+    return d.quantize(_Q, rounding=ROUND_HALF_UP)
+
+
+def _tol(t: int) -> Decimal:
+    return Decimal(t) * Decimal("1e-6")  # WEIGHT_TOL_PER_TERM × t, comme les contraintes de la migration 4
+
+
+def card_daily_row_errors(row: dict[str, Any], table: str) -> list[str]:
+    """Contraintes d'une ligne de la migration 4 (invariants M33 sur valeurs stockées, tolérance écrite en
+    dur `1e-6 × t`, bornes des Σw², format de `method`), appliquées par les deux stockages avant écriture
+    (D25 : même refus). Les invariants sur plusieurs lignes sont vérifiés par `analyze`."""
+    v = {k: card_decimal(row[k]) for k in (CARD_DAILY_STATS_DECIMALS if table == "stats"
+                                           else CARD_DAILY_TOTALS_DECIMALS)}
+    errors = [k for k, x in v.items() if x < 0]
+    if not isinstance(row.get("method"), str) or not _METHOD.match(row["method"]):
+        errors.append("method")
+    if table == "stats":
+        checks = {
+            "m33": abs(v["wins"] + v["losses"] + v["draws"] + v["mirror_appearances"] - v["appearances"]) <= _tol(5),
+            "opp_out": v["wins_opp_out"] <= v["wins"] + _tol(2) and v["losses_opp_out"] <= v["losses"] + _tol(2),
+            "variants": (v["evo_appearances"] + v["hero_appearances"] <= v["variant_known"] + _tol(3)
+                         and v["variant_known"] <= v["appearances"] + _tol(2)),
+            "w2": (v["games_wr_w2"] <= v["wins"] + v["losses"] + v["draws"] + _tol(4)
+                   and v["games_opp_out_w2"] <= v["wins_opp_out"] + v["losses_opp_out"] + _tol(3)
+                   and v["games_opp_out_w2"] <= v["games_wr_w2"] + _tol(2)),
+        }
+    else:
+        raw = row.get("sides_raw")
+        if not isinstance(raw, int) or isinstance(raw, bool) or raw < 0:
+            return [*errors, "sides_raw"]
+        checks = {
+            "results": abs(v["wins"] + v["losses"] + v["draws"] - v["decks"]) <= _tol(4),
+            "unranked": (v["sides_unranked"] <= v["decks"] + _tol(2)
+                         and v["wins_opp_out"] + v["losses_opp_out"] <= v["sides_unranked"] + _tol(3)),
+            "variants": v["variant_known"] <= v["decks"] + _tol(2),
+            "w2": (v["decks"] <= raw + _tol(2) and v["decks_w2"] <= v["decks"] + _tol(2)
+                   and v["games_w2"] <= v["wins"] + v["losses"] + _tol(3)
+                   and v["games_opp_out_w2"] <= v["wins_opp_out"] + v["losses_opp_out"] + _tol(3)
+                   and v["games_opp_out_w2"] <= v["games_w2"] + _tol(2) and v["games_w2"] <= v["decks_w2"] + _tol(2)),
+        }
+    return errors + [name for name, ok in checks.items() if not ok]
 
 
 def card_daily_check(
     days: Iterable[date], stats: Iterable[dict[str, Any]], totals: Iterable[dict[str, Any]]
 ) -> tuple[set[date], list[dict[str, Any]], list[dict[str, Any]]]:
-    """Validation commune de `upsert_card_daily` (avant toute écriture) : colonnes exactes et jour
-    de chaque ligne parmi `days`. `ValueError` sinon."""
+    """Validation commune de `upsert_card_daily` (avant toute écriture) : colonnes exactes, jour de
+    chaque ligne parmi `days` et contraintes de ligne de la migration 4 (`card_daily_row_errors`).
+    `ValueError` sinon (rien n'est écrit)."""
     wanted = set(days)
     checked: tuple[list[dict[str, Any]], list[dict[str, Any]]] = ([], [])
-    for rows, columns, out in ((stats, CARD_DAILY_STATS_COLUMNS, checked[0]),
-                               (totals, CARD_DAILY_TOTALS_COLUMNS, checked[1])):
+    for rows, columns, out, table in ((stats, CARD_DAILY_STATS_COLUMNS, checked[0], "stats"),
+                                      (totals, CARD_DAILY_TOTALS_COLUMNS, checked[1], "totals")):
         for row in rows:
             if set(row) != set(columns):
                 raise ValueError(f"colonnes inattendues : {sorted(set(row) ^ set(columns))}")
             if row["day"] not in wanted:
                 raise ValueError(f"ligne du jour {row['day']} hors des jours remplacés")
+            errors = card_daily_row_errors(row, table)
+            if errors:
+                key = tuple(row[k] for k in (CARD_DAILY_STATS_KEY if table == "stats" else CARD_DAILY_TOTALS_KEY))
+                raise ValueError(f"card_daily_{table} {key} : contraintes violées {errors}")
             out.append(row)
     return wanted, checked[0], checked[1]
 
@@ -200,12 +272,19 @@ class Storage(Protocol):
 
     def get_card_daily(self, since: date, until: date) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """Lignes `card_daily_stats` et `card_daily_totals` de `day` ∈ [since, until), triées par
-        clé. Valeurs au format JSON : `day` et `computed_at` en ISO 8601."""
+        clé. `day` et `computed_at` en ISO 8601 ; comptes pondérés et Σw² en `Decimal` à 6 décimales
+        (D108, §5.4), `sides_raw` entier."""
         ...
 
     def card_totals_last_day(self, season_id: str) -> date | None:
         """M27 (garde de gel) : plus grand `day` des lignes `card_daily_totals` de la saison
         `season_id` (`AAAA-MM`), `None` si la saison n'a aucune ligne."""
+        ...
+
+    def card_daily_methods(self, season_id: str, since: date | None = None) -> set[str]:
+        """M41 v2.13 (ARCHITECTURE §11.10) : méthodes distinctes (`method`) des lignes `card_daily_stats`
+        et `card_daily_totals` de la saison `season_id` dont `day ≥ since` (toutes si `since` est
+        `None`) ; ensemble vide sans ligne."""
         ...
 
     # --- quota (M25) ------------------------------------------------------

@@ -21,6 +21,7 @@ import traceback
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -850,16 +851,76 @@ def test_battles_between_half_open_and_sorted(storage):
         storage.battles_between(T0.replace(tzinfo=None), T0)
 
 
-def _card_rows(day: date, cards: tuple[int, ...] = (26000000, 26000001), segment: int = 100):
-    meta = {"partial_day": False, "hours": 24, "config_hash": "abc", "computed_at": T0}
+def _card_rows(day: date, cards: tuple[int, ...] = (26000000, 26000001), segment: int = 100,
+               method: str = config.CARD_STATS_METHOD):
+    meta = {"partial_day": False, "hours": 24, "config_hash": "abc", "computed_at": T0, "method": method}
     stats = [{"season_id": "2026-11", "day": day, "segment": segment, "card_id": c, "appearances": 3,
               "mirror_appearances": 1, "wins": 1, "losses": 1, "draws": 0, "wins_opp_out": 1,
-              "losses_opp_out": 0, "evo_appearances": 1, "hero_appearances": 0, "variant_known": 2, **meta}
+              "losses_opp_out": 0, "evo_appearances": 1, "hero_appearances": 0, "variant_known": 2,
+              "games_wr_w2": 2, "games_opp_out_w2": 1, **meta}
              for c in cards]
-    totals = [{"season_id": "2026-11", "day": day, "segment": segment, "decks": 3, "sides_capped": 0,
+    totals = [{"season_id": "2026-11", "day": day, "segment": segment, "decks": 3, "sides_raw": 3,
                "sides_unranked": 1, "wins": 2, "losses": 1, "draws": 0, "wins_opp_out": 1,
-               "losses_opp_out": 0, "variant_known": 2, **meta}]
+               "losses_opp_out": 0, "variant_known": 2, "decks_w2": 3, "games_w2": 3, "games_opp_out_w2": 1,
+               **meta}]
     return stats, totals
+
+
+def _weighted_rows(day: date):
+    """D108 : poids non dyadiques 10/12 (joueur à 12 parties, gagne hors segment) et 10/14 = 5/7 (joueur à
+    14 parties, perd dans le segment), sommes exactes arrondies à 6 décimales comme les écrit `analyze`."""
+    from decimal import Decimal
+
+    from tracker.analyze import round_weight
+
+    w12, w14 = Fraction(10, 12), Fraction(10, 14)
+    r = round_weight
+    stats, totals = _card_rows(day, cards=(26000000,))
+    stats[0].update(appearances=r(w12 + w14), mirror_appearances=Decimal(0), wins=r(w12), losses=r(w14),
+                    draws=Decimal(0), wins_opp_out=r(w12), losses_opp_out=Decimal(0), evo_appearances=Decimal(0),
+                    hero_appearances=Decimal(0), variant_known=r(w14), games_wr_w2=r(w12 ** 2 + w14 ** 2),
+                    games_opp_out_w2=r(w12 ** 2))
+    totals[0].update(decks=r(w12 + w14), sides_raw=2, sides_unranked=r(w12), wins=r(w12), losses=r(w14),
+                     draws=Decimal(0), wins_opp_out=r(w12), losses_opp_out=Decimal(0), variant_known=r(w14),
+                     decks_w2=r(w12 ** 2 + w14 ** 2), games_w2=r(w12 ** 2 + w14 ** 2), games_opp_out_w2=r(w12 ** 2))
+    assert str(totals[0]["decks"]) == "1.547619" and str(totals[0]["decks_w2"]) == "1.204649"
+    return stats, totals
+
+
+def test_card_daily_weighted_counts_roundtrip(storage):
+    """D108, ARCHITECTURE §5.4 : comptes pondérés relus en `Decimal` à 6 décimales, égaux dans les deux
+    stockages ; `sides_raw` entier ; `method` relue."""
+    from decimal import Decimal
+
+    from tracker.storage.base import CARD_DAILY_STATS_DECIMALS, CARD_DAILY_TOTALS_DECIMALS
+
+    d1 = date(2026, 11, 13)
+    stats, totals = _weighted_rows(d1)
+    storage.upsert_card_daily([d1], stats, totals)
+    got_s, got_t = storage.get_card_daily(d1, d1 + timedelta(days=1))
+    for got, want, cols in ((got_s[0], stats[0], CARD_DAILY_STATS_DECIMALS),
+                            (got_t[0], totals[0], CARD_DAILY_TOTALS_DECIMALS)):
+        for col in cols:
+            assert isinstance(got[col], Decimal) and got[col] == want[col], col
+            assert got[col].as_tuple().exponent == -6, col
+        assert got["method"] == config.CARD_STATS_METHOD
+    assert got_t[0]["sides_raw"] == 2 and type(got_t[0]["sides_raw"]) is int
+    assert str(got_t[0]["decks"]) == "1.547619" and str(got_s[0]["mirror_appearances"]) == "0.000000"
+
+
+def test_card_daily_methods(storage):
+    """M41 v2.13 : méthodes distinctes des lignes d'une saison, à partir d'un jour."""
+    assert storage.card_daily_methods("2026-11") == set()
+    d1, d2 = date(2026, 11, 13), date(2026, 11, 14)
+    s1, t1 = _card_rows(d1, method="recent_cap_v1")
+    s2, t2 = _card_rows(d2)
+    storage.upsert_card_daily([d1, d2], s1 + s2, t1 + t2)
+    assert storage.card_daily_methods("2026-11") == {"recent_cap_v1", config.CARD_STATS_METHOD}
+    assert storage.card_daily_methods("2026-11", d2) == {config.CARD_STATS_METHOD}
+    assert storage.card_daily_methods("2026-12") == set()
+    s3, _ = _card_rows(d2, method="recent_cap_v1")
+    storage.upsert_card_daily([d2], s3, t2)  # stats seules d'une autre méthode : vues aussi
+    assert storage.card_daily_methods("2026-11", d2) == {"recent_cap_v1", config.CARD_STATS_METHOD}
 
 
 def test_upsert_card_daily_replaces_whole_days(storage):
@@ -899,8 +960,14 @@ def test_card_totals_last_day(storage):
     assert storage.card_totals_last_day("2026-11") == d1
 
 
-@pytest.mark.parametrize("bad", ["unknown_column", "missing_column", "day_outside"])
+@pytest.mark.parametrize("bad", ["unknown_column", "missing_column", "day_outside", "sides_capped",
+                                 "no_method", "bad_method", "m33", "w2_above_w", "decks_above_raw",
+                                 "raw_not_int", "results"])
 def test_upsert_card_daily_rejects_bad_rows(storage, bad):
+    """Colonnes exactes (`sides_capped` est refusée) et contraintes de ligne de la migration 4, même refus
+    sans écriture par les deux stockages (D25)."""
+    from decimal import Decimal
+
     d1 = date(2026, 11, 13)
     stats, totals = _card_rows(d1)
     storage.upsert_card_daily([d1], stats, totals)
@@ -909,6 +976,22 @@ def test_upsert_card_daily_rejects_bad_rows(storage, bad):
         new_stats[0]["usage"] = 0.5
     elif bad == "missing_column":
         del new_totals[0]["sides_unranked"]
+    elif bad == "sides_capped":
+        new_totals[0]["sides_capped"] = 0
+    elif bad == "no_method":
+        del new_stats[0]["method"]
+    elif bad == "bad_method":
+        new_totals[0]["method"] = "Player-Weight"
+    elif bad == "m33":  # wins + losses + draws + Mi = A à 5 × 10⁻⁶ près : 10⁻⁵ refusé
+        new_stats[0]["wins"] = Decimal("1.00001")
+    elif bad == "w2_above_w":
+        new_totals[0]["decks_w2"] = Decimal("3.1")
+    elif bad == "decks_above_raw":
+        new_totals[0]["sides_raw"] = 2
+    elif bad == "raw_not_int":
+        new_totals[0]["sides_raw"] = Decimal("3.5")
+    elif bad == "results":
+        new_totals[0]["draws"] = Decimal("0.5")
     days = [date(2026, 11, 14)] if bad == "day_outside" else [d1]
     with pytest.raises(ValueError):
         storage.upsert_card_daily(days, new_stats, new_totals)
@@ -917,6 +1000,9 @@ def test_upsert_card_daily_rejects_bad_rows(storage, bad):
 
 
 def _migration_columns(table: str) -> list[str]:
+    """Colonnes de `table` dans l'ordre du schéma : `create table` (une seule migration), puis, migration
+    par migration dans l'ordre des noms, les `add column` (en fin de table) et `drop column` (D108,
+    migration 4)."""
     pattern = re.compile(
         rf"create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?{table}\s*\((.*?)\n\);", re.I | re.S)
     bodies = [m.group(1) for f in sorted(MIGRATIONS.glob("*.sql")) for m in pattern.finditer(f.read_text())]
@@ -927,6 +1013,16 @@ def _migration_columns(table: str) -> list[str]:
         if line and line.split()[0].strip('",').lower() not in _CONSTRAINT_WORDS and not line.startswith(")"):
             if re.match(r"^[a-z_]+\s+(text|date|smallint|integer|boolean|timestamptz)\b", line):
                 columns.append(line.split()[0])
+    alter = re.compile(
+        rf"alter\s+table\s+(?:public\.)?{table}\s+(add|drop)\s+column\s+(?:if\s+(?:not\s+)?exists\s+)?([a-z_0-9]+)",
+        re.I)
+    for f in sorted(MIGRATIONS.glob("*.sql")):
+        text = "\n".join(line.split("--", 1)[0] for line in f.read_text().splitlines())
+        for action, name in alter.findall(text):
+            if action.lower() == "add" and name not in columns:
+                columns.append(name)
+            elif action.lower() == "drop" and name in columns:
+                columns.remove(name)
     return columns
 
 
@@ -936,11 +1032,20 @@ def test_card_daily_columns_match_migration():
 
 
 def test_previous_migration_untouched():
-    """La migration MVP n'est pas modifiée : les droits `anon` changent dans une migration à part."""
+    """La migration MVP n'est pas modifiée : les droits `anon` changent dans une migration à part ; une
+    seule migration **crée** `card_daily_stats` (la migration 4, D108, la modifie sans la recréer)."""
     text = (MIGRATIONS / "20261112000000_mvp_schema.sql").read_text()
     assert "anon_read_battles" in text and "card_daily" not in text
-    later = [f for f in sorted(MIGRATIONS.glob("*.sql")) if "card_daily_stats" in f.read_text()]
+    create = re.compile(r"create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?card_daily_stats\b", re.I)
+    later = [f for f in sorted(MIGRATIONS.glob("*.sql")) if create.search(f.read_text())]
     assert len(later) == 1 and later[0].name > "20261112000000_mvp_schema.sql"
+
+
+def test_card_daily_sides_capped_dropped_by_migration_4():
+    """D108 : `sides_capped` retirée, `sides_raw` et `method` ajoutées par la migration 4."""
+    assert "sides_capped" not in _migration_columns("card_daily_totals")
+    assert _migration_columns("card_daily_totals")[-2:] == ["sides_raw", "method"]
+    assert _migration_columns("card_daily_stats")[-3:] == ["games_wr_w2", "games_opp_out_w2", "method"]
 
 
 ANON_READABLE = ("card_daily_stats", "card_daily_totals", "quality_daily")
@@ -963,10 +1068,10 @@ def test_anon_reads_only_aggregates():
                 with pytest.raises(psycopg.errors.InsufficientPrivilege):
                     conn.execute(f"SELECT 1 FROM {table} LIMIT 1")
             writes = [
-                "INSERT INTO card_daily_totals (season_id, day, segment, decks, sides_capped, sides_unranked, "
+                "INSERT INTO card_daily_totals (season_id, day, segment, decks, sides_raw, sides_unranked, "
                 "wins, losses, draws, wins_opp_out, losses_opp_out, variant_known, partial_day, hours, "
-                "config_hash, computed_at) VALUES ('2026-11', '2026-11-13', 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, "
-                "false, 24, 'x', now())",
+                "config_hash, computed_at, decks_w2, games_w2, games_opp_out_w2, method) VALUES ('2026-11', "
+                "'2026-11-13', 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 24, 'x', now(), 0, 0, 0, 'player_weight_v1')",
                 "UPDATE card_daily_stats SET wins = 0",
                 "DELETE FROM card_daily_totals",
                 "DELETE FROM quality_daily",

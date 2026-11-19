@@ -21,6 +21,12 @@
 > colonne `quality_daily.runs_degraded_m20` et jour valide (§6.1, D65 (2), D68 (3)), publication du site
 > (§11.1, D61, D67) et règles de build (§11.2, D63 (2), D64 (3), D68 (4)). Le site public est publié sur
 > les données de la **collecte**, pas sur celles de J0 (D66 (2)).
+>
+> **Lot L91 (D108, spec v2.13)** : le plafond M30 devient une **pondération** des parties
+> (`w = min(1, PER_PLAYER_DAILY_CAP / n)`). Comptes de `card_daily_*` en `numeric(14, 6)`, colonnes Σw² et
+> `method` (migration 4, §6.2), stockages et calcul exact (§5.4), snapshot `card_snapshot/2` et séries
+> `card_series/2` (§11.7), bascule et recalcul de toute la saison 2026-11 (§11.10, workflow d'aperçu
+> `analyze-preview.yml`). TASKS T50–T59.
 
 ## 1. Stack et commandes
 
@@ -331,6 +337,54 @@ Module `tracker/season_cutoff.py`. Soit `s` la saison qui contient `now`, `d_R` 
 - **Hors périmètre** : une panne d'`analyze` de plus d'une saison (D70 (6)) ; l'avertissement de purge
   différée la rend visible.
 
+### 5.4 Comptes pondérés dans les stockages (D108, M30, M33, M37, M41 v2.13) [L92]
+
+- **Ce qui change** : chaque côté candidat (M30 : rang stocké ≤ `RANKING_TARGET_SIZE`, combat de
+  `CARD_STATS_BATTLE_TYPES`) reçoit le poids `w = min(1, PER_PLAYER_DAILY_CAP / n)`, `n` = côtés candidats
+  du joueur ce jour UTC, tous segments confondus (les deux lignes de saison du jour du reset partagent le
+  même `w`). Tous les comptes de `card_daily_*` deviennent des sommes de poids ; avec
+  `PER_PLAYER_DAILY_CAP_ENABLED = false`, `w = 1`. Plus aucun côté n'est écarté : `apply_cap` devient une
+  fonction de poids (même regroupement par `(tag, jour UTC)`, plus de tri).
+- **Colonnes** (migration 4, §6.2 ; noms de M33/M41 v2.13) :
+
+  | Table | Comptes pondérés (`numeric(14, 6)`) | Nouvelles colonnes |
+  |---|---|---|
+  | `card_daily_stats` | `appearances`, `mirror_appearances`, `wins`, `losses`, `draws`, `wins_opp_out`, `losses_opp_out`, `evo_appearances`, `hero_appearances`, `variant_known` | `games_wr_w2` (Σw² des côtés de `games_wr`) ; `games_opp_out_w2` (Σw² des côtés de `wins_opp_out + losses_opp_out`, publié `g_out_w2`) ; `method` (`text`) |
+  | `card_daily_totals` | `decks`, `sides_unranked`, `wins`, `losses`, `draws`, `wins_opp_out`, `losses_opp_out`, `variant_known` | `decks_w2` (Σw² des côtés comptés) ; `games_w2` (Σw² des côtés gagnés ou perdus, dénominateur de `ref_wr`) ; `games_opp_out_w2` ; `sides_raw` (`integer`, nombre brut de côtés candidats, à la place de `sides_capped`) ; `method` |
+
+  Strate « dans le segment » par différence (`games_wr_w2 − games_opp_out_w2`, `games_w2 −
+  games_opp_out_w2`). `n_eff = (Σw)² / Σw²` (M37 ; borne éventuelle par Σw : Q53, sans effet sur le
+  stockage), sur une fenêtre M35 avec les sommes des valeurs **stockées**. `weight_removed_share =
+  1 − decks / sides_raw`, vide si `sides_raw = 0` (pas de colonne). Pas de Σw² d'usage par carte : son
+  dénominateur est `decks` (`decks_w2`).
+- **Calcul exact, arrondi unique** (M33 (1)–(2)) : les poids sont des `fractions.Fraction`
+  (`Fraction(PER_PLAYER_DAILY_CAP, n)`), les sommes sont exactes, donc indépendantes de l'ordre des
+  combats ; chaque compte et chaque Σw² est arrondi **une fois**, à l'écriture, à `WEIGHT_DECIMALS = 6`
+  décimales, moitié loin de zéro (`Decimal.quantize(Decimal("0.000001"), ROUND_HALF_UP)` sur la fraction
+  convertie avec un contexte de 28 chiffres au moins). `sides_raw` est un `int`.
+- **Mêmes types dans les deux stockages (D25)** : un compte relu est un `Decimal` à 6 décimales.
+  Postgres : `numeric` revient en `Decimal` (psycopg). `FileStorage` : écrit le compte comme nombre JSON
+  (`str(Decimal)`) et relit avec `json.loads(..., parse_float=Decimal)` et une conversion des entiers des
+  colonnes de comptage. Les fenêtres (M35) somment ces `Decimal` (exact), puis les rapports, intervalles
+  et `n_eff` passent en `float` et sont arrondis à `RATIO_DIGITS`. Les seuils (M38–M40, M44, M46) se
+  comparent sur la valeur stockée (`Decimal`).
+- **Invariants M33** (`analyze.check_invariants`) : en mémoire, avant arrondi, égalité exacte (calcul
+  rationnel ; `WEIGHT_TOL_REL = 1e-9` reste la borne écrite par la spec) ; sur valeurs stockées ou
+  publiées, `|g − d| ≤ WEIGHT_TOL_PER_TERM × t` (`t` = valeurs additionnées des deux côtés, par ex. 5 pour
+  `wins + losses + draws + Mi = A`, 121 pour Σ A de 120 cartes = 8 × `decks`). S'y ajoutent `decks ≤
+  sides_raw`, les bornes Σw² ≤ Σw, `games_opp_out_w2 ≤ games_w2 ≤ decks_w2`, `decks² / decks_w2 ≤
+  sides_raw`, l'emboîtement de `sides_raw` et `decks_w2`, et Σw = `min(n, 10)` par joueur et par jour.
+  Les contraintes de la migration 4 reprennent celles qui tiennent sur une ligne.
+- **Méthode** : chaque ligne écrite porte `method = CARD_STATS_METHOD` ; les lignes d'avant la migration
+  portent `recent_cap_v1`. Règle de recalcul de saison : §11.10.
+- **Interface** : inchangée (`upsert_card_daily`, `get_card_daily`, `card_totals_last_day`) ; changent les
+  listes `CARD_DAILY_STATS_COLUMNS` / `CARD_DAILY_TOTALS_COLUMNS` de `tracker/storage/base.py` et
+  `card_daily_check` (qui refuse toujours une colonne inconnue ou manquante, donc `sides_capped`). Ajout :
+  `card_daily_methods(season_id) -> set[str]`, méthodes distinctes des lignes de la saison (une requête
+  `select distinct method`), pour la règle de §11.10. Tests de contrat : comptes relus égaux (`Decimal`)
+  dans les deux stockages, avec des poids non dyadiques (10/12, 10/7), et refus d'une ligne qui viole un
+  invariant par les deux stockages.
+
 ## 6. Schéma SQL du MVP
 
 Migrations, appliquées **dans l'ordre des noms** (SQL Editor de Supabase, ou `psql -v ON_ERROR_STOP=1 -f`
@@ -341,11 +395,14 @@ comme le job `postgres` de `ci.yml`), une seule fois chacune :
 | `20261112000000_mvp_schema.sql` | 5 tables du MVP, RLS, droits `anon` initiaux | appliquée par l'humain le 2026-11-13 (Q8) |
 | `20261114000000_card_stats.sql` | `card_daily_stats`, `card_daily_totals` (§11.1), RLS ; `anon` ne lit plus que les agrégats | **à appliquer** (T19b) |
 | `20261115000000_quality_daily_runs_degraded_m20.sql` | colonne `quality_daily.runs_degraded_m20` (§6.1) | **à appliquer** (T19b), après la précédente |
+| `20261119000000_card_counts_weighted_d108.sql` (migration 4) | comptes pondérés de `card_daily_*` en `numeric(14, 6)`, colonnes Σw², `sides_raw` à la place de `sides_capped`, `method`, invariants avec tolérance (§6.2, D108) | **à appliquer à la main** par l'humain pendant la bascule (§11.10, T58), **avant** la fusion du code pondéré |
 
-Les trois s'appliquent sur un PostgreSQL 16 local (création, contraintes, RLS, droits de `anon`) et la
+Les trois premières s'appliquent sur un PostgreSQL 16 local (création, contraintes, RLS, droits de `anon`) et la
 suite complète passe dessus (contrat Postgres compris, L59b). Chaque fichier est une transaction
-(`begin … commit`) : une erreur n'applique rien. Elles ne sont **pas** rejouables : une seconde
-application échoue sans effet (`create policy`, `add constraint` : « already exists »).
+(`begin … commit`) : une erreur n'applique rien. Les trois premières ne sont **pas** rejouables : une seconde
+application échoue sans effet (`create policy`, `add constraint` : « already exists »). La migration 4 est
+**idempotente** (chaque étape teste l'état courant) et se termine par un bloc de vérification qui annule tout
+en cas d'écart (§6.2).
 
 | Table | Clé | Index en plus | Remarques |
 |---|---|---|---|
@@ -391,6 +448,55 @@ application échoue sans effet (`create policy`, `add constraint` : « already e
 - Les lignes antérieures à la migration prennent 0 (règle v2.6). `FileStorage` applique la même
   contrainte (`tests/test_quality_m20.py`).
 
+### 6.2 Migration 4 : comptes pondérés (D108, M30, M33, M41 v2.13) [L91]
+
+Fichier `supabase/migrations/20261119000000_card_counts_weighted_d108.sql`, une transaction, idempotente :
+
+1. retire les six contraintes d'invariants à égalité exacte (`card_daily_stats_m33`, `_opp_out`,
+   `_variants`, `card_daily_totals_results`, `_unranked`, `_variants`) ;
+2. passe en `numeric(14, 6)` les 18 colonnes de comptage encore `integer` (liste en §5.4 ; `hours`,
+   `segment`, `card_id` restent entiers) ; les contraintes de colonne `>= 0` / `> 0` sont gardées ;
+3. ajoute `games_wr_w2`, `games_opp_out_w2`, `method` (cartes) et `decks_w2`, `games_w2`,
+   `games_opp_out_w2`, `sides_raw`, `method` (totaux), et les **remplit pour les lignes existantes** : la
+   méthode du plafond est la pondération `w ∈ {0, 1}`, donc `Σw² = Σw` (`decks_w2 = decks`, `games_w2 =
+   games_wr_w2 = wins + losses`, `games_opp_out_w2 = wins_opp_out + losses_opp_out`), `sides_raw = decks +
+   sides_capped` (côtés candidats = comptés + écartés, sans perte) et `method = 'recent_cap_v1'` ; puis
+   supprime `sides_capped` et pose `not null` (sans valeur par défaut : le code doit écrire `method`) ;
+4. recrée les invariants sur valeurs stockées, tolérance `WEIGHT_TOL_PER_TERM × t` écrite en dur (`5e-6`
+   pour `wins + losses + draws + Mi = A`, `4e-6` pour `wins + losses + draws = decks`, `2e-6` ou `3e-6`
+   pour les inégalités), plus les bornes des poids (`card_daily_*_w2`, `*_w2_nonneg`) et le format de
+   `method` (`^[a-z0-9_]+$`, sans liste fermée : une future méthode n'exige pas de migration) ;
+5. vérifie (bloc `do`) : 23 colonnes `numeric(14, 6)` non nulles, `sides_raw integer` et deux `method
+   text` non nulles, `sides_capped` absente, `anon` lit les deux tables, n'y écrit pas, ne lit pas
+   `battles` ; sinon tout est annulé.
+
+- **`numeric(14, 6)`** (D108 (5), M33 (2) : 6 décimales stockées) : la base garde exactement la valeur
+  arrondie publiée ; un `numeric` à échelle 6 arrondit lui-même moitié loin de zéro (règle de M33),
+  ce qui borne une écriture mal arrondie. Précision 14 : jusqu'à 10⁸ − 10⁻⁶ par ligne (≈ 10⁴ decks par
+  jour en Top 1000). Le `double precision` de D25 n'est pas repris : il ne garde pas un décimal exact, et
+  la spec demande des sommes de valeurs stockées sans dérive. Volume : ≈ +60 o par ligne, < 2 Mo par
+  saison.
+- **Tolérance plutôt que retrait** des égalités : les valeurs stockées portent chacune ≤ 5 × 10⁻⁷
+  d'arrondi ; une contrainte bornée à `1e-6 × t` détecte encore un côté oublié ou compté deux fois (plus
+  petit poids `10 / n` ≫ 10⁻⁵), un retrait ne détecterait rien. Restent hors base, vérifiés par `analyze`
+  (§5.4) : sommes sur plusieurs lignes (Σ A, emboîtement) et `decks² / decks_w2 ≤ sides_raw`.
+- **Droits** : aucun `grant`/`revoke` ; `anon` garde `select` sur les deux tables (nouvelles colonnes
+  comprises), RLS et politiques inchangées.
+- **Testé** sur PostgreSQL 16 local (`initdb -E UTF8 --no-locale`, migrations 1–3, lignes du plafond,
+  migration 4 deux fois) : lignes converties (`sides_raw = decks + sides_capped`, Σw² = Σw,
+  `recent_cap_v1`), arrondis à 10⁻⁶ acceptés (`⅓` stocké `0.333333` × 3 = `decks` 1), `1.0000004` stocké
+  `1.000000`, `0.0000005` → `0.000001` ; refusés : résultats manquants, `decks_w2 > decks`, `decks >
+  sides_raw`, `A ≠ wins + losses + draws + Mi`, `method` mal formée ; `anon` lit les agrégats, pas
+  `battles`.
+- **Compatibilité** : le code du plafond ne peut plus écrire dans ces tables après la migration
+  (`sides_capped` absente, colonnes nouvelles obligatoires) ; son échec est sans écriture (transaction
+  d'`upsert_card_daily`, aucun commit de `data/`). D'où l'ordre de §11.10. La collecte, la qualité et la
+  purge n'y écrivent pas ; la garde de gel n'y lit que `max(day)` : elles continuent pendant la bascule.
+- **Tests du dépôt** : sur une base migrée 1–4, 11 tests attendent encore l'ancien schéma
+  (`sides_capped`) et sont migrés avec le code (T50, T51) ; `test_previous_migration_untouched` (une seule
+  migration mentionne `card_daily_stats`) devient « une seule migration **crée** `card_daily_stats` » ;
+  `test_card_daily_columns_match_migration` lit aussi les `add column` / `drop column` de la migration 4.
+
 ## 7. Workflows GitHub Actions
 
 | Fichier | Déclencheurs | Concurrence | Rôle |
@@ -400,6 +506,8 @@ application échoue sans effet (`create policy`, `add constraint` : « already e
 | `collect.yml` | `workflow_dispatch` (entrée `trigger`, cron-job.org **toutes les 2 h** = `COLLECT_CRON`, D38, D62) + cron GitHub `17 */6 * * *` (= `COLLECT_BACKUP_CRON`, secours, D45 (3)) | `collect`, sans annulation | Collecte MVP, archive, `tracker.quality`, puis `tracker.retention` (M27, §5.2). Passages planifiés actifs seulement si `COLLECT_ENABLED = true`. Timeout du job 40 min (< `COLLECT_INTERVAL_H × 60` = 120). |
 | `site-data.yml` | `workflow_dispatch` seul (cron-job.org, 03:50 UTC, §11.1) | `site-data`, sans annulation | `tracker.cards`, `tracker.analyze --storage postgres`, commit de `data/`, Deploy Hook seulement si un commit a été poussé (T35). Garde `SITE_DATA_ENABLED == 'true'` **et** `main`, lancement manuel compris (D61 (2)). |
 | `j0-aggregates.yml` | `workflow_dispatch` seul | `j0-probe`, sans annulation | Agrégats de démonstration sur les archives J0 (§11.6). |
+| `repair-variants.yml` | `workflow_dispatch` seul (entrées `dry_run`, `releases`) | `site-data`, sans annulation | Réparation D99 des variantes depuis les archives M16, puis `card_daily_*` (D101). Garde `main`. |
+| `analyze-preview.yml` | `workflow_dispatch` seul, sans entrée | `site-data`, sans annulation | **Simulation** de la publication : `tracker.analyze --storage postgres --root . --dry-run`, rien n'est écrit (ni base, ni `data/`), `contents: read`, aucun commit ni déploiement (§11.10, D108). Garde `main` seulement (il tourne pendant que `SITE_DATA_ENABLED` est coupée). Timeout 30 min. |
 
 - **Grille ou ligne cron ?** `config.COLLECT_CRON` (`17 */2 * * *`, D62) est la **grille de référence**
   des créneaux : `scheduled_at`, `cron_delay_s`, créneaux manqués et écarts (M22, M26) en dérivent. La
@@ -620,8 +728,8 @@ déjà en place.
 
 | Fichier ou table | Contenu | Taille | Lu par |
 |---|---|---|---|
-| `card_daily_stats` (Supabase) | Une ligne par `(season_id, day, segment, card_id)` (M33) : `appearances`, `mirror_appearances`, `wins`, `losses`, `draws`, `wins_opp_out`, `losses_opp_out` (v2.5 : victoires et défaites non miroirs face à un adversaire hors segment), `evo_appearances`, `hero_appearances`, `variant_known`, `partial_day`, `hours`, `config_hash`, `computed_at`. Contraintes : `wins + losses + draws + mirror_appearances = appearances`, `wins_opp_out ≤ wins`, `losses_opp_out ≤ losses`. | ≈ 15 Mo/an | `analyze` (fenêtres), le QA |
-| `card_daily_totals` (Supabase) | Une ligne par `(season_id, day, segment)`, même à `decks = 0` dès qu'un combat retenu existe ce jour-là : `decks`, `sides_capped`, `sides_unranked` (v2.5 : côtés comptés de `S` face à un adversaire sans rang stocké ≤ `S`, égalités comprises, non emboîté), `wins`, `losses`, `draws` (tous les decks comptés, sans exclusion de miroir), `wins_opp_out`, `losses_opp_out` (comptes des références M43), `variant_known` (decks avec `variants_x` renseigné, mesure de calibration §10.9), `partial_day`, `hours`, `config_hash`, `computed_at`. Contraintes : `wins + losses + draws = decks`, `sides_unranked ≤ decks`, `wins_opp_out + losses_opp_out ≤ sides_unranked`. La spec parle de « ligne de totaux » : une table séparée évite les colonnes vides. | négligeable | idem |
+| `card_daily_stats` (Supabase) | Une ligne par `(season_id, day, segment, card_id)` (M33) : `appearances`, `mirror_appearances`, `wins`, `losses`, `draws`, `wins_opp_out`, `losses_opp_out` (v2.5 : victoires et défaites non miroirs face à un adversaire hors segment), `evo_appearances`, `hero_appearances`, `variant_known`, `partial_day`, `hours`, `config_hash`, `computed_at` ; **v2.13 (D108)** : comptes pondérés `numeric(14, 6)`, `games_wr_w2`, `games_opp_out_w2`, `method` (§5.4). Contraintes (tolérance §6.2) : `wins + losses + draws + mirror_appearances = appearances`, `wins_opp_out ≤ wins`, `losses_opp_out ≤ losses`, bornes Σw². | ≈ 15 Mo/an | `analyze` (fenêtres), le QA |
+| `card_daily_totals` (Supabase) | Une ligne par `(season_id, day, segment)`, même à `decks = 0` dès qu'un combat retenu existe ce jour-là : `decks`, `sides_raw` (v2.13, à la place de `sides_capped`), `sides_unranked` (v2.5 : côtés comptés de `S` face à un adversaire sans rang stocké ≤ `S`, égalités comprises, non emboîté), `wins`, `losses`, `draws` (tous les decks comptés, sans exclusion de miroir), `wins_opp_out`, `losses_opp_out` (comptes des références M43), `variant_known` (decks avec `variants_x` renseigné, mesure de calibration §10.9), `partial_day`, `hours`, `config_hash`, `computed_at` ; **v2.13** : `decks_w2`, `games_w2`, `games_opp_out_w2`, `method`, comptes pondérés (§5.4). Contraintes : `wins + losses + draws = decks`, `decks ≤ sides_raw`, `sides_unranked ≤ decks`, `wins_opp_out + losses_opp_out ≤ sides_unranked`. La spec parle de « ligne de totaux » : une table séparée évite les colonnes vides. | négligeable | idem |
 | `data/snapshots/AAAA-MM-JJ.json` | Contenu minimal de M41 : jour de référence `D`, horodatages, `source`, `day_valid`, fenêtres 1/3/7/14/saison par segment et par carte, signaux, seuils, référentiel des cartes. JSON compact, sans indentation. | ≈ 250 Ko (≈ 50 Ko gzip) | site (S1, S2, S4), tâche Claude (§10) |
 | `data/site/series-<season_id>.json` | Copie des lignes de `card_daily_stats` et `card_daily_totals` d'une saison, avec les intervalles de Wilson quotidiens et l'usage sur 7 j glissants déjà calculés (M37, M35). Réécrit chaque jour pour la saison en cours, figé ensuite. | ≈ 1 Mo par saison | site (S3 : courbes et choix de la saison) |
 | `data/cards/catalog.json` | Référentiel `/cards` (§11.3) | ≈ 30 Ko | `analyze` |
@@ -649,7 +757,8 @@ autre branche, il est sauté (aucune écriture, aucune minute). `CR_API_TOKEN` n
 À chaque exécution, le workflow :
 1. met à jour `/cards` (§11.3) ;
 2. recalcule `D − 2 … D` (M41 : sans les jours dont 00:00 est `< C`, coupure effective, avec le
-   rattrapage du jour du reset pendant un report de la garde de gel, §5.3) ;
+   rattrapage du jour du reset pendant un report de la garde de gel, §5.3) ; **toute la saison** si des
+   lignes de la saison portent une autre méthode que `CARD_STATS_METHOD` (M41 v2.13, §11.10) ;
 3. écrit les tables, puis le snapshot et la série de la saison ;
 4. commite `data/` sur `main` avec `github-actions[bot]` (rien si les fichiers sont identiques hors
    `computed_at` ; push avec jusqu'à trois `pull --rebase`) ;
@@ -850,7 +959,7 @@ cartes**. Les cartes ne figurent que dans les logs bruts : assets `raw-<clé>.js
   branche de travail, jamais sur `main`. `demo_aggregates` restera un contrôle indépendant des
   comptes `A`, `Mi`, `wins`, `losses` et `draws` (§10.9, contrôles QA).
 
-### 11.7 Schéma du snapshot `card_snapshot/1` et des séries `card_series/1` (T31, lot L49)
+### 11.7 Schéma du snapshot `card_snapshot/1|2` et des séries `card_series/1|2` (T31, lot L49 ; L91)
 
 Le schéma définitif est `docs/snapshot.schema.json` (JSON Schema 2020-12, `oneOf` snapshot ou séries,
 `additionalProperties: false` partout). Il remplace le schéma provisoire `card_snapshot/0` de L47. Les
@@ -898,6 +1007,31 @@ tests valident chaque JSON publié contre lui (`jsonschema`, dépendance `dev` s
 - **`cards[]`** : une entrée par (jour, segment, carte), avec les métriques du jour (mêmes champs que
   `cards[]` du snapshot, sans deltas), `usage_7` et `usage_7_ci` (fenêtre glissante de
   `SERIES_ROLLING_USAGE_DAYS` jours, `null` si elle est incomplète).
+
+**Version 2 : `card_snapshot/2` et `card_series/2` (L91, D108 et D98).** Un seul changement de version
+regroupe la pondération (D108) et `signal_readiness` (Q38, D98) : les deux touchent la même forme, aucun
+n'est encore produit, et le site ne migre qu'une fois son lecteur. `docs/snapshot.schema.json` décrit les
+quatre formes (`oneOf`) : `/2`, produites par `analyze` dès T52, et `/1`, gardées pour la lecture (D98)
+mais plus produites. Différences de `/2` :
+- **Comptes pondérés** : tous les comptes deviennent des `number ≥ 0` (6 décimales, `WEIGHT_DECIMALS`) :
+  comptes des totaux et des cartes, `decks`, `games_wr`, `g_in`, `g_out`, `ref_wr_n`, `ref_wr_in_n`,
+  `ref_wr_out_n`, et `a0`, `a1`, `n0`, `n1`, `games_wr` des signaux. Restent entiers : `card_id`,
+  `segment`, `window`, `length`, `days_used`, `hours`, `sides_raw`, `valid_streak`.
+- **Totaux** (fenêtres du snapshot et `totals[]` des séries) : `sides_raw` (entier) et
+  `weight_removed_share` (`1 − decks / sides_raw`, `null` si `sides_raw = 0`) remplacent `sides_capped`
+  et `capped_share` ; ajout de `decks_w2`, `games_w2`, `games_opp_out_w2`.
+- **Cartes** (`cards[]` du snapshot et des séries) : ajout de `games_wr_w2` et `g_out_w2` (=
+  `games_opp_out_w2` en base). Les Σw² sont publiés (et non `n_eff`) : `n_eff` s'en déduit pour la
+  tâche Claude (§10) et ne dépend pas de la réponse à Q53 ; le site n'en calcule rien (les intervalles
+  sont déjà publiés).
+- **Méthode** : `thresholds.CARD_STATS_METHOD` obligatoire dans le snapshot ; champ de premier niveau
+  `card_stats_method` dans les séries. Un snapshot `/1` vaut `recent_cap_v1`.
+- **`signal_readiness`** (M46), clé obligatoire de premier niveau : `{reference_segment, valid_streak,
+  groups: {"3"|"7"|"anomaly": {ready, first_day, first_publication}}}`, dates `AAAA-MM-JJ` ou `null`.
+- **Lecture par le site** : accepte `/1` et `/2` (`SNAPSHOT_SCHEMAS`), lit `/2` en priorité ; un champ
+  absent de `/1` (`signal_readiness`, Σw², `sides_raw`) → repli v2.10 ou omission. Après la bascule
+  (§11.10), tous les fichiers de `data/` de la saison 2026-11 sont en `/2`.
+
 
 ### 11.8 Exploitation : recalculer un jour resté sans ligne (M41, T17, D70 (1), D71 (2))
 
@@ -948,3 +1082,160 @@ vérifier après coup le résumé imprimé (`jours recalculés […]`).
 10. Sur cron-job.org, créer le job de **03:50 UTC** : `POST …/actions/workflows/site-data.yml/dispatches`,
     corps `{"ref": "main"}` (première exécution possible à la main).
 11. Vérifier le déploiement du commit du bot, valider nom et domaine (Q18), noter l'URL dans `README.md`.
+
+### 11.10 Changement de méthode de comptage : bascule D108 et recalcul de la saison 2026-11 (M41 v2.13) [L91]
+
+**Règle permanente (M41 v2.13, codée par T53).** À chaque exécution de `tracker.analyze` (mode collecte),
+après le calcul de `D` et de la coupure effective `C` (§5.3) :
+
+1. `s` = saison de `D` ; `methods = Storage.card_daily_methods(s, since = premier jour d ≥ C)` (méthodes
+   distinctes des lignes de `s` dont 00:00 UTC est ≥ `C`).
+2. Si `methods` contient autre chose que `CARD_STATS_METHOD` : les jours recalculés ne sont plus
+   `D − 2 … D` mais **tous les jours de `s`**, du premier jour de la saison à `D`, sans les jours dont
+   00:00 est `< C` (`recompute_days` reçoit `first = jour du début de s`). C'est la **seule exception au
+   gel de M41**, déclenchée par les données (une ligne d'une autre méthode) : aucune option, aucune
+   valeur de config à changer (`CARD_STATS_RECOMPUTE_DAYS` et `config_hash` restent ceux du régime
+   normal), et elle s'éteint d'elle-même : après l'écriture, toutes les lignes portent la méthode courante.
+   La coupure M27 n'est **jamais** levée : un jour dont les combats peuvent être purgés n'est pas
+   recalculable (il garderait sa méthode, et n'entre pas dans le test 1, d'où pas de boucle). Pour la
+   saison 2026-11, `C` = 2026-11-02 08:00 jusqu'à la purge du 2026-12-10 : seul le jour du reset
+   (02/11) est hors du recalcul, et il n'a aucune ligne (collecte ouverte mi-novembre).
+3. Écriture : une seule transaction `upsert_card_daily(jours, …)` pour toute la saison (tout ou rien) ;
+   les combats sont lus **jour par jour** (`battles_between(d, d + 1)`, mémoire bornée à un jour).
+4. Avec `--root` : snapshot de `D`, séries de `s` (`card_series/2`, `card_stats_method`) et
+   **régénération des snapshots conservés** de `s` : tout `data/snapshots/<d>.json` de `season_id = s`,
+   `d < D`, dont la méthode (`thresholds.CARD_STATS_METHOD`, absente → `recent_cap_v1`) diffère, est
+   reconstruit avec la référence `d` (même `D`, mêmes fenêtres, données actuelles des tables et de
+   `quality_daily`), `computed_at` = maintenant, `last_run_at` repris de l'ancien fichier, `git_sha` du
+   code. Les snapshots d'autres saisons ne sont pas touchés. Au 19/11 : le seul fichier `2026-11-18.json`.
+5. Résumé imprimé : `recalcul de saison s : méthode(s) trouvée(s) …`, jours, snapshots régénérés.
+
+**Option `--dry-run`** (T53) : tout le calcul, aucune écriture (ni tables, ni fichiers) ; imprime en plus,
+par jour et par segment, `decks` avant → après, `sides_raw`, `weight_removed_share`, le nombre de
+violations d'invariants et la durée. Lancée par le workflow `analyze-preview.yml` (§7).
+
+**Durée estimée** : ≈ 25 000 combats par jour ; au moment de la bascule (vers le 20–25/11), 7 à 12 jours,
+soit ≈ 200 000 à 300 000 combats lus une fois (≈ 100 Mo d'egress, 2 % du quota mensuel). Le calcul exact
+compte, par clé et par compteur, des **entiers par valeur de `n`** (le poids d'un joueur-jour ne dépend
+que de `n`), puis convertit en une somme de fractions par clé : coût proche du calcul actuel, quelques
+secondes par jour. Total attendu < 5 min, dans le `timeout-minutes: 20` de `site-data.yml` ; l'aperçu
+affiche la durée réelle avant la vraie exécution. Même si la bascule glissait au 06/12 (35 jours), le
+total resterait ≈ 10 min.
+
+**Échéances.** La bascule doit être faite **avant le reset du 2026-12-07 08:00** : la règle ne regarde que
+la saison de `D` ; une saison 2026-11 encore en `recent_cap_v1` après le reset ne serait plus recalculée
+(cohérente avec elle-même, mais pas avec la décision D108 (6)). Limite absolue : la purge du 2026-12-10
+08:17 (§5.2), après laquelle la saison n'est plus en base.
+
+**Ordre de bascule (actions humaines, sauf mention ; une seule matinée ; D114).**
+
+0. Préalables : PR du chantier (L91–L94, L98) relue par l'humain, CI verte, prête à fusionner. Attendre que
+   la publication de **03:50 UTC** du jour ait réussi (le site montre J − 1). Réserver **une heure d'affilée**
+   pour les étapes 3 à 5 (voir « Fenêtre texte / chiffres » ci-dessous).
+1. Variable Actions `SITE_DATA_ENABLED = false`. Le déclenchement de cron-job.org est alors sauté. La
+   collecte (toutes les 2 h) continue : elle n'écrit pas dans `card_daily_*`, et la garde de gel ne lit
+   que `max(day)` (compatible avec les deux schémas). Ne pas lancer « Repair variants (D99) ». Le site
+   reste en ligne avec les données de la veille (bandeau de retard seulement au-delà de
+   `SITE_STALE_AFTER_H` = 30 h).
+2. **Migration 4** dans le SQL Editor (mode d'emploi en tête du fichier), puis les deux requêtes de
+   contrôle : 26 colonnes, `incoherent = 0`, toutes les lignes en `recent_cap_v1`. *Pourquoi avant la
+   fusion* : le nouveau code ne rencontre jamais l'ancien schéma, et le retour arrière (ci-dessous) reste
+   possible tant que rien n'a été écrit. Si l'ordre est inversé par erreur, le seul effet est une
+   exécution en échec **sans écriture** (transaction), jamais des données fausses.
+3. Fusionner la PR sur `main`. **Enchaîner aussitôt** les étapes 4 et 5.
+4. *(director ou humain)* Actions → « Analyze preview (simulation) » → `main` (quelques minutes). Le
+   résumé contient deux sortes de lignes :
+   - **Bloquantes** (seules raisons de s'arrêter) : (a) le nombre de **violations d'invariants** doit être
+     **0** ; (b) le **contrôle Σmin(n, 10)** doit passer : en **Top 1000**, pour chaque jour recalculé, le
+     `decks` pondéré est égal à Σ min(n, 10) recalculé sur **les mêmes combats** (à `1e-6 × t` près ; M33,
+     §10.9, B17 corrigé par L98a). Un workflow en échec (erreur, timeout) compte comme un contrôle non passé.
+   - **Pour information** (ne pas s'arrêter) : recalcul de la saison 2026-11 annoncé (méthode trouvée
+     `recent_cap_v1`), liste des jours, snapshots à régénérer (`2026-11-18` et suivants), durée, et la
+     comparaison avec les **anciennes lignes stockées** (`decks` avant → après, `sides_raw` contre
+     `decks + sides_capped`). Ces écarts-là sont **attendus** : chaque jour stocké a été calculé lors de sa
+     dernière analyse, puis des combats et des rangs (M30 (6)) sont arrivés ; exemple QA : 18/11, 10 553
+     publiés → ≈ 10 910. Ils ne disent rien de la méthode.
+   Bloquant en échec → **ne pas faire l'étape 5** : appliquer « Arrêt après la fusion » ci-dessous.
+5. Variable `SITE_DATA_ENABLED = true`, puis lancer **à la main** « Site data » (`site-data.yml`, `main`).
+   Il recalcule toute la saison, écrit les tables (`player_weight_v1`), régénère les snapshots et les
+   séries en `/2`, commite `data/` et appelle le Deploy Hook : le site affiche alors le texte et les chiffres
+   pondérés.
+6. Contrôles : `select method, count(*) from card_daily_totals where season_id = '2026-11' group by 1`
+   → une seule ligne `player_weight_v1` (idem `card_daily_stats`) ; une 2e exécution manuelle de
+   `site-data.yml` → **aucun recalcul de saison annoncé** (seul critère). Elle ne fait pas de commit
+   (« données inchangées : aucun commit »), **sauf** si un passage de collecte a eu lieu entre les deux
+   exécutions : le snapshot de `D` change alors par `last_run_at` (et par d'éventuels combats tardifs de
+   `D`), et le commit de `data/` est légitime. Contrôle visuel du site (textes S4 de L93). La publication
+   de 03:50 reprend normalement le lendemain.
+7. **Après la bascule (lot dédié, B20, T57)** : rafraîchir les chiffres des vidéos `motion/` et
+   `motion/portrait/` (usage, winrate, `REF_WR`, total de decks) depuis le snapshot `/2` publié à
+   l'étape 5, puis rendre de nouveau les MP4. Ne pas diffuser les vidéos actuelles d'ici là.
+
+**Fenêtre texte / chiffres (A1).** La fusion modifie `site/` : Vercel reconstruit la production (l'Ignored
+Build Step laisse passer) avec le texte « Pondération » alors que `data/` est encore en `/1` (chiffres du
+plafond). Solution retenue, la plus simple : **accepter cette fenêtre et la tenir courte**, en enchaînant
+les étapes 3 à 5 d'une traite, cible **moins d'une heure** (aperçu et publication durent quelques minutes
+chacun ; ne pas commencer l'étape 3 sans cette heure devant soi). Pendant la fenêtre, seul le texte de méthode
+est en avance ; les chiffres affichés restent justes pour l'ancienne méthode. On ne touche pas aux réglages
+Vercel (couper le déploiement automatique puis le rétablir ajoute deux manipulations et le risque d'oublier
+la seconde). Si la fenêtre doit durer plus longtemps, c'est le cas « Arrêt après la fusion ».
+
+**Arrêt après la fusion (A2)** : un contrôle bloquant de l'étape 4 échoue, ou l'étape 5 ne peut pas être
+faite dans l'heure. Rien de pondéré n'a été écrit (l'aperçu n'écrit rien). Ne **pas** remettre
+`SITE_DATA_ENABLED = true` sur ce code. Dans l'ordre, sans attendre :
+   1. Revenir sur la fusion : bouton « Revert » de la PR sur GitHub, puis fusionner la PR de revert sur
+      `main`. Vercel reconstruit le site avec l'ancien texte ; `main` a de nouveau le code du plafond.
+   2. Lancer le **retour arrière SQL** ci-dessous (il passe, aucune ligne n'étant pondérée). L'ancien code
+      ne sait pas écrire dans le schéma de la migration 4 : sans ce retour, sa publication échouerait.
+   3. `SITE_DATA_ENABLED = true`, puis « Site data » à la main : publication au plafond, comme avant.
+   Le site n'est ainsi jamais figé plus de quelques heures (bien en deçà des 30 h du bandeau de retard). On
+   corrige ensuite dans une nouvelle PR (revert du revert + correctif), relue, et la bascule reprend à
+   l'étape 0, **avant le 2026-12-07 08:00** (Échéances).
+
+En cas d'échec de l'étape 5 : aucune ligne ni aucun fichier n'est écrit (transaction unique, pas de
+commit) ; corriger, relancer : la règle se redéclenche tant que des lignes `recent_cap_v1` existent. Si la
+correction ne tient pas dans l'heure, remettre `SITE_DATA_ENABLED = false` et appliquer « Arrêt après la
+fusion ».
+
+**Retour arrière** (seulement si le code pondéré n'a encore rien écrit : PR refusée après l'étape 2, ou
+« Arrêt après la fusion », après le revert) : SQL ci-dessous dans le SQL Editor ; il refuse de tourner si une ligne pondérée existe.
+Testé en local (migrations 1–3, migration 4, retour, puis contrat de stockage actuel vert).
+
+```sql
+begin;
+do $$ begin
+    if exists (select 1 from public.card_daily_totals where method <> 'recent_cap_v1')
+       or exists (select 1 from public.card_daily_stats where method <> 'recent_cap_v1') then
+        raise exception 'retour arrière refusé : des lignes pondérées existent (recalculer avec le code du plafond)';
+    end if;
+end $$;
+alter table public.card_daily_stats drop constraint card_daily_stats_m33, drop constraint card_daily_stats_opp_out,
+    drop constraint card_daily_stats_variants, drop constraint card_daily_stats_w2,
+    drop constraint card_daily_stats_w2_nonneg, drop constraint card_daily_stats_method,
+    drop column games_wr_w2, drop column games_opp_out_w2, drop column method;
+alter table public.card_daily_totals add column sides_capped integer;
+update public.card_daily_totals set sides_capped = sides_raw - decks::integer;
+alter table public.card_daily_totals drop constraint card_daily_totals_results, drop constraint card_daily_totals_unranked,
+    drop constraint card_daily_totals_variants, drop constraint card_daily_totals_w2,
+    drop constraint card_daily_totals_w2_nonneg, drop constraint card_daily_totals_method,
+    drop column decks_w2, drop column games_w2, drop column games_opp_out_w2, drop column sides_raw, drop column method,
+    alter column sides_capped set not null, add constraint card_daily_totals_sides_capped_check check (sides_capped >= 0);
+alter table public.card_daily_stats
+    alter column appearances type integer, alter column mirror_appearances type integer, alter column wins type integer,
+    alter column losses type integer, alter column draws type integer, alter column wins_opp_out type integer,
+    alter column losses_opp_out type integer, alter column evo_appearances type integer,
+    alter column hero_appearances type integer, alter column variant_known type integer,
+    add constraint card_daily_stats_m33 check (wins + losses + draws + mirror_appearances = appearances),
+    add constraint card_daily_stats_opp_out check (wins_opp_out <= wins and losses_opp_out <= losses),
+    add constraint card_daily_stats_variants check (
+        evo_appearances + hero_appearances <= variant_known and variant_known <= appearances);
+alter table public.card_daily_totals
+    alter column decks type integer, alter column sides_unranked type integer, alter column wins type integer,
+    alter column losses type integer, alter column draws type integer, alter column wins_opp_out type integer,
+    alter column losses_opp_out type integer, alter column variant_known type integer,
+    add constraint card_daily_totals_results check (wins + losses + draws = decks),
+    add constraint card_daily_totals_unranked check (
+        sides_unranked <= decks and wins_opp_out + losses_opp_out <= sides_unranked),
+    add constraint card_daily_totals_variants check (variant_known <= decks);
+commit;
+```

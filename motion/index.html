@@ -8,6 +8,8 @@ const cv = document.getElementById('c');
 const g = cv.getContext('2d');
 
 // ---- Données : snapshot 2026-11-18, segment Top 1000, fenêtre 1 jour ----
+// DECKS = somme des poids (pondération M30, D108). À RELIRE après le recalcul de la saison en player_weight_v1 :
+// DECKS, REF_WR, CARDS (usage, wr, app, evo, hero), textes « 10 553 » et « 35,8 % ».
 const DECKS = 10553, REF_WR = 0.610769;
 const CARDS = [
   {rank:1, name:"Barbarian Barrel", elixir:2, rarity:"epic", type:"spell", usage:0.357623, wr:0.617374, app:3774, evo:0, hero:0.063858},
@@ -171,7 +173,7 @@ function context(t){ // t local depuis T_CTX
   const n=Math.round(DECKS*eOut(p(t,.3,2.2)));
   g.save();g.shadowColor="#5d7bff";g.shadowBlur=60;
   text(nfr(n),W/2,560,{size:260,weight:900,align:"center",alpha:a,font:"Inter Display"});g.restore();
-  text("DECKS",W/2,650,{size:64,weight:800,align:"center",alpha:a,color:GOLD,spacing:14});
+  text("DECKS PONDÉRÉS",W/2,650,{size:64,weight:800,align:"center",alpha:a,color:GOLD,spacing:14});
   const b=p(t,1.8,2.6);
   text("Classement : part des decks qui contiennent la carte",W/2,790-(1-eOut(b))*20,{size:38,weight:500,align:"center",alpha:b});
   text("Top 1000 mondial · combats du 18 novembre 2026",W/2,850-(1-eOut(b))*20,{size:30,weight:500,align:"center",alpha:b,color:MUTED});
@@ -293,7 +295,7 @@ function outro(t){
   text("présente dans plus d'un deck sur trois (35,8 %)",W/2,520,{size:40,weight:600,align:"center",color:GOLD});
   const b=p(t,.8,1.6);
   text("Source : API officielle Clash Royale · Top 1000 mondial, Path of Legends",W/2,680,{size:28,weight:500,align:"center",color:MUTED,alpha:b});
-  text("10 553 decks · combats du 18 novembre 2026 · Clash Royale Meta Tracker",W/2,725,{size:28,weight:500,align:"center",color:MUTED,alpha:b});
+  text("10 553 decks pondérés · combats du 18 novembre 2026 · Clash Royale Meta Tracker",W/2,725,{size:28,weight:500,align:"center",color:MUTED,alpha:b});
   g.restore();
   if(fade>0){g.fillStyle=`rgba(0,0,0,${fade})`;g.fillRect(0,0,W,H)}
 }

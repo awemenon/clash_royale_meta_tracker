@@ -160,3 +160,29 @@
 | 2026-11-18 | CI `site` rouge depuis la spec v2.11 (D100) : L86 → gameplay-developer. |
 | 2026-11-18 | L86 terminé (`2cc575c`) : CI du site réparé. |
 | 2026-11-18 | L84 terminé (`c1ce0ad`, `5162f2e`), vérifié. D101. PR vers `main` et réparation proposées à l'humain. |
+| 2026-11-18 | PR #8 fusionnée (`158bfe6`). Réparation lancée en simulation. |
+| 2026-11-18 08:30 | Réparation D99 exécutée sur Supabase (D103). Contrôle d'idempotence en simulation lancé. |
+| 2026-11-18 08:37 | Contrôle d'idempotence (run 44267952395) : 39 974 combats ok, 0 correction, statistiques inchangées. Réparation D99 close. |
+| 2026-11-18 | L88 : canevas Design publié (5 écrans). D104. |
+| 2026-11-18 | Demande de l'humain : vision decks sur le canevas. L83 → ui-designer. |
+| 2026-11-18 | L83 terminé : vision decks publiée sur le canevas (rangée 3). Q51 posée. |
+| 2026-11-18 | Q51 répondue : navigation enrichie pour les decks (D105). |
+| 2026-11-18 | D106 : exploration de refonte du front (test). L89 → ui-designer. |
+| 2026-11-18 | Canevas dédié à la refonte créé à la demande de l'humain : https://claude.ai/artifact/VyJ2RZVfm9k4mQeiGokjoP ; consigne de L89 modifiée en conséquence. |
+| 2026-11-18 | L89 terminé et publié sur le canevas de refonte. Décision reportée à la discussion avec l'humain (D106). |
+| 2026-11-18 | Job cron-job.org de `site-data.yml` (03:50 UTC) créé par l'humain. Sans `SITE_DATA_ENABLED`, il est sauté. |
+| 2026-11-19 04:10 | Vérifications d'ouverture : job cron-job.org de `site-data.yml` déclenché à 03:50 UTC (run 44454239866, sauté faute de `SITE_DATA_ENABLED`, comme prévu) ; 12/12 passages du 18/11 verts ; `quality_daily` 2026-11-18 **valide** (ok=12/12, 0 créneau manqué). Avertissement `DB_DAYS_TO_WARN_MIN` : seuil d'alerte de taille de base atteint dans ≈ 22 jours (vers le 11/12), juste après la purge prévue le 10/12 → Q14 à surveiller. En attente : `SITE_DATA_ENABLED = true` (humain). |
+| 2026-11-19 12:17 | Site public ouvert (D107). |
+| 2026-11-19 | D108 (pondération des parties, décision de l'humain). Délégations parallèles : L90 → game-designer (spec v2.13), L91 → game-architect (migration 4, schéma). |
+| 2026-11-19 | L90 terminé (GDD v2.13), relu, commité. D109. Q52, Q53. |
+| 2026-11-19 | L91 terminé (`626eb36`, non poussé jusqu'à L92, D110). Délégation L92 → gameplay-developer. |
+| 2026-11-19 | Q53 répondue : (b) (D111). L96 → game-designer (spec v2.14). |
+| 2026-11-19 | L96 terminé (GDD v2.14), relu et commité (non poussé avant L92, D110). |
+| 2026-11-19 | L92 terminé, vérifié ; tout poussé (D110 levé). D112. Délégations parallèles : L93 → gameplay-developer (site), L94 → game-artist (vidéos). |
+| 2026-11-19 | L94 terminé (`2f71453`), vidéos rendues. |
+| 2026-11-19 | L93 terminé. D113. L97 → qa-tester (T59). |
+| 2026-11-19 | L97 terminé (QA GO, D114). L98 : corrections parallèles (développeur, architecte, designer). |
+| 2026-11-19 | L98c terminé (GDD v2.15), relu ; D115 ; L98d → gameplay-developer (site). |
+| 2026-11-19 | L98a terminé (`f891022`), vérifié. |
+| 2026-11-19 | L98d terminé (`7814182`). Chantier pondération complet : PR à ouvrir pour relecture de l'humain. |
+| 2026-11-19 | PR #9 ouverte (pondération), en attente de la relecture de l'humain. |

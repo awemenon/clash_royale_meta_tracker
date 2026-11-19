@@ -1,5 +1,6 @@
-// Génère les données synthétiques de test du site, au schéma `card_snapshot/1` / `card_series/1`
-// (docs/snapshot.schema.json, ARCHITECTURE §11.7). Outil de test seulement : les vraies données
+// Génère les données synthétiques de test du site, au schéma `card_snapshot/2` / `card_series/2`
+// (docs/snapshot.schema.json, ARCHITECTURE §11.7 ; comptes pondérés D108, `signal_readiness` M46), plus un
+// snapshot `card_snapshot/1` (collect/snapshots/2026-11-12.json) gardé pour la lecture des anciens fichiers. Outil de test seulement : les vraies données
 // viennent de `python -m tracker.analyze` (P2). Les règles de `analyze` (fenêtres M35, deltas M36,
 // Wilson M37, affichage M38, signaux M39/M40, références M43/M44) sont reprises ici sous une forme
 // simplifiée pour obtenir des fichiers cohérents. Déterministe (aucun aléa hors graine).
@@ -36,7 +37,13 @@ const T = {
   ANOMALY_Z_MIN: 4.0, ANOMALY_MIN_ABS_DELTA: 0.02, ANOMALY_MIN_REL_DELTA: 0.5, ANOMALY_NEW_CARD_MIN_APPEARANCES: 30,
   ANOMALY_BASELINE_DAYS: 7, SERIES_ROLLING_USAGE_DAYS: 7, SITE_STALE_AFTER_H: 30, SITE_SIGNALS_MAX: 10,
   SITE_TOP_CARDS: 10, SITE_DEFAULT_SEGMENT: 1000, SITE_DEFAULT_WINDOW: 7,
+  // v2.11 (M42, M46) et v2.13–v2.14 (D108, D111)
+  ANALYZE_TIME_UTC: '03:50', SIGNAL_READINESS_HORIZON_DAYS: 35,
+  CARD_STATS_METHOD: 'player_weight_v1', WEIGHT_DECIMALS: 6, WILSON_N_MODE: 'sum_w',
 };
+// Clés absentes des snapshots `/1` (antérieurs à la v2.11 / v2.13).
+const T_V1 = Object.fromEntries(Object.entries(T).filter(([k]) => !['ANALYZE_TIME_UTC', 'SIGNAL_READINESS_HORIZON_DAYS',
+  'CARD_STATS_METHOD', 'WEIGHT_DECIMALS', 'WILSON_N_MODE'].includes(k)));
 const WINDOWS = ['1', '3', '7', '14', 'season'];
 const SEGMENTS = T.SEGMENT_BOUNDS;
 
@@ -67,7 +74,9 @@ function iconOf(id) {
 
 const DECKS_PER_DAY = { 100: 190, 500: 3400, 1000: 7900 }; // Top 100 à 1 j < USAGE_MIN_DECKS
 const UNRANKED_SHARE = { 100: 0.85, 500: 0.7, 1000: 0.6 }; // M33 : adversaires hors segment
-const SEASONS = { '2026-10': ['2026-10-05', '2026-11-02'], '2026-11': ['2026-11-02', '2026-12-07'] };
+const SEASONS = {
+  '2026-10': ['2026-10-05', '2026-11-02'], '2026-11': ['2026-11-02', '2026-12-07'], '2026-12': ['2026-12-07', '2027-01-04'],
+};
 
 // --- outils ---------------------------------------------------------------------------------
 
@@ -116,8 +125,16 @@ const isResetDay = (d) => Object.values(SEASONS).some(([s]) => s === d);
 
 // --- comptes quotidiens synthétiques ---------------------------------------------------------
 
-const TOTALS_KEYS = ['decks', 'sides_capped', 'sides_unranked', 'wins', 'losses', 'draws', 'wins_opp_out', 'losses_opp_out', 'variant_known'];
+const TOTALS_KEYS = ['decks', 'sides_unranked', 'wins', 'losses', 'draws', 'wins_opp_out', 'losses_opp_out', 'variant_known',
+  'decks_w2', 'games_w2', 'games_opp_out_w2', 'sides_raw'];
 const COUNT_KEYS = ['appearances', 'mirror_appearances', 'wins', 'losses', 'draws', 'wins_opp_out', 'losses_opp_out', 'evo_appearances', 'hero_appearances', 'variant_known'];
+const CARD_KEYS = [...COUNT_KEYS, 'games_wr_w2', 'games_opp_out_w2'];
+// D108 : comptes pondérés synthétiques. Les comptes entiers d'un (jour, segment) sont multipliés par
+// WEIGHT_SCALE (7/8 : sommes exactes en binaire, invariants M33 exacts, comptes décimaux ; valeur choisie
+// pour garder les signaux scénarisés de la fixture) ; Σw² = W2_SHARE × Σw.
+const WEIGHT_SCALE = () => 0.875;
+const W2_SHARE = 0.8;
+const RAW_PER_DECK = 1.4; // sides_raw ≈ 1,4 × decks avant pondération
 
 /** Usage « vrai » d'une carte un jour donné : popularité, tendances scénarisées, bruit. */
 function trueUsage(index, id, seg, d) {
@@ -141,10 +158,23 @@ function dayTotals(season, d, seg) {
   const inDecisive = decks - draws - outDecisive;
   const winsIn = Math.round(inDecisive * 0.5);
   return {
-    decks, sides_capped: Math.round(decks * 0.03), sides_unranked: unranked,
+    decks, sides_unranked: unranked,
     wins: winsIn + winsOut, losses: decks - draws - winsIn - winsOut, draws,
     wins_opp_out: winsOut, losses_opp_out: outDecisive - winsOut, variant_known: decks,
   };
+}
+
+/** Comptes entiers → comptes pondérés (sommes de poids), Σw², sides_raw (entier). */
+function weighTotals(t, scale) {
+  const w = Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v * scale]));
+  return {
+    ...w, sides_raw: Math.round(t.decks * RAW_PER_DECK), decks_w2: w.decks * W2_SHARE,
+    games_w2: (w.wins + w.losses) * W2_SHARE, games_opp_out_w2: (w.wins_opp_out + w.losses_opp_out) * W2_SHARE,
+  };
+}
+function weighCard(c, scale) {
+  const w = Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v * scale]));
+  return { ...w, games_wr_w2: (w.wins + w.losses) * W2_SHARE, games_opp_out_w2: (w.wins_opp_out + w.losses_opp_out) * W2_SHARE };
 }
 
 function dayCard(d, seg, index, id, decks) {
@@ -169,7 +199,7 @@ function dayCard(d, seg, index, id, decks) {
 }
 
 /** Données d'une source : comptes par (saison, jour, segment) et statut des jours. */
-function buildData(days, status) {
+function buildData(days, status, weighted = true) {
   const totals = new Map();
   const stats = new Map();
   for (const season of Object.keys(SEASONS)) {
@@ -177,12 +207,13 @@ function buildData(days, status) {
       if (!hoursIn(season, d)) continue;
       for (const seg of SEGMENTS) {
         const key = `${season}|${d}|${seg}`;
-        const tot = dayTotals(season, d, seg);
-        totals.set(key, tot);
+        const raw = dayTotals(season, d, seg);
+        const scale = weighted ? WEIGHT_SCALE(seg, d) : 1; // `/1` : comptes entiers (plafond)
+        totals.set(key, weighTotals(raw, scale));
         const cards = new Map();
         CARDS.forEach(([id], index) => {
-          const c = dayCard(d, seg, index, id, tot.decks);
-          if (c) cards.set(id, c);
+          const c = dayCard(d, seg, index, id, raw.decks);
+          if (c) cards.set(id, weighCard(c, scale));
         });
         stats.set(key, cards);
       }
@@ -198,6 +229,7 @@ function references(t) {
   const nOut = t.wins_opp_out + t.losses_opp_out;
   const nIn = n - nOut;
   const winsIn = t.wins - t.wins_opp_out;
+  // M37 v2.14 (WILSON_N_MODE = sum_w) : n = Σw ; les Σw² ne servent qu'à la mesure
   return {
     ref_wr: div(t.wins, n), ref_wr_n: n, ref_wr_ci: wilson(t.wins, n),
     ref_wr_in: div(winsIn, nIn), ref_wr_in_n: nIn, ref_wr_in_ci: wilson(winsIn, nIn),
@@ -207,7 +239,7 @@ function references(t) {
   };
 }
 
-const EMPTY_COUNTS = Object.fromEntries(COUNT_KEYS.map((k) => [k, 0]));
+const EMPTY_COUNTS = Object.fromEntries(CARD_KEYS.map((k) => [k, 0]));
 
 function cardMetrics(c, decks, ref) {
   const games = c.wins + c.losses;
@@ -223,7 +255,8 @@ function cardMetrics(c, decks, ref) {
   return {
     ...Object.fromEntries(COUNT_KEYS.map((k) => [k, c[k]])),
     decks, usage: div(c.appearances, decks), usage_ci: wilson(c.appearances, decks),
-    games_wr: games, winrate, winrate_ci: winrateCi, g_in: gIn, g_out: gOut,
+    games_wr: games, games_wr_w2: c.games_wr_w2, winrate, winrate_ci: winrateCi, g_in: gIn, g_out: gOut,
+    g_out_w2: c.games_opp_out_w2,
     winrate_in: div(winsIn, gIn), winrate_in_ci: wilson(winsIn, gIn),
     ref_c: refC, ref_stratified: stratified, wr_rel: wrRel,
     wr_rel_ci: wrRel === null ? null : [winrateCi[0] - refC, winrateCi[1] - refC],
@@ -252,14 +285,17 @@ function window(data, season, seg, end, length) {
   const used = [];
   let empty = false;
   for (const d of days) {
-    if (!data.valid(d)) continue;
     const t = data.totals.get(`${season}|${d}|${seg}`);
+    if (!data.valid(d)) {
+      if (maxInvalid !== null && (!t || !t.decks)) empty = true; // M35 (2) : decks > 0 chaque jour
+      continue;
+    }
     if (!t || !t.decks) { empty = true; continue; }
     used.push(d);
     for (const k of TOTALS_KEYS) totals[k] += t[k];
     for (const [id, c] of data.stats.get(`${season}|${d}|${seg}`)) {
       const acc = cards.get(id) ?? { ...EMPTY_COUNTS };
-      for (const k of COUNT_KEYS) acc[k] += c[k];
+      for (const k of CARD_KEYS) acc[k] += c[k];
       cards.set(id, acc);
     }
   }
@@ -288,7 +324,8 @@ function deltas(id, cur, prev, curM, prevM) {
 }
 
 const totalsOut = (t) => ({
-  ...t, unranked_share: div(t.sides_unranked, t.decks), capped_share: div(t.sides_capped, t.decks + t.sides_capped),
+  ...t, unranked_share: div(t.sides_unranked, t.decks),
+  weight_removed_share: t.sides_raw ? Math.max(0, 1 - t.decks / t.sides_raw) : null,
 });
 const windowMeta = (w) => ({
   length: w.length, start: w.days[0] ?? null, end: w.end, complete: w.complete, days_used: w.used.length, days_invalid: w.invalid,
@@ -358,6 +395,58 @@ function signals(data, season, D) {
   return out.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 }
 
+// --- calculabilité des signaux (M46) ----------------------------------------------------------
+
+function readiness(data, D, source) {
+  const S = Math.max(...SEGMENTS);
+  const hasDecks = (d, season) => d > D || Boolean(data.totals.get(`${season}|${d}|${S}`)?.decks);
+  const valid = (d) => d > D || data.valid(d);
+  const complete = (season, end, length) => {
+    const span = range(addDays(end, 1 - length), end);
+    if (!span.every((d) => hoursIn(season, d))) return false;
+    if (!span.every((d) => hasDecks(d, season))) return false;
+    return span.filter((d) => !valid(d)).length <= T.WINDOW_MAX_INVALID_DAYS[length];
+  };
+  const ready = (group, d) => {
+    const season = seasonOf(d);
+    if (!valid(d)) return false;
+    if (group === 'anomaly') return !isResetDay(d) && complete(season, addDays(d, -1), T.ANOMALY_BASELINE_DAYS);
+    const w = Number(group);
+    return complete(season, d, w) && complete(season, addDays(d, -w), w);
+  };
+  const season = seasonOf(D);
+  let streak = 0;
+  for (let d = D; hoursIn(season, d) && valid(d) && hasDecks(d, season); d = addDays(d, -1)) streak += 1;
+  const groups = {};
+  for (const group of [...T.SIGNAL_WINDOWS_DAYS.map(String), 'anomaly']) {
+    const isReady = ready(group, D);
+    let first = null;
+    if (!isReady && source !== 'j0_probe') {
+      for (let k = 1; k <= T.SIGNAL_READINESS_HORIZON_DAYS; k += 1) {
+        if (ready(group, addDays(D, k))) { first = addDays(D, k); break; }
+      }
+    }
+    groups[group] = { ready: isReady, first_day: first, first_publication: first && addDays(first, 1) };
+  }
+  return { reference_segment: S, valid_streak: streak, groups };
+}
+
+/** Forme `card_snapshot/1` (avant D108 et M46) d'un snapshot `/2` : lecture des anciens fichiers. */
+function toV1(snap) {
+  const totals = ({ sides_raw, weight_removed_share, decks_w2, games_w2, games_opp_out_w2, ...t }) => {
+    const capped = Math.round(t.decks * 0.03);
+    return { ...t, sides_capped: capped, capped_share: div(capped, t.decks + capped) };
+  };
+  const card = ({ games_wr_w2, g_out_w2, ...c }) => c;
+  const { signal_readiness, ...rest } = snap;
+  return roundAll({
+    ...rest, schema: 'card_snapshot/1', thresholds: T_V1,
+    segments: Object.fromEntries(Object.entries(snap.segments).map(([seg, { windows }]) => [seg, {
+      windows: Object.fromEntries(Object.entries(windows).map(([k, w]) => [k, { ...w, totals: totals(w.totals), cards: w.cards.map(card) }])),
+    }])),
+  });
+}
+
 // --- snapshot et séries ----------------------------------------------------------------------
 
 function seasonOf(D) {
@@ -391,11 +480,11 @@ function snapshot(data, D, meta) {
     segments[String(seg)] = { windows };
   }
   return roundAll({
-    schema: 'card_snapshot/1', D, season_id: season, computed_at: meta.computedAt, source: meta.source,
+    schema: 'card_snapshot/2', D, season_id: season, computed_at: meta.computedAt, source: meta.source,
     certified: meta.source === 'collect', last_run_at: meta.lastRunAt, day_valid: data.valid(D),
     reasons: data.valid(D) ? [] : data.reasons(D), partial_day: isResetDay(D),
     config_hash: 'fixture00000000', git_sha: 'fixture', j0: meta.j0, thresholds: T, windows: WINDOWS,
-    segments, signals: signals(data, season, D),
+    segments, signals: signals(data, season, D), signal_readiness: readiness(data, D, meta.source),
     cards: Object.fromEntries(CARDS.filter(([id]) => seen.has(id)).map(([id, name, rarity, elixirCost]) => [
       String(id), { name, icon: iconOf(id), rarity, elixirCost },
     ])),
@@ -429,8 +518,8 @@ function series(data, season, until, meta) {
     }
   }
   return roundAll({
-    schema: 'card_series/1', season_id: season, until: last, source: meta.source, certified: meta.source === 'collect',
-    computed_at: meta.computedAt, config_hash: 'fixture00000000',
+    schema: 'card_series/2', season_id: season, until: last, source: meta.source, certified: meta.source === 'collect',
+    computed_at: meta.computedAt, config_hash: 'fixture00000000', card_stats_method: T.CARD_STATS_METHOD,
     days: days.map((d) => ({ day: d, valid: data.valid(d), reasons: data.valid(d) ? [] : data.reasons(d), partial_day: isResetDay(d) })),
     totals, cards,
   });
@@ -453,12 +542,12 @@ function write(root, files) {
   const status = new Map(days.map((d) => [d, d === '2026-11-10' ? ['M23 : écart de 8 h entre deux passages'] : []]));
   const data = buildData(days, status);
   const meta = (d, h) => ({ source: 'collect', j0: null, computedAt: `${addDays(d, 1)}T03:5${h}:00Z`, lastRunAt: `${addDays(d, 1)}T03:17:00Z` });
-  const at = (d) => {
-    const sub = buildData(range('2026-10-20', d), new Map([...status].filter(([k]) => k <= d)));
+  const at = (d, weighted = true) => {
+    const sub = buildData(range('2026-10-20', d), new Map([...status].filter(([k]) => k <= d)), weighted);
     return snapshot(sub, d, meta(d, 2));
   };
   write('collect', {
-    'snapshots/2026-11-12.json': at('2026-11-12'),
+    'snapshots/2026-11-12.json': toV1(at('2026-11-12', false)), // fichier `/1` conservé (lecture des anciens fichiers)
     'snapshots/2026-11-17.json': at('2026-11-17'),
     [`snapshots/${D}.json`]: snapshot(data, D, meta(D, 2)),
     'site/series-2026-10.json': series(data, '2026-10', D, meta(D, 2)),

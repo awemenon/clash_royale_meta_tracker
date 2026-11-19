@@ -2,7 +2,7 @@
  * M38 (GDD §10.4) : règles d'affichage. Les décisions (`display.*`, `ref_display`) sont prises
  * par `tracker.analyze` et lues dans le snapshot : aucun seuil n'est écrit dans le site.
  */
-import { day, EMPTY, interval, nEquals, pct, points, pointsInterval } from './format';
+import { day, dayRanges, EMPTY, interval, nEquals, pct, points, pointsInterval } from './format';
 import type { CardDisplay, CardRow, Interval, Reference, WindowStats } from './types';
 
 export interface Cell {
@@ -91,4 +91,35 @@ export function shownOrNull(value: number | null, display: CardDisplay['winrate'
 /** S1 (v2.7, E6) : « Fenêtre : {statut} », toujours affiché à côté de la référence (M35). */
 export function windowStatusLine(window: WindowStats): string {
   return `Fenêtre : ${windowStatus(window)}`;
+}
+
+/**
+ * H1 (S3, §10.8 v2.15, texte exact) : jours de l'historique des signaux sans données (sans
+ * snapshot, ou snapshot d'une autre méthode), regroupés en plages ; `null` (phrase omise) si aucun
+ * jour ne manque.
+ */
+export function historyNoDataText(isoDays: readonly string[]): string | null {
+  return isoDays.length > 0 ? `Pas de données : ${dayRanges(isoDays)}.` : null;
+}
+
+/** H2 (S3, §10.8 v2.15, texte exact) : série de la saison du snapshot du jour d'une autre méthode. */
+export const SERIES_OTHER_METHOD_TEXT =
+  'Pas de données : la série de cette saison a été calculée avec une autre méthode de comptage que les chiffres du jour.';
+
+/** Noms lisibles des méthodes de comptage connues (`CARD_STATS_METHOD`, M41). */
+export const METHOD_NAMES: Readonly<Record<string, string>> = {
+  player_weight_v1: 'pondération par joueur',
+  recent_cap_v1: 'sans pondération, seules les dernières parties de chaque joueur et de chaque jour comptent',
+};
+
+/**
+ * Q54 (b), D115 : une série d'une **saison passée** calculée avec une autre méthode que le snapshot
+ * du jour est tracée avec sa propre méthode, accompagnée de cette phrase qui la nomme. Texte
+ * **provisoire** (la spec le fixera) : « Méthode de comptage de cette saison : {nom} (`{clé}`),
+ * différente de celle des chiffres du jour. » ; une méthode inconnue n'est nommée que par sa clé.
+ */
+export function seasonMethodText(method: string): string {
+  const name = METHOD_NAMES[method];
+  const label = name ? `${name} (\`${method}\`)` : `\`${method}\``;
+  return `Méthode de comptage de cette saison : ${label}, différente de celle des chiffres du jour.`;
 }

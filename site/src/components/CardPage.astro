@@ -4,11 +4,17 @@
 // autour de 0), tableau équivalent des courbes, historique des signaux sur 14 jours.
 import CardName from './CardName.astro';
 import CellContent from './CellContent.astro';
+import RichText from './RichText.astro';
 import SeriesChart from './SeriesChart.astro';
 import { buildChart } from '../lib/chart';
 import { cardDays, endpoints, partialDays, usagePoints, wrRelPoints } from '../lib/cardseries';
-import { loadSeries, loadSnapshot, readSnapshot, seriesSeasons, signalHistory, snapshotFiles, SIGNAL_HISTORY_DAYS } from '../lib/data';
-import { referenceText, usageCell, winrateCell, windowStatus, wrRelCell, type Cell } from '../lib/display';
+import {
+  historyNoData, loadSeries, loadSnapshot, readSnapshot, seriesMethod, seriesPastOtherMethod, seriesSeasons, seriesUsable, signalHistory, snapshotFiles, snapshotMethod,
+  SIGNAL_HISTORY_DAYS,
+} from '../lib/data';
+import {
+  historyNoDataText, referenceText, seasonMethodText, SERIES_OTHER_METHOD_TEXT, usageCell, winrateCell, windowStatus, wrRelCell, type Cell,
+} from '../lib/display';
 import { day, EMPTY, int, interval, nEquals, pct, points, segmentLabel, windowLabel } from '../lib/format';
 import { SIGNAL_LABELS, signalDisplay } from '../lib/signals';
 import { cardName, iconMap, nameMap } from '../lib/table';
@@ -23,14 +29,23 @@ const icon = iconMap(snapshot).get(id) ?? null;
 const segments = segmentOrder(snapshot);
 const seasons = [...new Set([...seriesSeasons(dir), snapshot.season_id])].sort().reverse();
 const seasonHref = (s: string) => (s === snapshot.season_id ? `/cartes/${id}` : `/cartes/${id}/saison/${s}`);
-const loaded = loadSeries(season);
+const published = loadSeries(season);
+// M41 v2.13 : une série d'une autre méthode que le snapshot du jour (même saison) n'est pas montrée.
+const otherMethod = published !== null && !seriesUsable(published.series, snapshot);
+// Q54 (b), D115 : une saison passée d'une autre méthode est tracée avec la sienne, nommée par une phrase.
+const pastMethodText = published !== null && seriesPastOtherMethod(published.series, snapshot) ? seasonMethodText(seriesMethod(published.series)) : null;
+const loaded = otherMethod ? null : published;
 const mine = loaded?.byCard.get(id) ?? [];
 const shortDay = (d: string) => day(d).slice(0, 5);
 
 // Historique des signaux de la carte (snapshots des 14 derniers jours), avec la marque M38 de
-// leur propre snapshot.
+// leur propre snapshot. Un jour sans snapshot, ou dont le snapshot porte une autre méthode que celui
+// du jour, est « pas de données » (M41 v2.13 (3)) : jamais de mélange de méthodes.
+const method = snapshotMethod(snapshot);
+const noData = historyNoData(dir, snapshot.D, method);
+const noDataText = historyNoDataText(noData);
 const snapshotsByDay = new Map(snapshotFiles(dir).map((p) => [p.slice(-15, -5), p]));
-const history = signalHistory(dir, snapshot.D)
+const history = signalHistory(dir, snapshot.D, method)
   .filter((h) => h.signal.card_id === id)
   .map((h) => {
     const source = h.day === snapshot.D ? snapshot : readSnapshot(snapshotsByDay.get(h.day)!);
@@ -142,7 +157,9 @@ const charts = segments.map((segment) => {
     </nav>
   )}
   <p class="small muted">Un point n'est tracé que si le jour est valide et le volume suffisant (voir <a href="/methode">Méthode</a>). Repère « reset » : jour partiel du changement de saison.</p>
-  {!loaded && <p>Aucune série publiée pour cette saison.</p>}
+  {!published && <p>Aucune série publiée pour cette saison.</p>}
+  {otherMethod && <p data-no-data="series">{SERIES_OTHER_METHOD_TEXT}</p>}
+  {pastMethodText && <p data-series-method><RichText text={pastMethodText} /></p>}
   {charts.map((c) => c.cd && (
     <section aria-labelledby={`courbes courbes-${c.segment}`} class="chart-block">
       <h3 id={`courbes-${c.segment}`}>{segmentLabel(c.segment)}</h3>
@@ -234,4 +251,5 @@ const charts = segments.map((segment) => {
       </table>
     </div>
   )}
+  {noDataText && <p class="small muted" data-no-data="history">{noDataText}</p>}
 </section>

@@ -1,0 +1,75 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-18T13:39:57Z"
+  },
+  "title": "CR Meta Tracker — refonte (test)",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 2550,
+      "title": "Refonte — Aujourd’hui (bureau)",
+      "expand": "fill"
+    },
+    "Refonte-Accueil-mobile.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 390,
+      "h": 5200,
+      "title": "Refonte — Aujourd’hui (téléphone)"
+    },
+    "Refonte-Cartes-mobile.dc.html": {
+      "x": 1990,
+      "y": 0,
+      "w": 390,
+      "h": 4100,
+      "title": "Refonte — Cartes, liste à jauges (téléphone)"
+    },
+    "Refonte-Carte.dc.html": {
+      "x": 2460,
+      "y": 0,
+      "w": 1440,
+      "h": 2750,
+      "title": "Refonte — Fiche d’une carte, Hog Rider (bureau)",
+      "expand": "fill"
+    },
+    "Refonte-Archetypes.dc.html": {
+      "x": 3980,
+      "y": 0,
+      "w": 1440,
+      "h": 2250,
+      "title": "Refonte — Archétypes, cartes et couverture (bureau, illustratif)",
+      "expand": "fill"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Refonte-Accueil-mobile.dc.html",
+    "Refonte-Cartes-mobile.dc.html",
+    "Refonte-Carte.dc.html",
+    "Refonte-Archetypes.dc.html"
+  ],
+  "notes": {
+    "titre-refonte": {
+      "kind": "title1",
+      "x": 0,
+      "y": -230,
+      "maxW": 5420,
+      "text": "Exploration — refonte du front (test, sans engagement)"
+    },
+    "postit-refonte": {
+      "x": 5500,
+      "y": 0,
+      "w": 380,
+      "text": "Test : aucune décision. Le site actuel reste la référence. Une jauge n’indique jamais une tendance."
+    }
+  },
+  "designSystems": []
+}

@@ -173,11 +173,31 @@ USAGE_MIN_DECKS = 200  # [CAL]
 WINRATE_MIN_GAMES = 100  # [CAL]
 WINRATE_CONFIDENT_GAMES = 400  # [CAL]
 
+# v2.13 (D108) — pondération M30, comptes pondérés M33, méthode de comptage M41.
+# M41 : nom de la règle de M28–M30 et M33, porté par chaque ligne `card_daily_*` (colonne `method`), publié
+# dans `thresholds` du snapshot et dans `card_stats_method` des séries. Les lignes et snapshots antérieurs
+# (sans cette clé) valent "recent_cap_v1" (plafond des 10 plus récentes).
+CARD_STATS_METHOD = "player_weight_v1"
+# M33 : décimales stockées et publiées des comptes pondérés et des Σw² (arrondi unique à l'écriture,
+# moitié loin de zéro ; colonnes `numeric(14, 6)` de la migration 4).
+WEIGHT_DECIMALS = 6
+# M33 : tolérance des invariants en mémoire, avant arrondi : |g − d| ≤ WEIGHT_TOL_REL × max(1, |g|, |d|).
+WEIGHT_TOL_REL = 1e-9
+# M33 : tolérance sur valeurs stockées ou publiées : |g − d| ≤ WEIGHT_TOL_PER_TERM × t, t = nombre de valeurs
+# additionnées des deux côtés (écrite en dur, par contrainte, dans la migration 4).
+WEIGHT_TOL_PER_TERM = 1e-6
+
 # M35 — fenêtres (rapport des sommes, jamais à cheval sur un reset de saison) et jours invalides tolérés.
 CARD_WINDOWS_DAYS = (3, 7, 14)
 WINDOW_MAX_INVALID_DAYS = {1: 0, 3: 0, 7: 1, 14: 2}
 # M37 — intervalle de Wilson (95 %)
 CI_Z = 1.96
+# M37 v2.14 (D111, réponse de l'humain à Q53) : taille d'échantillon `n` de Wilson d'une proportion pondérée
+# (`p = Σw succès / Σw`). "sum_w" : n = W = Σw (seule valeur publiée) ; "kish" : n = W² / W2 (taille
+# effective de Kish), mesure seulement (aucune publication) ; toute autre valeur : analyze s'arrête en erreur.
+WILSON_N_MODE = "sum_w"
+WILSON_N_MODE_PUBLISHED = "sum_w"
+WILSON_N_MODES = ("sum_w", "kish")
 # M43, M44 — winrate de référence par strate d'adversaire et repli sur la référence globale
 CARD_WR_REFERENCE = "stratified"
 REF_STRATUM_MIN_GAMES = 400  # [CAL]
@@ -198,6 +218,11 @@ ANOMALY_NEW_CARD_MIN_APPEARANCES = 30  # [CAL]
 ANOMALY_BASELINE_DAYS = 7
 # S3 / ARCHITECTURE §11.1 : usage glissant des séries (`usage_7`). Nom d'architecture, valeur de la spec.
 SERIES_ROLLING_USAGE_DAYS = 7
+# M46 — calculabilité des signaux : recherche de `first_day` bornée à D + 35 jours (fixée).
+SIGNAL_READINESS_HORIZON_DAYS = 35
+# M41, M42 (v2.11, D65 (5), D93 (3)) : heure de l'analyse quotidienne (déclencheur de site-data.yml),
+# `HH:MM` UTC, publiée dans `thresholds` (fixée ; doit rester dans [02:20 ; 08:00[).
+ANALYZE_TIME_UTC = "03:50"
 # M42, §10.8 — site
 SITE_STALE_AFTER_H = 30
 SITE_SIGNALS_MAX = 10

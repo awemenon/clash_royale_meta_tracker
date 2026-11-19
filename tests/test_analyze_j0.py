@@ -86,7 +86,11 @@ def test_j0_snapshot(tmp_path):
     text = snap_path.read_text()
     snap = json.loads(text)
     assert snap["source"] == "j0_probe" and snap["certified"] is False and snap["D"] == "2026-11-14"
-    assert snap["schema"] == analyze.SNAPSHOT_SCHEMA == "card_snapshot/1" and "provisional" not in snap
+    assert snap["schema"] == analyze.SNAPSHOT_SCHEMA == "card_snapshot/2" and "provisional" not in snap
+    assert snap["thresholds"]["CARD_STATS_METHOD"] == "player_weight_v1"
+    assert snap["signal_readiness"]["valid_streak"] == 1  # M46 (d) : mode J0, dates nulles
+    assert all(g == {"ready": False, "first_day": None, "first_publication": None}
+               for g in snap["signal_readiness"]["groups"].values())
     jsonschema.validate(snap, SCHEMA)  # T30 : snapshot conforme au schéma de T31
     assert snap["windows"] == ["1", "3", "7", "14", "season"]
     assert snap["day_valid"] is True and snap["reasons"] == [] and snap["signals"] == []
@@ -121,7 +125,7 @@ def test_j0_snapshot(tmp_path):
     assert cal["battles"] == 4
     seg = cal["segments"]["1000"]
     assert seg["decks_expected_max"] == config.PER_PLAYER_DAILY_CAP * 1000
-    assert seg["capped_share"] == 0 and seg["draw_rate"] == round(1 / 6, analyze.RATIO_DIGITS)
+    assert seg["weight_removed_share"] == 0 and seg["draw_rate"] == round(1 / 6, analyze.RATIO_DIGITS)
     assert seg["variant_known_share"] == 1.0 and seg["cards_winrate_min_games"] == 0
     assert set(seg) >= {"mirror_rate", "unranked_share", "wins_opp_out", "losses_opp_out"}
     assert set(seg) >= {"ref_wr", "ref_wr_in", "ref_wr_out", "cards_ref_global", "wr_rel_median",
@@ -136,7 +140,8 @@ def test_j0_snapshot(tmp_path):
     assert all(r["usage_7"] is None for r in series["cards"])  # fenêtre de 7 j incomplète
     assert [d["valid"] for d in series["days"]].count(True) == 1 and len(series["days"]) == 13
     assert analyze.check_invariants(
-        [{**r, "day": date.fromisoformat(r["day"])} for r in series["cards"]],
+        [{**r, "day": date.fromisoformat(r["day"]), "games_opp_out_w2": r["g_out_w2"]} for r in series["cards"]
+         if r["appearances"]],
         [{**r, "day": date.fromisoformat(r["day"])} for r in series["totals"]]) == []
 
     for path in (root / "data").rglob("*.json"):  # aucun tag de joueur (§10.9)
@@ -160,8 +165,8 @@ def test_j0_deterministic_except_computed_at(tmp_path):
     assert analyze.dump_json(one[0]) == analyze.dump_json(analyze.build_j0_outputs(data, NOW, "x")[0])
 
 
-def test_j0_cap_applies(tmp_path):
-    """Le plafond M30 s'applique en mode J0 (contrairement à demo_aggregates)."""
+def test_j0_weights_apply(tmp_path):
+    """La pondération M30 s'applique en mode J0 (contrairement à demo_aggregates) : 12 parties → 10 decks."""
     entries = [_entry(f"20261114T{10 + i:02d}0000.000Z", A, DECK_1, 1, X, DECK_2, 0) for i in range(12)]
     _write_run(tmp_path, "20261113T221718Z", {})
     _write_run(tmp_path, "20261114T041718Z", {})
@@ -172,8 +177,8 @@ def test_j0_cap_applies(tmp_path):
     snap, _, errors = analyze.build_j0_outputs(demo.load_j0(tmp_path / "runs"), NOW, None)
     assert errors == []
     totals = snap["segments"]["100"]["windows"]["1"]["totals"]
-    assert (totals["decks"], totals["sides_capped"]) == (10, 2)
-    assert snap["calibration"]["days"]["2026-11-14"]["segments"]["100"]["capped_share"] == round(2 / 12, 6)
+    assert (totals["decks"], totals["sides_raw"], totals["decks_w2"]) == (10, 12, round(12 * (10 / 12) ** 2, 6))
+    assert snap["calibration"]["days"]["2026-11-14"]["segments"]["100"]["weight_removed_share"] == round(2 / 12, 6)
 
 
 def test_j0_t28a_fixture_has_no_exploitable_day(tmp_path, capsys):
