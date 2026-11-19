@@ -679,3 +679,13 @@ def test_site_data_second_run_writes_nothing(tmp_path):
     assert again["written"] == [] and {p: p.read_bytes() for p in root.rglob("*.json")} == before
     changed = analyze.run_collect(store, utc(2026, 11, 16, 3, 58), root, "autre-sha")
     assert [Path(p).name for p in changed["written"]] == ["2026-11-15.json"]
+
+
+def test_weighting_keys_v2_14():
+    """Spec v2.13–v2.14 (D108, D111) : clés de la pondération, de la méthode et de Wilson ; M46, M42."""
+    assert config.CARD_STATS_METHOD == "player_weight_v1"
+    assert (config.WEIGHT_DECIMALS, config.WEIGHT_TOL_REL, config.WEIGHT_TOL_PER_TERM) == (6, 1e-9, 1e-6)
+    assert config.WILSON_N_MODE == config.WILSON_N_MODE_PUBLISHED == "sum_w"
+    assert set(config.WILSON_N_MODES) == {"sum_w", "kish"}
+    assert config.SIGNAL_READINESS_HORIZON_DAYS == 35
+    assert config.ANALYZE_TIME_UTC == "03:50" and "02:20" <= config.ANALYZE_TIME_UTC < "08:00"

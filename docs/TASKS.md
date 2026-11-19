@@ -596,7 +596,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Fait : migration idempotente testée sur PostgreSQL 16 local (1–3, lignes du plafond, 4 deux fois,
     contraintes, droits `anon`, retour arrière) ; schéma à quatre formes (`/1` lus, `/2` produits).
 
-- [ ] **T50 — Poids exacts et comptes quotidiens pondérés** · M30, M33, M34, M31
+- [x] **T50 — Poids exacts et comptes quotidiens pondérés** · M30, M33, M34, M31
   - Fichiers : `tracker/analyze.py` (`apply_cap` → `side_weights`, `compute_daily`, `daily_rows`,
     `check_invariants`), `tests/test_analyze_daily.py`
   - Détail : `n(p, d)` sur les côtés candidats tous segments confondus, `w = Fraction(10, n)` borné à 1
@@ -613,7 +613,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     mêmes combats mélangés → lignes identiques (déterminisme) ; en Top 1000, `decks` pondéré = ancien
     `decks` plafonné sur le même jeu.
 
-- [ ] **T51 — Stockages fichiers et Postgres, tests de schéma** · M33, M41 · ARCHITECTURE §5.4, §6.2
+- [x] **T51 — Stockages fichiers et Postgres, tests de schéma** · M33, M41 · ARCHITECTURE §5.4, §6.2
   - Fichiers : `tracker/storage/base.py` (colonnes, `card_daily_check`, `card_daily_methods`),
     `tracker/storage/files.py` (`Decimal` à la lecture et à l'écriture), `tracker/storage/postgres.py`,
     `tests/test_storage_contract.py`, `tests/test_retention.py` (lignes de totaux des tests de garde)
@@ -623,8 +623,11 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     `card_daily_methods` ; `test_previous_migration_untouched` → « une seule migration crée
     `card_daily_stats` » ; `test_card_daily_columns_match_migration` lit aussi les `add column` /
     `drop column` de la migration 4 ; `test_anon_reads_only_aggregates` écrit avec les nouvelles colonnes.
+  - Fait (L92) : contraintes de ligne de la migration 4 appliquées par les deux stockages
+    (`card_daily_row_errors`), `Decimal` relu des deux côtés, `card_daily_methods(season, since)` ;
+    suite verte sans base et sur PostgreSQL 16 migré 1–4.
 
-- [ ] **T52 — Fenêtres, Wilson sur `n_eff`, seuils, signaux, snapshot et séries `/2`** · M35–M40, M43, M44, M46
+- [x] **T52 — Fenêtres, Wilson sur `n_eff`, seuils, signaux, snapshot et séries `/2`** · M35–M40, M43, M44, M46
   - Fichiers : `tracker/analyze.py` (`wilson`, `references`, `card_window_metrics`, `window`,
     `trend_signal`, `anomaly_signal`, `build_snapshot`, `build_series`, `SNAPSHOT_SCHEMA = "card_snapshot/2"`,
     `SERIES_SCHEMA = "card_series/2"`, `CARD_STATS_METHOD` dans `SNAPSHOT_THRESHOLD_KEYS`),
@@ -639,8 +642,11 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Fin : exemples de M37 (sans poids, (a) → [0,4524 ; 0,6439], (b) → [0,3810 ; 0,6190], (c)) ; critères
     §10.9 v2.13 M38, M43 (victoire entre deux côtés comptés = `w_gagnant` / `w_perdant`) ; snapshot et
     séries valides contre `docs/snapshot.schema.json` en `/2`.
+  - Fait (L92) : `WILSON_N_MODE = "sum_w"` (v2.14, D111), `"kish"` en mesure seulement, garde-fou de
+    publication ; `signal_readiness` (M46) ; M35 lu littéralement (un jour invalide sans ligne de totaux
+    rend une fenêtre de longueur fixe incomplète, comme les exemples de M46).
 
-- [ ] **T53 — Recalcul de saison sur changement de méthode, `--dry-run`** · M41 v2.13 · ARCHITECTURE §11.10
+- [x] **T53 — Recalcul de saison sur changement de méthode, `--dry-run`** · M41 v2.13 · ARCHITECTURE §11.10
   - Fichiers : `tracker/analyze.py` (`run_collect`, `publish_collect`, `main`), `tests/test_analyze_daily.py`
     ou nouveau `tests/test_method_change.py`
   - Dépend de : T51, T52
@@ -651,14 +657,16 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     pas le recalcul ; `--dry-run` : aucune écriture (tables et fichiers identiques), résumé par jour
     (`decks` avant → après, `sides_raw`, `weight_removed_share`, violations) ; lecture jour par jour.
 
-- [ ] **T54 — Mode J0, données de démonstration et fixtures du site** · M41 (J0), T34
+- [x] **T54 — Mode J0, données de démonstration et fixtures du site** · M41 (J0), T34
   - Fichiers : `tracker/demo_aggregates.py`, `tests/test_analyze_j0.py`, `tests/test_demo_aggregates.py`,
     `site/test/fixtures/` (`generate.mjs`, `collect/`, `j0/`), `tests/test_site_fixtures.py`
   - Dépend de : T52
   - Fin : `run_j0` produit du `/2` ; fixtures régénérées en `/2` (plus une fixture `/1` gardée pour le test
     de lecture des anciens fichiers) ; `tests/test_site_fixtures.py` vert.
+  - Fait (L92) : fixtures `/2` (comptes ×7/8), `collect/snapshots/2026-11-12.json` gardé en `/1` ; site :
+    lecture `/1` et `/2` (types et `SNAPSHOT_SCHEMAS`/`SERIES_SCHEMAS`) ; affichage et textes : T56.
 
-- [ ] **T55 — `repair_variants` et rejeu** · M14, M41 · D99, D101
+- [x] **T55 — `repair_variants` et rejeu** · M14, M41 · D99, D101
   - Fichiers : `tracker/repair_variants.py` (`recompute` : nouvelles colonnes, `method`, comparaison des
     seules colonnes de variantes en `Decimal`), `tests/test_repair_variants.py`, `tests/test_replay.py`
   - Dépend de : T51
