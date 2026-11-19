@@ -55,7 +55,8 @@ for r,t0 in tl['starts'].items():
     # "ding" sur le compteur
     L=int(.8*SR); t=np.arange(L)/SR; f=mt(81 if r>3 else 84)
     add((np.sin(2*np.pi*f*t)+.4*np.sin(2*np.pi*f*2.01*t))*np.exp(-t*5),t0+tl['DUR'][str(r)]*0+2.6,.18)
-for t0 in (0.2, 6.0, 8.4, 10.6, tl['T_RECAP'], tl['T_OUTRO']):
+C=tl['T_CTX']  # accents de la scène parties -> decks : entrée, decks joués, explication
+for t0 in (0.2, C, C+2.4, C+4.2, tl['T_RECAP'], tl['T_OUTRO']):
     add(W,t0-.5 if t0>1 else t0,.6); add(I,t0+.1 if t0<1 else t0,.4)
 # riser avant #1
 L=int(3*SR); t=np.arange(L)/SR; x=rng.standard_normal(L)*(t/3)**2*.25+np.sin(2*np.pi*(200+600*(t/3)**2)*t)*(t/3)**2*.15
