@@ -7,22 +7,25 @@ const W = 1080, H = 1920;
 const cv = document.getElementById('c');
 const g = cv.getContext('2d');
 
-// ---- Données : snapshot 2026-11-18, segment Top 1000, fenêtre 1 jour ----
-// battles = combats Path of Legends collectés ce jour-là ; decks = côtés comptés (M28), somme des poids de la pondération M30 (D108) :
+// ---- Données : snapshot data/snapshots/2026-11-18.json (card_snapshot/2, CARD_STATS_METHOD = "player_weight_v1", D116),
+// segment Top 1000 (segments["1000"]), fenêtre 1 jour (windows["1"], 2026-11-18), classement par usage décroissant.
+// BATTLES = calibration.days["2026-11-18"].battles (combats Path of Legends collectés ce jour-là, bruts).
+// DECKS = totals.decks : côtés comptés (M28), somme des poids de la pondération M30 (D108) :
 // au plus CAP parties de poids par joueur et par jour, au-delà chaque partie compte pour CAP / n.
-// À RELIRE après le recalcul de la saison en player_weight_v1 : DECKS, CARDS (usage, wr, app, evo, hero), REF_WR, textes 10 553.
-const BATTLES = 21515, DECKS = 10553, CAP = 10, REF_WR = 0.610769;
+// REF_WR = reference.ref_wr ; par carte : usage, winrate (wr), appearances (app, pondéré), evo_share, hero_share.
+// Les comptes pondérés (app, DECKS) s'affichent tronqués à l'entier (nfr = Math.floor), règle du site.
+const BATTLES = 21916, DECKS = 10910, CAP = 10, REF_WR = 0.58309;
 const CARDS = [
-  {rank:1, key:"barbarian-barrel", name:"Fût à barbare", elixir:2, rarity:"epic", type:"spell", usage:0.357623, wr:0.617374, app:3774, evo:0, hero:0.063858},
-  {rank:2, key:"skeletons", name:"Squelettes", elixir:1, rarity:"common", type:"troop", usage:0.34123, wr:0.618235, app:3601, evo:0.17634, hero:0},
-  {rank:3, key:"knight", name:"Chevalier", elixir:3, rarity:"common", type:"troop", usage:0.242585, wr:0.608474, app:2560, evo:0.245312, hero:0.308984},
-  {rank:4, key:"fireball", name:"Boule de feu", elixir:4, rarity:"rare", type:"spell", usage:0.22098, wr:0.62168, app:2332, evo:0, hero:0},
-  {rank:5, key:"zap", name:"Électrocution", elixir:2, rarity:"common", type:"spell", usage:0.219369, wr:0.621767, app:2315, evo:0.513175, hero:0},
-  {rank:6, key:"cannon", name:"Canon", elixir:3, rarity:"common", type:"building", usage:0.204113, wr:0.617146, app:2154, evo:0.725627, hero:0},
-  {rank:7, key:"arrows", name:"Flèches", elixir:3, rarity:"common", type:"spell", usage:0.198237, wr:0.593149, app:2092, evo:0, hero:0},
-  {rank:8, key:"ice-wizard", name:"Sorcier de glace", elixir:3, rarity:"legendary", type:"troop", usage:0.164787, wr:0.621677, app:1739, evo:0, hero:0.974698},
-  {rank:9, key:"the-log", name:"La bûche", elixir:2, rarity:"legendary", type:"spell", usage:0.162134, wr:0.601418, app:1711, evo:0, hero:0},
-  {rank:10, key:"furnace", name:"Fournaise", elixir:4, rarity:"rare", type:"building", usage:0.160334, wr:0.622521, app:1692, evo:0.36643, hero:0},
+  {rank:1, key:"barbarian-barrel", name:"Fût à barbare", elixir:2, rarity:"epic", type:"spell", usage:0.361254, wr:0.591069, app:3941.283894, evo:0, hero:0.063911},
+  {rank:2, key:"skeletons", name:"Squelettes", elixir:1, rarity:"common", type:"troop", usage:0.340995, wr:0.592281, app:3720.258994, evo:0.184287, hero:0},
+  {rank:3, key:"knight", name:"Chevalier", elixir:3, rarity:"common", type:"troop", usage:0.241436, wr:0.604309, app:2634.071179, evo:0.236042, hero:0.312771},
+  {rank:4, key:"fireball", name:"Boule de feu", elixir:4, rarity:"rare", type:"spell", usage:0.229492, wr:0.589864, app:2503.758515, evo:0, hero:0},
+  {rank:5, key:"zap", name:"Électrocution", elixir:2, rarity:"common", type:"spell", usage:0.222448, wr:0.5935, app:2426.909302, evo:0.52049, hero:0},
+  {rank:6, key:"cannon", name:"Canon", elixir:3, rarity:"common", type:"building", usage:0.202799, wr:0.595527, app:2212.5378, evo:0.730698, hero:0},
+  {rank:7, key:"arrows", name:"Flèches", elixir:3, rarity:"common", type:"spell", usage:0.198017, wr:0.562034, app:2160.370529, evo:0, hero:0},
+  {rank:8, key:"the-log", name:"La bûche", elixir:2, rarity:"legendary", type:"spell", usage:0.163612, wr:0.571862, app:1785.002624, evo:0, hero:0},
+  {rank:9, key:"ice-wizard", name:"Sorcier de glace", elixir:3, rarity:"legendary", type:"troop", usage:0.162554, wr:0.606437, app:1773.463015, evo:0, hero:0.97815},
+  {rank:10, key:"furnace", name:"Fournaise", elixir:4, rarity:"rare", type:"building", usage:0.155877, wr:0.579394, app:1700.617237, evo:0.355267, hero:0},
 ];
 const IMG = {};
 const RAR = {
@@ -50,7 +53,7 @@ const eIn = t=>t*t*t;
 const eBack = t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
 const fr = (x,d=1)=>x.toFixed(d).replace('.',',');
 const pct = (x,d=1)=>fr(x*100,d)+" %";
-const nfr = n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ");
+const nfr = n=>Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ");
 function rng(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
 function text(s,x,y,{size=40,weight=700,color=TXT,align="left",base="alphabetic",alpha=1,font="Inter",spacing=0,maxW=0}={}){
@@ -264,7 +267,7 @@ function recap(t){
   g.save();g.globalAlpha=1-out;
   text("LE CLASSEMENT",W/2,170,{size:84,weight:900,align:"center",alpha:p(t,0,.6),font:"Inter Display"});
   text("Part des decks du Top 1000 contenant la carte",W/2,230,{size:30,weight:500,align:"center",color:MUTED,alpha:p(t,.2,.8)});
-  text("18 nov. 2026 · 10 553 decks",W/2,272,{size:30,weight:500,align:"center",color:MUTED,alpha:p(t,.2,.8)});
+  text("18 nov. 2026 · 10 910 decks",W/2,272,{size:30,weight:500,align:"center",color:MUTED,alpha:p(t,.2,.8)});
   const rowH=150, y0=330, x0=300, maxW=660, max=0.40;
   CARDS.forEach((c,i)=>{const y=y0+i*rowH, a=eOut(p(t,.5+i*.14,1.5+i*.14)), R=RAR[c.rarity];
     const al=p(t,.4+i*.14,.8+i*.14); if(al<=0) return;
@@ -290,9 +293,9 @@ function outro(t){
   text("Fût à barbare",W/2,1010,{size:120,weight:900,align:"center",font:"Inter Display",maxW:980});
   text("règne sur le Top 1000",W/2,1090,{size:56,weight:800,align:"center"});
   text("présent dans plus d'un deck sur trois",W/2,1180,{size:40,weight:600,align:"center",color:GOLD});
-  text("35,8 %",W/2,1250,{size:56,weight:900,align:"center",color:GOLD,font:"Inter Display"});
+  text("36,1 %",W/2,1250,{size:56,weight:900,align:"center",color:GOLD,font:"Inter Display"});
   const b=p(t,.8,1.6);
-  const L=["Données : API officielle Clash Royale","Top 1000 mondial · Path of Legends · 18 nov. 2026","21 515 parties collectées · 10 553 decks pondérés","Clash Royale Meta Tracker"];
+  const L=["Données : API officielle Clash Royale","Top 1000 mondial · Path of Legends · 18 nov. 2026","21 916 parties collectées · 10 910 decks pondérés","Clash Royale Meta Tracker"];
   L.forEach((s,i)=>text(s,W/2,1440+i*48,{size:29,weight:500,align:"center",color:MUTED,alpha:b}));
   text("Contenu de fan, non affilié à Supercell ni approuvé par Supercell.",W/2,1700,{size:22,weight:500,align:"center",color:"#6a7299",alpha:b});
   g.restore();
