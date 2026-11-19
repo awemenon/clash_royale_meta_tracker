@@ -114,16 +114,61 @@ export function seriesSeasons(dir: string): string[] {
   return readdirSync(siteDir).map((f) => SERIES_NAME.exec(f)?.[1]).filter((s): s is string => !!s).sort();
 }
 
-/** Signaux des snapshots de `[D − 13, D]` (le jour `D` compris), du plus récent au plus ancien. */
-export function signalHistory(dir: string, D: string, days = SIGNAL_HISTORY_DAYS): { day: string; signal: Signal }[] {
-  const from = new Date(Date.parse(`${D}T00:00:00Z`) - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+/** Méthode de comptage des fichiers `/1`, qui ne la portent pas (ARCHITECTURE §11.7). */
+export const LEGACY_METHOD = 'recent_cap_v1';
+
+/** Méthode de comptage d'un snapshot (`thresholds.CARD_STATS_METHOD`, M41 v2.13 (4)). */
+export function snapshotMethod(snapshot: Pick<Snapshot, 'thresholds'>): string {
+  const method = snapshot.thresholds.CARD_STATS_METHOD;
+  return typeof method === 'string' && method ? method : LEGACY_METHOD;
+}
+
+/** Méthode de comptage d'une série de saison (`card_stats_method`). */
+export function seriesMethod(series: Pick<Series, 'card_stats_method'>): string {
+  return series.card_stats_method || LEGACY_METHOD;
+}
+
+/**
+ * M41 v2.13 (2) : aucune série ne mélange deux méthodes. La série de la saison du snapshot du jour
+ * n'est montrée que si elle a la même méthode que lui (les deux sont sur la même page S3) ; la
+ * série d'une saison passée est publiée avec sa propre méthode et ne se combine avec rien.
+ */
+export function seriesUsable(series: Pick<Series, 'season_id' | 'card_stats_method'>, current: Pick<Snapshot, 'season_id' | 'thresholds'>): boolean {
+  return series.season_id !== current.season_id || seriesMethod(series) === snapshotMethod(current);
+}
+
+/** Jours `[D − days + 1, D]`, du plus récent au plus ancien. */
+export function historyDays(D: string, days = SIGNAL_HISTORY_DAYS): string[] {
+  const base = Date.parse(`${D}T00:00:00Z`);
+  return Array.from({ length: days }, (_, i) => new Date(base - i * 86_400_000).toISOString().slice(0, 10));
+}
+
+/**
+ * Snapshots conservés utilisables pour l'historique S3 de `[D − 13, D]` : ceux de la méthode
+ * `method` (celle du snapshot du jour). Un snapshot d'une autre méthode est traité comme absent
+ * (« pas de données », M41 v2.13 (3)) : jamais de mélange.
+ */
+function historySnapshots(dir: string, D: string, method: string, days: number): Snapshot[] {
+  const range = new Set(historyDays(D, days));
+  return snapshotFiles(dir)
+    .reverse()
+    .map((path) => readSnapshot(path))
+    .filter((s) => range.has(s.D) && snapshotMethod(s) === method);
+}
+
+/** Signaux des snapshots de `[D − 13, D]` (le jour `D` compris) de la méthode `method`, du plus récent au plus ancien. */
+export function signalHistory(dir: string, D: string, method: string, days = SIGNAL_HISTORY_DAYS): { day: string; signal: Signal }[] {
   const out: { day: string; signal: Signal }[] = [];
-  for (const path of snapshotFiles(dir).reverse()) {
-    const s = readSnapshot(path);
-    if (s.D > D || s.D < from) continue;
+  for (const s of historySnapshots(dir, D, method, days)) {
     for (const signal of daySignals(s)) out.push({ day: s.D, signal });
   }
   return out;
+}
+
+/** Jours de `[D − 13, D]` sans snapshot conservé de la méthode `method` : « pas de données » sur S3. */
+export function historyNoData(dir: string, D: string, method: string, days = SIGNAL_HISTORY_DAYS): string[] {
+  const have = new Set(historySnapshots(dir, D, method, days).map((s) => s.D));
+  return historyDays(D, days).filter((d) => !have.has(d));
 }
 
 let cache: Loaded | null = null;

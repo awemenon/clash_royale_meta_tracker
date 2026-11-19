@@ -674,7 +674,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     changent ; rejeu d'une archive (`collect --replay`) puis `analyze` → lignes identiques à un calcul
     direct ; aucune ligne écrite sans `method`.
 
-- [ ] **T56 — Site : lecture `/1` et `/2`, affichage des comptes pondérés, textes** · §10.8, S3, S4 · *L93*
+- [x] **T56 — Site : lecture `/1` et `/2`, affichage des comptes pondérés, textes** · §10.8, S3, S4 · *L93*
   - Fichiers : `site/src/lib/data.ts` (`SNAPSHOT_SCHEMAS = ['card_snapshot/1', 'card_snapshot/2']`, idem
     séries), `site/src/lib/types.ts`, composants des comptes et de S4, tests vitest
   - Dépend de : spec v2.13 ; fixtures de T54 pour la CI
