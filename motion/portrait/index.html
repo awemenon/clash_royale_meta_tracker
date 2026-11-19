@@ -10,11 +10,12 @@ const g = cv.getContext('2d');
 // ---- Données : snapshot data/snapshots/2026-11-18.json (card_snapshot/2, CARD_STATS_METHOD = "player_weight_v1", D116),
 // segment Top 1000 (segments["1000"]), fenêtre 1 jour (windows["1"], 2026-11-18), classement par usage décroissant.
 // BATTLES = calibration.days["2026-11-18"].battles (combats Path of Legends collectés ce jour-là, bruts).
-// DECKS = totals.decks : côtés comptés (M28), somme des poids de la pondération M30 (D108) :
-// au plus CAP parties de poids par joueur et par jour, au-delà chaque partie compte pour CAP / n.
+// SIDES = calibration.days["2026-11-18"].segments["1000"].sides_raw : decks joués (bruts, non pondérés) par des
+// joueurs du Top 1000 (partie Top 1000 vs Top 1000 = 2 decks, contre un joueur hors Top 1000 = 1 deck).
 // REF_WR = reference.ref_wr ; par carte : usage, winrate (wr), appearances (app, pondéré), evo_share, hero_share.
-// Les comptes pondérés (app, DECKS) s'affichent tronqués à l'entier (nfr = Math.floor), règle du site.
-const BATTLES = 21916, DECKS = 10910, CAP = 10, REF_WR = 0.58309;
+// Usage / winrate restent les chiffres pondérés officiels du site (M30, D108) ; les comptes pondérés (app)
+// ne sont plus affichés (T57b) pour ne pas contredire le compte brut SIDES.
+const BATTLES = 21916, SIDES = 36106, REF_WR = 0.58309;
 const CARDS = [
   {rank:1, key:"barbarian-barrel", name:"Fût à barbare", elixir:2, rarity:"epic", type:"spell", usage:0.361254, wr:0.591069, app:3941.283894, evo:0, hero:0.063911},
   {rank:2, key:"skeletons", name:"Squelettes", elixir:1, rarity:"common", type:"troop", usage:0.340995, wr:0.592281, app:3720.258994, evo:0.184287, hero:0},
@@ -38,7 +39,7 @@ const TYPE_LABEL = {spell:"SORT", troop:"TROUPE", building:"BÂTIMENT"};
 const GOLD = "#ffcf3f", TXT = "#f3f5ff", MUTED = "#8d97c4";
 
 // ---- Timeline (secondes) ----
-const T_CTX = 6, T_CARDS = 17;
+const T_CTX = 6, T_CARDS = 15;
 const DUR = r => r <= 3 ? 6.5 : 5;
 const starts = {}; { let t = T_CARDS; for (let r = 10; r >= 1; r--) { starts[r] = t; t += DUR(r); } var T_RECAP = t; }
 const T_OUTRO = T_RECAP + 9.5, T_END = T_OUTRO + 5.5;
@@ -143,38 +144,33 @@ function miniDeck(x,y,color,label,a){ // petite icône de deck (8 cartes)
   for(let i=0;i<8;i++){const cx=x+(i%4)*26, cy=y+Math.floor(i/4)*32;rr(cx,cy,22,28,4);g.fillStyle=color;g.fill()}
   g.restore();
 }
-function context(t){ // local depuis T_CTX, durée T_CARDS-T_CTX = 11 s
+function context(t){ // local depuis T_CTX, durée T_CARDS-T_CTX = 9 s
   background(t+T_CTX);
   const D=T_CARDS-T_CTX, out=p(t,D-.6,D);
   g.save();g.globalAlpha=1-out;
   // Bloc 1 : parties collectées
   const a=p(t,0,.7);
-  text("LE 18 NOVEMBRE, ON A COLLECTÉ",W/2,260,{size:34,weight:700,align:"center",alpha:a,color:MUTED,spacing:3});
+  text("LE 18 NOVEMBRE, ON A COLLECTÉ",W/2,230,{size:34,weight:700,align:"center",alpha:a,color:MUTED,spacing:3});
   g.save();g.shadowColor="#5d7bff";g.shadowBlur=50;
-  text(nfr(BATTLES*eOut(p(t,.2,2))),W/2,450,{size:210,weight:900,align:"center",alpha:a,font:"Inter Display"});g.restore();
-  text("PARTIES",W/2,530,{size:60,weight:800,align:"center",alpha:a,color:GOLD,spacing:14});
-  text("jouées par le Top 1000 en Path of Legends",W/2,590,{size:32,weight:500,align:"center",alpha:p(t,.6,1.2),color:MUTED});
-  // Filtre : plafond
-  const b=p(t,2.4,3.1), bo=eOut(b);
-  g.save();g.globalAlpha*=b;g.translate(0,(1-bo)*30);
-  // entonnoir
-  g.beginPath();g.moveTo(W/2-70,650);g.lineTo(W/2+70,650);g.lineTo(W/2+18,720);g.lineTo(W/2+18,760);g.lineTo(W/2-18,775);g.lineTo(W/2-18,720);g.closePath();
+  text(nfr(BATTLES*eOut(p(t,.2,2))),W/2,420,{size:210,weight:900,align:"center",alpha:a,font:"Inter Display"});g.restore();
+  text("PARTIES",W/2,500,{size:60,weight:800,align:"center",alpha:a,color:GOLD,spacing:14});
+  text("impliquant le Top 1000 en Path of Legends",W/2,560,{size:32,weight:500,align:"center",alpha:p(t,.6,1.2),color:MUTED});
+  // Flèche vers les decks
+  const b=p(t,2.0,2.5), bo=eOut(b);
+  g.save();g.globalAlpha*=b;g.translate(0,(1-bo)*-20);
+  g.beginPath();g.moveTo(W/2-16,610);g.lineTo(W/2+16,610);g.lineTo(W/2+16,670);g.lineTo(W/2+46,670);g.lineTo(W/2,725);g.lineTo(W/2-46,670);g.lineTo(W/2-16,670);g.closePath();
   g.fillStyle="rgba(255,207,63,.85)";g.fill();
-  rr(110,800,860,190,28);g.fillStyle="rgba(255,255,255,.06)";g.fill();g.strokeStyle="rgba(255,207,63,.45)";g.lineWidth=2;g.stroke();
-  text(`${CAP} PARTIES AU PLUS`,W/2,870,{size:52,weight:900,align:"center",color:GOLD,font:"Inter Display"});
-  text("de poids par joueur et par jour",W/2,920,{size:36,weight:600,align:"center"});
-  text(`au-delà, chaque partie compte pour ${CAP} / n`,W/2,962,{size:27,weight:500,align:"center",color:MUTED});
   g.restore();
-  // Bloc 2 : decks
-  const c=p(t,4.6,5.3);
-  text("SOIT",W/2,1090,{size:34,weight:700,align:"center",alpha:c,color:MUTED,spacing:6});
+  // Bloc 2 : decks joués
+  const c=p(t,2.4,3.1);
   g.save();g.shadowColor=GOLD;g.shadowBlur=50;
-  text(nfr(DECKS*eOut(p(t,4.8,6.6))),W/2,1270,{size:210,weight:900,align:"center",alpha:c,color:GOLD,font:"Inter Display"});g.restore();
-  text("DECKS PONDÉRÉS",W/2,1350,{size:60,weight:800,align:"center",alpha:c,spacing:10});
-  // Explication 1 deck = 1 partie d'un joueur du Top 1000, pondérée
-  const d=p(t,6.6,7.3), e=p(t,7.6,8.3);
-  text("1 deck = 1 partie d'un joueur du Top 1000, pondérée",W/2,1450,{size:34,weight:600,align:"center",alpha:d});
-  const row=(y,al,lab2,col2,res)=>{g.save();g.globalAlpha*=al;
+  text(nfr(SIDES*eOut(p(t,2.6,4.2))),W/2,920,{size:210,weight:900,align:"center",alpha:c,color:GOLD,font:"Inter Display"});g.restore();
+  text("DECKS JOUÉS",W/2,1000,{size:60,weight:800,align:"center",alpha:c,spacing:10});
+  text("par des joueurs du Top 1000",W/2,1060,{size:32,weight:500,align:"center",alpha:p(t,2.8,3.4),color:MUTED});
+  // Explication : combien de decks compte une partie
+  const d=p(t,4.2,4.9), e=p(t,5.0,5.7);
+  const row=(y,al,cap,lab2,col2,res)=>{g.save();g.globalAlpha*=al;g.translate(0,(1-eOut(al))*30);
+    text(cap,W/2,y-24,{size:32,weight:600,align:"center",maxW:960});
     rr(90,y,900,150,24);g.fillStyle="rgba(255,255,255,.06)";g.fill();
     miniDeck(130,y+44,GOLD,"",1);text("Top 1000",182,y+132,{size:22,weight:700,align:"center",color:GOLD});
     text("VS",330,y+86,{size:40,weight:900,align:"center",color:MUTED,font:"Inter Display"});
@@ -182,8 +178,8 @@ function context(t){ // local depuis T_CTX, durée T_CARDS-T_CTX = 11 s
     text("→",600,y+92,{size:56,weight:800,align:"center",color:MUTED});
     text(res,690,y+92,{size:46,weight:900,color:TXT,font:"Inter Display"});
     g.restore();};
-  row(1500,d,"Top 1000",GOLD,"2 decks");
-  row(1670,e,"Hors Top 1000","#7f8bbd","1 deck");
+  row(1200,d,"1 partie entre deux joueurs du Top 1000 = 2 decks","Top 1000",GOLD,"2 decks");
+  row(1480,e,"1 partie contre un joueur hors Top 1000 = 1 deck","Hors Top 1000","#7f8bbd","1 deck");
   g.restore();
 }
 
@@ -247,7 +243,7 @@ function cardScene(c,t,D){
   text("1 point = 1 % des decks",W/2,1660,{size:26,weight:500,align:"center",color:MUTED,alpha:p(t,1.6,2.2)});
   // stats
   const dlt=(c.wr-REF_WR)*100;
-  const stats=[["VICTOIRES",pct(c.wr),`${dlt>=0?"+":""}${fr(dlt)} pt vs moy.`],["DECKS",nfr(c.app),"avec la carte"]];
+  const stats=[["VICTOIRES",pct(c.wr),`${dlt>=0?"+":""}${fr(dlt)} pt vs moy.`]];
   if(c.evo>0) stats.push(["ÉVOLUTION",pct(c.evo,0),"des copies"]);
   if(c.hero>0) stats.push(["HÉROS",pct(c.hero,0),"des copies"]);
   const bw=stats.length>3?228:stats.length>2?300:340, gap=16, tw=stats.length*bw+(stats.length-1)*gap, sx=W/2-tw/2;
@@ -267,7 +263,7 @@ function recap(t){
   g.save();g.globalAlpha=1-out;
   text("LE CLASSEMENT",W/2,170,{size:84,weight:900,align:"center",alpha:p(t,0,.6),font:"Inter Display"});
   text("Part des decks du Top 1000 contenant la carte",W/2,230,{size:30,weight:500,align:"center",color:MUTED,alpha:p(t,.2,.8)});
-  text("18 nov. 2026 · 10 910 decks",W/2,272,{size:30,weight:500,align:"center",color:MUTED,alpha:p(t,.2,.8)});
+  text("18 nov. 2026 · 36 106 decks joués",W/2,272,{size:30,weight:500,align:"center",color:MUTED,alpha:p(t,.2,.8)});
   const rowH=150, y0=330, x0=300, maxW=660, max=0.40;
   CARDS.forEach((c,i)=>{const y=y0+i*rowH, a=eOut(p(t,.5+i*.14,1.5+i*.14)), R=RAR[c.rarity];
     const al=p(t,.4+i*.14,.8+i*.14); if(al<=0) return;
@@ -295,8 +291,9 @@ function outro(t){
   text("présent dans plus d'un deck sur trois",W/2,1180,{size:40,weight:600,align:"center",color:GOLD});
   text("36,1 %",W/2,1250,{size:56,weight:900,align:"center",color:GOLD,font:"Inter Display"});
   const b=p(t,.8,1.6);
-  const L=["Données : API officielle Clash Royale","Top 1000 mondial · Path of Legends · 18 nov. 2026","21 916 parties collectées · 10 910 decks pondérés","Clash Royale Meta Tracker"];
+  const L=["Données : API officielle Clash Royale","Top 1000 mondial · Path of Legends · 18 nov. 2026","21 916 parties collectées · 36 106 decks joués","Clash Royale Meta Tracker"];
   L.forEach((s,i)=>text(s,W/2,1440+i*48,{size:29,weight:500,align:"center",color:MUTED,alpha:b}));
+  text("Pourcentages calculés pour qu'un joueur très actif ne pèse pas plus que les autres",W/2,1640,{size:22,weight:500,align:"center",color:"#6a7299",alpha:b,maxW:960});
   text("Contenu de fan, non affilié à Supercell ni approuvé par Supercell.",W/2,1700,{size:22,weight:500,align:"center",color:"#6a7299",alpha:b});
   g.restore();
   if(fade>0){g.fillStyle=`rgba(0,0,0,${fade})`;g.fillRect(0,0,W,H)}
