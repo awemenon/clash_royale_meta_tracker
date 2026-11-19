@@ -181,3 +181,4 @@
 | 2026-11-19 | L92 terminé, vérifié ; tout poussé (D110 levé). D112. Délégations parallèles : L93 → gameplay-developer (site), L94 → game-artist (vidéos). |
 | 2026-11-19 | L94 terminé (`2f71453`), vidéos rendues. |
 | 2026-11-19 | L93 terminé. D113. L97 → qa-tester (T59). |
+| 2026-11-19 | L97 terminé (QA GO, D114). L98 : corrections parallèles (développeur, architecte, designer). |
