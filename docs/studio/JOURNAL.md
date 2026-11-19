@@ -182,3 +182,4 @@
 | 2026-11-19 | L94 terminé (`2f71453`), vidéos rendues. |
 | 2026-11-19 | L93 terminé. D113. L97 → qa-tester (T59). |
 | 2026-11-19 | L97 terminé (QA GO, D114). L98 : corrections parallèles (développeur, architecte, designer). |
+| 2026-11-19 | L98c terminé (GDD v2.15), relu ; D115 ; L98d → gameplay-developer (site). |

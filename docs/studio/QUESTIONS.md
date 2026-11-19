@@ -119,3 +119,6 @@ Hypothèse par défaut (director, D109) : **Σw**, plus prudent (n_eff peut êtr
 Avec des poids < 1 pour les gros joueurs, la taille effective de Kish n_eff = (Σw)²/Σw² est **plus grande** que Σw (jusqu'à ≈ 3,4 fois), donc les intervalles deviennent plus étroits qu'avec le plafond, alors que les parties d'un même joueur ne sont pas indépendantes (même deck). Options : (a) Kish tel que décidé (intervalles plus étroits) ; (b) borner n_eff à Σw (intervalles comme aujourd'hui, prudent) ; (c) variance par grappes de joueurs (plus juste, plus coûteux, v0.2+).
 Hypothèse par défaut (director) : **(b)** pour la v1, Σw² gardé pour mesurer l'écart ; (c) à étudier à la revue v0.2.
 Réponse : (b) (2026-11-19). → D111
+
+## Q54 — Pages de saison passée calculées avec une autre méthode que la saison en cours
+Réponse (director, D115) : option (b) — la série d'une saison passée est tracée avec sa propre méthode, accompagnée d'une phrase qui la nomme ; H2 ne vaut que pour la saison en cours.

@@ -3,7 +3,7 @@
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** MVP — Collecte fiable (collecte en service depuis le 2026-11-17) ; **site v1 public depuis le 2026-11-19**
 - **Phase :** site v1 prêt pour l'ouverture (design system v1.3 sur `main`) ; nouvel accueil (variante C) en spécification ; étude decks (v0.3/v0.4) en cours
-- **Version de la spec (`docs/GDD.md`) :** v2.14
+- **Version de la spec (`docs/GDD.md`) :** v2.15
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; site : `cd site && npm ci && SITE_ALLOW_FIXTURE=1 npm run build && npm run preview`
 - **Dernière mise à jour :** 2026-11-18 UTC (L78 spec v2.11 et L82 étude decks en cours)
@@ -105,6 +105,7 @@
 | L95 | PR à relire par l'humain ; migration appliquée par l'humain ; recalcul de toute la saison 2026-11 | director + humain | à faire | D108 |
 | L97 | QA T59 : pondération de bout en bout (rejeu, invariants, Top 1000 = Σmin(n,10), site `/1` et `/2`, textes, vidéos) avant la PR | qa-tester | fait | `21c63fc`, `docs/qa/PONDERATION.md` : **GO** pour la PR ; 946/1 028 tests, recomptage indépendant 48/48, Wilson 3 590/3 590, Lighthouse 100 ; écart Top 100/500 expliqué à 100 % par les changements de segment ; B17 (majeur, procédure), B18–B20 ; D114 |
 | L98 | Corrections avant la PR : B17 (contrôle de l'aperçu sur les données courantes), B18, B19, A1, A2 (procédure), spec E1/E3/E4 | gameplay-developer + game-architect + game-designer | en cours | D114 |
+| L98d | Site : textes H1 en plages de dates, « n < 1 », Q54 (b) sur les pages de saison passée | gameplay-developer | en cours | D115 |
 | L96 | Spec v2.14 : M37 et seuils avec n = Σw (Q53 (b)), `WILSON_N_MODE`, M41 jours ≥ C (D110) | game-designer | fait | `docs/GDD.md` v2.14 relue : M37 n = Σw, `WILSON_N_MODE` (kish pour mesure, jamais publié), M41 jours ≥ C, T5/T9 de S4, Q52/Q53 fermées |
 | L68 | Dépendances du site : 13 vulnérabilités « high » (`picomatch`) | gameplay-developer | fait (sans changement) | aucune version corrigée de picomatch (≤ 4.0.7 = dernière publiée) ; 106 tests, build, `check:dist` verts ; risque accepté en D82 |
 | L62 | Marges des courbes S3 (`CHART` de `config.ts`) : étiquettes d'axe lisibles à 360 px (B9) | gameplay-developer | fait | `1ff94d6` : 91 tests vitest verts (relancés par le director), build et `check:dist` verts ; 360 px : étiquettes 9,3 → 12,4 px, 0 chevauchement sur les 48 pages carte (360 et 1280) ; taille au bureau à réduire par les tokens (D78) |
