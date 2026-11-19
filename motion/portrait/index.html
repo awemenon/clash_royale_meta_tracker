@@ -1,0 +1,315 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Top 10 cartes portrait</title>
+<style>html,body{margin:0;background:#070b1a;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W = 1080, H = 1920;
+const cv = document.getElementById('c');
+const g = cv.getContext('2d');
+
+// ---- Données : snapshot 2026-11-18, segment Top 1000, fenêtre 1 jour ----
+// battles = combats Path of Legends collectés ce jour-là ; decks = côtés comptés (M28) après plafond de 10/joueur/jour (M30)
+const BATTLES = 21515, DECKS = 10553, CAP = 10, REF_WR = 0.610769;
+const CARDS = [
+  {rank:1, key:"barbarian-barrel", name:"Fût à barbare", elixir:2, rarity:"epic", type:"spell", usage:0.357623, wr:0.617374, app:3774, evo:0, hero:0.063858},
+  {rank:2, key:"skeletons", name:"Squelettes", elixir:1, rarity:"common", type:"troop", usage:0.34123, wr:0.618235, app:3601, evo:0.17634, hero:0},
+  {rank:3, key:"knight", name:"Chevalier", elixir:3, rarity:"common", type:"troop", usage:0.242585, wr:0.608474, app:2560, evo:0.245312, hero:0.308984},
+  {rank:4, key:"fireball", name:"Boule de feu", elixir:4, rarity:"rare", type:"spell", usage:0.22098, wr:0.62168, app:2332, evo:0, hero:0},
+  {rank:5, key:"zap", name:"Électrocution", elixir:2, rarity:"common", type:"spell", usage:0.219369, wr:0.621767, app:2315, evo:0.513175, hero:0},
+  {rank:6, key:"cannon", name:"Canon", elixir:3, rarity:"common", type:"building", usage:0.204113, wr:0.617146, app:2154, evo:0.725627, hero:0},
+  {rank:7, key:"arrows", name:"Flèches", elixir:3, rarity:"common", type:"spell", usage:0.198237, wr:0.593149, app:2092, evo:0, hero:0},
+  {rank:8, key:"ice-wizard", name:"Sorcier de glace", elixir:3, rarity:"legendary", type:"troop", usage:0.164787, wr:0.621677, app:1739, evo:0, hero:0.974698},
+  {rank:9, key:"the-log", name:"La bûche", elixir:2, rarity:"legendary", type:"spell", usage:0.162134, wr:0.601418, app:1711, evo:0, hero:0},
+  {rank:10, key:"furnace", name:"Fournaise", elixir:4, rarity:"rare", type:"building", usage:0.160334, wr:0.622521, app:1692, evo:0.36643, hero:0},
+];
+const IMG = {};
+const RAR = {
+  common:   {a:"#9fc3e8", b:"#4f7fb3", label:"COMMUNE"},
+  rare:     {a:"#ffb347", b:"#e0641c", label:"RARE"},
+  epic:     {a:"#d68cff", b:"#7a2fd0", label:"ÉPIQUE"},
+  legendary:{a:"#5ff2e0", b:"#ff6ad5", label:"LÉGENDAIRE"},
+};
+const TYPE_LABEL = {spell:"SORT", troop:"TROUPE", building:"BÂTIMENT"};
+const GOLD = "#ffcf3f", TXT = "#f3f5ff", MUTED = "#8d97c4";
+
+// ---- Timeline (secondes) ----
+const T_CTX = 6, T_CARDS = 17;
+const DUR = r => r <= 3 ? 6.5 : 5;
+const starts = {}; { let t = T_CARDS; for (let r = 10; r >= 1; r--) { starts[r] = t; t += DUR(r); } var T_RECAP = t; }
+const T_OUTRO = T_RECAP + 9.5, T_END = T_OUTRO + 5.5;
+window.TIMELINE = {starts, T_CTX, T_CARDS, T_RECAP, T_OUTRO, T_END, DUR: Object.fromEntries(CARDS.map(c=>[c.rank, DUR(c.rank)]))};
+
+// ---- Utilitaires ----
+const clamp = (x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp = (a,b,t)=>a+(b-a)*t;
+const p = (t,a,b)=>clamp((t-a)/(b-a));
+const eOut = t=>1-Math.pow(1-t,3);
+const eIn = t=>t*t*t;
+const eBack = t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const fr = (x,d=1)=>x.toFixed(d).replace('.',',');
+const pct = (x,d=1)=>fr(x*100,d)+" %";
+const nfr = n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ");
+function rng(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function text(s,x,y,{size=40,weight=700,color=TXT,align="left",base="alphabetic",alpha=1,font="Inter",spacing=0,maxW=0}={}){
+  g.save();g.globalAlpha*=alpha;
+  if(spacing) g.letterSpacing=spacing+"px";
+  g.font=`${weight} ${size}px "${font}"`;
+  if(maxW){const w=g.measureText(s).width; if(w>maxW){size=size*maxW/w;g.font=`${weight} ${size}px "${font}"`;}}
+  g.fillStyle=color;g.textAlign=align;g.textBaseline=base;g.fillText(s,x,y);g.restore();
+}
+
+// ---- Fond animé ----
+const PARTS = (()=>{const r=rng(7);return Array.from({length:110},()=>({x:r()*W,y:r()*H,s:r()*2.4+.6,v:r()*22+8,ph:r()*6.28,a:r()*.5+.15}))})();
+function background(t, accent="#3b5bff", accent2="#ff4fa3"){
+  const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,"#0a1030");bg.addColorStop(1,"#05060f");
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  const blob=(x,y,r,c,a)=>{const rg=g.createRadialGradient(x,y,0,x,y,r);rg.addColorStop(0,c);rg.addColorStop(1,"transparent");g.globalAlpha=a;g.fillStyle=rg;g.fillRect(0,0,W,H);g.globalAlpha=1};
+  blob(W*.3+Math.cos(t*.21)*200, H*.3+Math.sin(t*.17)*220, 900, accent, .35);
+  blob(W*.75+Math.sin(t*.13)*180, H*.75+Math.cos(t*.19)*200, 850, accent2, .22);
+  g.save();g.strokeStyle="rgba(140,160,255,0.07)";g.lineWidth=1.5;
+  const hz=H*.72, off=(t*40)%80;
+  for(let i=0;i<14;i++){const y=hz+Math.pow((i*80+off)/1100,1.8)*700;if(y>H)break;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+  for(let i=-12;i<=12;i++){g.beginPath();g.moveTo(W/2+i*40,hz);g.lineTo(W/2+i*220,H);g.stroke()}
+  g.restore();
+  for(const q of PARTS){const y=((q.y - t*q.v)%H+H)%H;const x=q.x+Math.sin(t*.6+q.ph)*14;
+    g.globalAlpha=q.a*(.6+.4*Math.sin(t*2+q.ph));g.fillStyle="#cfd8ff";g.beginPath();g.arc(x,y,q.s,0,7);g.fill()}
+  g.globalAlpha=1;
+  const vg=g.createRadialGradient(W/2,H/2,W*.45,W/2,H/2,H*.75);vg.addColorStop(0,"transparent");vg.addColorStop(1,"rgba(0,0,0,.6)");
+  g.fillStyle=vg;g.fillRect(0,0,W,H);
+}
+
+function elixirDrop(cx,cy,r,n,alpha=1){
+  g.save();g.globalAlpha*=alpha;g.translate(cx,cy);
+  g.beginPath();g.moveTo(0,-r*1.35);g.bezierCurveTo(r*.9,-r*.35,r,r*.2,r,r*.35);g.arc(0,r*.35,r,0,Math.PI);g.bezierCurveTo(-r,r*.2,-r*.9,-r*.35,0,-r*1.35);g.closePath();
+  const gr=g.createLinearGradient(0,-r,0,r*1.3);gr.addColorStop(0,"#ff7cf0");gr.addColorStop(1,"#a11bd8");
+  g.fillStyle=gr;g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=r*.4;g.fill();g.shadowBlur=0;g.lineWidth=r*.12;g.strokeStyle="#fff3";g.stroke();
+  g.font=`900 ${r*1.15}px Inter`;g.textAlign="center";g.textBaseline="middle";g.fillStyle="#fff";
+  g.lineWidth=r*.18;g.strokeStyle="#4a0670";g.strokeText(n,0,r*.32);g.fillText(n,0,r*.32);
+  g.restore();
+}
+
+// ---- Carte officielle avec halo ----
+function cardArt(c,cx,cy,w,t,{glow=1,rays=true,drop=true}={}){
+  const img=IMG[c.key], h=w*363/302, R=RAR[c.rarity];
+  if(rays){
+    g.save();g.translate(cx,cy);g.rotate(t*.25);
+    for(let i=0;i<14;i++){g.rotate(Math.PI/7);g.beginPath();g.moveTo(0,0);g.lineTo(w*1.4,-w*.13);g.lineTo(w*1.4,w*.13);g.closePath();
+      const rg=g.createLinearGradient(0,0,w*1.4,0);rg.addColorStop(0,R.a+"40");rg.addColorStop(1,"transparent");g.fillStyle=rg;g.fill()}
+    g.restore();
+    const hg=g.createRadialGradient(cx,cy,0,cx,cy,w*.95);hg.addColorStop(0,R.a+"66");hg.addColorStop(1,"transparent");
+    g.globalAlpha=glow*.9;g.fillStyle=hg;g.fillRect(cx-w*1.2,cy-w*1.2,w*2.4,w*2.4);g.globalAlpha=1;
+  }
+  g.save();g.shadowColor=R.a;g.shadowBlur=50*glow;g.drawImage(img,cx-w/2,cy-h/2,w,h);g.restore();
+  // reflet qui passe
+  g.save();rr(cx-w/2+w*.06,cy-h/2+h*.06,w*.88,h*.88,w*.06);g.clip();
+  const sx=cx-w*1.5+((t*.45)%2.4)*w*1.4;const sh=g.createLinearGradient(sx,cy-h/2,sx+w*.45,cy+h/2);
+  sh.addColorStop(0,"transparent");sh.addColorStop(.5,"rgba(255,255,255,.18)");sh.addColorStop(1,"transparent");g.fillStyle=sh;g.fillRect(cx-w/2,cy-h/2,w,h);g.restore();
+  if(drop) elixirDrop(cx-w/2+w*.04,cy-h/2+w*.07,w*.12,c.elixir);
+}
+
+// ---- Scènes ----
+function intro(t){
+  background(t);
+  const a=p(t,.2,1.2), b=p(t,.9,1.9), c=p(t,1.6,2.6), out=p(t,5.3,6);
+  g.save();g.globalAlpha=1-out;g.translate(0,-out*80);
+  const d=p(t,2.4,3.2);
+  g.save();g.globalAlpha*=d;
+  rr(W/2-190,300,380,70,35);g.fillStyle="rgba(255,255,255,.08)";g.fill();g.strokeStyle="rgba(255,255,255,.2)";g.lineWidth=2;g.stroke();
+  text("18 NOVEMBRE 2026",W/2,336,{size:30,weight:700,align:"center",base:"middle",spacing:3});
+  g.restore();
+  const s=lerp(2.4,1,eOut(a));
+  const tg=g.createLinearGradient(0,-300,0,80);tg.addColorStop(0,"#fff6c9");tg.addColorStop(.5,GOLD);tg.addColorStop(1,"#d97a00");
+  g.save();g.translate(W/2,H*.40);g.scale(s,s);g.globalAlpha*=a;
+  g.font='900 330px "Inter Display", Inter';g.textAlign="center";g.textBaseline="alphabetic";
+  g.shadowColor="#ffb300aa";g.shadowBlur=80;g.fillStyle=tg;g.fillText("TOP",0,0);g.fillText("10",0,300);
+  g.restore();
+  const by=H*.40+400;
+  const lw=eOut(b)*640;g.fillStyle=GOLD;g.fillRect(W/2-lw/2,by,lw,6);
+  text("LES CARTES",W/2,by+110-(1-eOut(b))*30,{size:78,weight:900,align:"center",alpha:b,spacing:6});
+  text("LES PLUS JOUÉES",W/2,by+200-(1-eOut(b))*30,{size:78,weight:900,align:"center",alpha:b,spacing:6});
+  text("par les 1000 meilleurs joueurs du monde",W/2,by+290-(1-eOut(c))*30,{size:38,weight:500,align:"center",alpha:c,color:MUTED});
+  text("Path of Legends",W/2,by+345-(1-eOut(c))*30,{size:38,weight:500,align:"center",alpha:c,color:MUTED});
+  g.restore();
+}
+
+function miniDeck(x,y,color,label,a){ // petite icône de deck (8 cartes)
+  g.save();g.globalAlpha*=a;
+  for(let i=0;i<8;i++){const cx=x+(i%4)*26, cy=y+Math.floor(i/4)*32;rr(cx,cy,22,28,4);g.fillStyle=color;g.fill()}
+  g.restore();
+}
+function context(t){ // local depuis T_CTX, durée T_CARDS-T_CTX = 11 s
+  background(t+T_CTX);
+  const D=T_CARDS-T_CTX, out=p(t,D-.6,D);
+  g.save();g.globalAlpha=1-out;
+  // Bloc 1 : parties collectées
+  const a=p(t,0,.7);
+  text("LE 18 NOVEMBRE, ON A COLLECTÉ",W/2,260,{size:34,weight:700,align:"center",alpha:a,color:MUTED,spacing:3});
+  g.save();g.shadowColor="#5d7bff";g.shadowBlur=50;
+  text(nfr(BATTLES*eOut(p(t,.2,2))),W/2,450,{size:210,weight:900,align:"center",alpha:a,font:"Inter Display"});g.restore();
+  text("PARTIES",W/2,530,{size:60,weight:800,align:"center",alpha:a,color:GOLD,spacing:14});
+  text("jouées par le Top 1000 en Path of Legends",W/2,590,{size:32,weight:500,align:"center",alpha:p(t,.6,1.2),color:MUTED});
+  // Filtre : plafond
+  const b=p(t,2.4,3.1), bo=eOut(b);
+  g.save();g.globalAlpha*=b;g.translate(0,(1-bo)*30);
+  // entonnoir
+  g.beginPath();g.moveTo(W/2-70,650);g.lineTo(W/2+70,650);g.lineTo(W/2+18,720);g.lineTo(W/2+18,760);g.lineTo(W/2-18,775);g.lineTo(W/2-18,720);g.closePath();
+  g.fillStyle="rgba(255,207,63,.85)";g.fill();
+  rr(110,800,860,190,28);g.fillStyle="rgba(255,255,255,.06)";g.fill();g.strokeStyle="rgba(255,207,63,.45)";g.lineWidth=2;g.stroke();
+  text("MAXIMUM 10 PARTIES",W/2,870,{size:52,weight:900,align:"center",color:GOLD,font:"Inter Display"});
+  text("par joueur et par jour",W/2,920,{size:36,weight:600,align:"center"});
+  text("pour qu'un joueur très actif ne pèse pas trop lourd",W/2,962,{size:27,weight:500,align:"center",color:MUTED});
+  g.restore();
+  // Bloc 2 : decks
+  const c=p(t,4.6,5.3);
+  text("SOIT",W/2,1090,{size:34,weight:700,align:"center",alpha:c,color:MUTED,spacing:6});
+  g.save();g.shadowColor=GOLD;g.shadowBlur=50;
+  text(nfr(DECKS*eOut(p(t,4.8,6.6))),W/2,1270,{size:210,weight:900,align:"center",alpha:c,color:GOLD,font:"Inter Display"});g.restore();
+  text("DECKS ANALYSÉS",W/2,1350,{size:60,weight:800,align:"center",alpha:c,spacing:10});
+  // Explication 1 deck = 1 joueur dans 1 partie
+  const d=p(t,6.6,7.3), e=p(t,7.6,8.3);
+  text("1 deck = 1 joueur du Top 1000 dans 1 partie",W/2,1450,{size:36,weight:600,align:"center",alpha:d});
+  const row=(y,al,lab2,col2,res)=>{g.save();g.globalAlpha*=al;
+    rr(90,y,900,150,24);g.fillStyle="rgba(255,255,255,.06)";g.fill();
+    miniDeck(130,y+44,GOLD,"",1);text("Top 1000",182,y+132,{size:22,weight:700,align:"center",color:GOLD});
+    text("VS",330,y+86,{size:40,weight:900,align:"center",color:MUTED,font:"Inter Display"});
+    miniDeck(392,y+44,col2,"",1);text(lab2,444,y+132,{size:22,weight:700,align:"center",color:col2});
+    text("→",600,y+92,{size:56,weight:800,align:"center",color:MUTED});
+    text(res,690,y+92,{size:46,weight:900,color:TXT,font:"Inter Display"});
+    g.restore();};
+  row(1500,d,"Top 1000",GOLD,"2 decks");
+  row(1670,e,"Hors Top 1000","#7f8bbd","1 deck");
+  g.restore();
+}
+
+function dotGrid(x,y,filled,prog,color){
+  const cols=20, sp=44, r=14, lit=filled*prog;
+  for(let i=0;i<100;i++){const cx=x+(i%cols)*sp, cy=y+Math.floor(i/cols)*sp;
+    const on=i<lit, k=clamp(lit-i);
+    g.beginPath();g.arc(cx,cy,r*(on?lerp(.6,1,eBack(k)):1),0,7);
+    if(on){g.fillStyle=color;g.shadowColor=color;g.shadowBlur=12;g.fill();g.shadowBlur=0}
+    else{g.fillStyle="rgba(255,255,255,.08)";g.fill()}
+  }
+}
+function progressRail(rank){
+  const y=110, sp=82, x0=W/2-sp*4.5;
+  for(let r=10;r>=1;r--){const i=10-r, x=x0+i*sp, cur=r===rank, done=r>rank;
+    g.beginPath();g.arc(x,y,cur?26:17,0,7);
+    g.fillStyle=cur?GOLD:done?"rgba(255,207,63,.4)":"rgba(255,255,255,.1)";g.fill();
+    text(String(r),x,y+1,{size:cur?24:17,weight:800,align:"center",base:"middle",color:cur?"#2a1700":"#fff",alpha:cur?1:.7});
+  }
+}
+function cardScene(c,t,D){
+  const R=RAR[c.rarity], top3=c.rank<=3;
+  const acc = {common:"#3b6dff",rare:"#ff7a1a",epic:"#9b3bff",legendary:"#14d3c0"}[c.rarity];
+  background(t+starts[c.rank], acc, top3?"#ffb300":"#ff4fa3");
+  const out=eIn(p(t,D-.5,D));
+  const fl=1-p(t,0,.35); if(fl>0){g.fillStyle=`rgba(255,255,255,${fl*.35})`;g.fillRect(0,0,W,H)}
+  // grand numéro en fond
+  const nA=p(t,0,.5);
+  g.save();g.translate(W*.5,H*.33);g.scale(lerp(3,1,eOut(nA)),lerp(3,1,eOut(nA)));g.globalAlpha=.08*nA*(1-out);
+  g.font='900 1000px "Inter Display", Inter';g.textAlign="center";g.textBaseline="middle";g.fillStyle="#fff";g.fillText(c.rank,0,0);g.restore();
+  progressRail(c.rank);
+
+  g.save();g.translate(-out*W*.9,0);g.globalAlpha=1-out*.8;
+  // badge rang
+  const ba=eBack(p(t,.1,.6));
+  g.save();g.translate(W/2,250);g.scale(ba,ba);
+  g.beginPath();g.arc(0,0,78,0,7);const bgr=g.createLinearGradient(0,-78,0,78);
+  if(top3){bgr.addColorStop(0,["#fff2a8","#e8eef7","#ffcf9e"][c.rank-1]);bgr.addColorStop(1,["#e09b00","#8aa0b8","#b5652a"][c.rank-1]);}
+  else{bgr.addColorStop(0,"#2b3a8a");bgr.addColorStop(1,"#141b45");}
+  g.fillStyle=bgr;g.shadowColor=top3?GOLD:"#4d6bff";g.shadowBlur=40;g.fill();g.shadowBlur=0;
+  g.lineWidth=5;g.strokeStyle="rgba(255,255,255,.5)";g.stroke();
+  text("#"+c.rank,0,6,{size:68,weight:900,align:"center",base:"middle",color:top3?"#2a1700":"#fff",font:"Inter Display"});
+  g.restore();
+  // carte officielle
+  const ta=eOut(p(t,.25,1.05));
+  g.save();const cy=640+Math.sin(t*1.6)*10;
+  g.translate(W/2,lerp(cy+500,cy,ta));g.rotate(lerp(.6,0,ta)+Math.sin(t*1.1)*.02);const sc=lerp(.5,1,ta);g.scale(sc,sc);g.globalAlpha*=ta;
+  cardArt(c,0,0,390,t+starts[c.rank],{glow:top3?1.5:1});g.restore();
+  // nom
+  const na=eOut(p(t,.5,1.1));
+  g.save();g.beginPath();g.rect(0,900,W,140);g.clip();
+  text(c.name,W/2,1010+(1-na)*140,{size:116,weight:900,align:"center",font:"Inter Display",maxW:980});g.restore();
+  text(`${R.label} · ${TYPE_LABEL[c.type]} · ${c.elixir} ÉLIXIR`,W/2,1075,{size:30,weight:700,align:"center",color:R.a,alpha:p(t,.8,1.3),spacing:4});
+  // usage
+  const ua=p(t,1.0,2.6), uv=c.usage*eOut(ua);
+  text("PRÉSENTE DANS",W/2,1165,{size:30,weight:700,align:"center",color:MUTED,alpha:p(t,1,1.4),spacing:5});
+  g.save();g.shadowColor=GOLD;g.shadowBlur=30;
+  text(pct(uv),W/2,1320,{size:170,weight:900,align:"center",color:GOLD,alpha:p(t,1,1.3),font:"Inter Display"});g.restore();
+  text("des decks du Top 1000",W/2,1385,{size:40,weight:700,align:"center",alpha:p(t,1.2,1.6)});
+  dotGrid(W/2-19*44/2,1450,Math.round(c.usage*100),eOut(p(t,1.2,2.8)),R.a);
+  text("1 point = 1 % des decks",W/2,1660,{size:26,weight:500,align:"center",color:MUTED,alpha:p(t,1.6,2.2)});
+  // stats
+  const dlt=(c.wr-REF_WR)*100;
+  const stats=[["VICTOIRES",pct(c.wr),`${dlt>=0?"+":""}${fr(dlt)} pt vs moy.`],["DECKS",nfr(c.app),"avec la carte"]];
+  if(c.evo>0) stats.push(["ÉVOLUTION",pct(c.evo,0),"des copies"]);
+  if(c.hero>0) stats.push(["HÉROS",pct(c.hero,0),"des copies"]);
+  const bw=stats.length>3?228:stats.length>2?300:340, gap=16, tw=stats.length*bw+(stats.length-1)*gap, sx=W/2-tw/2;
+  stats.forEach((s,i)=>{const a=eOut(p(t,1.9+i*.2,2.5+i*.2));const x=sx+i*(bw+gap),y=1700;
+    g.save();g.globalAlpha*=a;g.translate(0,(1-a)*30);
+    rr(x,y,bw,124,20);g.fillStyle="rgba(255,255,255,.06)";g.fill();g.strokeStyle="rgba(255,255,255,.14)";g.lineWidth=2;g.stroke();
+    text(s[0],x+bw/2,y+34,{size:20,weight:700,color:MUTED,spacing:3,align:"center"});
+    text(s[1],x+bw/2,y+82,{size:44,weight:900,font:"Inter Display",align:"center",maxW:bw-24});
+    text(s[2],x+bw/2,y+110,{size:19,weight:500,color:MUTED,align:"center",maxW:bw-16});
+    g.restore();});
+  g.restore();
+}
+
+function recap(t){
+  background(t+T_RECAP,"#3b5bff","#ffb300");
+  const out=p(t,8.8,9.5);
+  g.save();g.globalAlpha=1-out;
+  text("LE CLASSEMENT",W/2,170,{size:84,weight:900,align:"center",alpha:p(t,0,.6),font:"Inter Display"});
+  text("Part des decks du Top 1000 contenant la carte",W/2,230,{size:30,weight:500,align:"center",color:MUTED,alpha:p(t,.2,.8)});
+  text("18 nov. 2026 · 10 553 decks",W/2,272,{size:30,weight:500,align:"center",color:MUTED,alpha:p(t,.2,.8)});
+  const rowH=150, y0=330, x0=300, maxW=660, max=0.40;
+  CARDS.forEach((c,i)=>{const y=y0+i*rowH, a=eOut(p(t,.5+i*.14,1.5+i*.14)), R=RAR[c.rarity];
+    const al=p(t,.4+i*.14,.8+i*.14); if(al<=0) return;
+    g.save();g.globalAlpha*=al;g.translate((1-eOut(al))*-60,0);
+    text("#"+c.rank,70,y+rowH/2+14,{size:44,weight:900,align:"center",color:c.rank<=3?GOLD:MUTED,font:"Inter Display"});
+    const tw=112, th=tw*363/302;g.drawImage(IMG[c.key],120,y+(rowH-th)/2,tw,th);
+    text(c.name,x0,y+58,{size:38,weight:800,maxW:560});
+    const bw=c.usage/max*maxW*a;
+    rr(x0,y+80,maxW,40,12);g.fillStyle="rgba(255,255,255,.06)";g.fill();
+    rr(x0,y+80,Math.max(bw,1),40,12);
+    const bg=g.createLinearGradient(x0,0,x0+bw,0);bg.addColorStop(0,R.b);bg.addColorStop(1,R.a);g.fillStyle=bg;
+    if(c.rank===1){g.shadowColor=GOLD;g.shadowBlur=30*(.6+.4*Math.sin(t*4))}
+    g.fill();g.shadowBlur=0;
+    text(pct(c.usage*a),x0+maxW,y+58,{size:36,weight:900,align:"right",color:c.rank<=3?GOLD:TXT,font:"Inter Display"});
+    g.restore();});
+  g.restore();
+}
+function outro(t){
+  background(t+T_OUTRO,"#7a2fd0","#ffb300");
+  const a=eOut(p(t,0,.9)), fade=p(t,4.7,5.5);
+  g.save();g.globalAlpha=a;
+  g.save();g.translate(W/2,600);const s=lerp(.7,1,a);g.scale(s,s);cardArt(CARDS[0],0,0,400,t+T_OUTRO,{glow:1.6});g.restore();
+  text("Fût à barbare",W/2,1010,{size:120,weight:900,align:"center",font:"Inter Display",maxW:980});
+  text("règne sur le Top 1000",W/2,1090,{size:56,weight:800,align:"center"});
+  text("présent dans plus d'un deck sur trois",W/2,1180,{size:40,weight:600,align:"center",color:GOLD});
+  text("35,8 %",W/2,1250,{size:56,weight:900,align:"center",color:GOLD,font:"Inter Display"});
+  const b=p(t,.8,1.6);
+  const L=["Données : API officielle Clash Royale","Top 1000 mondial · Path of Legends · 18 nov. 2026","21 515 parties collectées · 10 553 decks analysés","Clash Royale Meta Tracker"];
+  L.forEach((s,i)=>text(s,W/2,1440+i*48,{size:29,weight:500,align:"center",color:MUTED,alpha:b}));
+  text("Contenu de fan, non affilié à Supercell ni approuvé par Supercell.",W/2,1700,{size:22,weight:500,align:"center",color:"#6a7299",alpha:b});
+  g.restore();
+  if(fade>0){g.fillStyle=`rgba(0,0,0,${fade})`;g.fillRect(0,0,W,H)}
+}
+
+function render(t){
+  g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
+  if(t<T_CTX) intro(t);
+  else if(t<T_CARDS) context(t-T_CTX);
+  else if(t<T_RECAP){ for(let r=10;r>=1;r--){ if(t>=starts[r] && t<starts[r]+DUR(r)){ cardScene(CARDS[r-1],t-starts[r],DUR(r)); break; } } }
+  else if(t<T_OUTRO) recap(t-T_RECAP);
+  else outro(t-T_OUTRO);
+  if(t<.6){g.fillStyle=`rgba(0,0,0,${1-t/.6})`;g.fillRect(0,0,W,H)}
+}
+window.render=render;
+const loadImg=k=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error('img '+k));im.src='img/'+k+'.png'});
+window.ready=Promise.all([...CARDS.map(c=>loadImg(c.key)),document.fonts.load('900 100px "Inter Display"'),document.fonts.load('900 100px Inter'),document.fonts.load('500 100px Inter'),document.fonts.load('600 100px Inter'),document.fonts.load('700 100px Inter'),document.fonts.load('800 100px Inter')]).then(()=>true);
+if(!location.search.includes('render')){
+  window.ready.then(()=>{const t0=performance.now();(function loop(){render(((performance.now()-t0)/1000)%T_END);requestAnimationFrame(loop)})();});
+}
+</script></body></html>
