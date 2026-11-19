@@ -13,6 +13,13 @@ describe('S2', () => {
       'card', 'usage', 'delta', 'wr_rel', 'winrate', 'games_wr', 'appearances', 'mirror_rate', 'evo_share', 'hero_share', 'signal',
     ]);
   });
+  it('§10.8 v2.13 : parties et apparitions pondérées tronquées à l’entier', () => {
+    const base = viewRows(s, defaultView(s)).rows[0]!;
+    const cell = (key: string, over: Partial<typeof base>) => COLUMNS.find((c) => c.key === key)!.cell({ ...base, ...over });
+    expect(cell('games_wr', { games_wr: 199.6 }).main).toBe('199');
+    expect(cell('appearances', { appearances: 0.25 }).main).toBe('< 1');
+    expect(cell('appearances', { appearances: 12.999999 }).main).toBe('12');
+  });
   it('vue par défaut : usage décroissant', () => {
     const { rows } = viewRows(s, defaultView(s));
     const usages = rows.map((r) => r.usage!);

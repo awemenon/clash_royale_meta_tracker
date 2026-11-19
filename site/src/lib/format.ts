@@ -1,7 +1,7 @@
 /**
  * Mise en forme française (GDD §10.8) : usage et winrate en % à 1 décimale, intervalle
  * « [a – b] », delta et écart en points signés à 1 décimale (« +1,2 pt »), intervalle signé
- * « [−0,8 ; +3,2] », effectifs entiers. Aucune métrique n'est calculée ici : seulement des
+ * « [−0,8 ; +3,2] », effectifs entiers et comptes pondérés tronqués à l'entier. Aucune métrique n'est calculée ici : seulement des
  * conversions d'unité (fraction → pourcentage) et de l'arrondi d'affichage.
  */
 import type { Interval } from './types';
@@ -63,10 +63,20 @@ export function pointsInterval(ci: Interval | null | undefined): string {
   return `[${signed(ci[0] * PERCENT)} ; ${signed(ci[1] * PERCENT)}]`;
 }
 
-/** Effectif entier « 12 345 ». */
+/** Affichage d'un compte pondéré strictement entre 0 et 1 (§10.8, v2.13). */
+export const LESS_THAN_ONE = '< 1';
+
+/**
+ * Effectif « 12 345 ». Les comptes publiés depuis `card_snapshot/2` sont des sommes de poids
+ * (D108) : ils s'affichent **tronqués à l'entier** (199,6 → « 199 » ; 10 552,999999 → « 10 552 »),
+ * « < 1 » strictement entre 0 et 1, « 0 » pour 0 (§10.8 v2.13). Ainsi un `n` affiché sous un seuil
+ * entier reste sous ce seuil. Un effectif entier (`sides_raw`, nombre de signaux) est inchangé.
+ */
 export function int(value: number | null | undefined): string {
-  if (value === null || value === undefined) return EMPTY;
-  const digits = Math.round(Math.abs(value)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, NNBSP);
+  if (value === null || value === undefined || !Number.isFinite(value)) return EMPTY;
+  const abs = Math.abs(value);
+  if (abs > 0 && abs < 1) return value < 0 ? `${MINUS}${LESS_THAN_ONE}` : LESS_THAN_ONE;
+  const digits = Math.trunc(abs).toString().replace(/\B(?=(\d{3})+(?!\d))/g, NNBSP);
   return value < 0 ? `${MINUS}${digits}` : digits;
 }
 

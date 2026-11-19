@@ -66,6 +66,16 @@ describe('M38 : décisions d’affichage lues dans le snapshot', () => {
     for (const r of [ref(), ref({ display: 'low_confidence' }), ref({ display: 'hidden', ref_wr_n: 42 })]) unbreakable(referenceText(r));
     expect(unrankedText(win())).toBe(`40,0${N}% des decks face à un adversaire hors segment`);
   });
+  it('§10.8 v2.13 : comptes pondérés tronqués dans « n = … » (usage, winrate, référence)', () => {
+    const insufficient = usageCell(row({ display: { usage: 'insufficient', winrate: 'hidden', winrate_in: 'hidden' } }), win(199.6));
+    expect(spec(insufficient.note)).toBe('volume insuffisant (n = 199)');
+    const r = row({ games_wr: 0.25, display: { usage: 'shown', winrate: 'hidden', winrate_in: 'hidden' } });
+    expect(spec(wrRelCell({ ...r, display: r.display.winrate }).detail)).toBe('n = < 1');
+    expect(spec(winrateCell({ ...r, display: r.display.winrate }).detail)).toBe('n = < 1');
+    expect(spec(winrateCell({ ...r, games_wr: 0, display: r.display.winrate }).detail)).toBe('n = 0');
+    expect(spec(referenceText(ref({ ref_wr_n: 10552.999999 })))).toBe(`55,0${N}% [54,0 – 56,0] (n = 10${N}552)`);
+    expect(spec(referenceText(ref({ display: 'hidden', ref_wr_n: 41.9 })))).toBe('— (non publiée, n = 41)');
+  });
   it('statut de fenêtre (M35)', () => {
     expect(windowStatus(win())).toBe('complète (7 jours)');
     expect(windowStatus(win(1000, { complete: false, days_used: 2 }))).toBe('incomplète (2 jours disponibles)');

@@ -43,6 +43,24 @@ describe('formats §10.8', () => {
     expect(int(999)).toBe('999');
     expect(int(1234567)).toBe(`1${N}234${N}567`);
   });
+  it('§10.8 v2.13 : comptes pondérés tronqués à l’entier, « < 1 » entre 0 et 1, « 0 » pour 0', () => {
+    expect(int(199.6)).toBe('199');
+    expect(int(10552.999999)).toBe(`10${N}552`);
+    expect(int(199.000001)).toBe('199');
+    expect(int(0.25)).toBe('< 1');
+    expect(int(0.999999)).toBe('< 1');
+    expect(int(0.000001)).toBe('< 1');
+    expect(int(0)).toBe('0');
+    expect(int(1)).toBe('1');
+    expect(int(1.5)).toBe('1');
+    expect(int(Number.NaN)).toBe('—');
+    // un n affiché sous un seuil entier reste sous ce seuil : 99,9 sous 100 → « 99 »
+    expect(int(99.9)).toBe('99');
+    expect(nEquals(199.6)).toBe('n = 199');
+    expect(nEquals(0.25)).toBe('n = < 1');
+    // aucune autre valeur n'est tronquée : les fractions gardent l'arrondi « moitié loin de zéro »
+    expect(pct(0.6255)).toBe(`62,6${N}%`);
+  });
   it('dates UTC', () => {
     expect(dateTimeUtc('2026-11-14T03:52:00Z')).toBe('14/11/2026 03:52 UTC');
     expect(dateTimeUtc(null)).toBe('—');
