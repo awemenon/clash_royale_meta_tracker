@@ -1,7 +1,7 @@
 # Tableau de bord du studio
 
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
-- **Jalon en cours :** MVP — Collecte fiable (collecte en service depuis le 2026-11-17) ; site v1 public le 2026-11-19
+- **Jalon en cours :** MVP — Collecte fiable (collecte en service depuis le 2026-11-17) ; **site v1 public depuis le 2026-11-19**
 - **Phase :** site v1 prêt pour l'ouverture (design system v1.3 sur `main`) ; nouvel accueil (variante C) en spécification ; étude decks (v0.3/v0.4) en cours
 - **Version de la spec (`docs/GDD.md`) :** v2.12
 - **Écarts spec non tranchés :** 0
@@ -105,7 +105,7 @@
 | L65 | Texte S5 « Vie privée » (M45), constantes `SITE_THEME_*`, tests « stockage » ajustés, B11 (`SeriesChart` lit `CHART.axis`) | gameplay-developer | fait | `128a5c8` : texte S5 (`PRIVACY_THEME_NOTICE`), constantes `SITE_THEME_*`, contrôle « stockage limité à `theme` après clic » dans `check:dist`, B11 testé ; 96 tests vitest et `check:dist` verts sur HEAD + lot (agent) |
 
 ## Prochaines étapes
-1. **Ouverture du site public (2026-11-19)** : job cron-job.org de 03:50 UTC créé par l'humain (2026-11-18). Le 19/11 : le director vérifie que le 18/11 est valide dans `quality_daily`, l'humain pose `SITE_DATA_ENABLED = true`, le director lance la première exécution de `site-data.yml`.
+1. ~~Ouverture du site public~~ **faite le 2026-11-19** (run `site-data.yml` 44521610919 : 123 cartes, D = 18/11, commit de `data/`, Deploy Hook) ; vérification visuelle par l'humain. Historique : job cron-job.org de 03:50 UTC créé par l'humain (2026-11-18). Le 19/11 : le director vérifie que le 18/11 est valide dans `quality_daily`, l'humain pose `SITE_DATA_ENABLED = true`, le director lance la première exécution de `site-data.yml`.
 2. **Nouvel accueil (variante C, D96)** : spec v2.11 (L78), puis code (L79, L80) et QA, après l'ouverture ; PR vers `main` avec l'accord de l'humain.
 3. **Étude decks (D97)** : L82 (technique, en cours), L81 (besoins et métriques), L83 (parcours et maquettes) ; puis ajustement de la roadmap v0.3/v0.4.
 4. **Jalon MVP** : 7 jours consécutifs valides, vérifiés par le QA ; Q14 à trancher avant le 2026-12-10.
