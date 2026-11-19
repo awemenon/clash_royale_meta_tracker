@@ -177,3 +177,4 @@
 | 2026-11-19 | L90 terminé (GDD v2.13), relu, commité. D109. Q52, Q53. |
 | 2026-11-19 | L91 terminé (`626eb36`, non poussé jusqu'à L92, D110). Délégation L92 → gameplay-developer. |
 | 2026-11-19 | Q53 répondue : (b) (D111). L96 → game-designer (spec v2.14). |
+| 2026-11-19 | L96 terminé (GDD v2.14), relu et commité (non poussé avant L92, D110). |
