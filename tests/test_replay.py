@@ -490,3 +490,24 @@ def test_replay_source_does_not_touch_api(tmp_path, monkeypatch):
     replay(FileStorage(tmp_path / "rebuilt"), archive_path(out, original))
     assert len(transport.calls) == calls
     assert TAG_B in collect.load_archive(archive_path(out, original)).manifests
+
+
+def test_replay_then_analyze_gives_same_weighted_rows(two_runs, tmp_path):
+    """T55 (D108) : archives rejouées (`collect --replay`) puis comptes pondérés de `analyze` → lignes
+    identiques à celles calculées sur la base d'origine ; chaque ligne porte `method`."""
+    from tracker import analyze
+
+    orig, out, first, second = two_runs
+    rebuilt = FileStorage(tmp_path / "rebuilt")
+    replay(rebuilt, out)
+    days = sorted({b.battle_time.date() for b in orig.all_battles()})
+    now = REPLAY_AT
+    direct = analyze.daily_rows(analyze.compute_days(orig, days), "h", now)
+    counts = analyze.compute_days(rebuilt, days)
+    replayed = analyze.daily_rows(counts, "h", now)
+    assert replayed == direct and direct[1]
+    assert analyze.row_invariants(counts, *replayed) == []
+    assert all(r["method"] == config.CARD_STATS_METHOD for r in (*replayed[0], *replayed[1]))
+    rebuilt.upsert_card_daily(days, *replayed)
+    stats, totals = rebuilt.get_card_daily(days[0], days[-1] + timedelta(days=1))
+    assert [r["decks"] for r in totals] == [r["decks"] for r in direct[1]]

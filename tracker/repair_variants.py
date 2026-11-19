@@ -20,7 +20,8 @@ du passage qui l'a créé (`kind: battle`, avec le `battle_id` rattaché), ce qu
 2. **Écriture** (`Storage.repair_battle_variants`) : compare-and-set sur `variants_a/b` seulement,
    en une transaction. Une ligne modifiée entre le plan et l'écriture n'est pas touchée. C'est la
    seule exception à M10 (« ne jamais réécrire un combat existant »), décidée par D99.
-3. **Recalcul** (`recompute`) : `card_daily_stats` / `card_daily_totals` de la fenêtre normale
+3. **Recalcul** (`recompute`, comptes pondérés D108, colonnes `_w2`, `sides_raw`, `method` ; comparaison
+   des colonnes en `Decimal`) : `card_daily_stats` / `card_daily_totals` de la fenêtre normale
    `D − CARD_STATS_RECOMPUTE_DAYS … D` (M41) et des jours corrigés qui ont **déjà** des lignes,
    sans les jours figés (coupure effective M27) ; un jour jamais calculé n'est pas créé. Les tables seulement : la publication
    (snapshot, séries) est faite par `site-data.yml`, relancé ensuite.
@@ -255,15 +256,21 @@ def recompute(
         battles = [replace(b, variants_a=fixes[b.battle_id].new_a, variants_b=fixes[b.battle_id].new_b)
                    if b.battle_id in fixes else b for b in battles]
     wanted = set(days)
-    stats, totals = analyze.daily_rows(analyze.compute_daily(battles), config.config_hash(), now)
+    counts = analyze.compute_daily(battles)  # D108 : poids par (joueur, jour UTC), jours indépendants
+    stats, totals = analyze.daily_rows(counts, config.config_hash(), now)
     stats = [r for r in stats if r["day"] in wanted]  # jours non contigus : rien hors de `days`
     totals = [r for r in totals if r["day"] in wanted]
-    errors = analyze.check_invariants(stats, totals)
+    exact_stats, exact_totals = analyze.daily_rows(counts, "", now, exact=True)
+    errors = analyze.check_invariants([r for r in exact_stats if r["day"] in wanted],
+                                      [r for r in exact_totals if r["day"] in wanted], exact=True,
+                                      player_days=counts.player_days) + analyze.check_invariants(stats, totals)
     if errors:
         raise RuntimeError(f"invariants M33 violés : {errors[:5]}")
     old_stats, old_totals = storage.get_card_daily(days[0], days[-1] + _DAY)
     old_stats = [r for r in old_stats if analyze._as_date(r["day"]) in wanted]
     old_totals = [r for r in old_totals if analyze._as_date(r["day"]) in wanted]
+    # M41 v2.13 : lignes d'une autre méthode (bascule D108 non faite) → toutes leurs colonnes changent
+    out["methods_before"] = sorted({r.get("method") or analyze.LEGACY_METHOD for r in (*old_stats, *old_totals)})
     out["stats"] = diff_rows(old_stats, stats, ("season_id", "day", "segment", "card_id"))
     out["totals"] = diff_rows(old_totals, totals, ("season_id", "day", "segment"))
     out["hero_appearances"] = sum(r["hero_appearances"] for r in stats)
@@ -317,6 +324,9 @@ def _print(summary: Mapping[str, Any]) -> None:
     if a is not None:
         print(f"  analyze : D = {a['reference_day']} ; jours recalculés {a['days']}")
         print(f"    card_daily_stats : {a['stats']} ; card_daily_totals : {a['totals']}")
+        if a.get("methods_before") and a["methods_before"] != [config.CARD_STATS_METHOD]:
+            cli.gh_warning(f"repair_variants : lignes existantes de méthode {a['methods_before']} (bascule D108 "
+                           f"non faite ?) : toutes leurs colonnes changent ; voir ARCHITECTURE §11.10")
         if a.get("days"):
             print(f"    evo_appearances {a['evo_appearances_before']} → {a['evo_appearances']} ; "
                   f"hero_appearances {a['hero_appearances_before']} → {a['hero_appearances']}")

@@ -104,7 +104,20 @@ def _archive(tmp_path, entries, ids):
     return path.parent
 
 
-def _world(tmp_path, log_a, root="db"):
+def _heavy(run_id):
+    """D108 : 12 parties de plus pour TAG_A le jour DAY (hors archive), d'où des poids < 1 (10/14…)."""
+    from test_analyze_daily import DECK_1, DECK_2, mk, tag
+
+    out = []
+    for i in range(12):
+        b = mk(datetime(2026, 11, 10, 15, i, tzinfo=timezone.utc), (TAG_A, RANKS[TAG_A], DECK_1),
+               (tag(800 + i), None, DECK_2), i % 3 != 0)
+        b.first_run_id = run_id
+        out.append(b)
+    return out
+
+
+def _world(tmp_path, log_a, root="db", heavy=False):
     """Base écrite avec l'ancienne règle (comme en production avant L84), analysée, et archive."""
     store = FileStorage(tmp_path / root)
     m = RunMetrics(started_at=RUN_AT, trigger="schedule")
@@ -112,20 +125,21 @@ def _world(tmp_path, log_a, root="db"):
     store.finish_run(replace(m, run_id=run_id, status=RunStatus.OK))
     entries = _entries(log_a)
     rows = [_legacy_row(e, run_id=run_id) for e in entries]
-    store.upsert_battles(rows)
+    store.upsert_battles(rows + (_heavy(run_id) if heavy else []))
     for d in (DAY, OLD_DAY):
         store.upsert_quality_daily(d, {"is_valid": True, "reasons": []})
     analyze.run_collect(store, NOW)
     return store, _archive(tmp_path, entries, [r.battle_id for r in rows]), rows
 
 
-def _truth(tmp_path, log_a):
+def _truth(tmp_path, log_a, heavy=False):
     """Même base écrite directement avec la règle corrigée."""
     store = FileStorage(tmp_path / "truth")
     m = RunMetrics(started_at=RUN_AT, trigger="schedule")
     run_id = store.begin_run(m)
     store.finish_run(replace(m, run_id=run_id, status=RunStatus.OK))
-    store.upsert_battles([normalize_battle(e, TAG_A, RANKS, run_id) for e in _entries(log_a)])
+    store.upsert_battles([normalize_battle(e, TAG_A, RANKS, run_id) for e in _entries(log_a)]
+                         + (_heavy(run_id) if heavy else []))
     analyze.run_collect(store, NOW)
     return store
 
@@ -145,8 +159,14 @@ def test_dry_run_writes_nothing(tmp_path, log_a, capsys):
     assert (fresh.all_battles(), fresh.get_card_daily(OLD_DAY, NOW.date())) == before
 
 
-def test_repair_matches_fixed_code_and_is_idempotent(tmp_path, log_a):
-    store, archives, rows = _world(tmp_path, log_a)
+@pytest.mark.parametrize("heavy", [False, True], ids=["poids_1", "pondere"])
+def test_repair_matches_fixed_code_and_is_idempotent(tmp_path, log_a, heavy):
+    """T55 : sur une base pondérée aussi, seules les colonnes de variantes changent (comparées en
+    `Decimal`), et le résultat égale un calcul direct avec la règle corrigée."""
+    store, archives, rows = _world(tmp_path, log_a, heavy=heavy)
+    if heavy:
+        _, totals = store.get_card_daily(DAY, DAY + timedelta(days=1))
+        assert any(r["decks"] < r["sides_raw"] for r in totals)
     stats, _ = store.get_card_daily(DAY, DAY + timedelta(days=1))
     assert sum(r["hero_appearances"] for r in stats) == 0  # le bug
 
@@ -156,13 +176,15 @@ def test_repair_matches_fixed_code_and_is_idempotent(tmp_path, log_a):
     assert "other_columns" not in summary["analyze"]["stats"]
     assert summary["analyze"]["stats"]["variants_only"] > 0
 
-    truth = _truth(tmp_path, log_a)
+    truth = _truth(tmp_path, log_a, heavy)
     fixed = FileStorage(tmp_path / "db")
     assert fixed.all_battles() == truth.all_battles()
     got, want = fixed.get_card_daily(OLD_DAY, NOW.date()), truth.get_card_daily(OLD_DAY, NOW.date())
     assert (_cmp(got[0]), _cmp(got[1])) == (_cmp(want[0]), _cmp(want[1]))
     hog = [r for r in got[0] if r["card_id"] == HOG and r["day"] == DAY.isoformat()]
-    assert hog and all(r["hero_appearances"] == 1 and r["evo_appearances"] == 0 for r in hog)
+    weight = analyze.round_weight(analyze.weight_of(15 if heavy else 3))
+    assert hog and all(r["hero_appearances"] == weight and r["evo_appearances"] == 0 for r in hog)
+    assert all(r["method"] == analyze.config.CARD_STATS_METHOD for r in (*got[0], *got[1]))
     # le jour du combat ancien (jamais calculé par M41) n'est pas créé
     assert OLD_DAY.isoformat() not in {r["day"] for r in got[1]}
 
