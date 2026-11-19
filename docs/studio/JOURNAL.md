@@ -175,3 +175,4 @@
 | 2026-11-19 12:17 | Site public ouvert (D107). |
 | 2026-11-19 | D108 (pondération des parties, décision de l'humain). Délégations parallèles : L90 → game-designer (spec v2.13), L91 → game-architect (migration 4, schéma). |
 | 2026-11-19 | L90 terminé (GDD v2.13), relu, commité. D109. Q52, Q53. |
+| 2026-11-19 | L91 terminé (`626eb36`, non poussé jusqu'à L92, D110). Délégation L92 → gameplay-developer. |
