@@ -14,8 +14,9 @@ describe('S2', () => {
     ]);
   });
   it('§10.8 v2.13 : parties et apparitions pondérées tronquées à l’entier', () => {
-    const base = viewRows(s, defaultView(s)).rows[0]!;
-    const cell = (key: string, over: Partial<typeof base>) => COLUMNS.find((c) => c.key === key)!.cell({ ...base, ...over });
+    const { ctx, rows } = viewRows(s, defaultView(s));
+    const base = rows[0]!;
+    const cell = (key: string, over: Partial<typeof base>) => COLUMNS.find((c) => c.key === key)!.cell({ ...base, ...over }, ctx);
     expect(cell('games_wr', { games_wr: 199.6 }).main).toBe('199');
     expect(cell('appearances', { appearances: 0.25 }).main).toBe('< 1');
     expect(cell('appearances', { appearances: 12.999999 }).main).toBe('12');

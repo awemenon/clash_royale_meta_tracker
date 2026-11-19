@@ -85,10 +85,7 @@ export interface Totals {
   losses_opp_out: number;
   variant_known: number;
   unranked_share: number | null; // M33 : part des decks face à un adversaire hors segment
-  /** `/1` seulement (plafond, avant D108). */
-  sides_capped?: number;
-  capped_share?: number | null;
-  /** `/2` (D108) : côtés candidats bruts, part de poids retirée, Σw². */
+  /** `/2` (D108) : côtés candidats bruts, part de poids retirée, Σw² (absents d'un `/1`, qui reste lu). */
   sides_raw?: number;
   weight_removed_share?: number | null;
   decks_w2?: number;

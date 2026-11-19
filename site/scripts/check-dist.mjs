@@ -6,10 +6,14 @@
 //    `sessionStorage`, `indexedDB` ni `document.cookie` ; les scripts en ligne de chaque page,
 //    exécutés dans un bac à sable, n'écrivent rien dans `localStorage` avant un clic, et après un
 //    clic sur chaque bouton qui écoute `click`, `localStorage` ne contient que la clé `theme`
-//    (valeur `light` ou `dark`) ; aucun accès à `sessionStorage`, IndexedDB ni aux cookies.
+//    (valeur `light` ou `dark`) ; aucun accès à `sessionStorage`, IndexedDB ni aux cookies ;
+// 5. comptes pondérés (§10.8 v2.13, D108) : aucun nombre décimal visible hors pourcentages, points,
+//    bornes d'intervalle et valeurs de seuils citées avec leur clé ;
+// 6. aucun texte de l'ancienne méthode de comptage (§10.9 « S4, pondération ») dans aucun fichier.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import vm from 'node:vm';
+import { decimalCounts, OLD_METHOD, visibleText } from './dist-text.mjs';
 
 const DIST = new URL('../dist/', import.meta.url).pathname;
 const TAG = /#[0289PYLQGRJCUV]{3,}/;
@@ -103,6 +107,8 @@ for (const path of files(DIST)) {
   if (tag) errors.push(`${rel} : motif de tag « ${tag[0]} »`);
   const storage = text.match(FORBIDDEN_STORAGE);
   if (storage && /\.(html|js|mjs)$/.test(rel)) errors.push(`${rel} : stockage interdit « ${storage[0]} »`);
+  const old = text.match(OLD_METHOD);
+  if (old) errors.push(`${rel} : texte de l'ancienne méthode « ${old[0]} »`);
   if (!rel.endsWith('.html')) continue;
   pages += 1;
   if (!text.includes(SUPERCELL)) errors.push(`${rel} : mention Supercell absente`);
@@ -112,6 +118,7 @@ for (const path of files(DIST)) {
     if (/^(https?:)?\/\//.test(m[1])) errors.push(`${rel} : script externe ${m[1]}`);
   }
   for (const e of storageErrors(text)) errors.push(`${rel} : ${e}`);
+  for (const d of decimalCounts(visibleText(text))) errors.push(`${rel} : compte décimal visible « ${d} »`);
 }
 if (!THEME_KEY || THEME_VALUES.length === 0) errors.push('SITE_THEME_STORAGE_KEY ou SITE_THEME_VALUES introuvable dans src/config.ts');
 if (pages === 0) errors.push('aucune page HTML dans dist/');
@@ -119,4 +126,4 @@ if (errors.length) {
   console.error(errors.join('\n'));
   process.exit(1);
 }
-console.log(`dist/ : ${pages} pages contrôlées, aucun tag, mention Supercell partout, stockage limité à « ${THEME_KEY} » après clic`);
+console.log(`dist/ : ${pages} pages contrôlées, aucun tag, mention Supercell partout, stockage limité à « ${THEME_KEY} » après clic, aucun compte décimal ni texte de l'ancienne méthode`);
