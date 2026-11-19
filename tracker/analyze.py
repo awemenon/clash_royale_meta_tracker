@@ -1436,18 +1436,84 @@ def merge_counts(parts: Iterable[DailyCounts]) -> DailyCounts:
     return out
 
 
-def compute_days(storage: Any, days: Sequence[date]) -> DailyCounts:
+def compute_days(
+    storage: Any, days: Sequence[date], expected: dict[date, int] | None = None,
+) -> DailyCounts:
     """M28–M34 sur les jours `days`, combats lus **jour par jour** (`battles_between(d, d + 1)`, mémoire
-    bornée à un jour, ARCHITECTURE §11.10) : `n(p, d)` ne dépend que des combats du jour `d`."""
-    return merge_counts(compute_daily(storage.battles_between(day_start(d), day_start(d) + _DAY)) for d in days)
+    bornée à un jour, ARCHITECTURE §11.10) : `n(p, d)` ne dépend que des combats du jour `d`.
+    `expected` (simulation, B17) : rempli de `expected_top_decks` calculé sur les **mêmes** combats lus."""
+    parts = []
+    for d in days:
+        rows = storage.battles_between(day_start(d), day_start(d) + _DAY)
+        if expected is not None:
+            rows = list(rows)
+            for day, value in expected_top_decks(rows).items():
+                expected[day] = expected.get(day, 0) + value
+        parts.append(compute_daily(rows))
+    return merge_counts(parts)
+
+
+def expected_top_decks(
+    battles: Iterable[BattleRow], *, cap: int = config.PER_PLAYER_DAILY_CAP,
+    cap_enabled: bool = config.PER_PLAYER_DAILY_CAP_ENABLED,
+    battle_types: Sequence[str] = config.CARD_STATS_BATTLE_TYPES,
+) -> dict[date, int]:
+    """Contrôle `--dry-run` (M38 v2.13, B17), **indépendant** de `compute_daily` : par jour UTC,
+    `Σ_p min(n(p, d), cap)` (`Σ n` si la pondération est désactivée), `n` = côtés du joueur `p` de rang
+    stocké ≤ RANKING_TARGET_SIZE ce jour-là. C'est la valeur attendue du `decks` pondéré du segment
+    `RANKING_TARGET_SIZE`, saisons du jour sommées."""
+    n: dict[tuple[str, date], int] = defaultdict(int)
+    for row in battles:
+        if row.battle_type not in battle_types:
+            continue
+        for tag, rank in ((row.tag_a, row.rank_a), (row.tag_b, row.rank_b)):
+            if rank is not None and 0 < rank <= config.RANKING_TARGET_SIZE:
+                n[(tag, row.battle_time.date())] += 1
+    out: dict[date, int] = {}
+    for (_, day), count in n.items():
+        out[day] = out.get(day, 0) + (min(count, cap) if cap_enabled else count)
+    return out
+
+
+def cap_check(
+    days: Sequence[date], before: Sequence[dict[str, Any]], after: Sequence[dict[str, Any]],
+    expected: dict[date, int],
+) -> list[dict[str, Any]]:
+    """`--dry-run` (M38 v2.13, B17) : par jour, `decks` pondéré du segment RANKING_TARGET_SIZE (lignes
+    recalculées, saisons du jour sommées) contre `Σ min(n, cap)` recalculé sur les mêmes combats
+    (`expected_top_decks`), à la tolérance `WEIGHT_TOL_PER_TERM × (lignes + 1)` (M33 (3)). L'ancien
+    `decks` stocké est rendu **pour information** : les combats arrivés depuis son calcul l'écartent
+    légitimement de la nouvelle valeur ; il n'entre pas dans `ok`."""
+    top = config.RANKING_TARGET_SIZE
+    new: dict[date, list[Any]] = defaultdict(list)
+    old: dict[date, list[dict[str, Any]]] = defaultdict(list)
+    for r in after:
+        if r["segment"] == top:
+            new[_as_date(r["day"])].append(r["decks"])
+    for r in before:
+        if r["segment"] == top:
+            old[_as_date(r["day"])].append(r)
+    out = []
+    for d in days:
+        if d not in new and d not in expected:
+            continue
+        values = [_num(v, False) for v in new.get(d, [])]
+        decks = sum(values, Decimal(0))
+        want = expected.get(d, 0)
+        ok = abs(decks - want) <= _tolerance(False, len(values) + 1)
+        olds = old.get(d, [])
+        out.append({"day": d.isoformat(), "decks_after": decks, "expected": want, "ok": ok,
+                    "decks_stored": sum((_num(r["decks"], False) for r in olds), Decimal(0)) if olds else None,
+                    "method_stored": sorted({r.get("method") or LEGACY_METHOD for r in olds}) if olds else []})
+    return out
 
 
 def _preview(
     days: Sequence[date], before: Sequence[dict[str, Any]], after: Sequence[dict[str, Any]],
 ) -> list[dict[str, Any]]:
     """`--dry-run` : par (jour, saison, segment), `decks` avant → après, `sides_raw`,
-    `weight_removed_share`, méthode des lignes actuelles. En Top 1000, l'ancien `decks` plafonné doit
-    égaler le `decks` pondéré (M38 v2.13 : Σ min(n, 10) par construction)."""
+    `weight_removed_share`, méthode des lignes actuelles (information ; le contrôle Top 1000 est
+    `cap_check`, B17)."""
     old = {(r["season_id"], _as_date(r["day"]), r["segment"]): r for r in before}
     out = []
     for r in after:
@@ -1482,7 +1548,7 @@ def run_collect(
     reference = reference_day(exploited)
     summary: dict[str, Any] = {"reference_day": None, "days": [], "stats_rows": 0, "totals_rows": 0,
                                "written": [], "dry_run": dry_run, "season_recompute": None, "regenerated": [],
-                               "violations": [], "preview": []}
+                               "violations": [], "preview": [], "cap_check": []}
     if reference is None:
         return summary
     summary["reference_day"] = reference.isoformat()
@@ -1500,7 +1566,8 @@ def run_collect(
     counts = DailyCounts()
     fresh: tuple[list[dict[str, Any]], list[dict[str, Any]]] | None = None
     if days:
-        counts = compute_days(storage, days)
+        expected: dict[date, int] | None = {} if dry_run else None
+        counts = compute_days(storage, days, expected)
         stats, totals = daily_rows(counts, config.config_hash(), now)
         errors = row_invariants(counts, stats, totals)
         summary["violations"] = errors
@@ -1508,7 +1575,9 @@ def run_collect(
             raise RuntimeError(f"invariants M33 violés : {errors[:5]}")
         if dry_run:
             _, before = storage.get_card_daily(days[0], days[-1] + _DAY)
-            summary["preview"] = _preview(days, [r for r in before if _as_date(r["day"]) in set(days)], totals)
+            before = [r for r in before if _as_date(r["day"]) in set(days)]
+            summary["preview"] = _preview(days, before, totals)
+            summary["cap_check"] = cap_check(days, before, totals, expected or {})
             fresh = (stats, totals)
         else:
             storage.upsert_card_daily(days, stats, totals)
@@ -1671,6 +1740,12 @@ def _fmt(value: Any) -> str:
     return str(value)
 
 
+def cap_check_failures(summary: dict[str, Any]) -> list[dict[str, Any]]:
+    """Jours du contrôle Top 1000 en échec (B17) : seul ce contrôle et les invariants M33 font échouer
+    `--dry-run`."""
+    return [c for c in summary.get("cap_check") or [] if not c["ok"]]
+
+
 def print_summary(summary: dict[str, Any]) -> None:
     """Résumé imprimé (ARCHITECTURE §11.10, 5 ; `--dry-run` : aperçu par jour et par segment)."""
     if summary.get("dry_run"):
@@ -1697,13 +1772,22 @@ def print_summary(summary: dict[str, Any]) -> None:
                   f"{_fmt(p['decks_before']):>12} → {_fmt(p['decks_after']):<12} "
                   f"{p['sides_raw']:>8} ({_fmt(p['sides_raw_before'])})  {_fmt(p['weight_removed_share'])}  "
                   f"{_fmt(p['decks_n_eff_kish'])}")
-        top = max(config.SEGMENT_BOUNDS)
-        gaps = [p for p in preview if p["segment"] == top and p["method_before"] == LEGACY_METHOD
-                and (p["decks_before"] != p["decks_after"] or p["sides_raw_before"] != p["sides_raw"])]
-        checked = sum(1 for p in preview if p["segment"] == top and p["method_before"] == LEGACY_METHOD)
-        print(f"contrôle Top {top} (M38 v2.13) : decks pondéré = ancien decks plafonné et sides_raw = ancien "
-              f"decks + sides_capped sur {checked - len(gaps)} / {checked} jour(s) de l'ancienne méthode"
-              + (f" ; ÉCARTS : {[(p['day'], p['decks_before'], p['decks_after']) for p in gaps]}" if gaps else ""))
+    checks = summary.get("cap_check") or []
+    if checks:
+        cap = config.PER_PLAYER_DAILY_CAP if config.PER_PLAYER_DAILY_CAP_ENABLED else "∞"
+        failed = cap_check_failures(summary)
+        print(f"contrôle Top {config.RANKING_TARGET_SIZE} (M38 v2.13) : decks pondéré = Σ min(n, {cap}) recalculé "
+              f"sur les mêmes combats : {len(checks) - len(failed)} / {len(checks)} jour(s)"
+              + (f" ; ÉCHECS : {[(c['day'], _fmt(c['decks_after']), c['expected']) for c in failed]}"
+                 if failed else ""))
+        for c in checks:
+            line = (f"  {c['day']} : decks {_fmt(c['decks_after'])} ; Σ min(n, {cap}) {c['expected']} ; "
+                    f"{'OK' if c['ok'] else 'ÉCHEC'}")
+            if c["decks_stored"] is not None:
+                line += f" ; ancien stocké ({', '.join(c['method_stored'])}) : {_fmt(c['decks_stored'])}"
+                if c["decks_stored"] != c["decks_after"]:
+                    line += " ; écart dû aux données arrivées depuis (information, pas un échec)"
+            print(line)
     if "duration_s" in summary:
         print(f"durée du calcul : {summary['duration_s']} s")
 
@@ -1753,6 +1837,10 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
         print_summary(summary)
         if args.dry_run and summary["violations"]:
             cli.gh_error(f"tracker.analyze --dry-run : {len(summary['violations'])} violation(s) d'invariants M33")
+            return 1
+        if args.dry_run and cap_check_failures(summary):
+            cli.gh_error(f"tracker.analyze --dry-run : contrôle Top {config.RANKING_TARGET_SIZE} en échec sur "
+                         f"{len(cap_check_failures(summary))} jour(s) (decks pondéré ≠ Σ min(n, cap))")
             return 1
     except Exception as exc:  # noqa: BLE001 - échec du calcul : seul cas de code non nul
         traceback.print_exc(file=sys.stderr)

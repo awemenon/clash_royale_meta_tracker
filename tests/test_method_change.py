@@ -199,3 +199,92 @@ def test_dry_run_reports_invariant_violation(tmp_path, monkeypatch):
 def test_preview_workflow_uses_dry_run():
     text = (analyze.Path(__file__).resolve().parents[1] / ".github" / "workflows" / "analyze-preview.yml").read_text()
     assert "--dry-run" in text and "tracker.analyze" in text and "schedule" not in text
+
+
+# --------------------------------------------------------------------------- B17 : contrôle Top 1000
+
+
+def test_expected_top_decks_is_sum_of_min_n_cap():
+    """Σ_p min(n, cap) par jour, sur les côtés de rang ≤ RANKING_TARGET_SIZE (rangs vides et hors
+    classement ignorés, chaque côté compté pour son joueur)."""
+    cap = config.PER_PLAYER_DAILY_CAP
+    base = utc(2026, 11, 15, 9)
+    rows = [mk(base + timedelta(minutes=i), (tag(1), 40, DECK_1), (tag(2), 900, DECK_2)) for i in range(cap + 4)]
+    rows += [mk(base + timedelta(hours=1, minutes=i), (tag(3), 700, DECK_2), (tag(4), None, DECK_1))
+             for i in range(3)]
+    rows += [mk(base + timedelta(hours=2), (tag(5), config.RANKING_TARGET_SIZE + 1, DECK_1), (tag(6), None, DECK_2))]
+    rows += [mk(base + timedelta(days=1), (tag(1), 40, DECK_1), (tag(7), None, DECK_2))]
+    assert analyze.expected_top_decks(rows) == {date(2026, 11, 15): cap + cap + 3, date(2026, 11, 16): 1}
+    assert analyze.expected_top_decks(rows, cap_enabled=False) == {date(2026, 11, 15): 2 * (cap + 4) + 3,
+                                                                   date(2026, 11, 16): 1}
+
+
+def _late_battles(store, d, count):
+    """Combats du jour `d` arrivés après le calcul des anciennes lignes (nouveau joueur classé)."""
+    base = analyze.day_start(d) + timedelta(hours=20)
+    late = [mk(base + timedelta(minutes=i), (tag(3), 120, DECK_2), (tag(800 + i), None, DECK_1))
+            for i in range(count)]
+    for b in late:
+        b.first_run_id = 1
+    store.upsert_battles(late)
+
+
+def test_dry_run_late_data_is_not_a_failure(tmp_path, capsys):
+    """B17 : anciennes lignes `recent_cap_v1` calculées sur moins de combats (données arrivées tard) :
+    l'ancien `decks` stocké est plus petit, le contrôle Σ min(n, cap) passe, code de sortie 0."""
+    store, root = _season_ready(tmp_path)
+    cap = config.PER_PLAYER_DAILY_CAP
+    _late_battles(store, date(2026, 11, 15), cap + 3)  # + cap au decks pondéré
+    _late_battles(store, date(2026, 11, 18), 4)  # + 4
+    summary = analyze.run_collect(store, NOW, root, "sha", dry_run=True)
+    checks = {c["day"]: c for c in summary["cap_check"]}
+    assert len(checks) == 16 and all(c["ok"] for c in checks.values())
+    assert analyze.cap_check_failures(summary) == []
+    c15, c18, c10 = checks["2026-11-15"], checks["2026-11-18"], checks["2026-11-10"]
+    assert c15["expected"] == 10 + 3 + cap and c15["decks_after"] == c15["expected"]
+    assert c15["decks_stored"] == 13 and c15["method_stored"] == [LEGACY]
+    assert c18["expected"] == 17 and c18["decks_stored"] == 13
+    assert c10["decks_stored"] == c10["decks_after"] == c10["expected"] == 13
+    analyze.print_summary(summary)
+    out = capsys.readouterr().out
+    assert "16 / 16 jour(s)" in out and "ÉCHEC" not in out
+    assert out.count("écart dû aux données arrivées depuis") == 2
+    argv = ["--storage", "files", "--data-dir", str(tmp_path / "db"), "--root", str(root),
+            "--now", "2026-11-19T03:50:00Z", "--dry-run"]
+    assert analyze.main(argv) == 0
+
+
+def test_dry_run_broken_equality_fails(tmp_path, capsys, monkeypatch):
+    """B17 : si le decks pondéré Top 1000 ne vaut plus Σ min(n, cap) sur les mêmes combats, le
+    contrôle échoue et `--dry-run` sort en 1 (sans violation d'invariant M33)."""
+    store, root = _season_ready(tmp_path)
+    real = analyze.expected_top_decks
+
+    def off_by_one(rows, **kw):
+        return {d: v + (1 if d == date(2026, 11, 12) else 0) for d, v in real(rows, **kw).items()}
+
+    monkeypatch.setattr(analyze, "expected_top_decks", off_by_one)
+    summary = analyze.run_collect(store, NOW, root, "sha", dry_run=True)
+    assert summary["violations"] == []
+    failed = analyze.cap_check_failures(summary)
+    assert [c["day"] for c in failed] == ["2026-11-12"] and failed[0]["expected"] == 14
+    analyze.print_summary(summary)
+    out = capsys.readouterr().out
+    assert "15 / 16 jour(s)" in out and "ÉCHECS" in out
+    argv = ["--storage", "files", "--data-dir", str(tmp_path / "db"), "--root", str(root),
+            "--now", "2026-11-19T03:50:00Z", "--dry-run"]
+    assert analyze.main(argv) == 1
+
+
+def test_cap_check_sums_seasons_and_uses_tolerance():
+    """Jour du reset : les deux lignes de saison du segment Top 1000 sont sommées ; écart ≤ tolérance
+    d'arrondi accepté, au-delà refusé ; les autres segments n'entrent pas."""
+    d = date(2026, 12, 7)
+    top = config.RANKING_TARGET_SIZE
+    after = [{"season_id": "2026-11", "day": d, "segment": top, "decks": analyze.Decimal("4.333333")},
+             {"season_id": "2026-12", "day": d, "segment": top, "decks": analyze.Decimal("8.666667")},
+             {"season_id": "2026-12", "day": d, "segment": 100, "decks": analyze.Decimal("1")}]
+    assert analyze.cap_check([d], [], after, {d: 13})[0]["ok"]
+    assert not analyze.cap_check([d], [], after, {d: 12})[0]["ok"]
+    res = analyze.cap_check([d], [{"season_id": "2026-12", "day": d, "segment": top, "decks": "11"}], after, {d: 13})
+    assert res[0]["ok"] and res[0]["decks_stored"] == 11 and res[0]["method_stored"] == [LEGACY]
