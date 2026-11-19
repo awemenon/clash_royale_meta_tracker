@@ -1,4 +1,5 @@
-"""T31 : fenêtres, deltas, Wilson, références M43, écart M44, signaux et snapshot (spec v2.5 §10.7, §10.9)."""
+"""T31, T52 : fenêtres, deltas, Wilson pondéré, références M43, écart M44, signaux, calculabilité (M46) et
+snapshot `/2` (spec v2.13 §10.7, §10.9)."""
 
 from __future__ import annotations
 
@@ -6,6 +7,8 @@ import json
 import re
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 
 import jsonschema
@@ -31,10 +34,11 @@ def r4(ci):
 def totals_row(season, d, seg, decks, wins=None, losses=None, wins_opp_out=0, losses_opp_out=0):
     wins = decks // 2 if wins is None else wins
     losses = decks - wins if losses is None else losses
-    return {"season_id": season, "day": d, "segment": seg, "decks": decks, "sides_capped": 0,
+    return {"season_id": season, "day": d, "segment": seg, "decks": decks, "sides_raw": decks,
             "sides_unranked": wins_opp_out + losses_opp_out, "wins": wins, "losses": losses,
             "draws": decks - wins - losses, "wins_opp_out": wins_opp_out, "losses_opp_out": losses_opp_out,
-            "variant_known": 0}
+            "variant_known": 0, "decks_w2": decks, "games_w2": wins + losses,
+            "games_opp_out_w2": wins_opp_out + losses_opp_out, "method": config.CARD_STATS_METHOD}
 
 
 def stats_row(season, d, seg, card, a, wins=None, losses=None, wins_opp_out=0, losses_opp_out=0, mirror=0):
@@ -43,7 +47,8 @@ def stats_row(season, d, seg, card, a, wins=None, losses=None, wins_opp_out=0, l
     return {"season_id": season, "day": d, "segment": seg, "card_id": card, "appearances": a,
             "mirror_appearances": mirror, "wins": wins, "losses": losses, "draws": a - mirror - wins - losses,
             "wins_opp_out": wins_opp_out, "losses_opp_out": losses_opp_out, "evo_appearances": 0,
-            "hero_appearances": 0, "variant_known": 0}
+            "hero_appearances": 0, "variant_known": 0, "games_wr_w2": wins + losses,
+            "games_opp_out_w2": wins_opp_out + losses_opp_out, "method": config.CARD_STATS_METHOD}
 
 
 def make_data(days, season=NOV, invalid=(), win_share=0.5):
@@ -183,8 +188,9 @@ def test_usage_display():
 
 # --------------------------------------------------------------------------- références (M43) et écart (M44)
 
-SPEC_TOTALS = {"decks": 10000, "sides_capped": 0, "sides_unranked": 5000, "wins": 5500, "losses": 4500,
-               "draws": 0, "wins_opp_out": 3000, "losses_opp_out": 2000, "variant_known": 0}
+SPEC_TOTALS = {"decks": 10000, "sides_raw": 10000, "sides_unranked": 5000, "wins": 5500, "losses": 4500,
+               "draws": 0, "wins_opp_out": 3000, "losses_opp_out": 2000, "variant_known": 0,
+               "decks_w2": 10000, "games_w2": 10000, "games_opp_out_w2": 5000}
 
 
 def test_references_example():
@@ -222,7 +228,7 @@ def _card(wins, losses, wins_opp_out, losses_opp_out):
 
 def test_card_a_relative_winrate():
     ref = analyze.references(SPEC_TOTALS)
-    m = analyze.card_window_metrics(_card(320, 180, 200, 100), 10000, ref)
+    m = analyze.card_window_metrics(_card(320, 180, 200, 100), SPEC_TOTALS, ref)
     assert (m["games_wr"], m["g_out"], m["g_in"]) == (500, 300, 200)
     assert round(m["winrate"], 3) == 0.64 and round(m["ref_c"], 3) == 0.56 and m["ref_stratified"] is True
     assert round(m["wr_rel"] * 100, 1) == 8.0
@@ -234,7 +240,7 @@ def test_card_a_relative_winrate():
 
 def test_card_b_bias_corrected():
     ref = analyze.references(SPEC_TOTALS)
-    m = analyze.card_window_metrics(_card(180, 120, 180, 120), 10000, ref)
+    m = analyze.card_window_metrics(_card(180, 120, 180, 120), SPEC_TOTALS, ref)
     assert m["g_in"] == 0 and round(m["winrate"], 3) == 0.6 and round(m["ref_c"], 3) == 0.6
     assert round(m["wr_rel"] * 100, 1) == 0.0 and m["winrate_in"] is None
     assert round((m["winrate"] - ref["ref_wr"]) * 100, 1) == 5.0
@@ -242,10 +248,10 @@ def test_card_b_bias_corrected():
 
 @pytest.mark.parametrize("n_in, stratified", [(399, False), (400, True)])
 def test_reference_fallback(n_in, stratified):
-    totals = {**SPEC_TOTALS, "wins": 3000 + n_in // 2, "losses": 2000 + n_in - n_in // 2}
+    totals = {**SPEC_TOTALS, "wins": 3000 + n_in // 2, "losses": 2000 + n_in - n_in // 2, "games_w2": 5000 + n_in}
     ref = analyze.references(totals)
     assert ref["ref_wr_in_n"] == n_in
-    m = analyze.card_window_metrics(_card(320, 180, 200, 100), 10000, ref)
+    m = analyze.card_window_metrics(_card(320, 180, 200, 100), SPEC_TOTALS, ref)
     assert m["ref_stratified"] is stratified
     if not stratified:
         assert m["ref_c"] == ref["ref_wr"]
@@ -255,7 +261,8 @@ def test_reference_fallback(n_in, stratified):
 
 def test_no_games_no_wr_rel():
     ref = analyze.references(SPEC_TOTALS)
-    m = analyze.card_window_metrics(_card(0, 0, 0, 0) | {"appearances": 4, "mirror_appearances": 4}, 10000, ref)
+    m = analyze.card_window_metrics(_card(0, 0, 0, 0) | {"appearances": 4, "mirror_appearances": 4}, SPEC_TOTALS,
+                                    ref)
     assert m["games_wr"] == 0 and m["winrate"] is None and m["wr_rel"] is None and m["wr_rel_ci"] is None
     assert m["ref_c"] is None
 
@@ -389,7 +396,14 @@ def test_snapshot_schema_deterministic_and_tagless():
     snap, series = _snapshot_from_battles(NOW, days)
     jsonschema.validate(snap, SCHEMA)
     jsonschema.validate(series, SCHEMA)
-    assert snap["schema"] == "card_snapshot/1" and series["schema"] == "card_series/1"
+    assert snap["schema"] == "card_snapshot/2" and series["schema"] == "card_series/2"
+    assert snap["thresholds"]["CARD_STATS_METHOD"] == series["card_stats_method"] == "player_weight_v1"
+    assert snap["thresholds"]["ANALYZE_TIME_UTC"] == "03:50" and snap["thresholds"]["WILSON_N_MODE"] == "sum_w"
+    text = analyze.dump_json(snap) + analyze.dump_json(series)
+    assert "sides_capped" not in text and "capped_share" not in text
+    for t in [w["totals"] for seg in snap["segments"].values() for w in seg["windows"].values()] + series["totals"]:
+        assert isinstance(t["sides_raw"], int) and {"weight_removed_share", "decks_w2", "games_w2",
+                                                    "games_opp_out_w2"} <= set(t)
     assert snap["cards"][str(DECK_1[0])]["name"] == "Knight" and snap["cards"][str(DECK_2[0])]["name"] is None
     assert set(snap["thresholds"]) == set(analyze.SNAPSHOT_THRESHOLD_KEYS)
     assert snap["thresholds"]["WINDOW_MAX_INVALID_DAYS"] == {"1": 0, "3": 0, "7": 1, "14": 2}
@@ -457,3 +471,240 @@ def test_run_collect_publishes_snapshot(tmp_path):
     assert again["written"] == []
     assert json.loads((root / config.DATA_SNAPSHOTS_DIR / "2026-11-12.json").read_text())["computed_at"] == \
         "2026-11-13T03:50:00Z"
+
+
+# --------------------------------------------------------------------------- v2.13 : Wilson pondéré (M37, Q53)
+
+
+@pytest.fixture(params=["kish", "sum_w"])
+def wilson_mode(request, monkeypatch):
+    monkeypatch.setattr(config, "WILSON_N_MODE", request.param)
+    return request.param
+
+
+def test_n_eff_single_rule(wilson_mode):
+    """Q53 (D110 (3)) : `n_eff` porte seule la règle ; `kish` = W² / W2, `sum_w` = W."""
+    assert analyze.n_eff(50, 25) == (100.0 if wilson_mode == "kish" else 50.0)
+    assert analyze.n_eff(40, 25) == (64.0 if wilson_mode == "kish" else 40.0)
+    assert analyze.n_eff(Decimal("10.75"), Decimal("6.9375")) == pytest.approx(
+        16.657658 if wilson_mode == "kish" else 10.75, abs=1e-6)
+    assert analyze.n_eff(7, 7) == 7.0  # poids tous à 1 : n = W dans les deux modes
+
+
+def test_weighted_wilson_examples_kish(monkeypatch):
+    """M37 v2.13, exemples (a), (b) et carte `c` du §10.7, en taille effective de Kish."""
+    monkeypatch.setattr(config, "WILSON_N_MODE", "kish")
+    assert r4(analyze.weighted_wilson(27.5, 50, 25)) == [0.4524, 0.6439]  # (a)
+    assert r4(analyze.weighted_wilson(20, 40, 25)) == [0.3810, 0.6190]  # (b)
+    assert r4(analyze.weighted_wilson(12, 25, Decimal("12.5"))) == [0.3480, 0.6149]  # usage de c
+    assert r4(analyze.weighted_wilson(Decimal("5.75"), Decimal("10.75"), Decimal("6.9375"))) == [0.3123, 0.7444]
+    assert analyze.weighted_wilson(0, 0, 0) is None
+
+
+def test_weighted_wilson_examples_sum_w():
+    """M37 v2.14 (D111) : mode publié `sum_w` (n = W) ; (a), (b) et carte `c` du §10.9."""
+    assert config.WILSON_N_MODE == config.WILSON_N_MODE_PUBLISHED == "sum_w"
+    assert r4(analyze.weighted_wilson(27.5, 50, 25)) == [0.4135, 0.6794]  # (a)
+    assert r4(analyze.weighted_wilson(20, 40, 25)) == [0.3520, 0.6480]  # (b)
+    assert r4(analyze.weighted_wilson(12, 25, Decimal("12.5"))) == [0.3003, 0.6650]
+    assert r4(analyze.weighted_wilson(Decimal("5.75"), Decimal("10.75"), Decimal("6.9375"))) == [0.2696, 0.7818]
+    assert analyze.weighted_wilson(27.5, 50, 25) == analyze.wilson(27.5, 50)
+
+
+def test_sum_w_interval_contains_kish(monkeypatch):
+    """§10.9 Wilson v2.14 : chaque intervalle `sum_w` contient l'intervalle `kish` de même `k` (jeu aléatoire)."""
+    from test_analyze_daily import T0, heavy_battles
+
+    counts = analyze.compute_daily(heavy_battles())
+    stats, totals = analyze.daily_rows(counts, "h", T0)
+    by_seg = {(r["day"], r["segment"]): r for r in totals}
+    checked = 0
+    for r in stats:
+        t = by_seg[(r["day"], r["segment"])]
+        for k, w, w2 in ((r["appearances"], t["decks"], t["decks_w2"]),
+                         (r["wins"], analyze.games_wr(r), r["games_wr_w2"])):
+            monkeypatch.setattr(config, "WILSON_N_MODE", "kish")
+            kish = analyze.weighted_wilson(k, w, w2)
+            monkeypatch.setattr(config, "WILSON_N_MODE", "sum_w")
+            wide = analyze.weighted_wilson(k, w, w2)
+            if kish is None:
+                assert wide is None
+                continue
+            assert wide[0] <= kish[0] + 1e-12 and kish[1] <= wide[1] + 1e-12
+            checked += 1
+    assert checked > 100
+
+
+def test_unknown_wilson_mode_refused(monkeypatch, tmp_path):
+    """M37 v2.14 : une autre valeur (`"raw"`) arrête `analyze` en erreur, aucune ligne écrite."""
+    monkeypatch.setattr(config, "WILSON_N_MODE", "raw")
+    with pytest.raises(ValueError):
+        analyze.compute_daily([])
+    with pytest.raises(ValueError):
+        analyze.n_eff(10, 5)
+    store = FileStorage(tmp_path / "db")
+    m = RunMetrics(started_at=datetime(2026, 11, 13, 3, 17, tzinfo=timezone.utc), trigger="schedule")
+    store.finish_run(replace(m, run_id=store.begin_run(m), status=RunStatus.OK))
+    b = mk(datetime(2026, 11, 12, 12, tzinfo=timezone.utc), (tag(1), 10, DECK_1), (tag(2), None, DECK_2))
+    b.first_run_id = 1
+    store.upsert_battles([b])
+    argv = ["--storage", "files", "--data-dir", str(tmp_path / "db"), "--now", "2026-11-13T04:00:00Z"]
+    assert analyze.main(argv) == 1
+    assert store.get_card_daily(date(2026, 11, 1), date(2026, 12, 1)) == ([], [])
+
+
+def test_kish_mode_never_published(monkeypatch, tmp_path):
+    """Garde-fou D111 : en mode `kish` (mesure), aucun snapshot ni série n'est publié."""
+    days, data = _rising_data((100,))
+    monkeypatch.setattr(config, "WILSON_N_MODE", "kish")
+    snap = analyze.build_snapshot(data, days[-1], now=NOW, source=analyze.SOURCE_COLLECT, certified=True,
+                                  last_run_at=None, git_sha=None, catalog={})
+    with pytest.raises(ValueError, match="sum_w"):
+        analyze.publish(tmp_path, snap, {})
+    assert not (tmp_path / config.DATA_SNAPSHOTS_DIR).exists()
+    monkeypatch.setattr(config, "WILSON_N_MODE", "sum_w")
+    with pytest.raises(ValueError, match="non publié"):  # snapshot calculé en kish : refusé aussi
+        analyze.publish(tmp_path, snap, {})
+    snap = analyze.build_snapshot(data, days[-1], now=NOW, source=analyze.SOURCE_COLLECT, certified=True,
+                                  last_run_at=None, git_sha=None, catalog={})
+    assert analyze.publish(tmp_path, snap, {})
+
+
+def test_weighted_wilson_all_weights_one(wilson_mode):
+    """Avec tous les poids à 1 (W2 = W), intervalle identique à la formule v2.12."""
+    assert analyze.weighted_wilson(55, 100, 100) == analyze.wilson(55, 100)
+    assert r4(analyze.weighted_wilson(55, 100, 100)) == [0.4524, 0.6439]
+
+
+def test_weighted_card_example_from_battles(monkeypatch):
+    """§10.7 « Comptes pondérés » : P1 rang 50 (20 parties), P2 rang 300 (5), P3 rang 800 (40) ; carte c
+    en Top 1000 : A = 12, wins 5,75, losses 5, draws 0,25, Mi 1, games_wr_w2 6,9375, usage 0,48."""
+    monkeypatch.setattr(config, "WILSON_N_MODE", "kish")
+    t0 = datetime(2026, 11, 10, 12, tzinfo=timezone.utc)
+    c = 26000099
+    deck_c = tuple(sorted((c, *DECK_1[1:])))
+    deck_c_opp = tuple(sorted((c, *DECK_2[1:])))
+    battles, k = [], 0
+
+    def games(player, rank, n, with_c):
+        nonlocal k
+        for i in range(n):
+            k += 1
+            res, deck, opp = with_c[i] if i < len(with_c) else (True, DECK_1, DECK_2)
+            battles.append(mk(t0 + timedelta(seconds=k), (player, rank, deck), (tag(70000 + k), None, opp), res))
+
+    games(tag(1), 50, 20, [(True, deck_c, DECK_2)] * 6 + [(False, deck_c, DECK_2)] * 4)
+    games(tag(2), 300, 5, [(True, deck_c, DECK_2)] * 2 + [(False, deck_c, DECK_2)] * 2
+          + [(True, deck_c, deck_c_opp)])
+    games(tag(3), 800, 40, [(True, deck_c, DECK_2)] * 3 + [(False, deck_c, DECK_2)] * 4
+          + [(None, deck_c, DECK_2)])
+    counts = analyze.compute_daily(battles)
+    stats, totals = analyze.daily_rows(counts, "h", t0)
+    assert analyze.row_invariants(counts, stats, totals) == []
+    tot = next(r for r in totals if r["segment"] == 1000)
+    row = next(r for r in stats if r["segment"] == 1000 and r["card_id"] == c)
+    assert (tot["sides_raw"], tot["decks"], tot["decks_w2"]) == (65, 25, Decimal("12.5"))
+    assert [next(r for r in totals if r["segment"] == s)["decks"] for s in (100, 500)] == [10, 15]
+    assert round(analyze.weight_removed_share(tot["decks"], tot["sides_raw"]), 6) == 0.615385
+    assert (row["appearances"], row["mirror_appearances"], row["wins"], row["losses"], row["draws"]) == (
+        12, 1, Decimal("5.75"), 5, Decimal("0.25"))
+    assert row["games_wr_w2"] == Decimal("6.9375") and row["wins_opp_out"] == row["wins"]
+    ref = analyze.references(tot)
+    m = analyze.card_window_metrics(row, tot, ref)
+    assert m["usage"] == 0.48 and r4(m["usage_ci"]) == [0.3480, 0.6149]
+    assert round(m["winrate"], 6) == 0.534884 and r4(m["winrate_ci"]) == [0.3123, 0.7444]
+    assert m["games_wr"] == Decimal("10.75") and m["g_out_w2"] == Decimal("6.9375")
+
+
+def test_reference_intervals_use_w2(monkeypatch):
+    """§10.9 Références : `ref_wr` sur `games_w2`, `ref_wr_out` sur `games_opp_out_w2`."""
+    monkeypatch.setattr(config, "WILSON_N_MODE", "kish")
+    totals = {**SPEC_TOTALS, "games_w2": 2500, "games_opp_out_w2": 1000}
+    ref = analyze.references(totals)
+    assert ref["ref_wr_ci"] == analyze.wilson_p(0.55, 10000 ** 2 / 2500)
+    assert ref["ref_wr_out_ci"] == analyze.wilson_p(0.6, 5000 ** 2 / 1000)
+    assert ref["ref_wr_in_ci"] == analyze.wilson_p(0.5, 5000 ** 2 / 1500)
+
+
+# --------------------------------------------------------------------------- v2.13 : seuils pondérés (M38)
+
+
+def test_weighted_thresholds_on_stored_values():
+    """§10.9 Affichage v2.13 : seuils comparés à la valeur stockée (6 décimales)."""
+    assert analyze.winrate_display(Decimal("99.999999")) == "hidden"
+    assert analyze.winrate_display(Decimal("100.000000")) == "low_confidence"
+    assert analyze.usage_display(Decimal("199.6")) == "insufficient"
+    stored = analyze.round_weight(Fraction(1999999996, 10 ** 7))  # 199,9999996 en mémoire
+    assert stored == Decimal("200.000000") and analyze.usage_display(stored) == "shown"
+
+
+def test_weighted_signal_same_as_unweighted():
+    """§10.9 Signaux v2.13 : mêmes `A` et `N` (pondérés) → même résultat ; le `z` ne dépend pas des Σw²."""
+    plain = analyze.trend_signal(100, 1000, 150, 1000)
+    weighted = analyze.trend_signal(Decimal("100.000000"), Decimal("1000.000000"), Decimal("150.0"),
+                                    Decimal("1000"))
+    assert weighted["z"] == plain["z"] and weighted["type"] == "RISING"
+    assert analyze.trend_signal(Decimal("100"), Decimal("999.999999"), Decimal("150"), Decimal("1000")) is None
+    days, data = _rising_data((100,))
+    for key in data.totals:
+        data.totals[key]["decks_w2"] = data.totals[key]["decks"] / 4  # autres Σw² : mêmes signaux
+    assert analyze.compute_signals(data, NOV, days[-1]) == analyze.compute_signals(_rising_data((100,))[1], NOV,
+                                                                                  days[-1])
+
+
+# --------------------------------------------------------------------------- M46 : signal_readiness
+
+
+def _readiness(valid_days, reference, source=analyze.SOURCE_COLLECT, invalid=()):
+    spec = {d: {1000: (1000, {CARD: 100})} for d in valid_days}
+    return analyze.signal_readiness(make_data(spec, invalid=invalid), reference, source)
+
+
+def test_readiness_example_a():
+    """M46 (a) : collecte démarrée le 16/11, jours 16–18 valides, D = 18/11."""
+    r = _readiness(span(date(2026, 11, 16), 3), date(2026, 11, 18))
+    assert r["reference_segment"] == 1000 and r["valid_streak"] == 3
+    assert r["groups"] == {
+        "3": {"ready": False, "first_day": "2026-11-21", "first_publication": "2026-11-22"},
+        "7": {"ready": False, "first_day": "2026-11-29", "first_publication": "2026-11-30"},
+        "anomaly": {"ready": False, "first_day": "2026-11-23", "first_publication": "2026-11-24"},
+    }
+
+
+def test_readiness_example_b_reset():
+    """M46 (b) : reset le 07/12, seuls les 05 et 06/12 utilisables avant, D = 06/12."""
+    r = _readiness([date(2026, 12, 5), date(2026, 12, 6)], date(2026, 12, 6))
+    assert r["valid_streak"] == 2
+    assert {g: (v["first_day"], v["first_publication"]) for g, v in r["groups"].items()} == {
+        "3": ("2026-12-12", "2026-12-13"), "anomaly": ("2026-12-14", "2026-12-15"), "7": ("2026-12-20", "2026-12-21")}
+
+
+def test_readiness_example_c_invalid_day():
+    """M46 (c) : longue série valide sauf D − 3 invalide."""
+    days = span(date(2026, 11, 3), 20)
+    reference = days[-1]
+    r = _readiness(days, reference, invalid={reference - timedelta(days=3)})
+    assert r["valid_streak"] == 3
+    assert r["groups"]["7"] == {"ready": True, "first_day": None, "first_publication": None}
+    assert r["groups"]["anomaly"]["ready"] is True
+    assert r["groups"]["3"] == {"ready": False, "first_day": (reference + timedelta(days=3)).isoformat(),
+                                "first_publication": (reference + timedelta(days=4)).isoformat()}
+
+
+def test_readiness_example_d_j0_and_invalid_reference():
+    """M46 (d) : mode J0, dates nulles ; un jour invalide n'a aucun groupe prêt."""
+    r = _readiness(span(date(2026, 11, 13), 2), date(2026, 11, 14), source=analyze.SOURCE_J0)
+    assert r["valid_streak"] == 2
+    assert all(g == {"ready": False, "first_day": None, "first_publication": None} for g in r["groups"].values())
+    days = span(date(2026, 11, 3), 20)
+    r = _readiness(days, days[-1], invalid={days[-1]})
+    assert r["valid_streak"] == 0 and not any(g["ready"] for g in r["groups"].values())
+
+
+def test_readiness_in_snapshot():
+    days, data = _rising_data((100,))
+    snap = analyze.build_snapshot(data, days[-1], now=NOW, source=analyze.SOURCE_COLLECT, certified=True,
+                                  last_run_at=None, git_sha=None, catalog={})
+    jsonschema.validate(snap, SCHEMA)
+    assert set(snap["signal_readiness"]["groups"]) == {"3", "7", "anomaly"}
+    assert snap["signal_readiness"]["groups"]["7"]["ready"] is True  # signal RISING de 7 j émis ce jour

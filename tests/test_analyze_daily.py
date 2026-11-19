@@ -1,10 +1,13 @@
-"""T29 : `tracker.analyze`, métriques quotidiennes (spec v2.5 §10.9, M28–M34, M41)."""
+"""T29, T50 : `tracker.analyze`, métriques quotidiennes pondérées (spec v2.13 §10.9, M28–M34, M41)."""
 
 from __future__ import annotations
 
 import random
+from collections import Counter
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from fractions import Fraction
 
 import pytest
 
@@ -103,18 +106,19 @@ def test_sides_unranked_spec_example():
     assert [(t[s]["decks"], t[s]["sides_unranked"]) for s in (100, 500, 1000)] == [(1, 1), (3, 1), (5, 1)]
 
 
-def test_sides_unranked_capped_opponent_and_draw():
-    """Adversaire ≤ S écarté par le plafond : pas hors segment ; nul hors segment : dans
-    sides_unranked et draws, pas dans *_opp_out."""
+def test_sides_unranked_weighted_opponent_and_draw():
+    """Un adversaire ≤ S est dans le segment quel que soit son poids ; nul hors segment : dans
+    sides_unranked et draws, pas dans *_opp_out (v2.13 : plus aucun côté écarté)."""
     p, q = tag(1), tag(2)
     battles = [mk(T0 + timedelta(minutes=i), (q, 200, DECK_2), (tag(100 + i), None, DECK_SHARED))
-               for i in range(config.PER_PLAYER_DAILY_CAP)]  # q atteint son plafond avec des combats plus récents
+               for i in range(config.PER_PLAYER_DAILY_CAP)]  # q : 11 parties ce jour → w = 10/11
     battles.append(mk(T0 - timedelta(hours=1), (p, 50, DECK_1), (q, 200, DECK_2)))
     battles.append(mk(T0 - timedelta(hours=2), (p, 50, DECK_1), (tag(99), None, DECK_2), None))
     stats, totals = rows_of(battles)
     t500 = totals_by_seg(totals)[500]
-    assert t500["sides_capped"] == 1  # le côté q du combat contre p
-    # côté p (Top 500) : face à q (200 ≤ 500, écarté) → dans le segment ; face à X (nul) → hors segment
+    assert t500["sides_raw"] == 13 and t500["decks"] == Decimal("12.000000")  # 2 + 11 × 10/11
+    assert t500["losses"] == analyze.round_weight(Fraction(10, 11))  # q perd contre p, avec son poids
+    # côté p (Top 500) : face à q (200 ≤ 500) → dans le segment ; face à X (nul) → hors segment
     t100 = totals_by_seg(totals)[100]
     assert (t100["decks"], t100["sides_unranked"], t100["draws"]) == (2, 2, 1)
     assert (t100["wins_opp_out"], t100["losses_opp_out"]) == (1, 0)  # q (200) est hors Top 100
@@ -122,50 +126,152 @@ def test_sides_unranked_capped_opponent_and_draw():
     assert (p_card["wins"], p_card["draws"], p_card["wins_opp_out"]) == (1, 1, 0)
 
 
-# --------------------------------------------------------------------------- M30
+def test_sides_unranked_with_heavy_player():
+    """§10.9 Côtés : avec un joueur à 20 parties, 0,5 deck et sides_unranked = 0,5 par partie."""
+    battles = [mk(T0 + timedelta(minutes=i), (tag(1), 300, DECK_1), (tag(500 + i), None, DECK_2))
+               for i in range(20)]
+    one = analyze.compute_daily(battles[:1]).totals[("2026-11", T0.date(), 1000)]
+    assert (one["decks"], one["sides_unranked"]) == (1, 1)
+    t = analyze.compute_daily(battles).totals[("2026-11", T0.date(), 1000)]
+    assert (t["decks"], t["sides_unranked"], t["sides_raw"]) == (10, 10, 20)
+    assert {w for _, w in analyze.side_weights(_sides(battles))} == {Fraction(1, 2)}
 
 
-def _twelve(p: str, same_time: bool = False):
-    battles = []
-    for i in range(12):
-        t = T0 if same_time else T0 + timedelta(minutes=i)
-        battles.append(mk(t, (p, 10, DECK_1), (tag(200 + i), None, DECK_2)))
-    return battles
+# --------------------------------------------------------------------------- M30 (v2.13 : pondération)
 
 
-def test_cap_keeps_ten_most_recent():
-    battles = _twelve(tag(1))
+def _games(p: str, n: int, rank: int | None = 10, start: datetime = T0, ranks=None, opp_base: int = 20000):
+    """`n` parties de `p` contre des adversaires sans rang, une par minute à partir de `start`."""
+    out = []
+    for i in range(n):
+        r = rank if ranks is None else ranks[i]
+        out.append(mk(start + timedelta(minutes=i), (p, r, DECK_1), (tag(opp_base + i), None, DECK_2)))
+    return out
+
+
+def _sides(battles):
+    return [s for b in battles for s in analyze.sides_of(b)]
+
+
+@pytest.mark.parametrize("n, weight", [(1, Fraction(1)), (10, Fraction(1)), (12, Fraction(10, 12)),
+                                       (20, Fraction(1, 2)), (50, Fraction(1, 5))])
+def test_weight_by_player_day(n, weight):
+    """§10.9 Pondération (M30) : poids `min(1, 10 / n)`, poids total `min(n, 10)`, tous les côtés comptés."""
+    battles = _games(tag(1), n)
+    weights = analyze.side_weights(_sides(battles))
+    assert len(weights) == n and {w for _, w in weights} == {weight}
+    assert sum(w for _, w in weights) == min(n, config.PER_PLAYER_DAILY_CAP)
     counts = analyze.compute_daily(battles)
     t = counts.totals[("2026-11", T0.date(), 100)]
-    assert (t["decks"], t["sides_capped"]) == (10, 2)
-    counted, capped = analyze.apply_cap(
-        [s for b in battles for s in analyze.sides_of(b)], config.PER_PLAYER_DAILY_CAP, True)
-    assert sorted(s.battle_time for s in capped) == [T0, T0 + timedelta(minutes=1)]
+    assert t["decks"] == min(n, 10) and t["sides_raw"] == n and t["decks_w2"] == n * weight * weight
+    assert counts.player_days == [(n, Fraction(min(n, 10)))]
+    _, totals = analyze.daily_rows(counts, "h", T0)
+    row = totals_by_seg(totals)[100]
+    assert row["decks"] == Decimal(min(n, 10)) and isinstance(row["sides_raw"], int)
+    assert row["method"] == config.CARD_STATS_METHOD == "player_weight_v1"
+    assert "sides_capped" not in row and 0 < weight <= 1
+    if n == 12:
+        assert analyze.round_weight(weight) == Decimal("0.833333")
+        assert round(analyze.weight_removed_share(row["decks"], row["sides_raw"]), 6) == 0.166667
 
 
-def test_cap_tie_broken_by_battle_id():
-    battles = _twelve(tag(1), same_time=True)
-    sides = [s for b in battles for s in analyze.sides_of(b)]
-    counted, capped = analyze.apply_cap(sides, config.PER_PLAYER_DAILY_CAP, True)
-    ids = sorted(b.battle_id for b in battles)
-    assert sorted(s.battle_id for s in counted) == ids[:10]
-    assert sorted(s.battle_id for s in capped) == ids[10:]
+def test_weight_rank_filled_later():
+    """§10.9 Poids et rang : 12 combats dont 3 sans rang stocké → n = 9, poids 1 ; rangs remplis plus tard
+    (M10) → n = 10 puis 12 (0,833333)."""
+    p = tag(1)
+    t = analyze.compute_daily(_games(p, 12, ranks=[10] * 9 + [None] * 3)).totals[("2026-11", T0.date(), 100)]
+    assert (t["decks"], t["sides_raw"], t["decks_w2"]) == (9, 9, 9)
+    t = analyze.compute_daily(_games(p, 12, ranks=[10] * 10 + [None] * 2)).totals[("2026-11", T0.date(), 100)]
+    assert (t["decks"], t["sides_raw"]) == (10, 10)
+    t = analyze.compute_daily(_games(p, 12)).totals[("2026-11", T0.date(), 100)]
+    assert (t["decks"], t["sides_raw"], t["decks_w2"]) == (10, 12, 12 * Fraction(10, 12) ** 2)
 
 
-def test_cap_disabled():
-    t = analyze.compute_daily(_twelve(tag(1)), cap_enabled=False).totals[("2026-11", T0.date(), 100)]
-    assert (t["decks"], t["sides_capped"]) == (12, 0)
+def test_weight_order_and_time_independent():
+    """§10.9 Déterminisme : permuter les combats (3 permutations) ou changer leurs heures dans la journée
+    ne change aucune ligne."""
+    battles = heavy_battles(600)
+    ref = rows_of(battles)
+    rng = random.Random(5)
+    for _ in range(3):
+        shuffled = battles[:]
+        rng.shuffle(shuffled)
+        assert rows_of(shuffled) == ref
+    moved = [replace(b, battle_time=analyze.day_start(b.battle_time.date()) + timedelta(seconds=(i * 7919) % 86400))
+             for i, b in enumerate(battles)]
+    assert rows_of(moved) == ref
 
 
-def test_cap_is_per_player_and_per_utc_day():
+def test_weight_disabled():
+    """`PER_PLAYER_DAILY_CAP_ENABLED = false` : poids 1, decks = sides_raw, Σw² = Σw."""
+    counts = analyze.compute_daily(_games(tag(1), 12), cap_enabled=False)
+    t = counts.totals[("2026-11", T0.date(), 100)]
+    assert (t["decks"], t["sides_raw"], t["decks_w2"]) == (12, 12, 12)
+    stats, totals = analyze.daily_rows(counts, "h", T0)
+    assert analyze.row_invariants(counts, stats, totals, cap_enabled=False) == []
+    assert all(r["games_wr_w2"] == analyze.games_wr(r) for r in stats)
+
+
+def test_weight_is_per_player_and_per_utc_day():
     p, q = tag(1), tag(2)
     battles = [mk(T0 + timedelta(minutes=i), (p, 10, DECK_1), (q, 20, DECK_2)) for i in range(5)]
-    counts = analyze.compute_daily(battles, cap=3)
-    t = counts.totals[("2026-11", T0.date(), 100)]
-    assert (t["decks"], t["sides_capped"]) == (6, 4)  # 3 par joueur
+    t = analyze.compute_daily(battles, cap=3).totals[("2026-11", T0.date(), 100)]
+    assert (t["decks"], t["sides_raw"]) == (6, 10)  # poids total 3 par joueur
     late = [replace(b, battle_time=b.battle_time + timedelta(hours=13)) for b in battles[:2]]  # lendemain
-    counts = analyze.compute_daily(battles[:3] + late, cap=3)
-    assert counts.totals[("2026-11", T0.date(), 100)]["sides_capped"] == 0
+    t = analyze.compute_daily(battles[:3] + late, cap=3).totals[("2026-11", T0.date(), 100)]
+    assert (t["decks"], t["sides_raw"]) == (6, 6)
+
+
+def test_two_ranked_players_weights():
+    """§10.7, §10.9 Cas limites : P (20 parties, w = 0,5) bat Q (5 parties, w = 1), tous deux dans S :
+    decks +1,5, wins +0,5, losses +1 ; strate « dans le segment » +0,5 victoire et +1 défaite."""
+    p, q = tag(1), tag(2)
+    match = mk(T0, (p, 10, DECK_1), (q, 20, DECK_2), True)
+    others = _games(p, 19, start=T0 + timedelta(hours=1))
+    others += _games(q, 4, rank=20, start=T0 + timedelta(hours=2), opp_base=40000)
+    before = analyze.compute_daily(others).totals[("2026-11", T0.date(), 100)]
+    after = analyze.compute_daily([match, *others]).totals[("2026-11", T0.date(), 100)]
+    p_weight = Fraction(1, 2)
+    assert after["decks"] - before["decks"] == Fraction(3, 2) + 19 * (p_weight - Fraction(10, 19))
+    assert (after["decks"], after["sides_raw"]) == (15, 25)
+    win_in = after["wins"] - after["wins_opp_out"]
+    loss_in = after["losses"] - after["losses_opp_out"]
+    assert (win_in, loss_in) == (Fraction(1, 2), 1)
+    assert (before["wins"] - before["wins_opp_out"], before["losses"] - before["losses_opp_out"]) == (0, 0)
+    ref = analyze.references(after)
+    assert ref["ref_wr_in_n"] == Fraction(3, 2) and round(ref["ref_wr_in"], 6) == round(1 / 3, 6)
+
+
+def test_reset_day_weight_shared():
+    """§10.7 Jour du reset : 6 parties avant 08:00, 14 après → n = 20, w = 0,5 ; 3 et 7 decks pondérés."""
+    p = tag(1)
+    battles = _games(p, 6, start=datetime(2026, 12, 7, 1, 0, tzinfo=timezone.utc))
+    battles += _games(p, 14, start=datetime(2026, 12, 7, 9, 0, tzinfo=timezone.utc), opp_base=30000)
+    counts = analyze.compute_daily(battles)
+    assert counts.totals[("2026-11", date(2026, 12, 7), 100)]["decks"] == 3
+    assert counts.totals[("2026-12", date(2026, 12, 7), 100)]["decks"] == 7
+    assert counts.totals[("2026-11", date(2026, 12, 7), 100)]["sides_raw"] == 6
+    assert counts.player_days == [(20, Fraction(10))]
+
+
+def test_no_candidate_side_no_weight():
+    """n = 0 : un joueur sans côté candidat n'a pas de poids (aucune division), aucune ligne due à lui."""
+    with pytest.raises(ValueError):
+        analyze.weight_of(0)
+    counts = analyze.compute_daily([mk(T0, (tag(1), None, DECK_1), (tag(2), None, DECK_2))])
+    assert counts.player_days == [] and counts.stats == {}
+    assert all(t["decks"] == 0 and t["sides_raw"] == 0 for t in counts.totals.values())
+
+
+def test_round_weight_half_up():
+    """M33 (2) : arrondi unique à 6 décimales, moitié loin de zéro, sur la valeur exacte."""
+    assert analyze.round_weight(Fraction(1, 3)) == Decimal("0.333333")
+    assert analyze.round_weight(Fraction(5, 10 ** 7)) == Decimal("0.000001")
+    assert analyze.round_weight(Fraction(4999999, 10 ** 13)) == Decimal("0.000000")
+    assert analyze.round_weight(Fraction(1999999996, 10 ** 7)) == Decimal("200.000000")  # 199,9999996
+    assert str(analyze.round_weight(0)) == "0.000000"
+    assert analyze.round_weight(Fraction(10, 7)) == Decimal("1.428571")
+    assert analyze.round_weight(Fraction(-1, 3)) == Decimal("-0.333333")
 
 
 # --------------------------------------------------------------------------- M34
@@ -252,27 +358,17 @@ def test_season_reset_day():
     assert not analyze.check_invariants(stats, totals)
 
 
-def test_cap_shared_on_reset_day():
-    base = datetime(2026, 12, 7, 7, 0, tzinfo=timezone.utc)
-    battles = [mk(base + timedelta(minutes=30 * i), (tag(1), 10, DECK_1), (tag(50 + i), None, DECK_2))
-               for i in range(4)]  # 07:00, 07:30, 08:00, 08:30
-    counts = analyze.compute_daily(battles, cap=3)
-    assert counts.totals[("2026-11", date(2026, 12, 7), 100)] ["sides_capped"] == 1  # 07:00 écarté
-    assert counts.totals[("2026-11", date(2026, 12, 7), 100)]["decks"] == 1
-    assert counts.totals[("2026-12", date(2026, 12, 7), 100)]["decks"] == 2
-
-
 # --------------------------------------------------------------------------- M33 : invariants
 
 
-def random_battles(n: int, seed: int = 7) -> list[BattleRow]:
+def random_battles(n: int, seed: int = 7, days: int = 3) -> list[BattleRow]:
     rng = random.Random(seed)
     players = [(tag(1000 + i), rng.choice([None, *range(1, 1201)])) for i in range(80)]
     pool = list(range(26000000, 26000040))
     battles, used = [], set()
     while len(battles) < n:
         (pa, ra), (pb, rb) = rng.sample(players, 2)
-        t = T0 + timedelta(seconds=rng.randrange(3 * 86400))
+        t = T0 + timedelta(seconds=rng.randrange(days * 86400))
         if (t, *sorted((pa, pb))) in used:
             continue
         used.add((t, *sorted((pa, pb))))
@@ -282,31 +378,119 @@ def random_battles(n: int, seed: int = 7) -> list[BattleRow]:
     return battles
 
 
+def heavy_battles(n: int = 1000, seed: int = 13) -> list[BattleRow]:
+    """§10.9 Invariants v2.13 : combats d'un jour, joueurs classés de 1 à 60 parties (poids variés),
+    adversaires classés (même groupe), hors classement ou sans rang."""
+    rng = random.Random(seed)
+    ranked = [(tag(3000 + i), rng.randrange(1, 1001)) for i in range(60)]
+    quotas = {p: rng.randint(1, 60) for p, _ in ranked}
+    pool = list(range(26000000, 26000040))
+    battles: list[BattleRow] = []
+    k = 0
+    while len(battles) < n:
+        for p, r in ranked:
+            if quotas[p] <= 0 or len(battles) >= n:
+                continue
+            quotas[p] -= 1
+            k += 1
+            t = T0 + timedelta(seconds=(k * 37) % 40000)
+            if rng.random() < 0.3:
+                q, rq = rng.choice(ranked)
+                if q == p:
+                    q, rq = tag(90000 + k), None
+            else:
+                q, rq = tag(90000 + k), rng.choice([None, 1500])
+            battles.append(mk(t, (p, r, tuple(rng.sample(pool, 8))), (q, rq, tuple(rng.sample(pool, 8))),
+                              rng.choice([True, False, None]),
+                              variants=tuple(rng.choice([None, rng.randrange(1 << 16)]) for _ in range(2))))
+        if all(v <= 0 for v in quotas.values()):
+            quotas = {p: rng.randint(1, 60) for p, _ in ranked}
+    return battles
+
+
 @pytest.mark.parametrize("cap_enabled", [True, False])
-def test_invariants_random(cap_enabled):
-    stats, totals = rows_of(random_battles(1000), cap_enabled=cap_enabled)
-    assert analyze.check_invariants(stats, totals) == []
-    assert sum(r["sides_capped"] for r in totals) > 0 or not cap_enabled
-    if not cap_enabled:  # recomptage direct de sides_unranked (M33 v2.5, non emboîté)
+@pytest.mark.parametrize("make", [random_battles, heavy_battles], ids=["uniform", "heavy"])
+def test_invariants_random(cap_enabled, make):
+    """§10.9 Invariants (M33) : en mémoire (exact) et sur les lignes arrondies à 6 décimales."""
+    battles = make(1000)
+    counts = analyze.compute_daily(battles, cap_enabled=cap_enabled)
+    stats, totals = analyze.daily_rows(counts, "h", T0)
+    assert analyze.row_invariants(counts, stats, totals, cap_enabled=cap_enabled) == []
+    assert all(isinstance(r["sides_raw"], int) for r in totals)
+    assert all(v.as_tuple().exponent == -6 for r in (*stats, *totals) for v in r.values() if isinstance(v, Decimal))
+    if cap_enabled:
+        if make is heavy_battles:
+            assert any(r["decks"] < r["sides_raw"] for r in totals)
+            assert len({w for _, w in analyze.side_weights(_sides(battles))}) > 10
+    else:  # recomptage direct de sides_unranked (M33 v2.5, non emboîté)
         want: dict = {}
-        for b in random_battles(1000):
+        for b in battles:
             for rank, opp in ((b.rank_a, b.rank_b), (b.rank_b, b.rank_a)):
                 for s in config.SEGMENT_BOUNDS:
                     if rank is not None and rank <= s and not (opp is not None and opp <= s):
                         want[(b.battle_time.date(), s)] = want.get((b.battle_time.date(), s), 0) + 1
         assert {(r["day"], r["segment"]): r["sides_unranked"] for r in totals if r["sides_unranked"]} == want
+        assert all(r["decks"] == r["sides_raw"] == r["decks_w2"] for r in totals)
+
+
+def test_wilson_sizes_on_random_set():
+    """§10.9 Wilson v2.13 : pour chaque intervalle, `W ≤ n_eff (Kish) ≤` nombre brut de côtés."""
+    counts = analyze.compute_daily(heavy_battles())
+    _, totals = analyze.daily_rows(counts, "h", T0)
+    for r in totals:
+        if r["decks"]:
+            n = analyze.n_eff(r["decks"], r["decks_w2"], "kish")
+            assert float(r["decks"]) - 1e-9 <= n <= r["sides_raw"] + 1e-6
+            assert analyze.n_eff(r["decks"], r["decks_w2"], "sum_w") == float(r["decks"])
+
+
+def test_top1000_weighted_decks_equal_capped_decks():
+    """M38 v2.13 : en Top 1000, `decks` pondéré = Σ min(n, 10) = ancien `decks` plafonné, et `sides_raw` =
+    nombre de côtés candidats (recomptés ici indépendamment)."""
+    for battles in (heavy_battles(), random_battles(1000)):
+        counts = analyze.compute_daily(battles)
+        n: Counter = Counter()
+        for b in battles:
+            for t, r in ((b.tag_a, b.rank_a), (b.tag_b, b.rank_b)):
+                if r is not None and r <= config.RANKING_TARGET_SIZE:
+                    n[(t, b.battle_time.date())] += 1
+        capped: Counter = Counter()
+        raw: Counter = Counter()
+        for (_, day), value in n.items():
+            capped[day] += min(value, config.PER_PLAYER_DAILY_CAP)
+            raw[day] += value
+        top = [(day, t) for (_, day, seg), t in counts.totals.items() if seg == max(config.SEGMENT_BOUNDS)]
+        assert top and all(t["decks"] == capped[day] and t["sides_raw"] == raw[day] for day, t in top)
 
 
 def test_check_invariants_detects_violation():
     stats, totals = rows_of([mk(T0, (tag(1), 10, DECK_1), (tag(2), 20, DECK_2))])
-    stats[0]["wins"] += 1
+    stats[0]["wins"] += Decimal("0.00001")  # 10⁻⁵ > 5 × 10⁻⁶ (t = 5)
     totals[0]["sides_unranked"] = totals[0]["decks"] + 1
     errors = analyze.check_invariants(stats, totals)
     assert any("Mi ≠ A" in e for e in errors) and any("sides_unranked" in e for e in errors)
+    stats, totals = rows_of([mk(T0, (tag(1), 10, DECK_1), (tag(2), 20, DECK_2))])
+    stats[0]["wins"] += Decimal("0.000004")  # sous la tolérance t = 5
+    assert not [e for e in analyze.check_invariants(stats, totals) if "Mi ≠ A" in e]
+    totals[0]["decks_w2"] = totals[0]["decks"] + Decimal("0.01")
+    totals[1]["sides_raw"] = 1
+    errors = analyze.check_invariants(stats, totals)
+    assert any("Σw²" in e for e in errors) and any("decks > sides_raw" in e for e in errors)
+    assert analyze.check_invariants([], [], player_days=[(12, Fraction(9))]) != []
+    assert analyze.check_invariants([], [], player_days=[(12, Fraction(10)), (3, Fraction(3))]) == []
+
+
+def test_cauchy_schwarz_checked():
+    """`decks² / decks_w2 ≤ sides_raw` (taille effective de Kish ≤ nombre brut de côtés)."""
+    _, totals = rows_of(_games(tag(1), 20))
+    row = totals_by_seg(totals)[100]
+    assert not [e for e in analyze.check_invariants([], [row], bounds=(100,)) if "Cauchy" in e]
+    bad = {**row, "decks_w2": Decimal("4.000000")}  # 10² / 4 = 25 > 20
+    assert [e for e in analyze.check_invariants([], [bad], bounds=(100,)) if "Cauchy" in e]
 
 
 def test_cross_check_with_demo_aggregates():
-    """Plafond désactivé : mêmes A, Mi, wins, losses, draws et decks que `demo_aggregates`."""
+    """Pondération désactivée : mêmes A, Mi, wins, losses, draws et decks que `demo_aggregates`."""
     battles = random_battles(1000, seed=11)
     stats, totals = rows_of(battles, cap_enabled=False)
     expected = demo.aggregate(battles)

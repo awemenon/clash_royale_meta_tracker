@@ -518,6 +518,16 @@ class PostgresStorage:
         ).fetchone()
         return row["d"]
 
+    def card_daily_methods(self, season_id: str, since: date | None = None) -> set[str]:
+        """Une requête `select distinct method` sur les deux tables (ARCHITECTURE §5.4, §11.10)."""
+        lo = since or date.min
+        rows = self._connection().execute(
+            "SELECT method FROM card_daily_stats WHERE season_id = %s AND day >= %s "
+            "UNION SELECT method FROM card_daily_totals WHERE season_id = %s AND day >= %s",
+            (season_id, lo, season_id, lo),
+        ).fetchall()
+        return {r["method"] for r in rows}
+
     # ----------------------------------------------------------------- M25, M26
 
     def db_size_bytes(self) -> int | None:
