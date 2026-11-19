@@ -111,3 +111,10 @@ Réponse (director, D98) : accepté pour la v1 (hypothèse du designer).
 Canevas, artboard « En-tête — entrée Archétypes ». A : ajouter « Archétypes » (5 entrées ; sur téléphone l'en-tête passe probablement sur 2 lignes). B : « Archétypes » remplace « Mentions » dans l'en-tête (Mentions reste dans le pied de page de chaque page). C : navigation inchangée, accès par la page Cartes (2 actions).
 Hypothèse par défaut : **B** (recommandation du ui-designer), décision à prendre au cadrage de v0.3b.
 Réponse : il faut d'autres entrées, sinon les pages deviennent lourdes (2026-11-18). → D105
+
+## Q52 — Le z des signaux (M39/M40) sur Σw ou sur n_eff ?
+Hypothèse par défaut (director, D109) : **Σw**, plus prudent (n_eff peut être ≈ 1,8 fois plus grand et ferait sortir plus de signaux).
+
+## Q53 — Intervalles trop étroits avec la pondération ?
+Avec des poids < 1 pour les gros joueurs, la taille effective de Kish n_eff = (Σw)²/Σw² est **plus grande** que Σw (jusqu'à ≈ 3,4 fois), donc les intervalles deviennent plus étroits qu'avec le plafond, alors que les parties d'un même joueur ne sont pas indépendantes (même deck). Options : (a) Kish tel que décidé (intervalles plus étroits) ; (b) borner n_eff à Σw (intervalles comme aujourd'hui, prudent) ; (c) variance par grappes de joueurs (plus juste, plus coûteux, v0.2+).
+Hypothèse par défaut (director) : **(b)** pour la v1, Σw² gardé pour mesurer l'écart ; (c) à étudier à la revue v0.2.

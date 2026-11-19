@@ -3,7 +3,7 @@
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** MVP — Collecte fiable (collecte en service depuis le 2026-11-17) ; **site v1 public depuis le 2026-11-19**
 - **Phase :** site v1 prêt pour l'ouverture (design system v1.3 sur `main`) ; nouvel accueil (variante C) en spécification ; étude decks (v0.3/v0.4) en cours
-- **Version de la spec (`docs/GDD.md`) :** v2.12
+- **Version de la spec (`docs/GDD.md`) :** v2.13
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; site : `cd site && npm ci && SITE_ALLOW_FIXTURE=1 npm run build && npm run preview`
 - **Dernière mise à jour :** 2026-11-18 UTC (L78 spec v2.11 et L82 étude decks en cours)
@@ -97,7 +97,7 @@
 | L87 | PR #8 vers `main` (correctif héros, réparation, spec v2.12, étude decks) puis réparation Supabase : simulation, puis réel avec accord | director | fait | PR #8 `158bfe6` ; réparation réelle (run 44267355648) : 37 447 combats corrigés, 66 252 cartes évolution → héros, 0 inconnu ; `card_daily_*` du 15 au 17/11 calculées (1 060 + 9 lignes) ; idempotence vérifiée (run 44267952395 : 0 correction) |
 | L88 | Canevas Design « CR Meta Tracker — écrans » : 5 artboards (accueil C bureau / mobile / ouverture, Cartes, fiche carte), tweak thème | ui-designer + director (publication) | fait | https://claude.ai/artifact/LtU1Yzjev3sk9q2xZo8Atb ; fichiers `docs/design/canvas/project/` ; D104 |
 | L89 | Exploration « refonte du front » : parcours repensé de zéro, style aéré type tableau de bord (jauges, tuiles), sur un canevas Claude Design dédié (https://claude.ai/artifact/VyJ2RZVfm9k4mQeiGokjoP) — test sans engagement | ui-designer | fait | 5 écrans publiés (Aujourd'hui bureau et téléphone, Cartes téléphone, fiche carte, Archétypes) ; `docs/design/PARCOURS-refonte.md` : recommande une refonte **progressive** (jauges sur la fiche carte et panneau santé avec L79/L80, Archétypes avec v0.3b ; garder l'accueil C) ; aucune décision (D106) |
-| L90 | Spec v2.13 : pondération des parties (M30), comptes pondérés (M33), Wilson sur n_eff (M37), seuils (M38–M40), `sides_capped` → nouvelles mesures | game-designer | en cours | D108 |
+| L90 | Spec v2.13 : pondération des parties (M30), comptes pondérés (M33), Wilson sur n_eff (M37), seuils (M38–M40), `sides_capped` → nouvelles mesures | game-designer | fait | `docs/GDD.md` v2.13 relue : M30 poids, M33 Σw² et tolérances, M37 n_eff, seuils pondérés, `sides_raw`/`weight_removed_share`, `CARD_STATS_METHOD`, textes S4 T1–T9 ; tests du site toujours verts ; Q52, Q53 |
 | L91 | Migration 4 (comptes `numeric`, colonnes Σw²), `snapshot.schema.json`, ARCHITECTURE, TASKS | game-architect | en cours | D108 |
 | L92 | Code : `analyze` (poids, n_eff, invariants, signaux), stockages, `repair_variants`, rejeu, tests | gameplay-developer | à faire (après L90, L91) | D108 |
 | L93 | Site : textes du plafond (S4 Méthode et autres), après la spec v2.13 | gameplay-developer | à faire (après L90) | D108 |
