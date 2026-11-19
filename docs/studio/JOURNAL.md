@@ -187,3 +187,4 @@
 | 2026-11-19 | L98d terminé (`7814182`). Chantier pondération complet : PR à ouvrir pour relecture de l'humain. |
 | 2026-11-19 | PR #9 ouverte (pondération), en attente de la relecture de l'humain. |
 | 2026-11-19 22:10 | Bascule de la pondération faite (D116). 2e exécution de contrôle lancée. Vidéo : l'humain a vu la version paysage (noms anglais, icônes génériques) ; la version portrait est correcte ; suppression de la paysage proposée. |
+| 2026-11-19 | Version paysage de la vidéo supprimée à la demande de l'humain (seule la version portrait `motion/portrait/` est gardée). |
