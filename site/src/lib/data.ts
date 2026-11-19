@@ -17,10 +17,13 @@ import type { Series, SeriesCard, Signal, Snapshot } from './types';
 
 export const DATA_DIR = '../data';
 export const FIXTURE_DIR = 'test/fixtures/collect';
-export const SNAPSHOT_SCHEMA = 'card_snapshot/1';
+/** Schéma produit par `tracker.analyze` depuis L92 (D108, M46) ; `/1` reste lu (anciens fichiers, D98). */
+export const SNAPSHOT_SCHEMA = 'card_snapshot/2';
+export const SNAPSHOT_SCHEMAS: readonly string[] = ['card_snapshot/1', 'card_snapshot/2'];
 /** Variable qui autorise le repli sur la fixture synthétique (dev, CI ; jamais sur Vercel). */
 export const ALLOW_FIXTURE_ENV = 'SITE_ALLOW_FIXTURE';
-export const SERIES_SCHEMA = 'card_series/1';
+export const SERIES_SCHEMA = 'card_series/2';
+export const SERIES_SCHEMAS: readonly string[] = ['card_series/1', 'card_series/2'];
 const SNAPSHOT_NAME = /^\d{4}-\d{2}-\d{2}\.json$/;
 const SERIES_NAME = /^series-(\d{4}-\d{2})\.json$/;
 /** S3 : historique des signaux de la carte sur les 14 derniers jours (GDD §10.8). */
@@ -52,7 +55,7 @@ export function validateSnapshot(data: unknown): Snapshot {
     throw new Error(`snapshot invalide : ${why}`);
   };
   if (!s || typeof s !== 'object') fail('pas un objet');
-  if (s.schema !== SNAPSHOT_SCHEMA) fail(`schema ${String(s.schema)} ≠ ${SNAPSHOT_SCHEMA}`);
+  if (!SNAPSHOT_SCHEMAS.includes(s.schema)) fail(`schema ${String(s.schema)} ∉ ${SNAPSHOT_SCHEMAS.join(', ')}`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s.D)) fail('D');
   if (s.computed_at !== null && Number.isNaN(Date.parse(s.computed_at))) fail('computed_at');
   if (s.source !== 'collect' && s.source !== 'j0_probe') fail('source');
@@ -71,7 +74,9 @@ export function validateSnapshot(data: unknown): Snapshot {
 
 export function validateSeries(data: unknown): Series {
   const s = data as Series;
-  if (!s || typeof s !== 'object' || s.schema !== SERIES_SCHEMA) throw new Error(`séries invalides : schema ≠ ${SERIES_SCHEMA}`);
+  if (!s || typeof s !== 'object' || !SERIES_SCHEMAS.includes(s.schema)) {
+    throw new Error(`séries invalides : schema ∉ ${SERIES_SCHEMAS.join(', ')}`);
+  }
   if (!/^\d{4}-\d{2}$/.test(s.season_id) || !Array.isArray(s.days) || !Array.isArray(s.totals) || !Array.isArray(s.cards)) {
     throw new Error('séries invalides : en-tête ou listes');
   }

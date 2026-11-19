@@ -28,8 +28,8 @@ const ref = (over: Partial<Reference> = {}): Reference => ({
 const win = (decks = 1000, over: Partial<WindowStats['window']> = {}): WindowStats => ({
   window: { length: 7, start: '2026-11-14', end: '2026-11-20', complete: true, days_used: 7, days_invalid: [], ...over },
   totals: {
-    decks, sides_capped: 0, sides_unranked: 400, wins: 0, losses: 0, draws: 0, wins_opp_out: 0, losses_opp_out: 0,
-    variant_known: 0, unranked_share: 0.4, capped_share: 0,
+    decks, sides_raw: decks, sides_unranked: 400, wins: 0, losses: 0, draws: 0, wins_opp_out: 0, losses_opp_out: 0,
+    variant_known: 0, unranked_share: 0.4, weight_removed_share: 0,
   },
   reference: ref(), cards: [],
 });

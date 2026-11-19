@@ -13,11 +13,16 @@ const TAG = /#[0289PYLQGRJCUV]{3,}/;
 // (jsonschema, côté Python) ; ici, la forme lue par le site.
 const ALL = [...snapshotFiles(COLLECT_DIR), ...snapshotFiles(J0_DIR)];
 
-describe('données synthétiques au schéma card_snapshot/1', () => {
+describe('données synthétiques aux schémas card_snapshot/1 et /2', () => {
   for (const path of ALL) {
     it(`${path} : forme, référentiel, invariants M33, aucun tag`, () => {
       const s = readSnapshot(path);
-      expect(s.schema).toBe('card_snapshot/1');
+      // `/2` produit depuis L92 (D108) ; un fichier `/1` est gardé pour la lecture des anciens snapshots
+      expect(s.schema).toBe(path.endsWith('2026-11-12.json') ? 'card_snapshot/1' : 'card_snapshot/2');
+      if (s.schema === 'card_snapshot/2') {
+        expect(s.thresholds.CARD_STATS_METHOD).toBe('player_weight_v1');
+        expect(s.signal_readiness?.groups).toHaveProperty('anomaly');
+      }
       expect(s.windows).toEqual(['1', '3', '7', '14', 'season']);
       expect(path.endsWith(`${s.D}.json`)).toBe(true);
       for (const seg of Object.values(s.segments)) {
@@ -27,7 +32,7 @@ describe('données synthétiques au schéma card_snapshot/1', () => {
           expect(win.totals).toHaveProperty('unranked_share');
           for (const r of win.cards) {
             expect(s.cards[String(r.card_id)]).toBeDefined();
-            expect(r.wins + r.losses + r.draws + r.mirror_appearances).toBe(r.appearances);
+            expect(Math.abs(r.wins + r.losses + r.draws + r.mirror_appearances - r.appearances)).toBeLessThanOrEqual(5e-6);
             if (r.display.winrate !== 'hidden') expect(r.wr_rel).not.toBeNull();
           }
         }
@@ -35,11 +40,12 @@ describe('données synthétiques au schéma card_snapshot/1', () => {
       expect(TAG.test(readFileSync(path, 'utf-8'))).toBe(false);
     });
   }
-  it('séries card_series/1 nommées par saison', () => {
+  it('séries card_series/2 nommées par saison', () => {
     expect(seriesSeasons(COLLECT_DIR)).toEqual(['2026-10', '2026-11']);
     for (const season of seriesSeasons(COLLECT_DIR)) {
       const s = readSeries(join(COLLECT_DIR, 'site', `series-${season}.json`));
       expect(s.season_id).toBe(season);
+      expect(s.schema).toBe('card_series/2');
       expect(s.cards.length).toBeGreaterThan(0);
     }
   });
