@@ -30,9 +30,10 @@
 --      (toutes les 2 h) continue : elle n'écrit pas dans ces tables (la garde de gel M27 n'y lit que max(day)).
 --   1. Coller tout ce fichier dans le SQL Editor, « Run ». Attendu : « Success. No rows returned » (le bloc de
 --      vérification lève une erreur et annule tout en cas de problème). Une 2e exécution est sans effet.
---   2. Lancer les deux requêtes de contrôle en fin de fichier (décommentées) : 24 colonnes attendues, 0 ligne
+--   2. Lancer les deux requêtes de contrôle en fin de fichier (décommentées) : 26 colonnes attendues, 0 ligne
 --      incohérente, toutes les lignes en 'recent_cap_v1'.
---   3. Ensuite seulement : fusionner la PR, puis la suite de §11.10 (aperçu, publication qui recalcule la saison).
+--   3. Ensuite seulement : fusionner la PR, puis enchaîner la suite de §11.10 dans l'heure (aperçu, publication
+--      qui recalcule la saison ; arrêt après la fusion : revert de la PR, puis retour arrière SQL).
 --   Retour arrière (avant toute écriture du code pondéré seulement) : ARCHITECTURE §11.10, « Retour arrière ».
 
 begin;

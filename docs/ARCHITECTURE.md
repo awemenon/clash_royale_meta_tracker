@@ -1127,10 +1127,11 @@ la saison de `D` ; une saison 2026-11 encore en `recent_cap_v1` après le reset 
 (cohérente avec elle-même, mais pas avec la décision D108 (6)). Limite absolue : la purge du 2026-12-10
 08:17 (§5.2), après laquelle la saison n'est plus en base.
 
-**Ordre de bascule (actions humaines, sauf mention ; une seule matinée).**
+**Ordre de bascule (actions humaines, sauf mention ; une seule matinée ; D114).**
 
-0. Préalables : PR du chantier (L91–L94) relue par l'humain, CI verte, prête à fusionner. Attendre que la
-   publication de **03:50 UTC** du jour ait réussi (le site montre J − 1).
+0. Préalables : PR du chantier (L91–L94, L98) relue par l'humain, CI verte, prête à fusionner. Attendre que
+   la publication de **03:50 UTC** du jour ait réussi (le site montre J − 1). Réserver **une heure d'affilée**
+   pour les étapes 3 à 5 (voir « Fenêtre texte / chiffres » ci-dessous).
 1. Variable Actions `SITE_DATA_ENABLED = false`. Le déclenchement de cron-job.org est alors sauté. La
    collecte (toutes les 2 h) continue : elle n'écrit pas dans `card_daily_*`, et la garde de gel ne lit
    que `max(day)` (compatible avec les deux schémas). Ne pas lancer « Repair variants (D99) ». Le site
@@ -1141,25 +1142,63 @@ la saison de `D` ; une saison 2026-11 encore en `recent_cap_v1` après le reset 
    fusion* : le nouveau code ne rencontre jamais l'ancien schéma, et le retour arrière (ci-dessous) reste
    possible tant que rien n'a été écrit. Si l'ordre est inversé par erreur, le seul effet est une
    exécution en échec **sans écriture** (transaction), jamais des données fausses.
-3. Fusionner la PR sur `main`.
-4. *(director ou humain)* Actions → « Analyze preview (simulation) » → `main`. Lire le résumé :
-   recalcul de la saison 2026-11 annoncé (méthode trouvée `recent_cap_v1`), jours du premier jour collecté
-   à `D`, snapshot `2026-11-18` (et suivants) à régénérer, 0 violation d'invariant, et le contrôle de
-   M33/§10.9 : en **Top 1000**, `decks` pondéré = ancien `decks` plafonné (à `1e-6 × t` près, par
-   construction), `sides_raw` = ancien `decks + sides_capped`. Un écart → ne pas aller plus loin.
+3. Fusionner la PR sur `main`. **Enchaîner aussitôt** les étapes 4 et 5.
+4. *(director ou humain)* Actions → « Analyze preview (simulation) » → `main` (quelques minutes). Le
+   résumé contient deux sortes de lignes :
+   - **Bloquantes** (seules raisons de s'arrêter) : (a) le nombre de **violations d'invariants** doit être
+     **0** ; (b) le **contrôle Σmin(n, 10)** doit passer : en **Top 1000**, pour chaque jour recalculé, le
+     `decks` pondéré est égal à Σ min(n, 10) recalculé sur **les mêmes combats** (à `1e-6 × t` près ; M33,
+     §10.9, B17 corrigé par L98a). Un workflow en échec (erreur, timeout) compte comme un contrôle non passé.
+   - **Pour information** (ne pas s'arrêter) : recalcul de la saison 2026-11 annoncé (méthode trouvée
+     `recent_cap_v1`), liste des jours, snapshots à régénérer (`2026-11-18` et suivants), durée, et la
+     comparaison avec les **anciennes lignes stockées** (`decks` avant → après, `sides_raw` contre
+     `decks + sides_capped`). Ces écarts-là sont **attendus** : chaque jour stocké a été calculé lors de sa
+     dernière analyse, puis des combats et des rangs (M30 (6)) sont arrivés ; exemple QA : 18/11, 10 553
+     publiés → ≈ 10 910. Ils ne disent rien de la méthode.
+   Bloquant en échec → **ne pas faire l'étape 5** : appliquer « Arrêt après la fusion » ci-dessous.
 5. Variable `SITE_DATA_ENABLED = true`, puis lancer **à la main** « Site data » (`site-data.yml`, `main`).
    Il recalcule toute la saison, écrit les tables (`player_weight_v1`), régénère les snapshots et les
-   séries en `/2`, commite `data/` et appelle le Deploy Hook.
+   séries en `/2`, commite `data/` et appelle le Deploy Hook : le site affiche alors le texte et les chiffres
+   pondérés.
 6. Contrôles : `select method, count(*) from card_daily_totals where season_id = '2026-11' group by 1`
    → une seule ligne `player_weight_v1` (idem `card_daily_stats`) ; une 2e exécution manuelle de
-   `site-data.yml` → « données inchangées : aucun commit » et aucun recalcul de saison annoncé ; contrôle
-   visuel du site (textes S4 de L93). La publication de 03:50 reprend normalement le lendemain.
+   `site-data.yml` → **aucun recalcul de saison annoncé** (seul critère). Elle ne fait pas de commit
+   (« données inchangées : aucun commit »), **sauf** si un passage de collecte a eu lieu entre les deux
+   exécutions : le snapshot de `D` change alors par `last_run_at` (et par d'éventuels combats tardifs de
+   `D`), et le commit de `data/` est légitime. Contrôle visuel du site (textes S4 de L93). La publication
+   de 03:50 reprend normalement le lendemain.
+7. **Après la bascule (lot dédié, B20, T57)** : rafraîchir les chiffres des vidéos `motion/` et
+   `motion/portrait/` (usage, winrate, `REF_WR`, total de decks) depuis le snapshot `/2` publié à
+   l'étape 5, puis rendre de nouveau les MP4. Ne pas diffuser les vidéos actuelles d'ici là.
+
+**Fenêtre texte / chiffres (A1).** La fusion modifie `site/` : Vercel reconstruit la production (l'Ignored
+Build Step laisse passer) avec le texte « Pondération » alors que `data/` est encore en `/1` (chiffres du
+plafond). Solution retenue, la plus simple : **accepter cette fenêtre et la tenir courte**, en enchaînant
+les étapes 3 à 5 d'une traite, cible **moins d'une heure** (aperçu et publication durent quelques minutes
+chacun ; ne pas commencer l'étape 3 sans cette heure devant soi). Pendant la fenêtre, seul le texte de méthode
+est en avance ; les chiffres affichés restent justes pour l'ancienne méthode. On ne touche pas aux réglages
+Vercel (couper le déploiement automatique puis le rétablir ajoute deux manipulations et le risque d'oublier
+la seconde). Si la fenêtre doit durer plus longtemps, c'est le cas « Arrêt après la fusion ».
+
+**Arrêt après la fusion (A2)** : un contrôle bloquant de l'étape 4 échoue, ou l'étape 5 ne peut pas être
+faite dans l'heure. Rien de pondéré n'a été écrit (l'aperçu n'écrit rien). Ne **pas** remettre
+`SITE_DATA_ENABLED = true` sur ce code. Dans l'ordre, sans attendre :
+   1. Revenir sur la fusion : bouton « Revert » de la PR sur GitHub, puis fusionner la PR de revert sur
+      `main`. Vercel reconstruit le site avec l'ancien texte ; `main` a de nouveau le code du plafond.
+   2. Lancer le **retour arrière SQL** ci-dessous (il passe, aucune ligne n'étant pondérée). L'ancien code
+      ne sait pas écrire dans le schéma de la migration 4 : sans ce retour, sa publication échouerait.
+   3. `SITE_DATA_ENABLED = true`, puis « Site data » à la main : publication au plafond, comme avant.
+   Le site n'est ainsi jamais figé plus de quelques heures (bien en deçà des 30 h du bandeau de retard). On
+   corrige ensuite dans une nouvelle PR (revert du revert + correctif), relue, et la bascule reprend à
+   l'étape 0, **avant le 2026-12-07 08:00** (Échéances).
 
 En cas d'échec de l'étape 5 : aucune ligne ni aucun fichier n'est écrit (transaction unique, pas de
-commit) ; corriger, relancer : la règle se redéclenche tant que des lignes `recent_cap_v1` existent.
+commit) ; corriger, relancer : la règle se redéclenche tant que des lignes `recent_cap_v1` existent. Si la
+correction ne tient pas dans l'heure, remettre `SITE_DATA_ENABLED = false` et appliquer « Arrêt après la
+fusion ».
 
-**Retour arrière** (seulement si le code pondéré n'a encore rien écrit, par exemple PR refusée après
-l'étape 2) : SQL ci-dessous dans le SQL Editor ; il refuse de tourner si une ligne pondérée existe.
+**Retour arrière** (seulement si le code pondéré n'a encore rien écrit : PR refusée après l'étape 2, ou
+« Arrêt après la fusion », après le revert) : SQL ci-dessous dans le SQL Editor ; il refuse de tourner si une ligne pondérée existe.
 Testé en local (migrations 1–3, migration 4, retour, puis contrat de stockage actuel vert).
 
 ```sql

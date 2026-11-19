@@ -684,16 +684,20 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
 
 - [ ] **T57 — Vidéos `motion/` et `motion/portrait/`** · *game-artist, L94*
   - Fichiers : `motion/index.html`, `motion/render.js`, `motion/portrait/…`
-  - Dépend de : spec v2.13 ; nouveau rendu sur un snapshot `/2` publié après T58
+  - Dépend de : spec v2.13 ; nouveau rendu sur un snapshot `/2` publié après T58 (§11.10 étape 7, B20 :
+    lot dédié après le recalcul réel de la saison)
   - Fin : scène « parties → decks » décrivant la pondération (plus « 10 dernières parties ») ; MP4 rendus
-    à nouveau depuis les chiffres pondérés.
+    à nouveau depuis les chiffres pondérés (usage, winrate, `REF_WR`, total de decks du snapshot `/2`).
 
 - [ ] **T58 — Bascule en production** · *humain + director* · ARCHITECTURE §11.10
   - Dépend de : T50–T56 fusionnés après relecture de l'humain ; **avant le 2026-12-07 08:00**
   - Étapes : `SITE_DATA_ENABLED = false` → migration 4 (SQL Editor) + contrôles → fusion → « Analyze
-    preview (simulation) » → `SITE_DATA_ENABLED = true` → « Site data » à la main.
+    preview (simulation) » → `SITE_DATA_ENABLED = true` → « Site data » à la main ; fusion → publication
+    enchaînées en moins d'une heure (A1). Arrêt seulement sur violation d'invariant ou contrôle Σmin(n, 10)
+    en échec ; alors revert de la PR → retour arrière SQL → publication au plafond (A2, D114).
   - Fin : toutes les lignes de 2026-11 en `player_weight_v1` ; `data/` de la saison en `/2` ; 2e
-    exécution de `site-data.yml` sans commit ; site déployé.
+    exécution de `site-data.yml` sans recalcul de saison (commit seulement si un passage de collecte a eu
+    lieu entre-temps) ; site déployé ; T57 (vidéos) lancée.
 
 - [ ] **T59 — QA v2.13** · §10.9 · *qa-tester*
   - Dépend de : T58
