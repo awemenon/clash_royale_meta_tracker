@@ -173,6 +173,20 @@ USAGE_MIN_DECKS = 200  # [CAL]
 WINRATE_MIN_GAMES = 100  # [CAL]
 WINRATE_CONFIDENT_GAMES = 400  # [CAL]
 
+# v2.13 (D108) — pondération M30, comptes pondérés M33, méthode de comptage M41.
+# M41 : nom de la règle de M28–M30 et M33, porté par chaque ligne `card_daily_*` (colonne `method`), publié
+# dans `thresholds` du snapshot et dans `card_stats_method` des séries. Les lignes et snapshots antérieurs
+# (sans cette clé) valent "recent_cap_v1" (plafond des 10 plus récentes).
+CARD_STATS_METHOD = "player_weight_v1"
+# M33 : décimales stockées et publiées des comptes pondérés et des Σw² (arrondi unique à l'écriture,
+# moitié loin de zéro ; colonnes `numeric(14, 6)` de la migration 4).
+WEIGHT_DECIMALS = 6
+# M33 : tolérance des invariants en mémoire, avant arrondi : |g − d| ≤ WEIGHT_TOL_REL × max(1, |g|, |d|).
+WEIGHT_TOL_REL = 1e-9
+# M33 : tolérance sur valeurs stockées ou publiées : |g − d| ≤ WEIGHT_TOL_PER_TERM × t, t = nombre de valeurs
+# additionnées des deux côtés (écrite en dur, par contrainte, dans la migration 4).
+WEIGHT_TOL_PER_TERM = 1e-6
+
 # M35 — fenêtres (rapport des sommes, jamais à cheval sur un reset de saison) et jours invalides tolérés.
 CARD_WINDOWS_DAYS = (3, 7, 14)
 WINDOW_MAX_INVALID_DAYS = {1: 0, 3: 0, 7: 1, 14: 2}
