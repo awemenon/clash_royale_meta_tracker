@@ -171,3 +171,4 @@
 | 2026-11-18 | Canevas dédié à la refonte créé à la demande de l'humain : https://claude.ai/artifact/VyJ2RZVfm9k4mQeiGokjoP ; consigne de L89 modifiée en conséquence. |
 | 2026-11-18 | L89 terminé et publié sur le canevas de refonte. Décision reportée à la discussion avec l'humain (D106). |
 | 2026-11-18 | Job cron-job.org de `site-data.yml` (03:50 UTC) créé par l'humain. Sans `SITE_DATA_ENABLED`, il est sauté. |
+| 2026-11-19 04:10 | Vérifications d'ouverture : job cron-job.org de `site-data.yml` déclenché à 03:50 UTC (run 44454239866, sauté faute de `SITE_DATA_ENABLED`, comme prévu) ; 12/12 passages du 18/11 verts ; `quality_daily` 2026-11-18 **valide** (ok=12/12, 0 créneau manqué). Avertissement `DB_DAYS_TO_WARN_MIN` : seuil d'alerte de taille de base atteint dans ≈ 22 jours (vers le 11/12), juste après la purge prévue le 10/12 → Q14 à surveiller. En attente : `SITE_DATA_ENABLED = true` (humain). |
