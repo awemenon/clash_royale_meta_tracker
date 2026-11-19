@@ -185,3 +185,4 @@
 | 2026-11-19 | L98c terminé (GDD v2.15), relu ; D115 ; L98d → gameplay-developer (site). |
 | 2026-11-19 | L98a terminé (`f891022`), vérifié. |
 | 2026-11-19 | L98d terminé (`7814182`). Chantier pondération complet : PR à ouvrir pour relecture de l'humain. |
+| 2026-11-19 | PR #9 ouverte (pondération), en attente de la relecture de l'humain. |
