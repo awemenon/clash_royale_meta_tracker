@@ -190,3 +190,4 @@
 | 2026-11-19 | Version paysage de la vidéo supprimée à la demande de l'humain (seule la version portrait `motion/portrait/` est gardée). |
 | 2026-11-19 | Vidéo portrait mise à jour avec les chiffres pondérés (`b768fb4`) : La bûche 8e, Sorcier de glace 9e ; fin « 36,1 % », 10 910 decks pondérés. |
 | 2026-11-19 | Vidéo portrait simplifiée à la demande de l'humain (`0427d5b`) : plus de scène de pondération ; 21 916 parties → 36 106 decks joués (2 decks / 1 deck) ; tuile Decks retirée. |
+| 2026-11-20 | Publication de 03:50 UTC réussie (run 44670432265, D = 19/11 valide, commit `58505c7`) ; l'humain a constaté un retard d'affichage, résolu de son côté, site à jour. |
