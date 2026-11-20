@@ -1,5 +1,5 @@
 import numpy as np, wave, json, sys
-tl=json.loads(sys.argv[1]); SR=44100; T=tl['T_END']; n=int(SR*T); out=np.zeros((n,2))
+tl=json.loads(sys.argv[1]); OUT=sys.argv[2] if len(sys.argv)>2 else 'audio.wav'; SR=44100; T=tl['T_END']; n=int(SR*T); out=np.zeros((n,2))
 rng=np.random.default_rng(1)
 def add(sig,t0,gain=1.0,pan=0.0):
     i=int(t0*SR); j=min(n,i+len(sig)); s=sig[:j-i]*gain
@@ -61,8 +61,12 @@ for t0 in (0.2, C, C+2.4, C+4.2, tl['T_RECAP'], tl['T_OUTRO']):
 # riser avant #1
 L=int(3*SR); t=np.arange(L)/SR; x=rng.standard_normal(L)*(t/3)**2*.25+np.sin(2*np.pi*(200+600*(t/3)**2)*t)*(t/3)**2*.15
 add(x,tl['starts']['1']-3,.8)
+# variations vs veille (CUES, vidéos datées) : petit « blip » montant (hausse) ou descendant (baisse)
+for cue in tl.get('CUES',[]):
+    L=int(.22*SR); t=np.arange(L)/SR; f0,f1=(mt(76),mt(83)) if cue['dir']=='up' else (mt(83),mt(76))
+    f=f0+(f1-f0)*np.minimum(1,t/.12); add(np.sin(2*np.pi*np.cumsum(f)/SR)*np.exp(-t*14),cue['t'],.12,pan=.15)
 # fondu fin
 fe=int(4*SR); out[-fe:]*=np.linspace(1,0,fe)[:,None]
 out/=np.max(np.abs(out))*1.12
-w=wave.open('audio.wav','wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
+w=wave.open(OUT,'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
 w.writeframes((out*32767).astype('<i2').tobytes()); w.close(); print('ok',T)

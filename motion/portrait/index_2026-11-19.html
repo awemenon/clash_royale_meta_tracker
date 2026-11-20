@@ -1,0 +1,424 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Top 10 cartes portrait</title>
+<style>html,body{margin:0;background:#070b1a;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W = 1080, H = 1920;
+const cv = document.getElementById('c');
+const g = cv.getContext('2d');
+
+// ---- Données : vidéo du 19/11/2026 avec évolution vs 18/11/2026 (copie datée de index.html, T57c).
+// Snapshots data/snapshots/2026-11-19.json (publié par le run 44670432265, commit 58505c7) et 2026-11-18.json,
+// tous deux card_snapshot/2, CARD_STATS_METHOD = "player_weight_v1", segment Top 1000 (segments["1000"]),
+// fenêtre 1 jour (windows["1"]), classement par usage décroissant.
+// BATTLES = calibration.days[DAY].battles ; SIDES = calibration.days[DAY].segments["1000"].sides_raw (decks joués
+// bruts : partie Top 1000 vs Top 1000 = 2 decks, contre un joueur hors Top 1000 = 1 deck).
+// REF_WR = reference.ref_wr ; par carte : usage, winrate (wr), games_wr (games), appearances (app),
+// evo_share (evo), hero_share (hero) ; prev = mêmes champs le jour PREV.
+// N_DECKS = totals.decks (somme des poids des decks, n de Wilson de l'usage, WILSON_N_MODE = "sum_w").
+// Verdicts (pilier P3) : hausse / baisse seulement si les intervalles de Wilson à 95 % (CI_Z = 1.96) des deux jours
+// ne se chevauchent pas ; n = Σw : usage -> N_DECKS, victoires -> games, évolution / héros -> app ; succès = valeur × n.
+const DAY = "2026-11-19", PREV = "2026-11-18", CI_Z = 1.96;
+const DAY_LONG = "19 NOVEMBRE 2026", DAY_SHORT = "19 nov. 2026", PREV_TAG = "18/11";
+const BATTLES = 18967, SIDES = 31090, REF_WR = 0.583787, N_DECKS = 9244;
+const PREV_REF_WR = 0.58309, PREV_N_DECKS = 10910;
+const CARDS = [
+  {rank:1, key:"barbarian-barrel", name:"Fût à barbare", elixir:2, rarity:"epic", type:"spell", usage:0.358759, wr:0.579067, games:2215.404391, app:3316.366232, evo:0.0, hero:0.066958,
+   prev:{rank:1, usage:0.361254, wr:0.591069, games:2566.876758, app:3941.283894, evo:0.0, hero:0.063911}},
+  {rank:2, key:"skeletons", name:"Squelettes", elixir:1, rarity:"common", type:"troop", usage:0.339228, wr:0.587517, games:2097.717918, app:3135.824936, evo:0.175213, hero:0.0,
+   prev:{rank:2, usage:0.340995, wr:0.592281, games:2491.186815, app:3720.258994, evo:0.184287, hero:0.0}},
+  {rank:3, key:"knight", name:"Chevalier", elixir:3, rarity:"common", type:"troop", usage:0.248453, wr:0.592069, games:1757.520646, app:2296.697718, evo:0.242239, hero:0.282555,
+   prev:{rank:3, usage:0.241436, wr:0.604309, games:2015.046259, app:2634.071179, evo:0.236042, hero:0.312771}},
+  {rank:4, key:"fireball", name:"Boule de feu", elixir:4, rarity:"rare", type:"spell", usage:0.229434, wr:0.587718, games:1680.219879, app:2120.886783, evo:0.0, hero:0.0,
+   prev:{rank:4, usage:0.229492, wr:0.589864, games:1976.186393, app:2503.758515, evo:0.0, hero:0.0}},
+  {rank:5, key:"zap", name:"Électrocution", elixir:2, rarity:"common", type:"spell", usage:0.21495, wr:0.580864, games:1541.758624, app:1986.998511, evo:0.543289, hero:0.0,
+   prev:{rank:5, usage:0.222448, wr:0.5935, games:1915.651166, app:2426.909302, evo:0.52049, hero:0.0}},
+  {rank:6, key:"arrows", name:"Flèches", elixir:3, rarity:"common", type:"spell", usage:0.203235, wr:0.577731, games:1480.834572, app:1878.704031, evo:0.0, hero:0.0,
+   prev:{rank:7, usage:0.198017, wr:0.562034, games:1708.93477, app:2160.370529, evo:0.0, hero:0.0}},
+  {rank:7, key:"cannon", name:"Canon", elixir:3, rarity:"common", type:"building", usage:0.196595, wr:0.58012, games:1479.057849, app:1817.325382, evo:0.776564, hero:0.0,
+   prev:{rank:6, usage:0.202799, wr:0.595527, games:1777.185592, app:2212.5378, evo:0.730698, hero:0.0}},
+  {rank:8, key:"the-log", name:"La bûche", elixir:2, rarity:"legendary", type:"spell", usage:0.17128, wr:0.585568, games:1314.067219, app:1583.309043, evo:0.0, hero:0.0,
+   prev:{rank:8, usage:0.163612, wr:0.571862, games:1478.623821, app:1785.002624, evo:0.0, hero:0.0}},
+  {rank:9, key:"furnace", name:"Fournaise", elixir:4, rarity:"rare", type:"building", usage:0.162802, wr:0.576324, games:1249.701824, app:1504.942183, evo:0.341483, hero:0.0,
+   prev:{rank:10, usage:0.155877, wr:0.579394, games:1425.22672, app:1700.617237, evo:0.355267, hero:0.0}},
+  {rank:10, key:"ice-wizard", name:"Sorcier de glace", elixir:3, rarity:"legendary", type:"troop", usage:0.162101, wr:0.587545, games:1257.354075, app:1498.463481, evo:0.0, hero:0.971259,
+   prev:{rank:9, usage:0.162554, wr:0.606437, games:1495.940341, app:1773.463015, evo:0.0, hero:0.97815}},
+];
+// Cartes du Top 10 de la veille absentes du Top 10 du jour : [{name, rank}] (aucune le 19/11).
+const OUT_OF_TOP = [];
+const IMG = {};
+const RAR = {
+  common:   {a:"#9fc3e8", b:"#4f7fb3", label:"COMMUNE"},
+  rare:     {a:"#ffb347", b:"#e0641c", label:"RARE"},
+  epic:     {a:"#d68cff", b:"#7a2fd0", label:"ÉPIQUE"},
+  legendary:{a:"#5ff2e0", b:"#ff6ad5", label:"LÉGENDAIRE"},
+};
+const TYPE_LABEL = {spell:"SORT", troop:"TROUPE", building:"BÂTIMENT"};
+const GOLD = "#ffcf3f", TXT = "#f3f5ff", MUTED = "#8d97c4";
+// Évolution vs veille : bleu (hausse) / orange (baisse) / gris clair (stable), lisibles par les daltoniens,
+// toujours accompagnés d'un symbole (▲ ▼ ●) et d'un mot.
+const MOVE = {
+  up:  {color:"#5cb2ff", word:"EN HAUSSE"},
+  down:{color:"#ff9f43", word:"EN BAISSE"},
+  flat:{color:"#c9cfe8", word:"STABLE"},
+  new: {color:"#5cb2ff", word:"NOUVEAU"},
+};
+
+// ---- Intervalles de Wilson (même formule que tracker/analyze.py wilson_p, n = somme des poids) ----
+function wilson(p,n){ if(!(n>0)) return null; const z2=CI_Z*CI_Z, den=1+z2/n, c=(p+z2/(2*n))/den,
+  h=CI_Z*Math.sqrt(Math.max(0,p*(1-p))/n+z2/(4*n*n))/den; return [Math.max(0,c-h),Math.min(1,c+h)]; }
+function verdict(p0,n0,p1,n1){ const a=wilson(p0,n0), b=wilson(p1,n1); if(!a||!b) return "flat";
+  if(b[0]>a[1]) return "up"; if(b[1]<a[0]) return "down"; return "flat"; }
+function rankMove(c){ if(!c.prev || c.prev.rank>10) return {kind:"new", d:0};
+  const d=c.prev.rank-c.rank; return {kind:d>0?"up":d<0?"down":"flat", d}; }
+CARDS.forEach(c=>{ c.v = {
+  usage: verdict(c.prev.usage,PREV_N_DECKS,c.usage,N_DECKS),
+  wr:    verdict(c.prev.wr,c.prev.games,c.wr,c.games),
+  evo:   verdict(c.prev.evo,c.prev.app,c.evo,c.app),
+  hero:  verdict(c.prev.hero,c.prev.app,c.hero,c.app),
+  rank:  rankMove(c) }; });
+window.VERDICTS = CARDS.map(c=>({rank:c.rank, prev:c.prev.rank, ...c.v, rankMove:c.v.rank.kind+(c.v.rank.d||"")}));
+
+// ---- Timeline (secondes) ----
+const T_CTX = 6, T_CARDS = 15;
+const DUR = r => r <= 3 ? 6.5 : 5;
+const starts = {}; { let t = T_CARDS; for (let r = 10; r >= 1; r--) { starts[r] = t; t += DUR(r); } var T_RECAP = t; }
+const T_OUTRO = T_RECAP + 9.5, T_END = T_OUTRO + 5.5;
+// CUES : petits sons de variation (rang qui bouge, valeur en hausse / baisse) ; lus par audio.py.
+const CUES = []; CARDS.forEach(c=>{ const s=starts[c.rank], v=c.v;
+  if(v.rank.kind!=="flat") CUES.push({t:s+0.65, dir:v.rank.kind==="down"?"down":"up"});
+  if(v.usage!=="flat") CUES.push({t:s+2.1, dir:v.usage});
+  ["wr","evo","hero"].forEach((k,i)=>{ if(v[k]!=="flat") CUES.push({t:s+2.7+i*.15, dir:v[k]}); }); });
+window.TIMELINE = {starts, T_CTX, T_CARDS, T_RECAP, T_OUTRO, T_END, CUES, DUR: Object.fromEntries(CARDS.map(c=>[c.rank, DUR(c.rank)]))};
+
+// ---- Utilitaires ----
+const clamp = (x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp = (a,b,t)=>a+(b-a)*t;
+const p = (t,a,b)=>clamp((t-a)/(b-a));
+const eOut = t=>1-Math.pow(1-t,3);
+const eIn = t=>t*t*t;
+const eBack = t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const fr = (x,d=1)=>x.toFixed(d).replace('.',',');
+const pct = (x,d=1)=>fr(x*100,d)+" %";
+const nfr = n=>Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ");
+function rng(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+// Symbole de variation dessiné (pas de dépendance aux glyphes de la police) : ▲ hausse, ▼ baisse, ● stable, ★ nouveau.
+function sym(kind,x,y,s,color){ g.save();g.fillStyle=color;g.beginPath();
+  if(kind==="up"){g.moveTo(x,y-s*.62);g.lineTo(x+s*.62,y+s*.45);g.lineTo(x-s*.62,y+s*.45);}
+  else if(kind==="down"){g.moveTo(x,y+s*.62);g.lineTo(x+s*.62,y-s*.45);g.lineTo(x-s*.62,y-s*.45);}
+  else if(kind==="new"){for(let i=0;i<10;i++){const r=i%2?s*.3:s*.68,a=-Math.PI/2+i*Math.PI/5;g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);}}
+  else {g.arc(x,y,s*.42,0,7);}
+  g.closePath();g.fill();g.restore(); }
+function mw(s,size,weight,font="Inter"){g.save();g.font=`${weight} ${size}px "${font}"`;const w=g.measureText(s).width;g.restore();return w}
+// Pastille centrée en cx : symbole + mot (couleur du verdict) + complément discret (valeur de la veille).
+function movePill(kind,word,sub,cx,cy,{size=30,alpha=1,subSize=null}={}){
+  const M=MOVE[kind], ss=subSize||size*.85, sw=size*.9, gap=size*.4;
+  const w1=mw(word,size,800), w2=sub?mw(sub,ss,600):0, inner=sw+gap+w1+(sub?gap*1.6+w2:0), h=size*1.75, pw=inner+size*1.3;
+  g.save();g.globalAlpha*=alpha;
+  rr(cx-pw/2,cy-h/2,pw,h,h/2);g.fillStyle=M.color+"24";g.fill();g.strokeStyle=M.color+"aa";g.lineWidth=2;g.stroke();
+  let x=cx-inner/2; sym(kind,x+sw/2,cy,sw,M.color); x+=sw+gap;
+  text(word,x,cy+1,{size,weight:800,color:M.color,base:"middle"}); x+=w1+gap*1.6;
+  if(sub) text(sub,x,cy+1,{size:ss,weight:600,color:MUTED,base:"middle"});
+  g.restore(); return pw; }
+function text(s,x,y,{size=40,weight=700,color=TXT,align="left",base="alphabetic",alpha=1,font="Inter",spacing=0,maxW=0}={}){
+  g.save();g.globalAlpha*=alpha;
+  if(spacing) g.letterSpacing=spacing+"px";
+  g.font=`${weight} ${size}px "${font}"`;
+  if(maxW){const w=g.measureText(s).width; if(w>maxW){size=size*maxW/w;g.font=`${weight} ${size}px "${font}"`;}}
+  g.fillStyle=color;g.textAlign=align;g.textBaseline=base;g.fillText(s,x,y);g.restore();
+}
+
+// ---- Fond animé ----
+const PARTS = (()=>{const r=rng(7);return Array.from({length:110},()=>({x:r()*W,y:r()*H,s:r()*2.4+.6,v:r()*22+8,ph:r()*6.28,a:r()*.5+.15}))})();
+function background(t, accent="#3b5bff", accent2="#ff4fa3"){
+  const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,"#0a1030");bg.addColorStop(1,"#05060f");
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  const blob=(x,y,r,c,a)=>{const rg=g.createRadialGradient(x,y,0,x,y,r);rg.addColorStop(0,c);rg.addColorStop(1,"transparent");g.globalAlpha=a;g.fillStyle=rg;g.fillRect(0,0,W,H);g.globalAlpha=1};
+  blob(W*.3+Math.cos(t*.21)*200, H*.3+Math.sin(t*.17)*220, 900, accent, .35);
+  blob(W*.75+Math.sin(t*.13)*180, H*.75+Math.cos(t*.19)*200, 850, accent2, .22);
+  g.save();g.strokeStyle="rgba(140,160,255,0.07)";g.lineWidth=1.5;
+  const hz=H*.72, off=(t*40)%80;
+  for(let i=0;i<14;i++){const y=hz+Math.pow((i*80+off)/1100,1.8)*700;if(y>H)break;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+  for(let i=-12;i<=12;i++){g.beginPath();g.moveTo(W/2+i*40,hz);g.lineTo(W/2+i*220,H);g.stroke()}
+  g.restore();
+  for(const q of PARTS){const y=((q.y - t*q.v)%H+H)%H;const x=q.x+Math.sin(t*.6+q.ph)*14;
+    g.globalAlpha=q.a*(.6+.4*Math.sin(t*2+q.ph));g.fillStyle="#cfd8ff";g.beginPath();g.arc(x,y,q.s,0,7);g.fill()}
+  g.globalAlpha=1;
+  const vg=g.createRadialGradient(W/2,H/2,W*.45,W/2,H/2,H*.75);vg.addColorStop(0,"transparent");vg.addColorStop(1,"rgba(0,0,0,.6)");
+  g.fillStyle=vg;g.fillRect(0,0,W,H);
+}
+
+function elixirDrop(cx,cy,r,n,alpha=1){
+  g.save();g.globalAlpha*=alpha;g.translate(cx,cy);
+  g.beginPath();g.moveTo(0,-r*1.35);g.bezierCurveTo(r*.9,-r*.35,r,r*.2,r,r*.35);g.arc(0,r*.35,r,0,Math.PI);g.bezierCurveTo(-r,r*.2,-r*.9,-r*.35,0,-r*1.35);g.closePath();
+  const gr=g.createLinearGradient(0,-r,0,r*1.3);gr.addColorStop(0,"#ff7cf0");gr.addColorStop(1,"#a11bd8");
+  g.fillStyle=gr;g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=r*.4;g.fill();g.shadowBlur=0;g.lineWidth=r*.12;g.strokeStyle="#fff3";g.stroke();
+  g.font=`900 ${r*1.15}px Inter`;g.textAlign="center";g.textBaseline="middle";g.fillStyle="#fff";
+  g.lineWidth=r*.18;g.strokeStyle="#4a0670";g.strokeText(n,0,r*.32);g.fillText(n,0,r*.32);
+  g.restore();
+}
+
+// ---- Carte officielle avec halo ----
+function cardArt(c,cx,cy,w,t,{glow=1,rays=true,drop=true}={}){
+  const img=IMG[c.key], h=w*363/302, R=RAR[c.rarity];
+  if(rays){
+    g.save();g.translate(cx,cy);g.rotate(t*.25);
+    for(let i=0;i<14;i++){g.rotate(Math.PI/7);g.beginPath();g.moveTo(0,0);g.lineTo(w*1.4,-w*.13);g.lineTo(w*1.4,w*.13);g.closePath();
+      const rg=g.createLinearGradient(0,0,w*1.4,0);rg.addColorStop(0,R.a+"40");rg.addColorStop(1,"transparent");g.fillStyle=rg;g.fill()}
+    g.restore();
+    const hg=g.createRadialGradient(cx,cy,0,cx,cy,w*.95);hg.addColorStop(0,R.a+"66");hg.addColorStop(1,"transparent");
+    g.globalAlpha=glow*.9;g.fillStyle=hg;g.fillRect(cx-w*1.2,cy-w*1.2,w*2.4,w*2.4);g.globalAlpha=1;
+  }
+  g.save();g.shadowColor=R.a;g.shadowBlur=50*glow;g.drawImage(img,cx-w/2,cy-h/2,w,h);g.restore();
+  // reflet qui passe
+  g.save();rr(cx-w/2+w*.06,cy-h/2+h*.06,w*.88,h*.88,w*.06);g.clip();
+  const sx=cx-w*1.5+((t*.45)%2.4)*w*1.4;const sh=g.createLinearGradient(sx,cy-h/2,sx+w*.45,cy+h/2);
+  sh.addColorStop(0,"transparent");sh.addColorStop(.5,"rgba(255,255,255,.18)");sh.addColorStop(1,"transparent");g.fillStyle=sh;g.fillRect(cx-w/2,cy-h/2,w,h);g.restore();
+  if(drop) elixirDrop(cx-w/2+w*.04,cy-h/2+w*.07,w*.12,c.elixir);
+}
+
+// ---- Scènes ----
+function intro(t){
+  background(t);
+  const a=p(t,.2,1.2), b=p(t,.9,1.9), c=p(t,1.6,2.6), out=p(t,5.3,6);
+  g.save();g.globalAlpha=1-out;g.translate(0,-out*80);
+  const d=p(t,2.4,3.2);
+  g.save();g.globalAlpha*=d;
+  rr(W/2-200,300,400,70,35);g.fillStyle="rgba(255,255,255,.08)";g.fill();g.strokeStyle="rgba(255,255,255,.2)";g.lineWidth=2;g.stroke();
+  text(DAY_LONG,W/2,336,{size:30,weight:700,align:"center",base:"middle",spacing:3});
+  g.restore();
+  const s=lerp(2.4,1,eOut(a));
+  const tg=g.createLinearGradient(0,-300,0,80);tg.addColorStop(0,"#fff6c9");tg.addColorStop(.5,GOLD);tg.addColorStop(1,"#d97a00");
+  g.save();g.translate(W/2,H*.40);g.scale(s,s);g.globalAlpha*=a;
+  g.font='900 330px "Inter Display", Inter';g.textAlign="center";g.textBaseline="alphabetic";
+  g.shadowColor="#ffb300aa";g.shadowBlur=80;g.fillStyle=tg;g.fillText("TOP",0,0);g.fillText("10",0,300);
+  g.restore();
+  const by=H*.40+400;
+  const lw=eOut(b)*640;g.fillStyle=GOLD;g.fillRect(W/2-lw/2,by,lw,6);
+  text("LES CARTES",W/2,by+110-(1-eOut(b))*30,{size:78,weight:900,align:"center",alpha:b,spacing:6});
+  text("LES PLUS JOUÉES",W/2,by+200-(1-eOut(b))*30,{size:78,weight:900,align:"center",alpha:b,spacing:6});
+  text("par les 1000 meilleurs joueurs du monde",W/2,by+290-(1-eOut(c))*30,{size:38,weight:500,align:"center",alpha:c,color:MUTED});
+  text("Path of Legends",W/2,by+345-(1-eOut(c))*30,{size:38,weight:500,align:"center",alpha:c,color:MUTED});
+  const e=p(t,2.6,3.4);
+  { // légende des variations : ▲ hausse · ● stable · ▼ baisse
+    const y=by+450-(1-eOut(e))*30, items=[["up","hausse"],["flat","stable"],["down","baisse"]], sz=28;
+    const head=`Depuis le ${PREV_TAG} :`, hw=mw(head,sz,600), iw=items.map(([k,w])=>sz+10+mw(w,sz,800)), gap=30;
+    let x=W/2-(hw+gap+iw.reduce((a,b)=>a+b)+gap*(items.length-1))/2;
+    g.save();g.globalAlpha*=e; text(head,x,y,{size:sz,weight:600,color:MUTED,base:"middle"}); x+=hw+gap;
+    items.forEach(([k,w],i)=>{sym(k,x+sz*.45,y,sz*.9,MOVE[k].color);text(w,x+sz+10,y+1,{size:sz,weight:800,color:MOVE[k].color,base:"middle"});x+=iw[i]+gap;});
+    g.restore(); }
+  g.restore();
+}
+
+function miniDeck(x,y,color,label,a){ // petite icône de deck (8 cartes)
+  g.save();g.globalAlpha*=a;
+  for(let i=0;i<8;i++){const cx=x+(i%4)*26, cy=y+Math.floor(i/4)*32;rr(cx,cy,22,28,4);g.fillStyle=color;g.fill()}
+  g.restore();
+}
+function context(t){ // local depuis T_CTX, durée T_CARDS-T_CTX = 9 s
+  background(t+T_CTX);
+  const D=T_CARDS-T_CTX, out=p(t,D-.6,D);
+  g.save();g.globalAlpha=1-out;
+  // Bloc 1 : parties collectées
+  const a=p(t,0,.7);
+  text(`LE ${DAY_LONG.replace(/ \d{4}$/,"")}, ON A COLLECTÉ`,W/2,230,{size:34,weight:700,align:"center",alpha:a,color:MUTED,spacing:3});
+  g.save();g.shadowColor="#5d7bff";g.shadowBlur=50;
+  text(nfr(BATTLES*eOut(p(t,.2,2))),W/2,420,{size:210,weight:900,align:"center",alpha:a,font:"Inter Display"});g.restore();
+  text("PARTIES",W/2,500,{size:60,weight:800,align:"center",alpha:a,color:GOLD,spacing:14});
+  text("impliquant le Top 1000 en Path of Legends",W/2,560,{size:32,weight:500,align:"center",alpha:p(t,.6,1.2),color:MUTED});
+  // Flèche vers les decks
+  const b=p(t,2.0,2.5), bo=eOut(b);
+  g.save();g.globalAlpha*=b;g.translate(0,(1-bo)*-20);
+  g.beginPath();g.moveTo(W/2-16,610);g.lineTo(W/2+16,610);g.lineTo(W/2+16,670);g.lineTo(W/2+46,670);g.lineTo(W/2,725);g.lineTo(W/2-46,670);g.lineTo(W/2-16,670);g.closePath();
+  g.fillStyle="rgba(255,207,63,.85)";g.fill();
+  g.restore();
+  // Bloc 2 : decks joués
+  const c=p(t,2.4,3.1);
+  g.save();g.shadowColor=GOLD;g.shadowBlur=50;
+  text(nfr(SIDES*eOut(p(t,2.6,4.2))),W/2,920,{size:210,weight:900,align:"center",alpha:c,color:GOLD,font:"Inter Display"});g.restore();
+  text("DECKS JOUÉS",W/2,1000,{size:60,weight:800,align:"center",alpha:c,spacing:10});
+  text("par des joueurs du Top 1000",W/2,1060,{size:32,weight:500,align:"center",alpha:p(t,2.8,3.4),color:MUTED});
+  // Explication : combien de decks compte une partie
+  const d=p(t,4.2,4.9), e=p(t,5.0,5.7);
+  const row=(y,al,cap,lab2,col2,res)=>{g.save();g.globalAlpha*=al;g.translate(0,(1-eOut(al))*30);
+    text(cap,W/2,y-24,{size:32,weight:600,align:"center",maxW:960});
+    rr(90,y,900,150,24);g.fillStyle="rgba(255,255,255,.06)";g.fill();
+    miniDeck(130,y+44,GOLD,"",1);text("Top 1000",182,y+132,{size:22,weight:700,align:"center",color:GOLD});
+    text("VS",330,y+86,{size:40,weight:900,align:"center",color:MUTED,font:"Inter Display"});
+    miniDeck(392,y+44,col2,"",1);text(lab2,444,y+132,{size:22,weight:700,align:"center",color:col2});
+    text("→",600,y+92,{size:56,weight:800,align:"center",color:MUTED});
+    text(res,690,y+92,{size:46,weight:900,color:TXT,font:"Inter Display"});
+    g.restore();};
+  row(1200,d,"1 partie entre deux joueurs du Top 1000 = 2 decks","Top 1000",GOLD,"2 decks");
+  row(1480,e,"1 partie contre un joueur hors Top 1000 = 1 deck","Hors Top 1000","#7f8bbd","1 deck");
+  g.restore();
+}
+
+function dotGrid(x,y,filled,prog,color,sp=44,r=14){
+  const cols=20, lit=filled*prog;
+  for(let i=0;i<100;i++){const cx=x+(i%cols)*sp, cy=y+Math.floor(i/cols)*sp;
+    const on=i<lit, k=clamp(lit-i);
+    g.beginPath();g.arc(cx,cy,r*(on?lerp(.6,1,eBack(k)):1),0,7);
+    if(on){g.fillStyle=color;g.shadowColor=color;g.shadowBlur=12;g.fill();g.shadowBlur=0}
+    else{g.fillStyle="rgba(255,255,255,.08)";g.fill()}
+  }
+}
+function progressRail(rank){
+  const y=110, sp=82, x0=W/2-sp*4.5;
+  for(let r=10;r>=1;r--){const i=10-r, x=x0+i*sp, cur=r===rank, done=r>rank;
+    g.beginPath();g.arc(x,y,cur?26:17,0,7);
+    g.fillStyle=cur?GOLD:done?"rgba(255,207,63,.4)":"rgba(255,255,255,.1)";g.fill();
+    text(String(r),x,y+1,{size:cur?24:17,weight:800,align:"center",base:"middle",color:cur?"#2a1700":"#fff",alpha:cur?1:.7});
+  }
+}
+function cardScene(c,t,D){
+  const R=RAR[c.rarity], top3=c.rank<=3;
+  const acc = {common:"#3b6dff",rare:"#ff7a1a",epic:"#9b3bff",legendary:"#14d3c0"}[c.rarity];
+  background(t+starts[c.rank], acc, top3?"#ffb300":"#ff4fa3");
+  const out=eIn(p(t,D-.5,D));
+  const fl=1-p(t,0,.35); if(fl>0){g.fillStyle=`rgba(255,255,255,${fl*.35})`;g.fillRect(0,0,W,H)}
+  // grand numéro en fond
+  const nA=p(t,0,.5);
+  g.save();g.translate(W*.5,H*.33);g.scale(lerp(3,1,eOut(nA)),lerp(3,1,eOut(nA)));g.globalAlpha=.08*nA*(1-out);
+  g.font='900 1000px "Inter Display", Inter';g.textAlign="center";g.textBaseline="middle";g.fillStyle="#fff";g.fillText(c.rank,0,0);g.restore();
+  progressRail(c.rank);
+
+  g.save();g.translate(-out*W*.9,0);g.globalAlpha=1-out*.8;
+  // badge rang
+  const ba=eBack(p(t,.1,.6));
+  g.save();g.translate(W/2,250);g.scale(ba,ba);
+  g.beginPath();g.arc(0,0,78,0,7);const bgr=g.createLinearGradient(0,-78,0,78);
+  if(top3){bgr.addColorStop(0,["#fff2a8","#e8eef7","#ffcf9e"][c.rank-1]);bgr.addColorStop(1,["#e09b00","#8aa0b8","#b5652a"][c.rank-1]);}
+  else{bgr.addColorStop(0,"#2b3a8a");bgr.addColorStop(1,"#141b45");}
+  g.fillStyle=bgr;g.shadowColor=top3?GOLD:"#4d6bff";g.shadowBlur=40;g.fill();g.shadowBlur=0;
+  g.lineWidth=5;g.strokeStyle="rgba(255,255,255,.5)";g.stroke();
+  text("#"+c.rank,0,6,{size:68,weight:900,align:"center",base:"middle",color:top3?"#2a1700":"#fff",font:"Inter Display"});
+  g.restore();
+  // mouvement de rang vs veille : l'ancien rang glisse vers le nouveau
+  const rm=c.v.rank, rpa=eOut(p(t,.6,1.0));
+  if(rpa>0){
+    const word = rm.kind==="new"?"NOUVEAU DANS LE TOP 10": rm.kind==="flat"?"MÊME PLACE": `${rm.d>0?"+":"−"}${Math.abs(rm.d)} PLACE${Math.abs(rm.d)>1?"S":""}`;
+    const sub = rm.kind==="flat"?`qu'au ${PREV_TAG}`:`${c.prev.rank}e le ${PREV_TAG}`;
+    g.save();g.translate(0,(1-rpa)*-20);movePill(rm.kind,word,sub,W/2,368,{size:28,alpha:rpa});g.restore();
+    // fantôme de l'ancien rang qui rejoint le badge
+    if(rm.kind==="up"||rm.kind==="down"){const k=p(t,.6,1.5); if(k>0&&k<1){
+      const sd=rm.kind==="up"?1:-1;
+      text("#"+c.prev.rank,W/2+sd*lerp(260,130,eOut(k)),256+sd*lerp(50,0,eOut(k)),
+        {size:54,weight:900,align:"center",base:"middle",color:MOVE[rm.kind].color,alpha:(1-k)*.9,font:"Inter Display"});}}
+  }
+  // carte officielle
+  const ta=eOut(p(t,.25,1.05));
+  g.save();const cy=660+Math.sin(t*1.6)*8;
+  g.translate(W/2,lerp(cy+500,cy,ta));g.rotate(lerp(.6,0,ta)+Math.sin(t*1.1)*.02);const sc=lerp(.5,1,ta);g.scale(sc,sc);g.globalAlpha*=ta;
+  cardArt(c,0,0,355,t+starts[c.rank],{glow:top3?1.5:1});g.restore();
+  // nom
+  const na=eOut(p(t,.5,1.1));
+  g.save();g.beginPath();g.rect(0,885,W,147);g.clip();
+  text(c.name,W/2,995+(1-na)*135,{size:108,weight:900,align:"center",font:"Inter Display",maxW:980});g.restore();
+  text(`${R.label} · ${TYPE_LABEL[c.type]} · ${c.elixir} ÉLIXIR`,W/2,1055,{size:30,weight:700,align:"center",color:R.a,alpha:p(t,.8,1.3),spacing:4});
+  // usage : compte jusqu'à la valeur de la veille, puis glisse vers celle du jour
+  const u1=eOut(p(t,1.0,2.0)), u2=eOut(p(t,2.1,2.8)), uv=lerp(c.prev.usage*u1,c.usage,u2);
+  text("PRÉSENTE DANS",W/2,1130,{size:30,weight:700,align:"center",color:MUTED,alpha:p(t,1,1.4),spacing:5});
+  g.save();g.shadowColor=GOLD;g.shadowBlur=30;
+  text(pct(uv),W/2,1280,{size:160,weight:900,align:"center",color:GOLD,alpha:p(t,1,1.3),font:"Inter Display"});g.restore();
+  text("des decks du Top 1000",W/2,1340,{size:38,weight:700,align:"center",alpha:p(t,1.2,1.6)});
+  const upa=eOut(p(t,2.0,2.4));
+  if(upa>0){g.save();g.translate(0,(1-upa)*20);movePill(c.v.usage,MOVE[c.v.usage].word,`${PREV_TAG} : ${pct(c.prev.usage)}`,W/2,1400,{size:28,alpha:upa});g.restore();}
+  dotGrid(W/2-19*42/2,1460,uv*100,1,R.a,42,13);
+  text("1 point = 1 % des decks",W/2,1670,{size:24,weight:500,align:"center",color:MUTED,alpha:p(t,1.6,2.2)});
+  // stats : la valeur de la veille glisse vers celle du jour
+  const sg=eOut(p(t,2.5,3.1));
+  const dlt=lerp(c.prev.wr-PREV_REF_WR,c.wr-REF_WR,sg)*100, dPrev=(c.prev.wr-PREV_REF_WR)*100;
+  const sgn=x=>(x>=0?"+":"−")+fr(Math.abs(x));
+  const stats=[["VICTOIRES",pct(lerp(c.prev.wr,c.wr,sg)),`${sgn(dlt)} pt vs moy. (${PREV_TAG} : ${sgn(dPrev)})`,c.v.wr,`${PREV_TAG} : ${pct(c.prev.wr)}`]];
+  if(c.evo>0||c.prev.evo>0) stats.push(["ÉVOLUTION",pct(lerp(c.prev.evo,c.evo,sg),0),"des copies",c.v.evo,`${PREV_TAG} : ${pct(c.prev.evo,0)}`]);
+  if(c.hero>0||c.prev.hero>0) stats.push(["HÉROS",pct(lerp(c.prev.hero,c.hero,sg),0),"des copies",c.v.hero,`${PREV_TAG} : ${pct(c.prev.hero,0)}`]);
+  const bw=stats.length>2?316:380, gap=16, tw_=stats.length*bw+(stats.length-1)*gap, sx=W/2-tw_/2;
+  stats.forEach((s,i)=>{const a=eOut(p(t,1.9+i*.2,2.5+i*.2));const x=sx+i*(bw+gap),y=1690;
+    g.save();g.globalAlpha*=a;g.translate(0,(1-a)*30);
+    rr(x,y,bw,170,20);g.fillStyle="rgba(255,255,255,.06)";g.fill();g.strokeStyle="rgba(255,255,255,.14)";g.lineWidth=2;g.stroke();
+    text(s[0],x+bw/2,y+32,{size:20,weight:700,color:MUTED,spacing:3,align:"center"});
+    text(s[1],x+bw/2,y+80,{size:44,weight:900,font:"Inter Display",align:"center",maxW:bw-24});
+    text(s[2],x+bw/2,y+108,{size:19,weight:500,color:MUTED,align:"center",maxW:bw-16});
+    const va=eOut(p(t,2.6+i*.15,3.0+i*.15)), M=MOVE[s[3]];
+    if(va>0){ g.save();g.globalAlpha*=va;
+      const w1=mw(M.word,20,800), w2=mw(s[4],18,600), inner=18+8+w1+12+w2, sc=Math.min(1,(bw-28)/inner);
+      g.translate(x+bw/2,y+142);g.scale(sc,sc);
+      rr(-inner/2-12,-17,inner+24,34,17);g.fillStyle=M.color+"24";g.fill();
+      sym(s[3],-inner/2+9,0,18,M.color);
+      text(M.word,-inner/2+26,1,{size:20,weight:800,color:M.color,base:"middle"});
+      text(s[4],-inner/2+26+w1+12,1,{size:18,weight:600,color:MUTED,base:"middle"});
+      g.restore(); }
+    g.restore();});
+  g.restore();
+}
+
+function recap(t){
+  background(t+T_RECAP,"#3b5bff","#ffb300");
+  const out=p(t,8.8,9.5);
+  g.save();g.globalAlpha=1-out;
+  text("LE CLASSEMENT",W/2,170,{size:84,weight:900,align:"center",alpha:p(t,0,.6),font:"Inter Display"});
+  text("Part des decks du Top 1000 contenant la carte",W/2,230,{size:30,weight:500,align:"center",color:MUTED,alpha:p(t,.2,.8)});
+  text(`${DAY_SHORT} · ${nfr(SIDES)} decks joués`,W/2,272,{size:30,weight:500,align:"center",color:MUTED,alpha:p(t,.2,.8)});
+  const rowH=150, y0=330, x0=300, maxW=660, max=0.40;
+  CARDS.forEach((c,i)=>{const y=y0+i*rowH, a=eOut(p(t,.5+i*.14,1.5+i*.14)), R=RAR[c.rarity];
+    const al=p(t,.4+i*.14,.8+i*.14); if(al<=0) return;
+    g.save();g.globalAlpha*=al;g.translate((1-eOut(al))*-60,0);
+    text("#"+c.rank,62,y+rowH/2-2,{size:44,weight:900,align:"center",color:c.rank<=3?GOLD:MUTED,font:"Inter Display"});
+    { const rm=c.v.rank, M=MOVE[rm.kind], lab=rm.kind==="new"?"NOUV.":rm.kind==="flat"?"=":(rm.d>0?"+":"−")+Math.abs(rm.d);
+      const ma=eOut(p(t,1.2+i*.14,1.6+i*.14)), w=mw(lab,24,800)+30;
+      g.save();g.globalAlpha*=ma;rr(62-w/2,y+rowH/2+18,w,34,17);g.fillStyle=M.color+"24";g.fill();
+      sym(rm.kind,62-w/2+15,y+rowH/2+35,16,M.color);
+      text(lab,62-w/2+27,y+rowH/2+36,{size:24,weight:800,color:M.color,base:"middle"});g.restore(); }
+    const tw=112, th=tw*363/302;g.drawImage(IMG[c.key],120,y+(rowH-th)/2,tw,th);
+    text(c.name,x0,y+58,{size:38,weight:800,maxW:560});
+    const bw=c.usage/max*maxW*a;
+    rr(x0,y+80,maxW,40,12);g.fillStyle="rgba(255,255,255,.06)";g.fill();
+    rr(x0,y+80,Math.max(bw,1),40,12);
+    const bg=g.createLinearGradient(x0,0,x0+bw,0);bg.addColorStop(0,R.b);bg.addColorStop(1,R.a);g.fillStyle=bg;
+    if(c.rank===1){g.shadowColor=GOLD;g.shadowBlur=30*(.6+.4*Math.sin(t*4))}
+    g.fill();g.shadowBlur=0;
+    text(pct(c.usage*a),x0+maxW,y+58,{size:36,weight:900,align:"right",color:c.rank<=3?GOLD:TXT,font:"Inter Display"});
+    g.restore();});
+  const la=p(t,2.4,3.0);
+  const outs=OUT_OF_TOP.length?"Sortie du Top 10 : "+OUT_OF_TOP.map(o=>`${o.name} (${o.rank}e le ${PREV_TAG})`).join(", "):`Mêmes 10 cartes que le ${PREV_TAG}`;
+  text(`Places gagnées / perdues depuis le ${PREV_TAG} (= : même place) · ${outs}`,W/2,1868,{size:24,weight:500,align:"center",color:MUTED,alpha:la,maxW:1000});
+  g.restore();
+}
+function outro(t){
+  background(t+T_OUTRO,"#7a2fd0","#ffb300");
+  const a=eOut(p(t,0,.9)), fade=p(t,4.7,5.5);
+  g.save();g.globalAlpha=a;
+  g.save();g.translate(W/2,600);const s=lerp(.7,1,a);g.scale(s,s);cardArt(CARDS[0],0,0,400,t+T_OUTRO,{glow:1.6});g.restore();
+  text(CARDS[0].name,W/2,1010,{size:120,weight:900,align:"center",font:"Inter Display",maxW:980});
+  text("règne sur le Top 1000",W/2,1090,{size:56,weight:800,align:"center"});
+  text("présent dans plus d'un deck sur trois",W/2,1180,{size:40,weight:600,align:"center",color:GOLD});
+  text(pct(CARDS[0].usage),W/2,1250,{size:56,weight:900,align:"center",color:GOLD,font:"Inter Display"});
+  { const k=CARDS[0].v.usage; movePill(k,MOVE[k].word,`${PREV_TAG} : ${pct(CARDS[0].prev.usage)}`,W/2,1325,{size:26,alpha:p(t,.6,1.2)}); }
+  const b=p(t,.8,1.6);
+  const L=["Données : API officielle Clash Royale",`Top 1000 mondial · Path of Legends · ${DAY_SHORT}`,`${nfr(BATTLES)} parties collectées · ${nfr(SIDES)} decks joués`,"Clash Royale Meta Tracker"];
+  L.forEach((s,i)=>text(s,W/2,1420+i*48,{size:29,weight:500,align:"center",color:MUTED,alpha:b}));
+  text("Hausse ou baisse indiquée seulement quand l'écart dépasse la marge d'incertitude",W/2,1612,{size:22,weight:500,align:"center",color:"#6a7299",alpha:b,maxW:960});
+  text("Pourcentages calculés pour qu'un joueur très actif ne pèse pas plus que les autres",W/2,1656,{size:22,weight:500,align:"center",color:"#6a7299",alpha:b,maxW:960});
+  text("Contenu de fan, non affilié à Supercell ni approuvé par Supercell.",W/2,1700,{size:22,weight:500,align:"center",color:"#6a7299",alpha:b});
+  g.restore();
+  if(fade>0){g.fillStyle=`rgba(0,0,0,${fade})`;g.fillRect(0,0,W,H)}
+}
+
+function render(t){
+  g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
+  if(t<T_CTX) intro(t);
+  else if(t<T_CARDS) context(t-T_CTX);
+  else if(t<T_RECAP){ for(let r=10;r>=1;r--){ if(t>=starts[r] && t<starts[r]+DUR(r)){ cardScene(CARDS[r-1],t-starts[r],DUR(r)); break; } } }
+  else if(t<T_OUTRO) recap(t-T_RECAP);
+  else outro(t-T_OUTRO);
+  if(t<.6){g.fillStyle=`rgba(0,0,0,${1-t/.6})`;g.fillRect(0,0,W,H)}
+}
+window.render=render;
+const loadImg=k=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error('img '+k));im.src='img/'+k+'.png'});
+window.ready=Promise.all([...CARDS.map(c=>loadImg(c.key)),document.fonts.load('900 100px "Inter Display"'),document.fonts.load('900 100px Inter'),document.fonts.load('500 100px Inter'),document.fonts.load('600 100px Inter'),document.fonts.load('700 100px Inter'),document.fonts.load('800 100px Inter')]).then(()=>true);
+if(!location.search.includes('render')){
+  window.ready.then(()=>{const t0=performance.now();(function loop(){render(((performance.now()-t0)/1000)%T_END);requestAnimationFrame(loop)})();});
+}
+</script></body></html>
