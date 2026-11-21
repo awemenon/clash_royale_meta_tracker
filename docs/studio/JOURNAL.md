@@ -192,3 +192,4 @@
 | 2026-11-19 | Vidéo portrait simplifiée à la demande de l'humain (`0427d5b`) : plus de scène de pondération ; 21 916 parties → 36 106 decks joués (2 decks / 1 deck) ; tuile Decks retirée. |
 | 2026-11-20 | Publication de 03:50 UTC réussie (run 44670432265, D = 19/11 valide, commit `58505c7`) ; l'humain a constaté un retard d'affichage, résolu de son côté, site à jour. |
 | 2026-11-20 | Vidéo du 19/11 avec évolutions depuis le 18/11 (`889d5c1`) : une seule variation hors marge (évolution du Canon 73,1 → 77,7 %), Flèches/Canon et Fournaise/Sorcier de glace échangent leur place. |
+| 2026-11-21 | Reprise. Délégations parallèles : L79 → gameplay-developer, L80 → ui-designer (D117). Vidéo du 20/11 en cours (game-artist). |
