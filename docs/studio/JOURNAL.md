@@ -193,3 +193,4 @@
 | 2026-11-20 | Publication de 03:50 UTC réussie (run 44670432265, D = 19/11 valide, commit `58505c7`) ; l'humain a constaté un retard d'affichage, résolu de son côté, site à jour. |
 | 2026-11-20 | Vidéo du 19/11 avec évolutions depuis le 18/11 (`889d5c1`) : une seule variation hors marge (évolution du Canon 73,1 → 77,7 %), Flèches/Canon et Fournaise/Sorcier de glace échangent leur place. |
 | 2026-11-21 | Reprise. Délégations parallèles : L79 → gameplay-developer, L80 → ui-designer (D117). Vidéo du 20/11 en cours (game-artist). |
+| 2026-11-21 | « Stop » de l'humain : L79, L80 et la vidéo du 20/11 arrêtés ; travail en cours laissé non commité dans l'arbre de travail. |
