@@ -1,5 +1,5 @@
 /*
- * Composants du design system v1.3 (catalogue : docs/DESIGN_SYSTEM.md §3), thèmes sombre et clair.
+ * Composants du design system v1.5 (catalogue : docs/DESIGN_SYSTEM.md §3), thèmes sombre et clair.
  * Ne lit que les tokens de `tokens.css` : aucune couleur ni taille de police en dur.
  * M38 : aucune couleur sur un écart ni sur un delta ; l'accent n'est jamais une tendance ;
  * seules les classes `.signal-*` portent une couleur de signal, toujours avec symbole et texte.
@@ -91,12 +91,16 @@ nav a {
 nav a:hover { color: var(--color-header-text); border-bottom-color: var(--color-header-border); }
 nav a[aria-current='page'] { color: var(--color-header-text); font-weight: var(--font-weight-bold); border-bottom-color: var(--color-header-accent); }
 
-/* ---------- Bouton de thème (M45, D77, D79) ----------
+/* ---------- Bouton de thème (M45, D77, D79 ; largeur stable v1.5, R10/B16) ----------
    `hidden` dans le HTML : absent sans JavaScript (ni affiché ni atteignable). Libellé = action :
-   « Thème clair » en sombre, « Thème sombre » en clair (le libellé masqué est en display:none, donc
-   hors du nom accessible). Pas d'aria-pressed (D79). Pictogramme demi-disque décoratif sans texte. */
+   « Thème clair » en sombre, « Thème sombre » en clair. Pas d'aria-pressed (D79). Pictogramme
+   demi-disque décoratif sans texte.
+   B16 : les deux libellés occupent la MÊME case de grille ; l'inactif est en `visibility: hidden`
+   (il réserve sa largeur mais sort du nom accessible et de l'arbre d'accessibilité). Le bouton a donc
+   la largeur du libellé le plus long dans les deux thèmes : la bascule ne décale plus rien. */
 .theme-toggle {
-  display: inline-flex; align-items: center; gap: var(--space-2);
+  display: inline-grid; grid-template-columns: auto auto; align-items: center; justify-content: start;
+  column-gap: var(--space-2);
   min-height: var(--target-min); padding: 0 var(--space-3);
   font: inherit; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); white-space: nowrap;
   color: var(--color-header-text); background: none; cursor: pointer;
@@ -105,15 +109,22 @@ nav a[aria-current='page'] { color: var(--color-header-text); font-weight: var(-
 }
 .theme-toggle[hidden] { display: none; }
 .theme-toggle::before {
-  content: ''; flex: none; width: 0.875rem; height: 0.875rem; border-radius: 50%;
+  content: ''; grid-area: 1 / 1; width: 0.875rem; height: 0.875rem; border-radius: 50%;
   /* Demi-disque : ombre intérieure décalée (pas de `transparent`, que le minifieur écrit #0000). */
   border: 2px solid currentColor; box-shadow: inset 0.4375rem 0 0 currentColor;
 }
 .theme-toggle:hover { background: var(--color-header-hover); border-color: var(--color-header-text); }
 .theme-toggle:active { background: var(--color-surface-brand-strong); }
-.theme-to-dark { display: none; }
-[data-theme='light'] .theme-to-light { display: none; }
-[data-theme='light'] .theme-to-dark { display: inline; }
+.theme-to-light, .theme-to-dark { grid-area: 1 / 2; justify-self: start; }
+.theme-to-dark { visibility: hidden; }
+[data-theme='light'] .theme-to-light { visibility: hidden; }
+[data-theme='light'] .theme-to-dark { visibility: visible; }
+/* B16 (suite) : la marque ne passe plus sur deux lignes dès 22,5rem (360 px), dans les deux thèmes. */
+@media (min-width: 22.5rem) { .brand { white-space: nowrap; } }
+/* Texte agrandi sur petit écran (< 20em : 320 px à 100 % reste au-dessus ; 360 px à 150 % en dessous) :
+   le libellé du bouton peut passer sur deux lignes, plutôt qu'élargir la page (B14). Largeur toujours
+   celle du libellé le plus long, donc stable entre les thèmes. */
+@media (max-width: 19.99em) { .theme-toggle { white-space: normal; } }
 
 /* ---------- Panneau (catalogue : classe non utilisée en v1.2, réservée ; son style est repris par
    `.table-scroll`, `figure.chart`, `.signals li` et les tuiles KPI) ---------- */
@@ -173,6 +184,116 @@ nav a[aria-current='page'] { color: var(--color-header-text); font-weight: var(-
    Chaque lien est une cible de 44 px de haut (B13), sans changer le texte. */
 .link-row a { display: inline-flex; align-items: center; min-height: var(--target-min); }
 
+/* ---------- Titre pour lecteur d'écran seulement (S1 : h2 « Signaux du jour », v1.5) ---------- */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+
+/* ---------- Notes en romain (R9, v1.5, D84) ----------
+   « faible confiance », « référence globale » : même taille `xs` et couleur secondaire, plus
+   d'italique (33 notes sur S3 alourdissaient les colonnes). `.note` est défini dans global.css,
+   chargé après ce fichier : la règle est portée par `:root .note` pour l'emporter sans toucher à la base. */
+:root .note { font-style: normal; }
+
+/* ---------- Accueil S1, variante C (M47, D96, D117 ; maquette docs/design/screens/l77-s1-c.html) ----------
+   Balisage attendu (noms de classes du contrat D117) :
+     div.c-grid > section (signaux) + section.aside-c (« Explorer les cartes ») ;
+     p.headline : phrase-titre, chaque partie dans span.part (insécable), symbole dans
+       span.signal-{type} > span.signal-symbol[aria-hidden] ;
+     ul.signal-dis > li.signal-{type} > details > summary (span.signal-symbol, span.name, span.what,
+       span.badge…, span.more > span.more-closed « Chiffres » + span.more-open « Masquer ») +
+       div.panel-in (div.signal-line × segments, puis p.small.link-row « Fiche de la carte … ») ;
+     « Et {k} autres {TYPE} : … » : p.small.link-row après la liste ;
+     cas B (aucun type calculable, M46) : div.banner contenant p.headline et ses phrases.
+   M38 : la seule couleur de tendance est celle des `.signal-*` (symbole et liseré) ; aucun chiffre coloré. */
+
+/* Phrase-titre : 20 px demi-gras ; chaque partie (« ▲ 4 cartes montent ») reste sur une ligne. */
+.headline {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-xl); font-weight: var(--font-weight-semibold); line-height: var(--line-height-tight);
+  color: var(--color-text); font-variant-numeric: var(--font-numeric);
+}
+.headline .signal-symbol { font-size: var(--font-size-base); }
+/* Partie insécable seulement si la page fait au moins 20em (360 px à 100 %) : avec le texte agrandi
+   (150–200 %), la partie se coupe au lieu d'élargir la page (B14). */
+@container page (min-width: 20em) { .headline .part { white-space: nowrap; } }
+/* Encadré « pas encore calculable » (M46, R2) : bandeau d'information, phrase-titre en tête. */
+.banner .headline { margin-bottom: var(--space-1); }
+.banner > :last-child { margin-bottom: 0; }
+
+/* Lignes de signal dépliables (une par couple carte-type). */
+.signal-dis {
+  list-style: none; padding: 0; margin: var(--space-3) 0 var(--space-2);
+  display: grid; gap: var(--space-2); font-variant-numeric: var(--font-numeric);
+}
+.signal-dis > li {
+  margin: 0;
+  background: var(--color-surface-1);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-left: var(--border-width-strong) solid var(--signal-color, var(--color-border-strong));
+  border-radius: var(--radius-md);
+}
+.signal-dis details { margin: 0; }
+.signal-dis summary {
+  flex-wrap: wrap; gap: 0 var(--space-2); padding: var(--space-1) var(--space-3);
+  list-style: none; border-radius: var(--radius-sm);
+  color: var(--color-text); font-weight: var(--font-weight-regular);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+.signal-dis summary::-webkit-details-marker { display: none; }
+/* Survol : fond de rangée survolée (symbole RISING ≥ 5,17:1 dessus en clair depuis R11), texte inchangé. */
+.signal-dis summary:hover { color: var(--color-text); text-decoration: none; background: var(--color-row-hover); }
+.signal-dis summary:active { background: var(--color-surface-2); }
+.signal-dis details[open] > summary { border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.signal-dis summary .signal-symbol { flex: none; min-width: 1.25em; text-align: center; }
+.signal-dis summary .name { font-weight: var(--font-weight-semibold); overflow-wrap: anywhere; }
+.signal-dis summary .what { font-size: var(--font-size-sm); color: var(--color-text-muted); }
+/* Commande « Chiffres » / « Masquer » : aspect de lien, calée à droite ; libellé selon l'état du `details`. */
+.signal-dis .more {
+  margin-inline-start: auto; white-space: nowrap;
+  font-size: var(--font-size-sm); color: var(--color-link); text-decoration: underline;
+  text-decoration-thickness: 1px; text-underline-offset: 0.18em;
+}
+.signal-dis summary:hover .more { color: var(--color-link-hover); text-decoration-thickness: 2px; }
+.more-open, details[open] .more-closed { display: none; }
+details[open] .more-open { display: inline; }
+/* Panneau déplié : les lignes de chaque segment, puis le lien vers la fiche. */
+.panel-in { padding: var(--space-2) var(--space-3); }
+.signal-dis details[open] > .panel-in { border-top: var(--border-width) solid var(--color-border-subtle); }
+.panel-in .link-row { margin: var(--space-1) 0 0; }
+
+/* Ligne d'un segment (R4/M47 (7)) : deux lignes `small`, séparées de la suivante par une bordure subtile ;
+   la note « faible confiance » reste dans la ligne de l'écart (comme R5 sur `.signals`). */
+.signal-line + .signal-line { border-top: var(--border-width) solid var(--color-border-subtle); margin-top: var(--space-2); padding-top: var(--space-2); }
+.signal-line .small + .small { margin-top: var(--space-1); }
+.signal-line .note { display: inline; margin-inline-start: var(--space-1); }
+
+/* Encadré « Explorer les cartes » : sous les signaux (360 px), à droite au bureau (≥ 60rem, 2/3 – 1/3). */
+.aside-c { margin-top: var(--space-5); }
+
+/* ---------- Recherche de carte (M48, R6) ----------
+   S1 : form.search[role=search] > label (libellé visible + input[type=search]) + button.btn « Chercher ».
+   S2 : même champ sans bouton, servi avec `hidden` et montré par le script (aucune commande inerte).
+   Gabarit des sélecteurs : surface 2, contour fort, 44 px de haut, 16 px (pas de zoom iOS). */
+.search { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; max-width: 32rem; margin: 0 0 var(--space-4); }
+.search[hidden] { display: none; }
+.search label {
+  display: flex; flex-direction: column; gap: var(--space-1); flex: 1 1 12rem; min-width: 0;
+  font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--color-text-muted);
+}
+.search input {
+  width: 100%; min-height: var(--target-min); padding: var(--space-2) var(--space-3);
+  font: inherit; font-size: var(--font-size-base); font-weight: var(--font-weight-regular);
+  color: var(--color-text); background: var(--color-surface-2);
+  border: var(--border-width) solid var(--color-border-strong); border-radius: var(--radius-md);
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+.search input:hover { border-color: var(--color-text-muted); }
+.search input:disabled { color: var(--color-text-muted); border-color: var(--color-border-subtle); cursor: default; }
+.search input[aria-invalid='true'] { border-color: var(--color-error); border-width: 2px; }
+.search .btn { flex: none; }
+
 /* ---------- Carte (icône + nom) et repli d'icône (v1.3, D86 (2)) ----------
    Grille : l'icône et son repli occupent la même case (1 / 1), le nom la case voisine. Le repli
    (`::before`, sans texte, hors de l'arbre d'accessibilité) est toujours dessiné : une carte neutre
@@ -218,7 +339,7 @@ select:disabled { color: var(--color-text-muted); border-color: var(--color-bord
    suit donc aussi la taille du texte. Ordre visuel = ordre du DOM (decks, fenêtre, winrate,
    adversaires). Aucune coupure forcée dans un mot ni un nombre ; aucun débordement à 200 % (B14).
    - < 20em (360 px avec texte ≥ 150 %) : une tuile par ligne ;
-   - 20–44em (360 px à 100 %, 1280 px à 200 %) : decks | fenêtre, puis winrate et adversaires en pleine largeur ;
+   - 20–44em (360 px à 100 %, 1280 px à 200 %) : 2 × 2 tuiles, decks | fenêtre puis winrate | adversaires (R7, v1.5) ;
    - ≥ 44em (bureau à 100 %) : 4 tuiles sur une ligne. */
 dl.kpis {
   display: grid; grid-template-columns: minmax(0, 1fr);
@@ -234,10 +355,12 @@ dl.kpis dt, dl.kpis dd {
   dl.kpis dd:nth-of-type(1) { grid-area: 2 / 1; }
   dl.kpis dt:nth-of-type(2) { grid-area: 1 / 2; }
   dl.kpis dd:nth-of-type(2) { grid-area: 2 / 2; }
-  dl.kpis dt:nth-of-type(3) { grid-area: 3 / 1 / auto / span 2; }
-  dl.kpis dd:nth-of-type(3) { grid-area: 4 / 1 / auto / span 2; }
-  dl.kpis dt:nth-of-type(4) { grid-area: 5 / 1 / auto / span 2; }
-  dl.kpis dd:nth-of-type(4) { grid-area: 6 / 1 / auto / span 2; }
+  dl.kpis dt:nth-of-type(3) { grid-area: 3 / 1; }
+  dl.kpis dd:nth-of-type(3) { grid-area: 4 / 1; }
+  dl.kpis dt:nth-of-type(4) { grid-area: 3 / 2; }
+  dl.kpis dd:nth-of-type(4) { grid-area: 4 / 2; }
+  /* Dernière rangée de tuiles : pas de marge sous la tuile (celle de `dl` suffit) ; bloc ≤ 270 px à 360 px. */
+  dl.kpis dd:nth-of-type(3), dl.kpis dd:nth-of-type(4) { margin-bottom: 0; }
 }
 @container page (min-width: 44em) {
   dl.kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -261,6 +384,15 @@ dl.kpis dd {
 /* U2 : toute valeur qui est un nombre (même suivie d'un intervalle ou d'une phrase) est en grand ;
    seules les valeurs en mots (statut de la fenêtre) restent en `sm`. Classe posée dans la page. */
 dl.kpis dd.kpi-num { font-size: var(--font-size-2xl); line-height: var(--line-height-tight); }
+/* R7 (v1.5, U2 nuancée) : dans une valeur chiffrée, seul le nombre est en grand ; la suite (intervalle,
+   `n`, « des decks face à un adversaire hors segment ») est dans `span.kpi-rest`, en petit, sous le
+   nombre. Texte inchangé : le `span` commence par une espace (« 60,0 %<span class="kpi-rest"> des
+   decks… »), invisible en début de bloc, pour que le `textContent` reste celui de la v2.10. */
+dl.kpis dd .kpi-rest {
+  display: block; margin-top: var(--space-1);
+  font-size: var(--font-size-xs); font-weight: var(--font-weight-regular); line-height: var(--line-height-base);
+  color: var(--color-text-muted);
+}
 
 /* ---------- Tableau de données ---------- */
 /* Focus jamais masqué par la 1re colonne collante (B10, WCAG 2.4.11), en Tab comme en Maj+Tab.
@@ -431,4 +563,9 @@ code {
 }
 @media (min-width: 60rem) {
   .charts { grid-template-columns: 1fr 1fr; }
+  /* Accueil C : signaux (2/3) et « Explorer les cartes » (1/3) côte à côte, titres alignés en haut. */
+  .c-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0 var(--space-6); align-items: start; }
+  .c-grid > * { min-width: 0; }
+  .aside-c { margin-top: 0; }
+  .c-grid > .aside-c > h2:first-child { margin-top: 0; }
 }

@@ -5,6 +5,7 @@
  */
 import { shownOrNull, usageCell, winrateCell, wrRelCell, type Cell } from './display';
 import { EMPTY, int, pct, points, segmentLabel, windowLabel } from './format';
+import { matches } from './search';
 import { daySignals, shownSignals, SIGNAL_LABELS } from './signals';
 import { sortBy, type Order } from './sort';
 import type { CardRow, Signal, SignalType, Snapshot, WindowStats } from './types';
@@ -114,8 +115,12 @@ export function iconMap(snapshot: Snapshot): Map<number, string | null> {
   return new Map(Object.entries(snapshot.cards).map(([id, c]) => [Number(id), c.icon] as const));
 }
 
-/** Lignes de la vue : filtre (apparition > 0, signal éventuel) puis tri, valeurs vides en fin. */
-export function viewRows(snapshot: Snapshot, view: View): { ctx: Context; rows: CardRow[] } {
+/**
+ * Lignes de la vue : règle de base (apparition > 0), filtre de signal éventuel, puis recherche `q`
+ * (M48) et tri, valeurs vides en fin. `filtered` = nombre de lignes **sans** la recherche : c'est le
+ * `n` de la ligne « Filtre : … » (égal au compte des liens de S1, M48).
+ */
+export function viewRows(snapshot: Snapshot, view: View): { ctx: Context; rows: CardRow[]; filtered: number } {
   const window = snapshot.segments[view.segment]!.windows[view.window]!;
   const ctx: Context = { snapshot, window, segment: view.segment, names: nameMap(snapshot) };
   let rows = window.cards.filter((r) => r.appearances > 0);
@@ -124,18 +129,24 @@ export function viewRows(snapshot: Snapshot, view: View): { ctx: Context; rows: 
     const signals = daySignals(snapshot);
     rows = rows.filter((r) => shownSignals(signals, r.card_id, view.segment).signals.some((s) => s.type === wanted));
   }
+  const filtered = rows.length;
+  if (view.q) {
+    const q = view.q;
+    rows = rows.filter((r) => matches(cardName(ctx.names, r.card_id), q));
+  }
   const column = COLUMNS.find((c) => c.key === view.sort) ?? COLUMNS[1]!;
   const sorted = sortBy(rows, (r) => column.value(r, ctx), view.order, (r) => cardName(ctx.names, r.card_id));
-  return { ctx, rows: sorted };
+  return { ctx, rows: sorted, filtered };
 }
 
 /**
- * S1, lien « Liste complète » : nombre de lignes de S2 filtrée par `type` dans `segment` (vue par
- * défaut sinon : fenêtre et tri du défaut). C'est le même filtre que S2, donc le même compte (B1) :
- * une carte, pas un signal (M39 : 7 j sinon 3 j), et seulement si elle apparaît dans la fenêtre.
+ * S1, liens « Top {S} ({n}) » de « Et {k} autres … » (M47) : nombre de lignes de S2 filtrée par
+ * `type` dans `segment` (vue par défaut sinon : fenêtre et tri du défaut, sans recherche). C'est le
+ * même filtre que S2, donc le même compte (B1) : une carte, pas un signal (M39 : 7 j sinon 3 j), et
+ * seulement si elle apparaît dans la fenêtre.
  */
 export function signalLinkCount(snapshot: Snapshot, segment: string, type: SignalType): number {
-  return viewRows(snapshot, { ...defaultView(snapshot), segment, signal: type }).rows.length;
+  return viewRows(snapshot, { ...defaultView(snapshot), segment, signal: type }).filtered;
 }
 
 /** B3 : message affiché par S2 quand `/data/snapshot.json` ne se charge pas. */

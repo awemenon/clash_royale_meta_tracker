@@ -1,4 +1,5 @@
-/** Vue portée par l'URL (GDD §10.8) : `?segment=&window=&sort=&order=&signal=`. */
+/** Vue portée par l'URL (GDD §10.8, M48) : `?segment=&window=&sort=&order=&signal=&q=`. */
+import { validQuery } from './search';
 import type { Order } from './sort';
 import type { SignalType, Snapshot } from './types';
 import { SIGNAL_TYPES } from './signals';
@@ -27,6 +28,8 @@ export interface View {
   sort: SortKey;
   order: Order;
   signal: SignalType | null;
+  /** M48 : recherche valide (valeur affichée), `null` sans recherche. */
+  q: string | null;
 }
 
 /** Segments du snapshot, du plus petit au plus grand (« 100 », « 500 », « 1000 »). */
@@ -44,6 +47,7 @@ export function defaultView(snapshot: Snapshot): View {
     sort: DEFAULT_SORT,
     order: DEFAULT_ORDER,
     signal: null,
+    q: null,
   };
 }
 
@@ -61,10 +65,14 @@ export function parseView(search: string, snapshot: Snapshot): View {
   if (sort && (SORT_KEYS as readonly string[]).includes(sort)) view.sort = sort as SortKey;
   if (order === 'asc' || order === 'desc') view.order = order;
   if (signal && (SIGNAL_TYPES as string[]).includes(signal)) view.signal = signal as SignalType;
+  view.q = validQuery(params.get('q'));
   return view;
 }
 
-/** Chaîne de requête minimale : seules les valeurs différentes du défaut y figurent. */
+/**
+ * Chaîne de requête minimale : seules les valeurs différentes du défaut y figurent ; `q` (M48)
+ * seulement si une recherche valide est active, en dernier, encodée par `URLSearchParams`.
+ */
 export function viewQuery(view: View, snapshot: Snapshot): string {
   const base = defaultView(snapshot);
   const params = new URLSearchParams();
@@ -75,22 +83,7 @@ export function viewQuery(view: View, snapshot: Snapshot): string {
     params.set('order', view.order);
   }
   if (view.signal) params.set('signal', view.signal);
+  if (view.q) params.set('q', view.q);
   const text = params.toString();
   return text ? `?${text}` : '';
-}
-
-/**
- * S1 (`?segment=`) : segment demandé par l'URL s'il existe, sinon `fallback` (le défaut du snapshot).
- * Sert au chargement et au retour arrière (`popstate`, D64 (4)).
- */
-export function segmentFromSearch(search: string, segments: readonly string[], fallback: string): string {
-  const segment = new URLSearchParams(search).get('segment');
-  return segment && segments.includes(segment) ? segment : fallback;
-}
-
-/** S1 : chaîne de requête après un choix de segment (les autres paramètres sont gardés). */
-export function withSegment(search: string, segment: string): string {
-  const params = new URLSearchParams(search);
-  params.set('segment', segment);
-  return `?${params.toString()}`;
 }

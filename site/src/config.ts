@@ -14,6 +14,16 @@ export const SITE_THEME_VALUES = ['light', 'dark'] as const;
 /** Thème sans choix mémorisé ni préférence système (D75). */
 export const SITE_THEME_DEFAULT = 'dark';
 
+/**
+ * Accueil S1 (GDD M47, D96) : au plus ce nombre de lignes (carte, type) par type de signal. La
+ * valeur publiée dans `thresholds.SITE_HOME_CARDS_PER_TYPE` prime ; celle-ci sert si le snapshot
+ * (ancien) ne la porte pas. Doit égaler `tracker/config.py` (test `home.test.ts`).
+ */
+export const SITE_HOME_CARDS_PER_TYPE = 5;
+
+/** Recherche de carte (GDD M48) : longueur maximale de `q` après nettoyage (propre au site). */
+export const SITE_SEARCH_MAX_LENGTH = 40;
+
 /** Courbes de S3 (dimensions du viewBox SVG, en unités utilisateur ; l'image s'adapte à la largeur). */
 export const CHART = {
   /**

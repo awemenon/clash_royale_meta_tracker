@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>S1 Accueil variante C, jour d’ouverture, thème clair, styles du site v1.5 (L80)</title>
+  <!-- Vrais tokens et composants du site (design system v1.5), liés en relatif ; aucun style proposé en local. -->
+  <link rel="stylesheet" href="../../../site/src/ui/tokens.css">
+  <link rel="stylesheet" href="../../../site/src/ui/components.css">
+  <link rel="stylesheet" href="../../../site/src/styles/global.css">
+  <style>
+    /* Annotation de la maquette (hors site) : seul style local. Tout le reste vient de site/src/ui/ (v1.5, L80). */
+    .maquette-note { max-width: var(--content-max); margin: var(--space-5) auto; padding: var(--space-3) var(--space-4); border: 2px dashed var(--color-border-strong); color: var(--color-text-muted); font-size: var(--font-size-sm); }
+    .maquette-note strong { color: var(--color-text); }
+  </style>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="site"><div class="wrap"><a class="brand" href="#">CR Meta Tracker</a><nav aria-label="Navigation principale"><ul><li><a href="#" aria-current="page">Accueil</a></li><li><a href="#">Cartes</a></li><li><a href="#">Méthode</a></li><li><a href="#">Mentions</a></li></ul></nav><button type="button" id="theme-toggle" class="theme-toggle"><span class="theme-to-light">Thème clair</span><span class="theme-to-dark">Thème sombre</span></button></div></header>
+<main id="contenu" class="wrap" tabindex="-1">
+<section aria-label="Fraîcheur des données"><p class="freshness">Données jusqu'au 18/11/2026 23:59 UTC · calculées le 19/11/2026 03:52 UTC · dernière collecte 19/11/2026 03:17 UTC · source : collecte (Top 1000, toutes les 2 h) · mise à jour chaque jour vers 03:50 UTC</p></section>
+<h1>CR Meta Tracker <span class="subtitle">Méta des cartes du 18/11/2026</span></h1>
+<div class="c-grid"><section aria-labelledby="signaux" data-m="signaux"><h2 id="signaux" class="visually-hidden">Signaux du jour</h2><div class="banner" role="note" data-m="pas-encore"><p class="headline">Pas encore assez de jours pour calculer des signaux.</p><p>Jours valides consécutifs dans la saison : 3.</p><p class="small">Premiers signaux possibles, s'il ne manque aucun jour : sur 3 jours le 22/11/2026 ; ruptures d'un jour (ANOMALY) le 24/11/2026 ; sur 7 jours le 30/11/2026.</p></div><p class="small muted">Un signal n'est publié qu'au-dessus des seuils de volume et d'écart (voir <a href="#">Méthode</a>).</p><div data-m="fin-signaux"></div></section>
+<section aria-labelledby="explorer" class="aside-c" data-m="explorer"><h2 id="explorer">Explorer les cartes</h2><form class="search" role="search" action="#" method="get" data-m="recherche"><label>Chercher une carte <input type="search" name="q" autocomplete="off" spellcheck="false"></label><button class="btn" type="submit">Chercher</button></form><p class="small link-row" data-m="plus-jouees">Cartes les plus jouées (7 j) : <a href="#">Top 100</a> · <a href="#">Top 500</a> · <a href="#">Top 1000</a></p></section></div>
+</main>
+<footer class="site" data-m="pied"><div class="wrap"><p lang="en">This content is not affiliated with, endorsed, sponsored, or specifically approved by Supercell and Supercell is not responsible for it. For more information see Supercell's Fan Content Policy: <a href="#">www.supercell.com/fan-content-policy</a>.</p><p>Site de fan <strong>non officiel</strong> et <strong>non commercial</strong> : gratuit, sans publicité, sans compte ni paiement. Clash Royale est une marque de Supercell. Données : API officielle Clash Royale, via le proxy RoyaleAPI.</p><p><a href="#">Mentions</a></p></div></footer>
+<aside class="maquette-note" aria-label="Annotation de la maquette"><strong>Contrôle L80 :</strong> même balisage que la maquette <code>l77-s1-c-ouverture-clair.html</code>, sans son bloc de styles proposés : le rendu ne vient que de <code>site/src/ui/tokens.css</code>, <code>components.css</code> (v1.5) et <code>site/src/styles/global.css</code>.</aside>
+</body>
+</html>

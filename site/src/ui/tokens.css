@@ -1,5 +1,5 @@
 /*
- * Design system CR Meta Tracker, v1.3 (docs/DESIGN_SYSTEM.md, D75, D77, D81).
+ * Design system CR Meta Tracker, v1.5 (docs/DESIGN_SYSTEM.md, D75, D77, D81, D84).
  * SEULE SOURCE des couleurs, polices, tailles, espacements, rayons, ombres, durées et courbes.
  * Aucun autre fichier du site ne contient de valeur de couleur ni de taille de police en dur.
  *
@@ -73,7 +73,8 @@
   --palette-warn-50: hsl(46 90% 91%);
   --palette-error-700: hsl(355 70% 44%);
   --palette-error-50: hsl(355 80% 96%);
-  --palette-teal-700: hsl(172 85% 24%);
+  /* R11 (v1.5, D84) : 24 % → 22 % ; RISING ≥ 5,17:1 sur toutes les surfaces claires (4,57:1 au survol avant). */
+  --palette-teal-700: hsl(172 85% 22%);
   --palette-rose-700: hsl(338 72% 41%);
   --palette-violet-600: hsl(268 52% 47%);
   --palette-sky-700: hsl(210 80% 38%);

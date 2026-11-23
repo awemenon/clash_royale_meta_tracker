@@ -104,6 +104,10 @@ add('--color-warning', ['--color-accent', '--color-focus', '--color-accent-fill'
 add('--signal-rising', signalBgs, TEXT, 'symbole et bordure RISING');
 add('--signal-falling', signalBgs, TEXT, 'symbole et bordure FALLING');
 add('--signal-anomaly', signalBgs, TEXT, 'symbole et bordure ANOMALY');
+// v1.5 (M47, M48) : champ de recherche en erreur (contour) ; ligne de signal de S1 survolée.
+add('--color-error', ['--color-surface-2'], LARGE, 'contour du champ de recherche en erreur (aria-invalid)');
+add('--color-link-hover', ['--color-surface-2'], TEXT, 'commande « Chiffres » d’une ligne de signal appuyée');
+add('--color-link', ['--color-surface-2'], TEXT, 'commande « Chiffres » d’une ligne de signal appuyée (repos)');
 add('--chart-series-1', ['--chart-bg'], LARGE, 'courbe principale, points');
 add('--chart-series-2', ['--chart-bg'], LARGE, 'courbe 7 j (tirets)');
 add('--chart-zero', ['--chart-bg'], LARGE, 'ligne 0');
