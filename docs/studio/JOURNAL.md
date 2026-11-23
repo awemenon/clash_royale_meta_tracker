@@ -195,3 +195,4 @@
 | 2026-11-21 | Reprise. Délégations parallèles : L79 → gameplay-developer, L80 → ui-designer (D117). Vidéo du 20/11 en cours (game-artist). |
 | 2026-11-21 | « Stop » de l'humain : L79, L80 et la vidéo du 20/11 arrêtés ; travail en cours laissé non commité dans l'arbre de travail. |
 | 2026-11-23 | Reprise. Le travail non commité du 21/11 est perdu (nouveau conteneur) : L79 → gameplay-developer et L80 → ui-designer relancés de zéro en parallèle (D117, D118). |
+| 2026-11-23 | « Stop » de l'humain : L79 et L80 arrêtés ; travail partiel non commité laissé dans l'arbre de travail (site/src/config.ts, lib/, ui/, captures l80-*). |
