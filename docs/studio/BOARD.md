@@ -6,7 +6,7 @@
 - **Version de la spec (`docs/GDD.md`) :** v2.15
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; site : `cd site && npm ci && SITE_ALLOW_FIXTURE=1 npm run build && npm run preview`
-- **Dernière mise à jour :** 2026-11-18 UTC (L78 spec v2.11 et L82 étude decks en cours)
+- **Dernière mise à jour :** 2026-11-23 UTC (reprise : L79 et L80 relancés en parallèle)
 
 ## Lots
 | Lot | Contenu | Agent | Statut | Résultat / preuve |
@@ -86,8 +86,8 @@
 | L76 | Revue du parcours utilisateur : `docs/design/PARCOURS.md`, audit S1–S5, propositions et maquettes (sans code) | ui-designer | fait | `0041729` : `docs/design/PARCOURS.md` v1 (PA1–PA14 mesurées à 360 et 1280 px), audit A1–A12, propositions R1–R11, 5 maquettes et captures ; DESIGN_SYSTEM v1.4 (doc) ; aucun code du site modifié ; D94 |
 | L77 | Refonte allégée de l'accueil S1 : 3 variantes maquettées, comparées en charge et en étapes | ui-designer | fait | `c0da73e` : variantes A, B, C (+ jour d'ouverture), mesures : 355 → 197 / 76 / 44 nombres, 6,8 → 5,0 / 2,7 / 2,0 écrans à 360 px ; recommandation C, repli B ; Q37 |
 | L78 | Spec v2.11 : nouvel accueil C, R1, R2, R3 (S3), R5, R6, R8, M39 sur S1, `signal_readiness`, `ANALYZE_TIME_UTC` | game-designer | fait | `docs/GDD.md` v2.11 relue : M46 `signal_readiness`, M47 accueil C, M48 recherche `q`, R1/R3/R7/R8, M38–M42 ajustées, critères v2.11 ; Q38, Q39 tranchées en D98 |
-| L79 | Site : S1 variante C (M47), recherche (M48), fraîcheur avec heure (R1), état « pas encore calculable » (M46, lu dans le snapshot), S3 R3/R8, S2 tuiles R7 | gameplay-developer | à faire (arrêté par l'humain, à relancer) | D96, D117 |
-| L80 | Styles du nouvel accueil (classes de la maquette `l77-s1-c.html`), recherche, R9–R11, B16 | ui-designer | à faire (arrêté par l'humain, à relancer) | D94, D96, D117 |
+| L79 | Site : S1 variante C (M47), recherche (M48), fraîcheur avec heure (R1), état « pas encore calculable » (M46, lu dans le snapshot), S3 R3/R8, S2 tuiles R7 | gameplay-developer | en cours (relancé le 23/11) | D96, D117, D118 |
+| L80 | Styles du nouvel accueil (classes de la maquette `l77-s1-c.html`), recherche, R9–R11, B16 | ui-designer | en cours (relancé le 23/11) | D94, D96, D117, D118 |
 | L81 | Étude decks (v0.3/v0.4) : besoins, métriques, archétypes, constitution, seuils — `docs/etudes/DECKS.md` | game-designer | fait (v1, volumes à compléter avec L82) | `docs/etudes/DECKS.md` : besoins J17/J18 + J24–J31, règles candidates DK1–DK12, archétype = pivot à ≤ 2 cartes d'écart, garde-fous joueurs distincts et vie privée, découpe v0.3-0 → v0.4, Q40–Q50 |
 | L82 | Étude decks, faisabilité technique et mesures sur données réelles — `docs/etudes/DECKS_TECHNIQUE.md` | game-architect | fait | `915264f` : 2 jours réels mesurés (744 decks distincts/jour en Top 1000, ≈ 115–127 decks ≥ 100 apparitions à 7 j ; Top 100 trop mince par deck) ; une table `deck_daily_stats` (+1,9 pt de quota), paires dérivées ; anomalie E1 (héros) → D99 |
 | L83 | Étude decks, impact sur le parcours et le site : vision decks maquettée sur le canevas Design (rangée 3) | ui-designer | fait | rangée 3 du canevas : Archétypes, page d'archétype, compagnons d'une carte, deck exact (téléphone), proposition de navigation ; chiffres illustratifs étiquetés ; Q51 (navigation) |
