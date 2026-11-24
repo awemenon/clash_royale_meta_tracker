@@ -1,0 +1,352 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Explication : le pourcentage d'usage d'une carte</title>
+<style>html,body{margin:0;background:#070b1a;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W = 1080, H = 1920;
+const cv = document.getElementById('c');
+const g = cv.getContext('2d');
+
+// ---- Vidéo pédagogique « Comment est calculé l'usage d'une carte ? »
+// Même habillage que les vidéos top 10 (index_2026-11-23.html : fond, typo Inter / Inter Display, couleurs,
+// illustrations officielles img/*.png, ambiance sonore audio.py).
+// Définition (docs/GDD.md M33, M35, M30) : usage = appearances / decks, comptes pondérés.
+//   - decks : chaque côté candidat (joueur classé ≤ RANKING_TARGET_SIZE = 1000, Path of Legends) = 1 deck ;
+//     partie Top 1000 vs Top 1000 = 2 decks, contre un joueur hors Top 1000 = 1 deck (l'adversaire non classé ne compte pas).
+//   - pondération M30 : un joueur avec n parties dans le jour UTC, n > PER_PLAYER_DAILY_CAP (10), voit chacune compter
+//     pour 10 / n ; poids total d'un joueur et d'un jour = min(n, 10). Exemple affiché : 40 parties -> 1/4 chacune.
+// Exemple réel : data/snapshots/2026-11-23.json, segments["1000"].windows["1"] (fenêtre 1 jour, celle du top 10 du 23/11) :
+//   SIDES = totals.sides_raw (decks joués bruts), N_DECKS = totals.decks (decks pondérés, Σw),
+//   APP = cards[28000015].appearances (Fût à barbare), USAGE = cards[28000015].usage = APP / N_DECKS.
+//   SUM_USAGE = somme des usages de toutes les cartes du jour (= DECK_SIZE = 8 aux arrondis près : 8,000005).
+const DAY_LONG = "23 NOVEMBRE 2026", DAY_SHORT = "23 nov. 2026";
+const SIDES = 34581, N_DECKS = 9379, APP = 3197.173656, USAGE = 0.340886, CAP = 10, SUM_USAGE = 8.000005;
+const BATTLES = 20808;
+const BARREL = {key:"barbarian-barrel", name:"Fût à barbare", elixir:2, rarity:"epic"};
+const DECK8 = ["barbarian-barrel","skeletons","knight","zap","fireball","ice-wizard","arrows","cannon"];
+const IMG = {};
+const RAR = { epic:{a:"#d68cff", b:"#7a2fd0"} };
+const GOLD = "#ffcf3f", TXT = "#f3f5ff", MUTED = "#8d97c4", DIM = "#6a7299";
+const LIT = "#d68cff";            // decks qui contiennent la carte : couleur de rareté épique du Fût à barbare
+const PA = "#5d9bff", PB = "#ff7ac8"; // joueur A (régulier) et joueur B (très actif) ; distingués aussi par la lettre
+
+// ---- Timeline (secondes, globales) ----
+const S = {hook:0, count:7, formula:20, weight:37, real:53, bonus:68, outro:76, end:83};
+// Grille de la formule : 30 decks, 10 contiennent la carte (1 sur 3), allumés un par un.
+const GRID_LIT = [1,4,8,10,14,17,20,23,27,29];
+const LIGHT_T0 = 3.5, LIGHT_DT = 0.3;
+// Pour audio.py (mêmes clés que les vidéos top 10) : starts = temps forts (whoosh + impact, « ding » à +2,6 s),
+// riser 3 s avant starts["1"] (révélation du 34,1 %), accents à T_CTX, T_CTX+2,4, T_CTX+4,2, T_RECAP, T_OUTRO.
+const CUES = GRID_LIT.map((_,i)=>({t:S.formula+LIGHT_T0+i*LIGHT_DT+.05, dir:"up"}));
+CUES.push({t:S.weight+7.2, dir:"down"});
+const TL_STARTS = {"10":S.formula, "9":S.formula+8, "8":S.weight, "7":S.weight+7, "6":S.weight+11,
+  "5":S.real, "4":S.real+3, "3":S.real+6.5, "1":S.real+10, "2":S.bonus+2.5};
+window.TIMELINE = {starts:TL_STARTS, T_CTX:S.count, T_CARDS:S.formula, T_RECAP:S.bonus, T_OUTRO:S.outro, T_END:S.end, CUES,
+  DUR:Object.fromEntries(Object.keys(TL_STARTS).map(k=>[k,5]))};
+
+// ---- Utilitaires (identiques aux vidéos top 10) ----
+const clamp = (x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp = (a,b,t)=>a+(b-a)*t;
+const p = (t,a,b)=>clamp((t-a)/(b-a));
+const eOut = t=>1-Math.pow(1-t,3);
+const eIn = t=>t*t*t;
+const eBack = t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const fr = (x,d=1)=>x.toFixed(d).replace('.',',');
+const pct = (x,d=1)=>fr(x*100,d)+" %";
+const nfr = n=>Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ");
+function rng(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function mw(s,size,weight,font="Inter"){g.save();g.font=`${weight} ${size}px "${font}"`;const w=g.measureText(s).width;g.restore();return w}
+function text(s,x,y,{size=40,weight=700,color=TXT,align="left",base="alphabetic",alpha=1,font="Inter",spacing=0,maxW=0}={}){
+  g.save();g.globalAlpha*=alpha;
+  if(spacing) g.letterSpacing=spacing+"px";
+  g.font=`${weight} ${size}px "${font}"`;
+  if(maxW){const w=g.measureText(s).width; if(w>maxW){size=size*maxW/w;g.font=`${weight} ${size}px "${font}"`;}}
+  g.fillStyle=color;g.textAlign=align;g.textBaseline=base;g.fillText(s,x,y);g.restore();
+}
+// Texte qui monte en fondu (entrée standard des vidéos)
+function rise(s,x,y,a,o={}){ if(a<=0) return; text(s,x,y+(1-eOut(a))*30,{...o,alpha:a*(o.alpha??1)}); }
+function glowText(s,x,y,col,blur,o){ g.save();g.shadowColor=col;g.shadowBlur=blur;text(s,x,y,o);g.restore(); }
+function pill(s,cx,cy,a,{size=30,color=TXT}={}){ if(a<=0) return; const w=mw(s,size,700)+size*0.1*s.length+90;
+  g.save();g.globalAlpha*=a;rr(cx-w/2,cy-35,w,70,35);g.fillStyle="rgba(255,255,255,.08)";g.fill();g.strokeStyle="rgba(255,255,255,.2)";g.lineWidth=2;g.stroke();
+  text(s,cx,cy+1,{size,weight:700,align:"center",base:"middle",spacing:3,color});g.restore(); }
+function arrowDown(cx,y,a){ if(a<=0) return; g.save();g.globalAlpha*=a;g.translate(0,(1-eOut(a))*-20);
+  g.beginPath();g.moveTo(cx-14,y);g.lineTo(cx+14,y);g.lineTo(cx+14,y+36);g.lineTo(cx+40,y+36);g.lineTo(cx,y+76);g.lineTo(cx-40,y+36);g.lineTo(cx-14,y+36);g.closePath();
+  g.fillStyle="rgba(255,207,63,.85)";g.fill();g.restore(); }
+
+// ---- Fond animé (identique) ----
+const PARTS = (()=>{const r=rng(7);return Array.from({length:110},()=>({x:r()*W,y:r()*H,s:r()*2.4+.6,v:r()*22+8,ph:r()*6.28,a:r()*.5+.15}))})();
+function background(t, accent="#3b5bff", accent2="#ff4fa3"){
+  const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,"#0a1030");bg.addColorStop(1,"#05060f");
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  const blob=(x,y,r,c,a)=>{const rg=g.createRadialGradient(x,y,0,x,y,r);rg.addColorStop(0,c);rg.addColorStop(1,"transparent");g.globalAlpha=a;g.fillStyle=rg;g.fillRect(0,0,W,H);g.globalAlpha=1};
+  blob(W*.3+Math.cos(t*.21)*200, H*.3+Math.sin(t*.17)*220, 900, accent, .35);
+  blob(W*.75+Math.sin(t*.13)*180, H*.75+Math.cos(t*.19)*200, 850, accent2, .22);
+  g.save();g.strokeStyle="rgba(140,160,255,0.07)";g.lineWidth=1.5;
+  const hz=H*.72, off=(t*40)%80;
+  for(let i=0;i<14;i++){const y=hz+Math.pow((i*80+off)/1100,1.8)*700;if(y>H)break;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+  for(let i=-12;i<=12;i++){g.beginPath();g.moveTo(W/2+i*40,hz);g.lineTo(W/2+i*220,H);g.stroke()}
+  g.restore();
+  for(const q of PARTS){const y=((q.y - t*q.v)%H+H)%H;const x=q.x+Math.sin(t*.6+q.ph)*14;
+    g.globalAlpha=q.a*(.6+.4*Math.sin(t*2+q.ph));g.fillStyle="#cfd8ff";g.beginPath();g.arc(x,y,q.s,0,7);g.fill()}
+  g.globalAlpha=1;
+  const vg=g.createRadialGradient(W/2,H/2,W*.45,W/2,H/2,H*.75);vg.addColorStop(0,"transparent");vg.addColorStop(1,"rgba(0,0,0,.6)");
+  g.fillStyle=vg;g.fillRect(0,0,W,H);
+}
+function elixirDrop(cx,cy,r,n,alpha=1){
+  g.save();g.globalAlpha*=alpha;g.translate(cx,cy);
+  g.beginPath();g.moveTo(0,-r*1.35);g.bezierCurveTo(r*.9,-r*.35,r,r*.2,r,r*.35);g.arc(0,r*.35,r,0,Math.PI);g.bezierCurveTo(-r,r*.2,-r*.9,-r*.35,0,-r*1.35);g.closePath();
+  const gr=g.createLinearGradient(0,-r,0,r*1.3);gr.addColorStop(0,"#ff7cf0");gr.addColorStop(1,"#a11bd8");
+  g.fillStyle=gr;g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=r*.4;g.fill();g.shadowBlur=0;g.lineWidth=r*.12;g.strokeStyle="#fff3";g.stroke();
+  g.font=`900 ${r*1.15}px Inter`;g.textAlign="center";g.textBaseline="middle";g.fillStyle="#fff";
+  g.lineWidth=r*.18;g.strokeStyle="#4a0670";g.strokeText(n,0,r*.32);g.fillText(n,0,r*.32);
+  g.restore();
+}
+function cardArt(c,cx,cy,w,t,{glow=1,rays=true,drop=true}={}){
+  const img=IMG[c.key], h=w*363/302, R=RAR[c.rarity];
+  if(rays){
+    g.save();g.translate(cx,cy);g.rotate(t*.25);
+    for(let i=0;i<14;i++){g.rotate(Math.PI/7);g.beginPath();g.moveTo(0,0);g.lineTo(w*1.4,-w*.13);g.lineTo(w*1.4,w*.13);g.closePath();
+      const rg=g.createLinearGradient(0,0,w*1.4,0);rg.addColorStop(0,R.a+"40");rg.addColorStop(1,"transparent");g.fillStyle=rg;g.fill()}
+    g.restore();
+    const hg=g.createRadialGradient(cx,cy,0,cx,cy,w*.95);hg.addColorStop(0,R.a+"66");hg.addColorStop(1,"transparent");
+    g.globalAlpha=glow*.9;g.fillStyle=hg;g.fillRect(cx-w*1.2,cy-w*1.2,w*2.4,w*2.4);g.globalAlpha=1;
+  }
+  g.save();g.shadowColor=R.a;g.shadowBlur=50*glow;g.drawImage(img,cx-w/2,cy-h/2,w,h);g.restore();
+  g.save();rr(cx-w/2+w*.06,cy-h/2+h*.06,w*.88,h*.88,w*.06);g.clip();
+  const sx=cx-w*1.5+((t*.45)%2.4)*w*1.4;const sh=g.createLinearGradient(sx,cy-h/2,sx+w*.45,cy+h/2);
+  sh.addColorStop(0,"transparent");sh.addColorStop(.5,"rgba(255,255,255,.18)");sh.addColorStop(1,"transparent");g.fillStyle=sh;g.fillRect(cx-w/2,cy-h/2,w,h);g.restore();
+  if(drop) elixirDrop(cx-w/2+w*.04,cy-h/2+w*.07,w*.12,c.elixir);
+}
+function miniDeck(x,y,color,a){ // petite icône de deck (8 cartes), identique aux vidéos top 10
+  g.save();g.globalAlpha*=a;
+  for(let i=0;i<8;i++){const cx=x+(i%4)*26, cy=y+Math.floor(i/4)*32;rr(cx,cy,22,28,4);g.fillStyle=color;g.fill()}
+  g.restore();
+}
+// Deck schématique (8 emplacements) à l'échelle s ; lit = contient le Fût à barbare (illustration dans le 1er emplacement,
+// cadre et emplacements violets, halo). Éteint : emplacements gris. Forme (illustration) + couleur : lisible sans la couleur.
+function deck(x,y,s,lit,a=1,pop=1){
+  if(a<=0) return; const w=100*s, h=60*s;
+  g.save();g.globalAlpha*=a;g.translate(x+w/2,y+h/2);const k=lerp(.6,1,eBack(clamp(pop)));g.scale(k,k);g.translate(-w/2,-h/2);
+  rr(-8*s,-8*s,w+12*s,h+12*s,10*s);g.fillStyle=lit?"rgba(214,140,255,.18)":"rgba(255,255,255,.05)";
+  if(lit){g.shadowColor=LIT;g.shadowBlur=28*s;}g.fill();g.shadowBlur=0;
+  g.lineWidth=2;g.strokeStyle=lit?LIT:"rgba(255,255,255,.14)";g.stroke();
+  for(let i=0;i<8;i++){const cx=(i%4)*26*s, cy=Math.floor(i/4)*32*s;
+    if(lit&&i===0){g.drawImage(IMG[BARREL.key],cx-2*s,cy-2*s,26*s,32*s*1.0);continue;}
+    rr(cx,cy,22*s,28*s,4*s);g.fillStyle=lit?"rgba(214,140,255,.55)":"rgba(255,255,255,.16)";g.fill();}
+  g.restore();
+}
+
+// ---- Scènes ----
+function hook(t){ // 0 – 7 s : accroche
+  background(t,"#7a2fd0","#3b5bff");
+  const D=S.count-S.hook, out=p(t,D-.6,D);
+  g.save();g.globalAlpha=1-out;g.translate(0,-out*80);
+  const ca=eOut(p(t,.2,1.1));
+  g.save();g.translate(W/2,lerp(900,520,ca));g.scale(lerp(.5,1,ca),lerp(.5,1,ca));g.globalAlpha*=ca;cardArt(BARREL,0,0,300,t,{glow:1.3});g.restore();
+  const a=p(t,.9,1.7), s=lerp(2.2,1,eOut(a));
+  g.save();g.translate(W/2,1020);g.scale(s,s);g.globalAlpha*=a;
+  const tg=g.createLinearGradient(0,-220,0,20);tg.addColorStop(0,"#fff6c9");tg.addColorStop(.5,GOLD);tg.addColorStop(1,"#d97a00");
+  g.font='900 250px "Inter Display", Inter';g.textAlign="center";g.shadowColor="#ffb300aa";g.shadowBlur=80;g.fillStyle=tg;g.fillText(pct(USAGE),0,0);g.restore();
+  const b=p(t,1.6,2.3);
+  rise("d'usage pour le",W/2,1130,b,{size:56,weight:700,align:"center",color:MUTED});
+  rise(BARREL.name,W/2,1220,b,{size:84,weight:900,align:"center",font:"Inter Display"});
+  const c=p(t,2.8,3.4), q=eBack(c);
+  if(c>0){ g.save();g.translate(W/2,1420);g.scale(q,q);g.globalAlpha*=clamp(c*2);
+    const lw=640;g.fillStyle=GOLD;g.fillRect(-lw/2,-130,lw,6);
+    text("ÇA VEUT DIRE QUOI ?",0,0,{size:92,weight:900,align:"center",font:"Inter Display",color:GOLD,maxW:980});g.restore(); }
+  rise(`Top 1000 mondial · Path of Legends · ${DAY_SHORT}`,W/2,1700,p(t,3.6,4.2),{size:30,weight:500,align:"center",color:MUTED});
+  g.restore();
+}
+
+function counting(t){ // 7 – 20 s : ce qu'on compte
+  background(t+S.count);
+  const D=S.formula-S.count, out=p(t,D-.6,D);
+  g.save();g.globalAlpha=1-out;
+  pill("ÉTAPE 1",W/2,190,p(t,0,.5));
+  rise("ON COMPTE LES DECKS",W/2,330,p(t,.1,.7),{size:80,weight:900,align:"center",font:"Inter Display",maxW:980});
+  rise("de chaque partie jouée par le Top 1000",W/2,410,p(t,.5,1.1),{size:40,weight:600,align:"center",color:MUTED});
+  const row=(y,al,cap,lab2,col2,res)=>{ if(al<=0) return; g.save();g.globalAlpha*=al;g.translate(0,(1-eOut(al))*30);
+    text(cap,W/2,y-28,{size:36,weight:700,align:"center",maxW:960});
+    rr(90,y,900,170,24);g.fillStyle="rgba(255,255,255,.06)";g.fill();
+    miniDeck(130,y+50,GOLD,1);text("Top 1000",182,y+145,{size:24,weight:700,align:"center",color:GOLD});
+    text("VS",330,y+96,{size:44,weight:900,align:"center",color:MUTED,font:"Inter Display"});
+    miniDeck(392,y+50,col2,1);text(lab2,444,y+145,{size:24,weight:700,align:"center",color:col2});
+    text("→",600,y+102,{size:60,weight:800,align:"center",color:MUTED});
+    text(res,690,y+104,{size:58,weight:900,color:GOLD,font:"Inter Display"});
+    g.restore();};
+  row(600,p(t,2.4,3.0),"Deux joueurs du Top 1000","Top 1000",GOLD,"2 decks");
+  row(910,p(t,4.2,4.8),"Un joueur du Top 1000 contre un joueur hors Top 1000","Hors Top 1000","#7f8bbd","1 deck");
+  // La pile de decks : tous les decks joués, avant de regarder ce qu'il y a dedans
+  const c=p(t,6.6,7.2);
+  rise("Résultat : une grande pile de decks",W/2,1250,c,{size:44,weight:800,align:"center"});
+  const r=rng(11);
+  for(let i=0;i<24;i++){const col=i%8,ln=Math.floor(i/8),x=96+col*114+(ln%2)*30+r()*10,y=1320+ln*96+r()*10;
+    { const k=p(t,7.0+i*.06,7.5+i*.06); deck(x,y,.82,false,k,k); } }
+  rise("Pour chaque carte, on regarde dans combien de decks elle se trouve",W/2,1680,p(t,9.2,9.8),{size:34,weight:600,align:"center",color:MUTED,maxW:980});
+  g.restore();
+}
+
+function formula(t){ // 20 – 37 s : la formule + grille
+  background(t+S.formula,"#3b5bff","#9b3bff");
+  const D=S.weight-S.formula, out=p(t,D-.6,D);
+  g.save();g.globalAlpha=1-out;
+  pill("ÉTAPE 2",W/2,150,p(t,0,.5));
+  rise("L'USAGE",W/2,290,p(t,.1,.7),{size:96,weight:900,align:"center",font:"Inter Display",color:GOLD});
+  // fraction : decks avec la carte / tous les decks
+  const fa=p(t,.8,1.5), fb=p(t,1.4,2.1);
+  if(fa>0){ deck(150,345,.9,true,fa,fa); rise("decks qui contiennent la carte",290,400,fa,{size:44,weight:800,color:TXT,maxW:700}); }
+  if(fb>0){ g.save();g.globalAlpha*=fb;g.fillStyle=GOLD;g.fillRect(140,445,lerp(0,800,eOut(fb)),6);g.restore();
+    deck(150,480,.9,false,fb,fb); rise("tous les decks joués",290,535,fb,{size:44,weight:800,color:TXT}); }
+  // grille 6 × 5 = 30 decks
+  const ga=p(t,2.2,2.9), cols=5, sx=118, sp=180, sy=650, rs=128, sc=1.25;
+  let nLit=0;
+  for(let i=0;i<30;i++){const x=sx+(i%cols)*sp, y=sy+Math.floor(i/cols)*rs;
+    const li=GRID_LIT.indexOf(i), tl=li<0?Infinity:LIGHT_T0+li*LIGHT_DT, on=t>=tl;
+    if(on) nLit++;
+    deck(x,y,sc,on,ga,on?p(t,tl,tl+.35):p(t,2.2+i*.02,2.7+i*.02)); }
+  // compteur
+  const ca=p(t,3.3,3.8);
+  if(ca>0){ g.save();g.globalAlpha*=ca;
+    rr(90,1430,900,110,24);g.fillStyle="rgba(255,255,255,.06)";g.fill();
+    deck(130,1455,.95,true,1,1);
+    text(`${nLit}`,330,1508,{size:64,weight:900,font:"Inter Display",color:LIT,base:"middle"});
+    text("decks avec le Fût à barbare",410,1508,{size:36,weight:700,base:"middle",maxW:560});
+    g.restore(); }
+  // résultat
+  const ra=p(t,8,8.6), rb=p(t,10.6,11.2);
+  if(ra>0){ g.save();g.translate(W/2,1690);const k=eBack(ra);g.scale(k,k);g.globalAlpha*=clamp(ra*2);
+    const parts=[["10",LIT],[" ÷ ",MUTED],["30",TXT],[" = ",MUTED],["33 %",GOLD]];
+    const sz=110, tw=parts.reduce((s,q)=>s+mw(q[0],sz,900,"Inter Display"),0); let x=-tw/2;
+    parts.forEach(([s,c])=>{ glowText(s,x,0,c===GOLD?GOLD:"transparent",c===GOLD?30:0,{size:sz,weight:900,font:"Inter Display",color:c}); x+=mw(s,sz,900,"Inter Display"); });
+    g.restore(); }
+  rise("soit 1 deck sur 3",W/2,1800,rb,{size:50,weight:800,align:"center",color:GOLD});
+  g.restore();
+}
+
+// Une partie = un petit rectangle ; frac = part qui compte (1 = pleine, 1/4 = un quart rempli), contour toujours visible.
+function game(x,y,w,h,col,frac,a){ if(a<=0) return; g.save();g.globalAlpha*=a;
+  rr(x,y,w,h,6);g.fillStyle="rgba(255,255,255,.06)";g.fill();g.lineWidth=2;g.strokeStyle=col+"aa";g.stroke();
+  const fh=h*frac; g.save();rr(x,y,w,h,6);g.clip();g.fillStyle=col;g.fillRect(x,y+h-fh,w,fh);g.restore();g.restore(); }
+function avatar(cx,cy,col,letter,a){ if(a<=0) return; g.save();g.globalAlpha*=a;g.beginPath();g.arc(cx,cy,44,0,7);g.fillStyle=col+"33";g.fill();
+  g.lineWidth=4;g.strokeStyle=col;g.stroke();text(letter,cx,cy+2,{size:52,weight:900,align:"center",base:"middle",color:col,font:"Inter Display"});g.restore(); }
+function weighting(t){ // 37 – 53 s : la règle des 10 parties
+  background(t+S.weight,"#3b5bff","#ff4fa3");
+  const D=S.real-S.weight, out=p(t,D-.6,D);
+  g.save();g.globalAlpha=1-out;
+  pill("ÉTAPE 3 · UNE RÈGLE D'ÉQUITÉ",W/2,150,p(t,0,.5),{size:28});
+  rise("Personne ne compte plus que",W/2,280,p(t,.2,.8),{size:54,weight:800,align:"center"});
+  rise(`${CAP} PARTIES PAR JOUR`,W/2,370,p(t,.4,1.0),{size:84,weight:900,align:"center",font:"Inter Display",color:GOLD});
+  // Joueur A : 10 parties, chacune compte pour 1
+  const aA=p(t,1.4,2.0);
+  avatar(134,520,PA,"A",aA); rise("Joueur A",205,505,aA,{size:40,weight:800,color:PA}); rise("10 parties",205,550,aA,{size:32,weight:600,color:MUTED});
+  for(let i=0;i<10;i++) game(90+i*92,600,80,64,PA,1,p(t,1.8+i*.07,2.1+i*.07));
+  // Joueur B : 40 parties ; à 7 s chacune ne compte plus que pour 1/4
+  const aB=p(t,3.0,3.6), q=eOut(p(t,7.2,8.2));
+  avatar(134,800,PB,"B",aB); rise("Joueur B",205,785,aB,{size:40,weight:800,color:PB}); rise("40 parties",205,830,aB,{size:32,weight:600,color:MUTED});
+  for(let i=0;i<40;i++) game(90+(i%10)*92,880+Math.floor(i/10)*76,80,64,PB,lerp(1,.25,q),p(t,3.4+i*.04,3.7+i*.04));
+  // légende 1/4
+  const la=p(t,7,7.6);
+  if(la>0){ g.save();g.globalAlpha*=la;rr(90,1200,900,110,24);g.fillStyle="rgba(255,122,200,.12)";g.fill();g.strokeStyle=PB+"88";g.lineWidth=2;g.stroke();
+    game(130,1222,52,64,PB,.25,1);
+    text("40 parties → chacune compte pour ¼",215,1256,{size:44,weight:800,base:"middle",maxW:740});g.restore(); }
+  // résultat : les deux pèsent 10
+  const ba=p(t,11,11.7), fill=eOut(p(t,11.3,12.4));
+  if(ba>0){ g.save();g.globalAlpha*=ba;
+    [[PA,"A",1400],[PB,"B",1500]].forEach(([c,l,y])=>{ text(l,110,y+40,{size:52,weight:900,align:"center",base:"middle",color:c,font:"Inter Display"});
+      rr(160,y+8,560,64,16);g.fillStyle="rgba(255,255,255,.06)";g.fill();
+      rr(160,y+8,Math.max(1,560*fill),64,16);g.fillStyle=c;g.fill();
+      text(`= ${CAP} parties`,750,y+42,{size:44,weight:900,base:"middle",font:"Inter Display"}); });
+    g.restore(); }
+  rise("Ainsi, quelques gros joueurs ne faussent pas le classement",W/2,1700,p(t,13.6,14.2),{size:38,weight:700,align:"center",color:GOLD,maxW:980});
+  g.restore();
+}
+
+function real(t){ // 53 – 68 s : l'exemple réel du 23/11
+  background(t+S.real,"#9b3bff","#ffb300");
+  const D=S.bonus-S.real, out=p(t,D-.6,D);
+  g.save();g.globalAlpha=1-out;
+  pill(`EXEMPLE RÉEL · ${DAY_LONG}`,W/2,150,p(t,0,.5),{size:28});
+  const ca=eOut(p(t,.2,1.0));
+  g.save();g.translate(W/2,lerp(560,350,ca));g.globalAlpha*=ca;cardArt(BARREL,0,0,190,t+S.real,{glow:1.1});g.restore();
+  rise(BARREL.name,W/2,580,p(t,.6,1.2),{size:64,weight:900,align:"center",font:"Inter Display"});
+  // decks joués bruts -> decks pondérés -> decks avec la carte
+  const a1=p(t,.9,1.5);
+  rise(nfr(SIDES*eOut(p(t,1.0,2.2))),W/2,730,a1,{size:96,weight:900,align:"center",font:"Inter Display",color:MUTED});
+  rise("decks joués ce jour-là",W/2,785,a1,{size:34,weight:600,align:"center",color:MUTED});
+  arrowDown(W/2-260,815,p(t,2.4,2.9)); rise(`règle des ${CAP} parties`,W/2-200,870,p(t,2.4,2.9),{size:30,weight:600,color:MUTED});
+  const a2=p(t,3,3.6);
+  if(a2>0) glowText(nfr(N_DECKS*eOut(p(t,3,4.2))),W/2,1020,"#5d7bff",40,{size:130,weight:900,align:"center",font:"Inter Display",alpha:a2});
+  rise("decks comptés",W/2,1080,a2,{size:40,weight:800,align:"center"});
+  const a3=p(t,6.5,7.1);
+  if(a3>0) glowText("≈ "+nfr(APP*eOut(p(t,6.5,7.7))),W/2,1240,LIT,40,{size:130,weight:900,align:"center",font:"Inter Display",color:LIT,alpha:a3});
+  rise("contiennent le Fût à barbare",W/2,1300,a3,{size:40,weight:800,align:"center"});
+  // calcul
+  const ra=p(t,10,10.6);
+  if(ra>0){ g.save();g.translate(W/2,1470);const k=eBack(ra);g.scale(k,k);g.globalAlpha*=clamp(ra*2);
+    rr(-480,-90,960,150,30);g.fillStyle="rgba(255,207,63,.1)";g.fill();g.strokeStyle="rgba(255,207,63,.6)";g.lineWidth=3;g.stroke();
+    const parts=[[nfr(APP),LIT],[" ÷ ",MUTED],[nfr(N_DECKS),TXT],[" = ",MUTED],[pct(USAGE),GOLD]];
+    const sz=80, tw=parts.reduce((s,q)=>s+mw(q[0],sz,900,"Inter Display"),0); let x=-tw/2;
+    parts.forEach(([s,c])=>{ text(s,x,12,{size:sz,weight:900,font:"Inter Display",color:c,base:"middle"}); x+=mw(s,sz,900,"Inter Display"); });
+    g.restore(); }
+  // ≈ 1 deck sur 3
+  const ua=p(t,12.6,13.2);
+  rise("≈ 1 deck sur 3",W/2,1660,ua,{size:64,weight:900,align:"center",color:GOLD,font:"Inter Display"});
+  for(let i=0;i<3;i++) deck(W/2-250+i*190,1720,1.1,i===0,ua,p(t,12.8+i*.15,13.2+i*.15));
+  g.restore();
+}
+
+function bonus(t){ // 68 – 76 s : la somme des usages dépasse 100 %
+  background(t+S.bonus,"#3b5bff","#ffb300");
+  const D=S.outro-S.bonus, out=p(t,D-.6,D);
+  g.save();g.globalAlpha=1-out;
+  pill("BONUS",W/2,190,p(t,0,.5));
+  rise("Additionnez les usages",W/2,340,p(t,.2,.8),{size:58,weight:800,align:"center"});
+  rise("de toutes les cartes :",W/2,410,p(t,.3,.9),{size:58,weight:800,align:"center"});
+  const a=p(t,.9,1.4);
+  if(a>0) glowText(Math.round(SUM_USAGE*100*eOut(p(t,1.0,2.5)))+" %",W/2,640,GOLD,60,{size:220,weight:900,align:"center",font:"Inter Display",color:GOLD,alpha:a});
+  rise("et pas 100 %",W/2,730,p(t,2.3,2.8),{size:48,weight:700,align:"center",color:MUTED});
+  const iw=170, ih=iw*363/302, gap=26, x0=W/2-(4*iw+3*gap)/2, y0=800;
+  DECK8.forEach((k,i)=>{const a=p(t,3+i*.15,3.4+i*.15); if(a<=0) return; const x=x0+(i%4)*(iw+gap), y=y0+Math.floor(i/4)*(ih+gap);
+    g.save();g.globalAlpha*=a;g.translate(x+iw/2,y+ih/2);const k2=eBack(a);g.scale(k2,k2);g.drawImage(IMG[k],-iw/2,-ih/2,iw,ih);g.restore();});
+  rise("Un deck contient 8 cartes :",W/2,1340,p(t,4.4,5),{size:46,weight:800,align:"center"});
+  rise("il compte une fois pour chacune",W/2,1405,p(t,4.6,5.2),{size:46,weight:800,align:"center"});
+  rise("8 cartes × 100 % = 800 %",W/2,1520,p(t,5.4,6),{size:52,weight:900,align:"center",color:GOLD,font:"Inter Display"});
+  g.restore();
+}
+
+function outro(t){ // 76 – 83 s : clôture (habillage des vidéos top 10)
+  background(t+S.outro,"#7a2fd0","#ffb300");
+  const a=eOut(p(t,0,.9)), fade=p(t,6.2,7);
+  g.save();g.globalAlpha=a;
+  g.save();g.translate(W/2,600);const s=lerp(.7,1,a);g.scale(s,s);cardArt(BARREL,0,0,400,t+S.outro,{glow:1.6});g.restore();
+  text("L'USAGE",W/2,1010,{size:120,weight:900,align:"center",font:"Inter Display"});
+  text("= part des decks qui contiennent la carte",W/2,1080,{size:44,weight:700,align:"center",maxW:980});
+  text(`${pct(USAGE)} ≈ 1 deck sur 3`,W/2,1180,{size:56,weight:900,align:"center",color:GOLD,font:"Inter Display"});
+  const b=p(t,.8,1.6);
+  const L=["Données : API officielle Clash Royale",`Top 1000 mondial · Path of Legends · ${DAY_SHORT}`,`${nfr(SIDES)} decks joués · ${nfr(N_DECKS)} decks comptés`,"Clash Royale Meta Tracker"];
+  L.forEach((s,i)=>text(s,W/2,1420+i*48,{size:29,weight:500,align:"center",color:MUTED,alpha:b}));
+  text(`Un joueur ne pèse jamais plus de ${CAP} parties par jour`,W/2,1656,{size:22,weight:500,align:"center",color:DIM,alpha:b,maxW:960});
+  text("Contenu de fan, non affilié à Supercell ni approuvé par Supercell.",W/2,1700,{size:22,weight:500,align:"center",color:DIM,alpha:b});
+  g.restore();
+  if(fade>0){g.fillStyle=`rgba(0,0,0,${fade})`;g.fillRect(0,0,W,H)}
+}
+
+function render(t){
+  g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
+  if(t<S.count) hook(t);
+  else if(t<S.formula) counting(t-S.count);
+  else if(t<S.weight) formula(t-S.formula);
+  else if(t<S.real) weighting(t-S.weight);
+  else if(t<S.bonus) real(t-S.real);
+  else if(t<S.outro) bonus(t-S.bonus);
+  else outro(t-S.outro);
+  if(t<.6){g.fillStyle=`rgba(0,0,0,${1-t/.6})`;g.fillRect(0,0,W,H)}
+}
+window.render=render;
+const loadImg=k=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error('img '+k));im.src='img/'+k+'.png'});
+window.ready=Promise.all([...DECK8.map(loadImg),document.fonts.load('900 100px "Inter Display"'),document.fonts.load('900 100px Inter'),document.fonts.load('500 100px Inter'),document.fonts.load('600 100px Inter'),document.fonts.load('700 100px Inter'),document.fonts.load('800 100px Inter')]).then(()=>true);
+if(!location.search.includes('render')){
+  window.ready.then(()=>{const t0=performance.now();(function loop(){render(((performance.now()-t0)/1000)%S.end);requestAnimationFrame(loop)})();});
+}
+</script></body></html>
