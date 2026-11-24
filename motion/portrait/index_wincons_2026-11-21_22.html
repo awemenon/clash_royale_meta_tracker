@@ -1,0 +1,511 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Top 10 win conditions du week-end portrait</title>
+<style>html,body{margin:0;background:#140705;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W = 1080, H = 1920;
+const cv = document.getElementById('c');
+const g = cv.getContext('2d');
+
+// ---- Série « WIN CONDITIONS » (habillage cuivre / braise, distinct de la série Top 10 cartes bleu nuit / violet).
+// Mécanique reprise de index_2026-11-23.html ; données du week-end des 21 et 22 novembre 2026.
+// Sources : data/snapshots/2026-11-21.json (jour 21, valeur figée du jour) et data/snapshots/2026-11-22.json
+// (jour 22, valeur figée du jour) ; les recalculs des 21 et 22 présents dans calibration.days des snapshots du 22 et du 23
+// ne sont PAS utilisés. card_snapshot/2, CARD_STATS_METHOD = "player_weight_v1", segment Top 1000 (segments["1000"]),
+// fenêtre 1 jour (windows["1"]).
+// Agrégation week-end (comme les fenêtres du site, tracker/analyze.py window() : rapport des sommes) :
+//   usage = (appearances_21 + appearances_22) / (decks_21 + decks_22) ; victoires = Σwins / Σgames_wr ;
+//   évolution / héros = Σevo_appearances (ou hero_) / Σvariant_known.
+// Liste des win conditions : décision du directeur pour cette vidéo (28 noms API, tous trouvés dans les snapshots).
+// BATTLES = Σ calibration.days[jour].battles ; SIDES = Σ totals.sides_raw (decks joués bruts) ; N_DECKS = Σ totals.decks.
+// REF_WR = Σ totals.wins / Σ (totals.wins + totals.losses) (moyenne du Top 1000 sur le week-end).
+// Symboles de victoire : ▲ / ▼ si l'intervalle de Wilson à 95 % (n = games, WILSON_N_MODE = "sum_w") est entièrement
+// au-dessus / au-dessous de 50 %, ● s'il chevauche 50 %.
+// Samedi -> dimanche (usage) : hausse / baisse seulement si les intervalles de Wilson des deux jours ne se chevauchent pas
+// (n = totals.decks du jour).
+const CI_Z = 1.96;
+const DAYS_LONG = "21 & 22 NOVEMBRE 2026", DAYS_SHORT = "21-22 nov. 2026";
+const BATTLES_SAT = 21451, BATTLES_SUN = 22413, SIDES_SAT = 35364, SIDES_SUN = 37333;
+const DECKS_SAT = 9321, DECKS_SUN = 9581;
+const BATTLES = BATTLES_SAT + BATTLES_SUN, SIDES = SIDES_SAT + SIDES_SUN, N_DECKS = DECKS_SAT + DECKS_SUN;
+const REF_WR = 0.579300;
+const CARDS = [
+  {rank:1, id:28000010, key:"graveyard", name:"Cimetière", elixir:5, rarity:"legendary", type:"spell",
+   usage:0.111384, app:2105.389, wr:0.578135, games:1804.699, evo:0, hero:0, sat:0.105415, sun:0.117192},
+  {rank:2, id:26000036, key:"battle-ram", name:"Bélier de combat", elixir:4, rarity:"rare", type:"troop",
+   usage:0.104062, app:1966.976, wr:0.576905, games:1750.481, evo:0.999678, hero:0, sat:0.107618, sun:0.100602},
+  {rank:3, id:26000003, key:"giant", name:"Géant", elixir:5, rarity:"rare", type:"troop",
+   usage:0.101306, app:1914.881, wr:0.585710, games:1742.751, evo:0.127717, hero:0.448495, sat:0.096497, sun:0.105984},
+  {rank:4, id:26000020, key:"giant-skeleton", name:"Squelette géant", elixir:6, rarity:"epic", type:"troop",
+   usage:0.078712, app:1487.814, wr:0.576547, games:1355.220, evo:0, hero:0, sat:0.080052, sun:0.077408},
+  {rank:5, id:26000021, key:"hog-rider", name:"Chevaucheur de cochon", elixir:4, rarity:"rare", type:"troop",
+   usage:0.076046, app:1437.421, wr:0.560258, games:1314.366, evo:0, hero:0, sat:0.080471, sun:0.071741},
+  {rank:6, id:28000004, key:"goblin-barrel", name:"Fût à gobelins", elixir:3, rarity:"epic", type:"spell",
+   usage:0.075608, app:1429.150, wr:0.575821, games:1311.239, evo:0.763675, hero:0, sat:0.075578, sun:0.075638},
+  {rank:7, id:26000006, key:"balloon", name:"Ballon", elixir:5, rarity:"epic", type:"troop",
+   usage:0.071335, app:1348.379, wr:0.574384, games:1248.245, evo:0, hero:0.621885, sat:0.071672, sun:0.071007},
+  {rank:8, id:26000032, key:"miner", name:"Mineur", elixir:3, rarity:"legendary", type:"troop",
+   usage:0.069576, app:1315.122, wr:0.592214, games:1230.452, evo:0, hero:0, sat:0.063758, sun:0.075236},
+  {rank:9, id:26000009, key:"golem", name:"Golem", elixir:8, rarity:"epic", type:"troop",
+   usage:0.059231, app:1119.588, wr:0.571347, games:1046.454, evo:0, hero:0, sat:0.060250, sun:0.058240},
+  {rank:10, id:26000059, key:"royal-hogs", name:"Cochons royaux", elixir:5, rarity:"rare", type:"troop",
+   usage:0.056665, app:1071.087, wr:0.578373, games:1013.929, evo:0.744013, hero:0, sat:0.062614, sun:0.050878},
+];
+const IMG = {};
+const RAR = {
+  common:   {a:"#9fc3e8", b:"#4f7fb3", label:"COMMUNE"},
+  rare:     {a:"#ffb347", b:"#e0641c", label:"RARE"},
+  epic:     {a:"#d68cff", b:"#7a2fd0", label:"ÉPIQUE"},
+  legendary:{a:"#5ff2e0", b:"#ff6ad5", label:"LÉGENDAIRE"},
+};
+const TYPE_LABEL = {spell:"SORT", troop:"TROUPE", building:"BÂTIMENT"};
+// Palette de la série : cuivre / braise sur fond lie-de-vin très sombre (texte crème, contraste > 7:1 sur le fond).
+const COPPER = "#f0a56a", COPPER_D = "#b8612f", EMBER = "#ff6a3d", TXT = "#fff3ea", MUTED = "#d2b3a4", DIM = "#a58777";
+// Verdicts : la forme porte le sens (▲ ▼ ●), la couleur le renforce (vert / rose clair / gris chaud, lisibles sur fond rouge sombre).
+const MOVE = { up:{color:"#62e39a"}, down:{color:"#ff9fb0"}, flat:{color:"#cdbbb1"} };
+
+// ---- Intervalles de Wilson (même formule que tracker/analyze.py wilson_p, n = somme des poids) ----
+function wilson(p,n){ if(!(n>0)) return null; const z2=CI_Z*CI_Z, den=1+z2/n, c=(p+z2/(2*n))/den,
+  h=CI_Z*Math.sqrt(Math.max(0,p*(1-p))/n+z2/(4*n*n))/den; return [Math.max(0,c-h),Math.min(1,c+h)]; }
+function verdict(p0,n0,p1,n1){ const a=wilson(p0,n0), b=wilson(p1,n1); if(!a||!b) return "flat";
+  if(b[0]>a[1]) return "up"; if(b[1]<a[0]) return "down"; return "flat"; }
+function vs50(p,n){ const c=wilson(p,n); if(!c) return "flat"; return c[0]>.5?"up":c[1]<.5?"down":"flat"; }
+CARDS.forEach(c=>{ c.v = { wr: vs50(c.wr,c.games), wknd: verdict(c.sat,DECKS_SAT,c.sun,DECKS_SUN) }; });
+window.VERDICTS = CARDS.map(c=>({rank:c.rank, key:c.key, wr:c.v.wr, wr_ci:wilson(c.wr,c.games), satSun:c.v.wknd}));
+
+// ---- Timeline (secondes) ----
+const T_CTX = 6.5, T_CARDS = 14.5;
+const DUR = r => r <= 3 ? 6.5 : 5;
+const starts = {}; { let t = T_CARDS; for (let r = 10; r >= 1; r--) { starts[r] = t; t += DUR(r); } var T_RECAP = t; }
+const T_OUTRO = T_RECAP + 8.5, T_END = T_OUTRO + 5.5;
+const CUES = []; CARDS.forEach(c=>{ if(c.v.wknd!=="flat") CUES.push({t:starts[c.rank]+2.75, dir:c.v.wknd}); });
+window.TIMELINE = {THEME:"wincons", starts, T_CTX, T_CARDS, T_RECAP, T_OUTRO, T_END, CUES, DUR: Object.fromEntries(CARDS.map(c=>[c.rank, DUR(c.rank)]))};
+
+// ---- Utilitaires ----
+const clamp = (x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp = (a,b,t)=>a+(b-a)*t;
+const p = (t,a,b)=>clamp((t-a)/(b-a));
+const eOut = t=>1-Math.pow(1-t,3);
+const eIn = t=>t*t*t;
+const eBack = t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const fr = (x,d=1)=>x.toFixed(d).replace('.',',');
+const pct = (x,d=1)=>fr(x*100,d)+" %";
+const nfr = n=>Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ");
+function dpt(x,d=1){ const r=Math.round(x*100*Math.pow(10,d))/Math.pow(10,d); return r===0?fr(0,d)+" pt":(r>0?"+":"−")+fr(Math.abs(r),d)+" pt"; }
+function rng(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+// Parallélogramme (forme de la série : barres et bandeaux biseautés).
+function para(x,y,w,h,sk){g.beginPath();g.moveTo(x+sk,y);g.lineTo(x+w,y);g.lineTo(x+w-sk,y+h);g.lineTo(x,y+h);g.closePath()}
+// Écusson (badge de rang de la série) centré en 0,0.
+function shield(r){g.beginPath();g.moveTo(-r*.92,-r);g.lineTo(r*.92,-r);g.lineTo(r*.92,r*.15);
+  g.quadraticCurveTo(r*.85,r*.75,0,r*1.15);g.quadraticCurveTo(-r*.85,r*.75,-r*.92,r*.15);g.closePath()}
+function sym(kind,x,y,s,color){ g.save();g.fillStyle=color;g.beginPath();
+  if(kind==="up"){g.moveTo(x,y-s*.62);g.lineTo(x+s*.62,y+s*.45);g.lineTo(x-s*.62,y+s*.45);}
+  else if(kind==="down"){g.moveTo(x,y+s*.62);g.lineTo(x+s*.62,y-s*.45);g.lineTo(x-s*.62,y-s*.45);}
+  else {g.arc(x,y,s*.42,0,7);}
+  g.closePath();g.fill();g.restore(); }
+function mw(s,size,weight,font="Inter"){g.save();g.font=`${weight} ${size}px "${font}"`;const w=g.measureText(s).width;g.restore();return w}
+function text(s,x,y,{size=40,weight=700,color=TXT,align="left",base="alphabetic",alpha=1,font="Inter",spacing=0,maxW=0}={}){
+  g.save();g.globalAlpha*=alpha;
+  if(spacing) g.letterSpacing=spacing+"px";
+  g.font=`${weight} ${size}px "${font}"`;
+  if(maxW){const w=g.measureText(s).width; if(w>maxW){size=size*maxW/w;g.font=`${weight} ${size}px "${font}"`;}}
+  g.fillStyle=color;g.textAlign=align;g.textBaseline=base;g.fillText(s,x,y);g.restore();
+}
+// Pastille biseautée : symbole + texte (couleur du verdict) + complément discret.
+function movePill(kind,word,sub,cx,cy,{size=30,alpha=1}={}){
+  const M=MOVE[kind], ss=size*.85, sw=size*.9, gap=size*.4;
+  const w1=mw(word,size,800), w2=sub?mw(sub,ss,600):0, inner=sw+gap+w1+(sub?gap*1.6+w2:0), h=size*1.7, pw=inner+size*1.6;
+  g.save();g.globalAlpha*=alpha;
+  para(cx-pw/2,cy-h/2,pw,h,h*.35);g.fillStyle=M.color+"22";g.fill();g.strokeStyle=M.color+"aa";g.lineWidth=2;g.stroke();
+  let x=cx-inner/2; sym(kind,x+sw/2,cy,sw,M.color); x+=sw+gap;
+  text(word,x,cy+1,{size,weight:800,color:M.color,base:"middle"}); x+=w1+gap*1.6;
+  if(sub) text(sub,x,cy+1,{size:ss,weight:600,color:MUTED,base:"middle"});
+  g.restore(); return pw; }
+
+// ---- Fond de la série : lie-de-vin, rayures diagonales en mouvement, anneaux de « cible » (la tour), braises qui montent ----
+const EMBERS = (()=>{const r=rng(21);return Array.from({length:90},()=>({x:r()*W,y:r()*H,s:r()*2.6+.8,v:r()*55+25,ph:r()*6.28,a:r()*.55+.2}))})();
+function background(t, accent=EMBER, accent2=COPPER){
+  const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,"#2a0d08");bg.addColorStop(.55,"#1a0806");bg.addColorStop(1,"#0c0403");
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  const blob=(x,y,r,c,a)=>{const rg=g.createRadialGradient(x,y,0,x,y,r);rg.addColorStop(0,c);rg.addColorStop(1,"transparent");g.globalAlpha=a;g.fillStyle=rg;g.fillRect(0,0,W,H);g.globalAlpha=1};
+  blob(W*.75+Math.cos(t*.19)*160, H*.25+Math.sin(t*.15)*180, 820, accent, .26);
+  blob(W*.2+Math.sin(t*.12)*160, H*.8+Math.cos(t*.17)*160, 820, accent2, .18);
+  // rayures diagonales
+  g.save();g.strokeStyle="rgba(255,170,120,0.045)";g.lineWidth=18;const off=(t*30)%90;
+  for(let i=-30;i<30;i++){const x=i*90+off;g.beginPath();g.moveTo(x,0);g.lineTo(x+H*.6,H);g.stroke()}
+  g.restore();
+  // anneaux concentriques (cible) en bas
+  g.save();g.strokeStyle="rgba(240,165,106,0.08)";g.lineWidth=2;
+  for(let i=0;i<9;i++){const r=((i*120+t*25)%1080)+40;g.globalAlpha=1-r/1120;g.beginPath();g.arc(W/2,H*1.02,r,Math.PI,2*Math.PI);g.stroke()}
+  g.restore();
+  // braises
+  for(const q of EMBERS){const y=((q.y - t*q.v)%H+H)%H;const x=q.x+Math.sin(t*.9+q.ph)*22;
+    g.globalAlpha=q.a*(.55+.45*Math.sin(t*3+q.ph))*(.3+.7*y/H);g.fillStyle=q.ph>3?"#ffb070":"#ff7a45";
+    g.beginPath();g.moveTo(x,y-q.s*1.6);g.lineTo(x+q.s,y);g.lineTo(x,y+q.s*1.6);g.lineTo(x-q.s,y);g.closePath();g.fill()}
+  g.globalAlpha=1;
+  const vg=g.createRadialGradient(W/2,H/2,W*.45,W/2,H/2,H*.75);vg.addColorStop(0,"transparent");vg.addColorStop(1,"rgba(0,0,0,.62)");
+  g.fillStyle=vg;g.fillRect(0,0,W,H);
+}
+
+function elixirDrop(cx,cy,r,n,alpha=1){
+  g.save();g.globalAlpha*=alpha;g.translate(cx,cy);
+  g.beginPath();g.moveTo(0,-r*1.35);g.bezierCurveTo(r*.9,-r*.35,r,r*.2,r,r*.35);g.arc(0,r*.35,r,0,Math.PI);g.bezierCurveTo(-r,r*.2,-r*.9,-r*.35,0,-r*1.35);g.closePath();
+  const gr=g.createLinearGradient(0,-r,0,r*1.3);gr.addColorStop(0,"#ff7cf0");gr.addColorStop(1,"#a11bd8");
+  g.fillStyle=gr;g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=r*.4;g.fill();g.shadowBlur=0;g.lineWidth=r*.12;g.strokeStyle="#fff3";g.stroke();
+  g.font=`900 ${r*1.15}px Inter`;g.textAlign="center";g.textBaseline="middle";g.fillStyle="#fff";
+  g.lineWidth=r*.18;g.strokeStyle="#4a0670";g.strokeText(n,0,r*.32);g.fillText(n,0,r*.32);
+  g.restore();
+}
+
+// ---- Pictogrammes originaux (dessin procédural, repère centré, taille unité s ≈ demi-largeur) ----
+// Utilisés quand l'illustration officielle img/<key>.png n'est pas disponible.
+const INK="#2b0f08", CREAM="#ffe9d6", STEEL="#c9cfd8", WOOD="#9a5a2c", WOOD_D="#6b3a19", STONE="#9b8f86";
+function strokeFill(fill,lw){g.fillStyle=fill;g.fill();g.lineWidth=lw;g.strokeStyle=INK;g.stroke();}
+const PICTO = {
+  "graveyard"(s){ // pierre tombale + croix + tertre
+    g.beginPath();g.ellipse(0,s*.62,s*.85,s*.2,0,0,7);strokeFill("#5b4a3a",s*.05);
+    g.beginPath();g.moveTo(-s*.45,s*.6);g.lineTo(-s*.45,-s*.2);g.arc(0,-s*.2,s*.45,Math.PI,0);g.lineTo(s*.45,s*.6);g.closePath();strokeFill(STONE,s*.06);
+    g.fillStyle=INK;g.fillRect(-s*.06,-s*.42,s*.12,s*.6);g.fillRect(-s*.2,-s*.28,s*.4,s*.11);
+    g.beginPath();g.moveTo(s*.2,s*.25);g.lineTo(s*.32,s*.1);g.lineWidth=s*.04;g.strokeStyle=INK;g.stroke(); },
+  "battle-ram"(s){ // tronc cerclé de fer à tête pointue
+    g.save();g.rotate(-.35);
+    rr(-s*.8,-s*.22,s*1.3,s*.44,s*.2);strokeFill(WOOD,s*.06);
+    g.beginPath();g.moveTo(s*.5,-s*.3);g.lineTo(s*.92,0);g.lineTo(s*.5,s*.3);g.closePath();strokeFill(STEEL,s*.06);
+    for(const x of [-.45,.1]){rr(s*x,-s*.26,s*.14,s*.52,s*.04);strokeFill(STEEL,s*.04);}
+    g.beginPath();g.ellipse(-s*.8,0,s*.12,s*.22,0,0,7);strokeFill(WOOD_D,s*.05);
+    g.restore(); },
+  "giant"(s){ // poing serré
+    rr(-s*.55,-s*.25,s*1.05,s*.85,s*.22);strokeFill("#f2b98e",s*.06);
+    for(let i=0;i<4;i++){rr(-s*.55+i*s*.27,-s*.55,s*.27,s*.42,s*.12);strokeFill("#f6c7a1",s*.05);}
+    g.beginPath();g.ellipse(-s*.55,s*.15,s*.18,s*.3,-.3,0,7);strokeFill("#eaa77a",s*.05);
+    rr(-s*.4,s*.6,s*.8,s*.3,s*.06);strokeFill("#7a4a2a",s*.05); },
+  "giant-skeleton"(s){ // crâne + bombe à mèche
+    g.beginPath();g.arc(s*.5,s*.42,s*.3,0,7);strokeFill("#3a3a44",s*.05);
+    g.beginPath();g.moveTo(s*.62,s*.15);g.quadraticCurveTo(s*.75,-s*.05,s*.9,0);g.lineWidth=s*.05;g.strokeStyle=INK;g.stroke();
+    g.beginPath();g.arc(s*.9,0,s*.07,0,7);g.fillStyle="#ffd25a";g.fill();
+    g.beginPath();g.arc(-s*.15,-s*.15,s*.55,Math.PI*.85,Math.PI*2.15);g.lineTo(s*.15,s*.5);g.lineTo(-s*.45,s*.5);g.closePath();strokeFill(CREAM,s*.06);
+    g.fillStyle=INK;g.beginPath();g.ellipse(-s*.36,-s*.12,s*.13,s*.15,0,0,7);g.fill();g.beginPath();g.ellipse(s*.06,-s*.12,s*.13,s*.15,0,0,7);g.fill();
+    g.beginPath();g.moveTo(-s*.15,s*.05);g.lineTo(-s*.08,s*.18);g.lineTo(-s*.22,s*.18);g.closePath();g.fill();
+    for(let i=0;i<4;i++) g.fillRect(-s*.38+i*s*.13,s*.32,s*.04,s*.16); },
+  "hog-rider"(s){ // marteau de guerre
+    g.save();g.rotate(-.6);
+    rr(-s*.07,-s*.35,s*.14,s*1.25,s*.05);strokeFill(WOOD,s*.05);
+    rr(-s*.5,-s*.72,s*1.0,s*.42,s*.08);strokeFill(STEEL,s*.06);
+    g.fillStyle="rgba(0,0,0,.18)";g.fillRect(-s*.5,-s*.42,s*1.0,s*.1);
+    rr(-s*.1,s*.72,s*.2,s*.16,s*.04);strokeFill("#e2a53b",s*.04);
+    g.restore(); },
+  "goblin-barrel"(s){ // tonneau en vol + traînées
+    g.save();g.strokeStyle="rgba(255,233,214,.55)";g.lineWidth=s*.07;g.lineCap="round";
+    for(const y of [-.25,0,.25]){g.beginPath();g.moveTo(-s*.95,s*y+s*.35);g.lineTo(-s*.6,s*y+s*.2);g.stroke();}
+    g.restore();g.save();g.rotate(-.4);
+    g.beginPath();g.moveTo(-s*.4,-s*.55);g.quadraticCurveTo(-s*.58,0,-s*.4,s*.55);g.lineTo(s*.4,s*.55);g.quadraticCurveTo(s*.58,0,s*.4,-s*.55);g.closePath();strokeFill(WOOD,s*.06);
+    for(const y of [-.32,.32]){g.beginPath();g.moveTo(-s*.5,s*y);g.lineTo(s*.5,s*y);g.lineWidth=s*.09;g.strokeStyle="#5e5e66";g.stroke();}
+    g.beginPath();g.ellipse(0,-s*.55,s*.4,s*.1,0,0,7);strokeFill(WOOD_D,s*.05);
+    g.restore(); },
+  "balloon"(s){ // ballon + nacelle + bombe
+    g.beginPath();g.ellipse(0,-s*.3,s*.6,s*.55,0,0,7);strokeFill("#e5533c",s*.06);
+    g.beginPath();g.ellipse(0,-s*.3,s*.22,s*.55,0,0,7);g.fillStyle="#f6d6a0";g.fill();g.lineWidth=s*.04;g.strokeStyle=INK;g.stroke();
+    g.beginPath();g.moveTo(-s*.4,s*.12);g.lineTo(-s*.2,s*.42);g.moveTo(s*.4,s*.12);g.lineTo(s*.2,s*.42);g.lineWidth=s*.04;g.stroke();
+    rr(-s*.24,s*.4,s*.48,s*.2,s*.04);strokeFill(WOOD,s*.04);
+    g.beginPath();g.arc(0,s*.82,s*.16,0,7);strokeFill("#3a3a44",s*.04); },
+  "miner"(s){ // pioche + tas de terre
+    g.beginPath();g.moveTo(-s*.85,s*.75);g.quadraticCurveTo(0,s*.1,s*.85,s*.75);g.closePath();strokeFill("#7a5233",s*.05);
+    g.save();g.rotate(.5);
+    rr(-s*.06,-s*.5,s*.12,s*1.15,s*.05);strokeFill(WOOD,s*.05);
+    g.beginPath();g.moveTo(-s*.72,-s*.28);g.quadraticCurveTo(0,-s*.78,s*.72,-s*.28);g.quadraticCurveTo(0,-s*.6,-s*.72,-s*.28);g.closePath();strokeFill(STEEL,s*.05);
+    g.restore(); },
+  "golem"(s){ // rocher fissuré aux yeux luisants
+    g.beginPath();const pts=[[-.7,.1],[-.55,-.45],[-.1,-.7],[.45,-.55],[.75,-.05],[.6,.55],[0,.75],[-.55,.55]];
+    pts.forEach(([x,y],i)=>i?g.lineTo(s*x,s*y):g.moveTo(s*x,s*y));g.closePath();strokeFill("#8c7a6c",s*.06);
+    g.beginPath();g.moveTo(-s*.1,-s*.7);g.lineTo(0,-s*.35);g.lineTo(-s*.15,-s*.1);g.moveTo(s*.3,s*.2);g.lineTo(s*.45,s*.5);g.lineWidth=s*.04;g.strokeStyle=INK;g.stroke();
+    g.save();g.shadowColor="#7ff0ff";g.shadowBlur=s*.25;g.fillStyle="#bff8ff";
+    g.beginPath();g.ellipse(-s*.25,-s*.05,s*.1,s*.06,0,0,7);g.fill();g.beginPath();g.ellipse(s*.22,-s*.05,s*.1,s*.06,0,0,7);g.fill();g.restore(); },
+  "royal-hogs"(s){ // groin + couronne
+    g.beginPath();g.moveTo(-s*.45,-s*.35);g.lineTo(-s*.45,-s*.75);g.lineTo(-s*.22,-s*.52);g.lineTo(0,-s*.85);g.lineTo(s*.22,-s*.52);g.lineTo(s*.45,-s*.75);g.lineTo(s*.45,-s*.35);g.closePath();strokeFill("#ffcf4a",s*.05);
+    g.beginPath();g.ellipse(0,s*.2,s*.62,s*.48,0,0,7);strokeFill("#f09aa6",s*.06);
+    g.beginPath();g.ellipse(0,s*.28,s*.32,s*.22,0,0,7);strokeFill("#e07786",s*.05);
+    g.fillStyle=INK;g.beginPath();g.ellipse(-s*.12,s*.28,s*.06,s*.1,0,0,7);g.fill();g.beginPath();g.ellipse(s*.12,s*.28,s*.06,s*.1,0,0,7);g.fill(); },
+};
+// Plaque de carte procédurale (format 302 × 363 comme les illustrations officielles), cadre aux couleurs de la rareté.
+function plate(c,x,y,w){
+  const h=w*363/302, R=RAR[c.rarity];
+  g.save();rr(x,y,w,h,w*.1);const fg=g.createLinearGradient(x,y,x+w,y+h);fg.addColorStop(0,R.a);fg.addColorStop(1,R.b);g.fillStyle=fg;g.fill();
+  rr(x+w*.05,y+w*.05,w*.9,h-w*.1,w*.07);const ig=g.createRadialGradient(x+w/2,y+h*.42,0,x+w/2,y+h*.42,w*.7);
+  ig.addColorStop(0,"#6a2c18");ig.addColorStop(1,"#240b06");g.fillStyle=ig;g.fill();g.clip();
+  g.strokeStyle="rgba(255,190,140,.08)";g.lineWidth=w*.03;for(let i=-6;i<10;i++){g.beginPath();g.moveTo(x+i*w*.16,y);g.lineTo(x+i*w*.16+h*.5,y+h);g.stroke();}
+  g.translate(x+w/2,y+h*.46);g.lineJoin="round";PICTO[c.key](w*.36);
+  g.restore();
+}
+function cardImg(c,x,y,w){ const im=IMG[c.key]; if(im) g.drawImage(im,x,y,w,w*363/302); else plate(c,x,y,w); }
+
+// ---- Carte avec halo ----
+function cardArt(c,cx,cy,w,t,{glow=1,rays=true,drop=true}={}){
+  const h=w*363/302, R=RAR[c.rarity];
+  if(rays){
+    g.save();g.translate(cx,cy);g.rotate(-t*.2);
+    for(let i=0;i<8;i++){g.rotate(Math.PI/4);para(w*.5,-w*.07,w*1.0,w*.14,w*.05);
+      const rg=g.createLinearGradient(w*.5,0,w*1.5,0);rg.addColorStop(0,COPPER+"55");rg.addColorStop(1,"transparent");g.fillStyle=rg;g.fill()}
+    g.restore();
+    const hg=g.createRadialGradient(cx,cy,0,cx,cy,w*.95);hg.addColorStop(0,R.a+"55");hg.addColorStop(1,"transparent");
+    g.globalAlpha=glow*.9;g.fillStyle=hg;g.fillRect(cx-w*1.2,cy-w*1.2,w*2.4,w*2.4);g.globalAlpha=1;
+  }
+  g.save();g.shadowColor=EMBER;g.shadowBlur=45*glow;cardImg(c,cx-w/2,cy-h/2,w);g.restore();
+  g.save();rr(cx-w/2+w*.06,cy-h/2+h*.06,w*.88,h*.88,w*.06);g.clip();
+  const sx=cx-w*1.5+((t*.45)%2.4)*w*1.4;const sh=g.createLinearGradient(sx,cy-h/2,sx+w*.45,cy+h/2);
+  sh.addColorStop(0,"transparent");sh.addColorStop(.5,"rgba(255,230,210,.16)");sh.addColorStop(1,"transparent");g.fillStyle=sh;g.fillRect(cx-w/2,cy-h/2,w,h);g.restore();
+  if(drop) elixirDrop(cx-w/2+w*.04,cy-h/2+w*.07,w*.12,c.elixir);
+}
+
+// Mini tour (picto de la série : la win condition fait tomber la tour).
+function tower(cx,cy,s,col,crack=0){
+  g.save();g.translate(cx,cy);g.fillStyle=col;
+  g.beginPath();g.moveTo(-s*.5,s);g.lineTo(-s*.38,-s*.4);g.lineTo(s*.38,-s*.4);g.lineTo(s*.5,s);g.closePath();g.fill();
+  for(let i=0;i<3;i++) g.fillRect(-s*.5+i*s*.4,-s*.7,s*.2,s*.34);g.fillRect(-s*.5,-s*.45,s,s*.12);
+  if(crack>0){g.strokeStyle="#2a0d08";g.lineWidth=s*.09;g.beginPath();g.moveTo(-s*.1,-s*.35);g.lineTo(s*.12,0);g.lineTo(-s*.05,s*.3*crack+ s*.1);g.lineTo(s*.15,s*.7*crack);g.stroke();}
+  g.restore();
+}
+
+// ---- Scènes ----
+function intro(t){
+  background(t);
+  const a=p(t,.2,1.2), b=p(t,.9,1.9), c=p(t,1.6,2.6), out=p(t,T_CTX-.7,T_CTX);
+  g.save();g.globalAlpha=1-out;g.translate(0,-out*80);
+  // bandeau de dates biseauté
+  const d=p(t,2.2,3.0);
+  g.save();g.globalAlpha*=d;
+  para(W/2-300,250,600,74,24);g.fillStyle="rgba(240,165,106,.14)";g.fill();g.strokeStyle=COPPER+"99";g.lineWidth=2;g.stroke();
+  text("WEEK-END · "+DAYS_LONG,W/2,288,{size:29,weight:800,align:"center",base:"middle",spacing:3,color:CREAM,maxW:540});
+  g.restore();
+  const s=lerp(2.2,1,eOut(a));
+  const tg=g.createLinearGradient(0,-300,0,300);tg.addColorStop(0,"#ffe3c4");tg.addColorStop(.5,COPPER);tg.addColorStop(1,COPPER_D);
+  g.save();g.translate(W/2,H*.36);g.scale(s,s);g.globalAlpha*=a;
+  g.font='900 300px "Inter Display", Inter';g.textAlign="center";g.textBaseline="alphabetic";
+  g.shadowColor="#ff6a3d99";g.shadowBlur=70;g.fillStyle=tg;g.fillText("TOP 10",0,0);
+  g.restore();
+  // titre en bandeau rouge biseauté
+  const by=H*.36+70, bo=eOut(b);
+  g.save();g.globalAlpha*=b;g.translate((1-bo)*-120,0);
+  para(90,by,900,150,44);const rg=g.createLinearGradient(90,0,990,0);rg.addColorStop(0,"#c2361c");rg.addColorStop(1,"#e0682e");g.fillStyle=rg;g.fill();
+  text("WIN CONDITIONS",W/2,by+105,{size:96,weight:900,align:"center",font:"Inter Display",color:TXT,maxW:800});
+  g.restore();
+  text("LES PLUS JOUÉES DU WEEK-END",W/2,by+235-(1-eOut(c))*30,{size:52,weight:900,align:"center",alpha:c,spacing:3,maxW:960});
+  text("par les 1000 meilleurs joueurs · Path of Legends",W/2,by+300-(1-eOut(c))*30,{size:34,weight:500,align:"center",alpha:c,color:MUTED});
+  // définition
+  const e=p(t,2.9,3.7), eo=eOut(e), dy=by+420;
+  g.save();g.globalAlpha*=e;g.translate(0,(1-eo)*30);
+  rr(110,dy,860,230,26);g.fillStyle="rgba(255,243,234,.06)";g.fill();g.strokeStyle="rgba(240,165,106,.35)";g.lineWidth=2;g.stroke();
+  tower(210,dy+118,54,COPPER,clamp((t-3.4)/1.2));
+  text("WIN CONDITION",300,dy+80,{size:30,weight:800,color:COPPER,spacing:4});
+  text("= la carte qui fait",300,dy+138,{size:46,weight:800});
+  text("tomber les tours",300,dy+192,{size:46,weight:800});
+  g.restore();
+  g.restore();
+}
+
+function miniDeck(x,y,color,a){
+  g.save();g.globalAlpha*=a;
+  for(let i=0;i<8;i++){const cx=x+(i%4)*26, cy=y+Math.floor(i/4)*32;rr(cx,cy,22,28,4);g.fillStyle=color;g.fill()}
+  g.restore();
+}
+function splitBar(y,sat,sun,a,col){ // barre samedi / dimanche
+  const x0=140,w=800,k=sat/(sat+sun), ww=w*eOut(a);
+  g.save();g.globalAlpha*=a;
+  para(x0,y,ww*k-6,46,14);g.fillStyle=col+"cc";g.fill();
+  para(x0+ww*k,y,ww*(1-k),46,14);g.fillStyle=col+"66";g.fill();
+  text("SAM. "+nfr(sat),x0+12,y+76,{size:26,weight:700,color:MUTED});
+  text(nfr(sun)+" DIM.",x0+w,y+76,{size:26,weight:700,color:MUTED,align:"right"});
+  g.restore();
+}
+function context(t){
+  background(t+T_CTX);
+  const D=T_CARDS-T_CTX, out=p(t,D-.6,D);
+  g.save();g.globalAlpha=1-out;
+  const a=p(t,0,.7);
+  text("CE WEEK-END, ON A COLLECTÉ",W/2,250,{size:34,weight:700,align:"center",alpha:a,color:MUTED,spacing:3});
+  g.save();g.shadowColor=EMBER;g.shadowBlur=50;
+  text(nfr(BATTLES*eOut(p(t,.2,2))),W/2,430,{size:200,weight:900,align:"center",alpha:a,font:"Inter Display"});g.restore();
+  text("PARTIES",W/2,505,{size:58,weight:800,align:"center",alpha:a,color:COPPER,spacing:14});
+  splitBar(560,BATTLES_SAT,BATTLES_SUN,p(t,1.0,1.8),"#ffe3c4");
+  text("impliquant le Top 1000 en Path of Legends",W/2,720,{size:32,weight:500,align:"center",alpha:p(t,.6,1.2),color:MUTED});
+  // chevrons vers les decks
+  const b=p(t,2.0,2.5);
+  g.save();g.globalAlpha*=b;g.strokeStyle=COPPER;g.lineWidth=10;g.lineCap="round";g.lineJoin="round";
+  for(let i=0;i<2;i++){const y=770+i*34+(1-eOut(b))*-20;g.globalAlpha=b*(1-i*.4);g.beginPath();g.moveTo(W/2-40,y);g.lineTo(W/2,y+28);g.lineTo(W/2+40,y);g.stroke();}
+  g.restore();
+  const c=p(t,2.4,3.1);
+  g.save();g.shadowColor=COPPER;g.shadowBlur=50;
+  text(nfr(SIDES*eOut(p(t,2.6,4.2))),W/2,1040,{size:200,weight:900,align:"center",alpha:c,color:COPPER,font:"Inter Display"});g.restore();
+  text("DECKS JOUÉS",W/2,1115,{size:58,weight:800,align:"center",alpha:c,spacing:10});
+  splitBar(1170,SIDES_SAT,SIDES_SUN,p(t,3.4,4.2),COPPER);
+  text("par des joueurs du Top 1000",W/2,1330,{size:32,weight:500,align:"center",alpha:p(t,2.8,3.4),color:MUTED});
+  // rappel du comptage des decks (compact)
+  const d=p(t,4.4,5.1);
+  g.save();g.globalAlpha*=d;g.translate(0,(1-eOut(d))*30);
+  rr(90,1420,900,300,26);g.fillStyle="rgba(255,243,234,.06)";g.fill();g.strokeStyle="rgba(240,165,106,.25)";g.lineWidth=2;g.stroke();
+  const row=(y,col2,lab2,res)=>{miniDeck(140,y,COPPER,1);text("Top 1000",192,y+86,{size:22,weight:700,align:"center",color:COPPER});
+    text("VS",330,y+44,{size:40,weight:900,align:"center",color:MUTED,font:"Inter Display"});
+    miniDeck(392,y,col2,1);text(lab2,444,y+86,{size:22,weight:700,align:"center",color:col2});
+    text("→",600,y+48,{size:56,weight:800,align:"center",color:MUTED});
+    text(res,690,y+48,{size:46,weight:900,font:"Inter Display"});};
+  row(1450,COPPER,"Top 1000","2 decks");
+  row(1590,"#a58777","Hors Top 1000","1 deck");
+  g.restore();
+  text("Usage = part de ces decks qui contiennent la carte",W/2,1800,{size:30,weight:600,align:"center",alpha:p(t,5.2,5.8),color:CREAM,maxW:960});
+  g.restore();
+}
+
+function diamondGrid(x,y,filled,prog,color,sp=42,r=13){
+  const cols=20, lit=filled*prog;
+  for(let i=0;i<100;i++){const cx=x+(i%cols)*sp, cy=y+Math.floor(i/cols)*sp;
+    const on=i<lit, k=clamp(lit-i), rr_=r*(on?lerp(.5,1.1,eBack(k)):1);
+    g.beginPath();g.moveTo(cx,cy-rr_);g.lineTo(cx+rr_,cy);g.lineTo(cx,cy+rr_);g.lineTo(cx-rr_,cy);g.closePath();
+    if(on){g.fillStyle=color;g.shadowColor=color;g.shadowBlur=12;g.fill();g.shadowBlur=0}
+    else{g.fillStyle="rgba(255,230,210,.09)";g.fill()}
+  }
+}
+function progressRail(rank){
+  const y=110, sp=82, x0=W/2-sp*4.5;
+  g.save();g.strokeStyle="rgba(240,165,106,.25)";g.lineWidth=3;g.beginPath();g.moveTo(x0,y);g.lineTo(x0+9*sp,y);g.stroke();g.restore();
+  for(let r=10;r>=1;r--){const i=10-r, x=x0+i*sp, cur=r===rank, done=r>rank, s=cur?30:19;
+    g.beginPath();g.moveTo(x,y-s);g.lineTo(x+s,y);g.lineTo(x,y+s);g.lineTo(x-s,y);g.closePath();
+    g.fillStyle=cur?COPPER:done?"rgba(240,165,106,.45)":"rgba(255,230,210,.12)";g.fill();
+    text(String(r),x,y+1,{size:cur?24:16,weight:800,align:"center",base:"middle",color:cur?INK:"#fff",alpha:cur?1:.75});
+  }
+}
+function cardScene(c,t,D){
+  const R=RAR[c.rarity], top3=c.rank<=3;
+  background(t+starts[c.rank], top3?"#ff5a2a":EMBER, R.b);
+  const out=eIn(p(t,D-.5,D));
+  const fl=1-p(t,0,.35); if(fl>0){g.fillStyle=`rgba(255,200,160,${fl*.3})`;g.fillRect(0,0,W,H)}
+  // grand numéro en fond, contour
+  const nA=p(t,0,.5);
+  g.save();g.translate(W*.5,H*.34);g.scale(lerp(3,1,eOut(nA)),lerp(3,1,eOut(nA)));g.globalAlpha=.16*nA*(1-out);
+  g.font='900 980px "Inter Display", Inter';g.textAlign="center";g.textBaseline="middle";g.lineWidth=6;g.strokeStyle=COPPER;g.strokeText(c.rank,0,0);g.restore();
+  progressRail(c.rank);
+
+  g.save();g.translate(out*W*.9,0);g.globalAlpha=1-out*.8;
+  // écusson de rang
+  const ba=eBack(p(t,.1,.6));
+  g.save();g.translate(W/2,258);g.scale(ba,ba);shield(74);
+  const bgr=g.createLinearGradient(0,-74,0,90);
+  if(top3){bgr.addColorStop(0,["#ffe0b8","#f1e6df","#f2b98e"][c.rank-1]);bgr.addColorStop(1,["#c8712e","#9b8a82","#8a4a26"][c.rank-1]);}
+  else{bgr.addColorStop(0,"#8a2a16");bgr.addColorStop(1,"#3a0f08");}
+  g.fillStyle=bgr;g.shadowColor=top3?COPPER:EMBER;g.shadowBlur=40;g.fill();g.shadowBlur=0;
+  g.lineWidth=5;g.strokeStyle=top3?"#fff5":COPPER+"aa";g.stroke();
+  text("#"+c.rank,0,4,{size:64,weight:900,align:"center",base:"middle",color:top3?INK:TXT,font:"Inter Display"});
+  g.restore();
+  // carte
+  const ta=eOut(p(t,.25,1.05));
+  g.save();const cy=640+Math.sin(t*1.6)*8;
+  g.translate(W/2,lerp(cy+500,cy,ta));g.rotate(lerp(-.5,0,ta)+Math.sin(t*1.1)*.02);const sc=lerp(.5,1,ta);g.scale(sc,sc);g.globalAlpha*=ta;
+  cardArt(c,0,0,330,t+starts[c.rank],{glow:top3?1.5:1});g.restore();
+  // nom
+  const na=eOut(p(t,.5,1.1));
+  g.save();g.beginPath();g.rect(0,880,W,147);g.clip();
+  text(c.name,W/2,990+(1-na)*135,{size:100,weight:900,align:"center",font:"Inter Display",maxW:980});g.restore();
+  text(`${R.label} · ${TYPE_LABEL[c.type]} · ${c.elixir} ÉLIXIR`,W/2,1050,{size:30,weight:700,align:"center",color:R.a,alpha:p(t,.8,1.3),spacing:4});
+  // usage du week-end
+  const uv=c.usage*eOut(p(t,1.0,2.2));
+  text("JOUÉE DANS",W/2,1125,{size:30,weight:700,align:"center",color:MUTED,alpha:p(t,1,1.4),spacing:5});
+  g.save();g.shadowColor=EMBER;g.shadowBlur=30;
+  text(pct(uv),W/2,1272,{size:156,weight:900,align:"center",color:COPPER,alpha:p(t,1,1.3),font:"Inter Display"});g.restore();
+  text("des decks du Top 1000 ce week-end",W/2,1332,{size:36,weight:700,align:"center",alpha:p(t,1.2,1.6)});
+  diamondGrid(W/2-19*42/2,1400,uv*100,1,COPPER,42,13);
+  text("1 losange = 1 % des decks",W/2,1608,{size:24,weight:500,align:"center",color:DIM,alpha:p(t,1.6,2.2)});
+  // indicateurs compacts : victoires (vs 50 %) | samedi -> dimanche
+  const boxes=[
+    {lab:"VICTOIRES",val:pct(c.wr),kind:c.v.wr,sub:`moy. Top 1000 ${pct(REF_WR)}`},
+    {lab:"SAM. → DIM.",val:`${fr(c.sat*100)} → ${fr(c.sun*100)} %`,kind:c.v.wknd,sub:dpt(c.sun-c.sat)},
+  ];
+  if(c.evo>0) boxes.push({lab:"ÉVOLUTION",val:pct(c.evo,0),kind:null,sub:"des copies"});
+  if(c.hero>0) boxes.push({lab:"HÉROS",val:pct(c.hero,0),kind:null,sub:"des copies"});
+  const n=boxes.length, gap=14, bw=n>=4?232:n===3?310:420, tw_=n*bw+(n-1)*gap, sx=W/2-tw_/2;
+  boxes.forEach((s,i)=>{const a=eOut(p(t,1.9+i*.2,2.5+i*.2)), x=sx+i*(bw+gap), y=1650;
+    g.save();g.globalAlpha*=a;g.translate(0,(1-a)*30);
+    para(x,y,bw,190,18);g.fillStyle="rgba(255,243,234,.06)";g.fill();g.strokeStyle="rgba(240,165,106,.3)";g.lineWidth=2;g.stroke();
+    text(s.lab,x+bw/2,y+38,{size:20,weight:800,color:MUTED,spacing:3,align:"center"});
+    const va=eOut(p(t,2.6+i*.15,3.0+i*.15));
+    if(s.kind){ const vw=Math.min(mw(s.val,46,900,"Inter Display"),bw-80), cx=x+bw/2+20;
+      sym(s.kind,cx-vw/2-26,y+88,30*va,MOVE[s.kind].color);
+      text(s.val,cx,y+104,{size:46,weight:900,font:"Inter Display",align:"center",maxW:bw-80,color:s.kind==="flat"?TXT:MOVE[s.kind].color}); }
+    else text(s.val,x+bw/2,y+104,{size:46,weight:900,font:"Inter Display",align:"center",maxW:bw-30});
+    text(s.sub,x+bw/2,y+150,{size:22,weight:600,color:MUTED,align:"center",maxW:bw-44});
+    g.restore();});
+  g.restore();
+}
+
+function recap(t){
+  background(t+T_RECAP,EMBER,COPPER);
+  const out=p(t,T_OUTRO-T_RECAP-.7,T_OUTRO-T_RECAP);
+  g.save();g.globalAlpha=1-out;
+  const ha=p(t,0,.6);
+  g.save();g.globalAlpha*=ha;para(150,90,780,110,34);g.fillStyle="#c2361c";g.fill();g.restore();
+  text("LE CLASSEMENT",W/2,170,{size:76,weight:900,align:"center",alpha:ha,font:"Inter Display"});
+  text(`Win conditions · part des decks du Top 1000 · ${DAYS_SHORT}`,W/2,250,{size:28,weight:500,align:"center",color:MUTED,alpha:p(t,.2,.8),maxW:980});
+  const rowH=150, y0=290, x0=290, maxW=600, max=0.12;
+  CARDS.forEach((c,i)=>{const y=y0+i*rowH, a=eOut(p(t,.5+i*.12,1.5+i*.12));
+    const al=p(t,.4+i*.12,.8+i*.12); if(al<=0) return;
+    g.save();g.globalAlpha*=al;g.translate((1-eOut(al))*60,0);
+    text("#"+c.rank,62,y+rowH/2+14,{size:44,weight:900,align:"center",color:c.rank<=3?COPPER:MUTED,font:"Inter Display"});
+    const tw=106, th=tw*363/302;cardImg(c,120,y+(rowH-th)/2,tw);
+    text(c.name,x0,y+58,{size:38,weight:800,maxW:560});
+    const bw=c.usage/max*maxW*a;
+    para(x0,y+78,maxW,40,14);g.fillStyle="rgba(255,230,210,.07)";g.fill();
+    para(x0,y+78,Math.max(bw,16),40,14);
+    const bg=g.createLinearGradient(x0,0,x0+bw,0);bg.addColorStop(0,COPPER_D);bg.addColorStop(1,c.rank<=3?"#ffd0a0":COPPER);g.fillStyle=bg;
+    if(c.rank===1){g.shadowColor=EMBER;g.shadowBlur=30*(.6+.4*Math.sin(t*4))}
+    g.fill();g.shadowBlur=0;
+    text(pct(c.usage*a),x0+maxW+150,y+110,{size:40,weight:900,align:"right",color:c.rank<=3?COPPER:TXT,font:"Inter Display"});
+    // samedi -> dimanche : symbole seul
+    const ma=eOut(p(t,1.4+i*.12,1.8+i*.12)); g.save();g.globalAlpha*=ma;sym(c.v.wknd,x0+maxW+130,y+52,26,MOVE[c.v.wknd].color);g.restore();
+    g.restore();});
+  const la=p(t,2.4,3.0);
+  { const s1="samedi → dimanche :", items=[["up","hausse"],["down","baisse"],["flat","dans la marge"]];
+    g.save();g.globalAlpha*=la;let x=W/2-360;text(s1,x,1830,{size:25,weight:600,color:MUTED,base:"middle"});x+=mw(s1,25,600)+20;
+    items.forEach(([k,l])=>{sym(k,x+11,1830,22,MOVE[k].color);x+=30;text(l,x,1830,{size:25,weight:600,color:MUTED,base:"middle"});x+=mw(l,25,600)+26;});
+    g.restore(); }
+  g.restore();
+}
+function outro(t){
+  background(t+T_OUTRO,"#c2361c",COPPER);
+  const a=eOut(p(t,0,.9)), fade=p(t,4.7,5.5), c=CARDS[0];
+  g.save();g.globalAlpha=a;
+  g.save();g.translate(W/2,560);const s=lerp(.7,1,a);g.scale(s,s);cardArt(c,0,0,370,t+T_OUTRO,{glow:1.6});g.restore();
+  text(c.name,W/2,960,{size:120,weight:900,align:"center",font:"Inter Display",maxW:980});
+  text("win condition n° 1 du week-end",W/2,1040,{size:52,weight:800,align:"center",maxW:980});
+  text(`${pct(c.usage)} des decks du Top 1000`,W/2,1120,{size:44,weight:800,align:"center",color:COPPER});
+  const b=p(t,.8,1.6);
+  const L=["Données : API officielle Clash Royale",`Top 1000 mondial · Path of Legends · ${DAYS_SHORT}`,`${nfr(BATTLES)} parties collectées · ${nfr(SIDES)} decks joués`,"Clash Royale Meta Tracker"];
+  L.forEach((s,i)=>text(s,W/2,1250+i*48,{size:29,weight:500,align:"center",color:MUTED,alpha:b}));
+  { const l0="Victoires :", l1="au-dessus de 50 % (marge de 95 %)", l2="dans la marge", fs=22;
+    const tot=mw(l0,fs,500)+14+30+mw(l1,fs,500)+26+30+mw(l2,fs,500);
+    g.save();g.globalAlpha*=b;let x=W/2-tot/2;
+    text(l0,x,1470,{size:fs,weight:500,color:DIM,base:"middle"}); x+=mw(l0,fs,500)+14;
+    sym("up",x+10,1470,20,MOVE.up.color); x+=30; text(l1,x,1470,{size:fs,weight:500,color:DIM,base:"middle"}); x+=mw(l1,fs,500)+26;
+    sym("flat",x+10,1470,20,MOVE.flat.color); x+=30; text(l2,x,1470,{size:fs,weight:500,color:DIM,base:"middle"});
+    g.restore(); }
+  text("Liste des win conditions établie pour cette vidéo (28 cartes)",W/2,1520,{size:22,weight:500,align:"center",color:DIM,alpha:b,maxW:960});
+  text("Pourcentages calculés pour qu'un joueur très actif ne pèse pas plus que les autres",W/2,1562,{size:22,weight:500,align:"center",color:DIM,alpha:b,maxW:960});
+  text("Contenu de fan, non affilié à Supercell ni approuvé par Supercell.",W/2,1604,{size:22,weight:500,align:"center",color:DIM,alpha:b});
+  g.restore();
+  if(fade>0){g.fillStyle=`rgba(0,0,0,${fade})`;g.fillRect(0,0,W,H)}
+}
+
+function render(t){
+  g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
+  if(t<T_CTX) intro(t);
+  else if(t<T_CARDS) context(t-T_CTX);
+  else if(t<T_RECAP){ for(let r=10;r>=1;r--){ if(t>=starts[r] && t<starts[r]+DUR(r)){ cardScene(CARDS[r-1],t-starts[r],DUR(r)); break; } } }
+  else if(t<T_OUTRO) recap(t-T_RECAP);
+  else outro(t-T_OUTRO);
+  if(t<.6){g.fillStyle=`rgba(0,0,0,${1-t/.6})`;g.fillRect(0,0,W,H)}
+}
+window.render=render;
+// Illustration officielle si img/<key>.png existe, sinon plaque procédurale originale (aucun échec de chargement bloquant).
+const loadImg=k=>new Promise(res=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>res();im.src='img/'+k+'.png'});
+window.ready=Promise.all([...CARDS.map(c=>loadImg(c.key)),document.fonts.load('900 100px "Inter Display"'),document.fonts.load('900 100px Inter'),document.fonts.load('500 100px Inter'),document.fonts.load('600 100px Inter'),document.fonts.load('700 100px Inter'),document.fonts.load('800 100px Inter')]).then(()=>true);
+if(!location.search.includes('render')){
+  window.ready.then(()=>{const t0=performance.now();(function loop(){render(((performance.now()-t0)/1000)%T_END);requestAnimationFrame(loop)})();});
+}
+</script></body></html>
