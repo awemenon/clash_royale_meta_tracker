@@ -62,7 +62,7 @@ const rankLabel=rm=>rm.kind==="new"?"NOUV.":rm.kind==="flat"?"=":(rm.d>0?"+":"�
 // ---- Images ----
 const IMG={};
 const load=(k,src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error(src));im.src=src;});
-const POSES=["neutre","parle","montre","surprise","desolee","clin","rire","cligne","salut1","salut2"];
+const POSES=["neutre","parle","montre","surprise","desolee","clin","rire","cligne","salut1","salut2","enthousiaste"];
 
 // ---- Plateau ----
 const SCR={x:84,y:330,w:907,h:530};  // écran du plateau, mesuré sur plateau.jpg (1080×1920)
@@ -75,6 +75,7 @@ function biche(pose,t,talking,x=SOLO.x){
   let k=pose; if(pose==="neutre"){k=talking&&mouth(t)?"parle":(blink(t)?"cligne":"neutre");}
   if(pose==="salut") k=Math.floor(t*3.2)%2?"salut2":"salut1";  // coucou : la main va et vient
   const im=IMG["biche_"+k],sz=1024*SOLO.s,br=1+.006*Math.sin(t*2.1);
+  if(k==="enthousiaste") x+=70;  // bras levés : décalée pour que le poing gauche reste dans l'image
   g.save();g.translate(x+sz/2,SOLO.desk);g.scale(1,br);g.drawImage(im,-sz/2,-830*SOLO.s,sz,sz);g.restore();}
 
 // ---- Habillage clair ----
@@ -126,7 +127,7 @@ function quote(c){const rm=c.v.rank,pl=/s$/.test(c.name);
   return [K(`Toujours n°${c.rank}, dans `),Au(pct(c.usage)),K(" des decks.")];}
 function poseFor(c){const rm=c.v.rank;
   if(rm.kind==="new") return "surprise"; if(rm.kind==="down"||c.v.usage==="down") return "desolee";
-  if(c.rank===1||rm.kind==="up") return "rire"; return "clin";}
+  if(c.rank===1) return "enthousiaste"; if(rm.kind==="up") return "rire"; return "clin";}
 
 // =====================================================================================
 // Scène « une carte » (u : temps local, D : durée, T : temps global)
