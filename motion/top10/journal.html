@@ -8,6 +8,7 @@
 // Données : window.JOUR, produit par motion/top10/jour.py (aucun chiffre calculé ici hors verdicts de Wilson, P2).
 // L'écran du plateau reprend la charte néon du Top 10 portrait (Inter Display, or, couleurs de rareté) ;
 // l'habillage du plateau (bandeaux, logo) est clair : blanc, turquoise, or.
+// Rendu : node ../portrait/render.js ../top10/journal.html <sortie.mp4> <audio.wav> ; images clés : key(rang).
 // Zone sûre TikTok : rien d'important sous SAFE_B ni à droite de SAFE_R entre y 700 et SAFE_B ; rien au-dessus de y ≈ 130.
 const W=1080, H=1920, SAFE_B=1480, SAFE_R=920;
 const cv=document.getElementById('c'), g=cv.getContext('2d');
@@ -98,10 +99,10 @@ function lowerThird(kicker,title,sub,a=1){
   text(sub,x+40,y+126,{size:24,weight:500,color:"#5a7286",maxW:w-70});}
 function bubble(segs,x,y,w,tail,a=1,size=40){
   if(a<=0)return; segs=segs.map(([s,c])=>[s.replace(/ ([!?;:])/g," $1"),c]);
-  const words=[];segs.forEach(([s,c])=>s.split(/(\s+)/).forEach(t=>{if(t)words.push([t,c]);}));
+  const words=[];segs.forEach(([s,c])=>s.split(/( +)/).forEach(t=>{if(t)words.push([t,c]);}));
   const lines=[[]];let lw=0;const maxw=w-56;
-  words.forEach(([t,c])=>{const tw=mw(t,size,700);if(/^\s+$/.test(t)){if(lw>0){lines[lines.length-1].push([t,c]);lw+=tw;}return;}
-    if(lw+tw>maxw&&lw>0){const L=lines[lines.length-1];while(L.length&&/^\s+$/.test(L[L.length-1][0]))L.pop();lines.push([]);lw=0;}
+  words.forEach(([t,c])=>{const tw=mw(t,size,700);if(/^ +$/.test(t)){if(lw>0){lines[lines.length-1].push([t,c]);lw+=tw;}return;}
+    if(lw+tw>maxw&&lw>0){const L=lines[lines.length-1];while(L.length&&/^ +$/.test(L[L.length-1][0]))L.pop();lines.push([]);lw=0;}
     lines[lines.length-1].push([t,c]);lw+=tw;});
   const lh=size*1.22,h=lines.length*lh+40,s=eBack(clamp(a)),bx=clamp(tail[0]+30,x+44,x+w-44);
   g.save();g.translate(tail[0],tail[1]);g.scale(s,s);g.translate(-tail[0],-tail[1]);g.globalAlpha*=clamp(a*3);
@@ -132,7 +133,7 @@ function poseFor(c){const rm=c.v.rank;
 function sceneCard(u,D,T,c){
   g.drawImage(IMG.plateau,0,0,W,H);screenBase();
   const R=RAR[c.rarity]||RAR.common, top3=c.rank<=3, s=SCR;
-  g.save();rr(s.x,s.y,s.w,s.h,6);g.clip();
+  g.save();rr(s.x,s.y,s.w,s.h,6);g.clip();wipe(u);
   // halo de rareté derrière la carte
   const cx=s.x+135, cy=s.y+178, cw=180, ch=cw*420/285;
   const hg=g.createRadialGradient(cx,cy,0,cx,cy,260);hg.addColorStop(0,R.a+"55");hg.addColorStop(1,"transparent");g.fillStyle=hg;g.fillRect(s.x,s.y,s.w,s.h);
@@ -174,9 +175,117 @@ function sceneCard(u,D,T,c){
   lowerThird(c.rank<=3?"LE PODIUM":"LE TOP 10 DU JOUR",`N°${c.rank} · ${c.name}`,"part des decks du Top 1000 qui contiennent la carte",p(u,.1,.55));
 }
 
+// ---- Volet turquoise à l'entrée d'une scène (l'écran se remplit de gauche à droite) ----
+function wipe(u){const k=eOut(p(u,0,.4)),x=SCR.x+SCR.w*k;
+  g.beginPath();g.rect(SCR.x,SCR.y,SCR.w*k,SCR.h);g.clip();
+  if(k<1){g.fillStyle=P.teal;g.fillRect(x-8,SCR.y,16,SCR.h);}}
+const nfr=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ");
+const dint=n=>n===0?"0":(n>0?"+":"−")+nfr(Math.abs(n));
+const DSHORT=iso=>{const [y,m,d]=iso.split('-');return `${+d} ${MOIS[+m-1]}`;};
+const CX=610; // centre des textes de l'écran, décalé à droite de la tête de la Biche
+
+function sceneIntro(u,D,T){
+  g.drawImage(IMG.plateau,0,0,W,H);screenBase();
+  g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,6);g.clip();
+  const a=eOut(p(u,.3,1.1)), s_=lerp(1.8,1,a);
+  const tg=g.createLinearGradient(0,SCR.y+60,0,SCR.y+330);tg.addColorStop(0,"#fff6c9");tg.addColorStop(.5,GOLD);tg.addColorStop(1,"#d97a00");
+  g.save();g.translate(CX,SCR.y+250);g.scale(s_,s_);g.globalAlpha*=a;g.font='900 210px "Inter Display", Inter';g.textAlign="center";
+  g.shadowColor="#ffb300aa";g.shadowBlur=60;g.fillStyle=tg;g.fillText("TOP 10",0,0);g.restore();
+  text("LES CARTES LES PLUS JOUÉES",CX,SCR.y+330,{size:40,weight:900,align:"center",alpha:p(u,1,1.5),spacing:3,maxW:780});
+  text("par les 1000 meilleurs joueurs du monde",CX,SCR.y+380,{size:28,weight:500,color:MUTED,align:"center",alpha:p(u,1.3,1.8)});
+  g.restore();
+  bug();
+  biche(u>D-1.1?"clin":"neutre",T,u>1.2&&u<D-1.2);
+  bubble([K("Bonjour ! Voici le Top 10 des cartes les plus jouées du "),Au(DSHORT(J.DAY)),K(".")],330,990,SAFE_R-330,SOLO.mouth,p(u,1.1,1.4));
+  lowerThird("LE TOP 10 DU JOUR",DLONG(J.DAY),"Top 1000 mondial · Path of Legends",p(u,.4,.9));
+}
+function sceneContext(u,D,T){
+  g.drawImage(IMG.plateau,0,0,W,H);screenBase();
+  g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,6);g.clip();g.save();wipe(u);
+  const s=SCR,a=p(u,.2,.7);
+  text(`LE ${DSHORT(J.DAY).toUpperCase()}, ON A COLLECTÉ`,CX,s.y+62,{size:26,weight:700,color:MUTED,align:"center",spacing:3,alpha:a});
+  g.save();g.shadowColor="#5d7bff";g.shadowBlur=40;text(nfr(J.BATTLES*eOut(p(u,.3,2))),CX,s.y+170,{size:110,weight:900,align:"center",font:"Inter Display",alpha:a});g.restore();
+  text("PARTIES",CX,s.y+215,{size:36,weight:800,color:GOLD,align:"center",spacing:10,alpha:a});
+  {const d=J.BATTLES-J.PREV_BATTLES,k=d>0?"up":d<0?"down":"flat";movePill(k,`${dint(d)} · ${d>=0?"+":"−"}${fr(Math.abs(d)/J.PREV_BATTLES*100)} %`,CX,s.y+262,{size:26,alpha:eOut(p(u,1.4,1.8))});}
+  const b=p(u,3.6,4.2);
+  g.save();g.shadowColor=GOLD;g.shadowBlur=40;text(nfr(J.SIDES*eOut(p(u,3.7,5.2))),CX,s.y+400,{size:110,weight:900,color:GOLD,align:"center",font:"Inter Display",alpha:b});g.restore();
+  text("DECKS JOUÉS",CX,s.y+445,{size:36,weight:800,align:"center",spacing:8,alpha:b});
+  {const d=J.SIDES-J.PREV_SIDES,k=d>0?"up":d<0?"down":"flat";movePill(k,`${dint(d)} · ${d>=0?"+":"−"}${fr(Math.abs(d)/J.PREV_SIDES*100)} %`,CX,s.y+492,{size:26,alpha:eOut(p(u,5,5.4))});}
+  g.restore();g.restore();
+  bug();
+  biche("neutre",T,(u>.6&&u<3.4)||(u>3.9&&u<D-.6));
+  if(u<3.6) bubble([K(`Le ${DSHORT(J.DAY)}, on a analysé `),Au(`${nfr(J.BATTLES)} parties`),K(" du Top 1000 !")],330,990,SAFE_R-330,SOLO.mouth,p(u,.5,.8));
+  else bubble([K("Entre deux joueurs du Top 1000, une partie compte "),Au("2 decks"),K(" ; contre un autre joueur, 1 seul.")],330,990,SAFE_R-330,SOLO.mouth,p(u,3.8,4.1));
+  lowerThird("LES CHIFFRES DU JOUR",`${nfr(J.SIDES)} decks joués`,`évolution par rapport au ${DSHORT(J.PREV)}`,1);
+}
+function sceneRecap(u,D,T){
+  g.drawImage(IMG.plateau,0,0,W,H);
+  // zoom de l'écran vers un panneau plein cadre (dans la zone sûre)
+  const z=eOut(p(u,0,.6)), B={x:40,y:300,w:SAFE_R-40,h:SAFE_B-20-300};
+  const x=lerp(SCR.x,B.x,z),y=lerp(SCR.y,B.y,z),w=lerp(SCR.w,B.w,z),h=lerp(SCR.h,B.h,z);
+  g.save();g.shadowColor="rgba(19,49,74,.5)";g.shadowBlur=40*z;rr(x,y,w,h,14);const bg=g.createLinearGradient(0,y,0,y+h);bg.addColorStop(0,"#0a1030");bg.addColorStop(1,"#05060f");g.fillStyle=bg;g.fill();g.restore();
+  rr(x,y,w,h,14);g.strokeStyle=P.gold;g.lineWidth=4;g.stroke();
+  const a=p(u,.5,.9), out=p(u,D-.5,D);
+  g.save();g.globalAlpha=a*(1-out);rr(B.x,B.y,B.w,B.h,14);g.clip();
+  text("LE CLASSEMENT",B.x+B.w/2,B.y+78,{size:66,weight:900,align:"center",font:"Inter Display"});
+  text(`Part des decks du Top 1000 · ${DSHORT(J.DAY)} · ${nfr(J.SIDES)} decks`,B.x+B.w/2,B.y+118,{size:24,weight:500,color:MUTED,align:"center",maxW:B.w-60});
+  const rowH=95,y0=B.y+150,x0=B.x+200,maxW=B.w-200-40-120,max=.40;
+  CARDS.forEach((c,i)=>{const yy=y0+i*rowH,al=p(u,.7+i*.12,1.1+i*.12);if(al<=0)return;const R=RAR[c.rarity]||RAR.common,gr=eOut(p(u,.9+i*.12,1.9+i*.12));
+    g.save();g.globalAlpha*=al;g.translate((1-eOut(al))*-50,0);
+    text("#"+c.rank,B.x+58,yy+rowH/2-6,{size:36,weight:900,align:"center",color:c.rank<=3?GOLD:MUTED,font:"Inter Display"});
+    const rm=c.v.rank,M=MOVE[rm.kind],lab=rankLabel(rm),fs=lab.length>3?17:22,pw=mw(lab,fs,800)+34;
+    rr(B.x+58-pw/2,yy+rowH/2+6,pw,32,16);g.fillStyle=M.color+"24";g.fill();sym(rm.kind,B.x+58-pw/2+15,yy+rowH/2+22,16,M.color);
+    text(lab,B.x+58-pw/2+27,yy+rowH/2+23,{size:fs,weight:800,color:M.color,base:"middle"});
+    const th=82,tw=th*285/420;g.drawImage(IMG["card_"+c.key],B.x+108,yy+(rowH-th)/2,tw,th);
+    text(c.name,x0,yy+40,{size:32,weight:800,maxW:maxW-10});
+    rr(x0,yy+54,maxW,26,9);g.fillStyle="rgba(255,255,255,.06)";g.fill();
+    const bw=Math.max(1,c.usage/max*maxW*gr);rr(x0,yy+54,bw,26,9);const bgr=g.createLinearGradient(x0,0,x0+bw,0);bgr.addColorStop(0,R.a+"88");bgr.addColorStop(1,R.a);g.fillStyle=bgr;g.fill();
+    text(pct(c.usage*gr),B.x+B.w-30,yy+76,{size:32,weight:900,align:"right",color:c.rank<=3?GOLD:TXT,font:"Inter Display"});
+    g.restore();});
+  const outs=J.OUT_OF_TOP.length?`Sortent du Top 10 : ${J.OUT_OF_TOP.map(o=>`${o.name} (${o.rank}e)`).join(", ")}`:"Aucune sortie du Top 10";
+  text(`Places gagnées / perdues depuis le ${DSHORT(J.PREV)} · ${outs}`,B.x+B.w/2,B.y+B.h-22,{size:21,weight:500,color:MUTED,align:"center",alpha:p(u,2.2,2.8),maxW:B.w-50});
+  g.restore();
+  bug();
+}
+function sceneOutro(u,D,T){
+  g.drawImage(IMG.plateau,0,0,W,H);screenBase();
+  g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,6);g.clip();g.save();wipe(u);
+  const L=SCR.x+50;
+  text("SOURCES & MÉTHODE",L,SCR.y+70,{size:34,weight:900,color:GOLD,spacing:3,font:"Inter Display"});
+  ["Données : API officielle Clash Royale",`Top 1000 mondial · Path of Legends · ${DLONG(J.DAY)}`,`${nfr(J.BATTLES)} parties · ${nfr(J.SIDES)} decks joués`,
+   "Pourcentages pondérés : un joueur très actif ne pèse pas plus",
+   "Gris (●) : variation dans la marge d'incertitude (95 %)","Contenu de fan, non affilié à Supercell ni approuvé par Supercell"]
+   .forEach((l,i)=>text(l,L,SCR.y+130+i*50,{size:25,weight:500,color:i===5?MUTED:TXT,alpha:p(u,.3+i*.12,.6+i*.12),maxW:SAFE_R-L-20}));
+  g.restore();g.restore();
+  bug();
+  biche(u>D-2.2?"clin":"neutre",T,u>.6&&u<D-2.3);
+  bubble([K("C'est tout pour aujourd'hui ! "),Au("À demain"),K(" pour un nouveau Top 10.")],330,990,SAFE_R-330,SOLO.mouth,p(u,.5,.8));
+  lowerThird("LE TOP 10 DU JOUR","À demain !","Clash Royale Meta Tracker",1);
+  const f=p(u,D-.8,D);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
+}
+
+// ---- Déroulé ----
+const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
+add(sceneIntro,6);add(sceneContext,8);
+for(let r=10;r>=1;r--) add(sceneCard,r<=3?6.5:5,CARDS[r-1]);
+add(sceneRecap,9.5);add(sceneOutro,6);
+const T_END=T0;
+const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
+  if(n==="sceneIntro") CUES.push({t:sc.t0+.3,k:"fanfare"}); else CUES.push({t:sc.t0,k:"whoosh"});
+  if(n==="sceneCard"){const c=sc.args[0],rm=c.v.rank.kind;
+    if(rm!=="flat") CUES.push({t:sc.t0+.55,k:rm==="down"?"down":"up"});
+    if(c.v.usage!=="flat") CUES.push({t:sc.t0+2.2,k:c.v.usage});
+    if(c.rank===1) CUES.push({t:sc.t0+.3,k:"fanfare"});}
+  if(n==="sceneRecap") CUES.push({t:sc.t0+.6,k:"up"});});
+window.TIMELINE={T_END,CUES,scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
+function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
+  const sc=SC.find(s=>T>=s.t0&&T<s.t0+s.D)||SC[SC.length-1];sc.fn(T-sc.t0,sc.D,T,...sc.args);
+  if(T<.5){g.fillStyle=`rgba(0,0,0,${1-T/.5})`;g.fillRect(0,0,W,H);}}
+window.render=render;
+
 window.key=n=>{g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);sceneCard(3.6,5,40,CARDS[n-1]);};
 window.ready=Promise.all([load("plateau","art/plateau.jpg"),...POSES.map(k=>load("biche_"+k,`art/biche_${k}.png`)),
   ...CARDS.map(c=>load("card_"+c.key,`../portrait/img/${c.key}.png`)),
   ...["500","700","800","900"].map(w=>document.fonts.load(`${w} 40px Inter`)),document.fonts.load('900 40px "Inter Display"'),document.fonts.load('600 40px "Inter Display"')]).then(()=>true);
-if(!location.search.includes('render')) window.ready.then(()=>key(+(new URLSearchParams(location.search).get('k')||3)));
+if(!location.search.includes('render')) window.ready.then(()=>{const t0=performance.now();(function loop(){render(((performance.now()-t0)/1000)%T_END);requestAnimationFrame(loop)})();});
 </script></body></html>

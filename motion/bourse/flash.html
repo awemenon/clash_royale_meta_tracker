@@ -132,11 +132,11 @@ function chart(r,dir,x,y,w,h,prog=1){
 function bubble(segs,x,y,w,tail,a=1,size=40){
   if(a<=0) return;
   segs=segs.map(([s,c])=>[s.replace(/ ([!?;:])/g,"\u00a0$1"),c]);
-  const words=[];segs.forEach(([s,c])=>s.split(/(\s+)/).forEach(t=>{if(t)words.push([t,c]);}));
+  const words=[];segs.forEach(([s,c])=>s.split(/( +)/).forEach(t=>{if(t)words.push([t,c]);}));
   const lines=[[]];let lw=0;const maxw=w-56;
   words.forEach(([t,c])=>{const tw=mw(t,size,600,F.title);
-    if(/^\s+$/.test(t)){if(lw>0){lines[lines.length-1].push([t,c]);lw+=tw;}return;}
-    if(lw+tw>maxw&&lw>0){const L=lines[lines.length-1];while(L.length&&/^\s+$/.test(L[L.length-1][0]))L.pop();lines.push([]);lw=0;}
+    if(/^ +$/.test(t)){if(lw>0){lines[lines.length-1].push([t,c]);lw+=tw;}return;}
+    if(lw+tw>maxw&&lw>0){const L=lines[lines.length-1];while(L.length&&/^ +$/.test(L[L.length-1][0]))L.pop();lines.push([]);lw=0;}
     lines[lines.length-1].push([t,c]);lw+=tw;});
   const lh=size*1.2, h=lines.length*lh+40, s=eBack(clamp(a));
   const bx=clamp(tail[0]+30,x+44,x+w-44);
