@@ -15,3 +15,6 @@ data/raw/
 # Secrets locaux
 .env
 .env.*
+
+# planches d’aperçu des vidéos (motion/fabriquer.sh --apercu)
+motion/*/apercu_*.jpg

@@ -2,7 +2,11 @@
 <html><head><meta charset="utf-8"><title>Le Top 10 du jour</title>
 <style>html,body{margin:0;background:#0d1a2e;overflow:hidden}canvas{display:block}</style>
 </head><body><canvas id="c" width="1080" height="1920"></canvas>
-<script src="jour_2026-11-28.js"></script>
+<script>
+// Date des données : ?d=AAAA-MM-JJ (défaut : 2026-11-28) ; charge jour_<date>.js produit par le script de données.
+window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-11-28";
+document.write('<script src="jour_'+window.DATE+'.js"><\/script>');
+</script>
 <script>
 // « Le Top 10 du jour » : le Top 10 quotidien en plateau, présenté par la Biche.
 // Données : window.JOUR, produit par motion/top10/jour.py (aucun chiffre calculé ici hors verdicts de Wilson, P2).

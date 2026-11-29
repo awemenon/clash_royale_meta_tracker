@@ -6,7 +6,11 @@
 html,body{margin:0;background:#1d1a16;overflow:hidden}canvas{display:block}
 </style>
 </head><body><canvas id="c" width="1080" height="1920"></canvas>
-<script src="semaine_2026-11-28.js"></script>
+<script>
+// Date des données : ?d=AAAA-MM-JJ (défaut : 2026-11-28) ; charge semaine_<date>.js produit par le script de données.
+window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-11-28";
+document.write('<script src="semaine_'+window.DATE+'.js"><\/script>');
+</script>
 <script>
 // « Flash Bourse du Méta » : vidéo hebdo des hausses / baisses d'usage (Top 1000).
 // Données : window.SEMAINE, produit par motion/bourse/semaine.py (aucun chiffre calculé ici, P2) ;

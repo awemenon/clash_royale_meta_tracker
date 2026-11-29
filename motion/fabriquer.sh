@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Fabrique une vidéo du projet à partir des snapshots (méthode : .claude/skills/video/SKILL.md).
+#   motion/fabriquer.sh top10 <AAAA-MM-JJ> [--apercu]                       « Le Top 10 du jour » (la Biche)
+#   motion/fabriquer.sh flash <AAAA-MM-JJ> [--apercu] [--a-suivre ID,ID]    « Flash Bourse du Méta » (semaine finissant ce jour)
+# --apercu : données + contrôles + planche d'aperçu seulement (pas de rendu, ~15 s).
+# Sortie : motion/top10/top10_du_jour_<date>.mp4 ou motion/bourse/flash_bourse_<date>.mp4 (≈ 3 min de rendu).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+EMISSION=${1:?émission : top10 ou flash}; D=${2:?date AAAA-MM-JJ}; shift 2
+APERCU=0; A_SUIVRE=""
+while [ $# -gt 0 ]; do case "$1" in --apercu) APERCU=1;; --a-suivre) A_SUIVRE="$2"; shift;; *) echo "option inconnue : $1"; exit 2;; esac; shift; done
+TMP=$(mktemp -d)
+case "$EMISSION" in
+  top10) DIR=motion/top10; PAGE=journal.html; DATA=$DIR/jour_$D.js; OUT=$DIR/top10_du_jour_$D.mp4
+         python3 -I motion/top10/jour.py "$D" > "$DATA";;
+  flash) DIR=motion/bourse; PAGE=flash.html; DATA=$DIR/semaine_$D.js; OUT=$DIR/flash_bourse_$D.mp4
+         python3 -I motion/bourse/semaine.py "$D" --js ${A_SUIVRE:+--a-suivre "$A_SUIVRE"} > "$DATA";;
+  *) echo "émission inconnue : $EMISSION (top10 | flash)"; exit 2;;
+esac
+echo "données : $DATA"
+# Contrôles : illustration présente pour chaque carte, nom français connu (sinon nom anglais de l'API à l'écran)
+python3 -I - "$DATA" <<'PY'
+import json,sys,os
+d=json.loads(open(sys.argv[1]).read().split('=',1)[1].rstrip().rstrip(';'))
+cards=d.get('CARDS') or (d.get('up',[])+d.get('down',[]))
+bad=[c['key'] for c in cards if not os.path.exists(f"motion/portrait/img/{c['key']}.png")]
+en=[c['name'] for c in cards if not c.get('name_fr',True)]
+print('cartes :',', '.join(c['name'] for c in cards))
+if en: print('ATTENTION nom français inconnu (ajouter dans motion/cartes.json) :',', '.join(en))
+if bad: print('ERREUR illustration manquante dans motion/portrait/img/ :',', '.join(bad)); sys.exit(1)
+PY
+node motion/outils.js apercu "$DIR/$PAGE?d=$D" "$TMP/apercu.jpg"
+if [ "$APERCU" = 1 ]; then cp "$TMP/apercu.jpg" "$DIR/apercu_$D.jpg"; echo "planche : $DIR/apercu_$D.jpg (à relire, ne pas commiter)"; exit 0; fi
+node motion/outils.js timeline "$DIR/$PAGE?d=$D" > "$TMP/timeline.json"
+python3 "$DIR/audio.py" "$(cat "$TMP/timeline.json")" "$TMP/audio.wav"
+node motion/portrait/render.js "../${DIR#motion/}/$PAGE?d=$D" "$PWD/$OUT" "$TMP/audio.wav" | tail -1
+ffprobe -v error -show_entries format=duration:stream=width,height -of csv=p=0 "$OUT" | tr '\n' ' '; echo
+echo "vidéo : $OUT"
