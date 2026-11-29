@@ -195,3 +195,4 @@
 | 2026-11-21 | Reprise. Délégations parallèles : L79 → gameplay-developer, L80 → ui-designer (D117). Vidéo du 20/11 en cours (game-artist). |
 | 2026-11-21 | « Stop » de l'humain : L79, L80 et la vidéo du 20/11 arrêtés ; travail en cours laissé non commité dans l'arbre de travail. |
 | 2026-11-29 | Illustrations de toutes les cartes du catalogue (`data/cards/catalog.json`) ajoutées à `motion/portrait/img/` depuis RoyaleAPI/cr-api-assets : 159 nouvelles (cartes, `-ev1`, `-hero`), 170 au total. Ronin, Minion Giant et 14 variantes évo/héros ajoutées ensuite depuis api-assets.clashroyale.com (autorisé par l'humain), mises au format 302×363 ; 186 images au total. |
+| 2026-11-29 | Toutes les illustrations de `motion/portrait/img/` (186) remplacées par les fichiers officiels `api-assets.clashroyale.com` (285×420, non retouchés) ; les pages des vidéos dessinent les cartes à ce ratio (hauteur inchangée). MP4 existants non regénérés. |

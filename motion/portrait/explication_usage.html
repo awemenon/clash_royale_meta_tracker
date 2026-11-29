@@ -103,7 +103,7 @@ function elixirDrop(cx,cy,r,n,alpha=1){
   g.restore();
 }
 function cardArt(c,cx,cy,w,t,{glow=1,rays=true,drop=true}={}){
-  const img=IMG[c.key], h=w*363/302, R=RAR[c.rarity];
+  const img=IMG[c.key], h=w*363/302, R=RAR[c.rarity]; w=h*285/420; // largeur au format officiel (285×420), hauteur inchangée
   if(rays){
     g.save();g.translate(cx,cy);g.rotate(t*.25);
     for(let i=0;i<14;i++){g.rotate(Math.PI/7);g.beginPath();g.moveTo(0,0);g.lineTo(w*1.4,-w*.13);g.lineTo(w*1.4,w*.13);g.closePath();
@@ -112,7 +112,7 @@ function cardArt(c,cx,cy,w,t,{glow=1,rays=true,drop=true}={}){
     const hg=g.createRadialGradient(cx,cy,0,cx,cy,w*.95);hg.addColorStop(0,R.a+"66");hg.addColorStop(1,"transparent");
     g.globalAlpha=glow*.9;g.fillStyle=hg;g.fillRect(cx-w*1.2,cy-w*1.2,w*2.4,w*2.4);g.globalAlpha=1;
   }
-  g.save();g.shadowColor=R.a;g.shadowBlur=50*glow;g.drawImage(img,cx-w/2,cy-h/2,w,h);g.restore();
+  g.save();g.shadowColor=R.a;g.shadowBlur=50*glow;g.drawImage(img,cx-h*285/840,cy-h/2,h*285/420,h);g.restore();
   g.save();rr(cx-w/2+w*.06,cy-h/2+h*.06,w*.88,h*.88,w*.06);g.clip();
   const sx=cx-w*1.5+((t*.45)%2.4)*w*1.4;const sh=g.createLinearGradient(sx,cy-h/2,sx+w*.45,cy+h/2);
   sh.addColorStop(0,"transparent");sh.addColorStop(.5,"rgba(255,255,255,.18)");sh.addColorStop(1,"transparent");g.fillStyle=sh;g.fillRect(cx-w/2,cy-h/2,w,h);g.restore();
@@ -132,7 +132,7 @@ function deck(x,y,s,lit,a=1,pop=1){
   if(lit){g.shadowColor=LIT;g.shadowBlur=28*s;}g.fill();g.shadowBlur=0;
   g.lineWidth=2;g.strokeStyle=lit?LIT:"rgba(255,255,255,.14)";g.stroke();
   for(let i=0;i<8;i++){const cx=(i%4)*26*s, cy=Math.floor(i/4)*32*s;
-    if(lit&&i===0){g.drawImage(IMG[BARREL.key],cx-2*s,cy-2*s,26*s,32*s*1.0);continue;}
+    if(lit&&i===0){g.drawImage(IMG[BARREL.key],cx-2*s+(26-32*285/420)*s/2,cy-2*s,32*s*285/420,32*s);continue;}
     rr(cx,cy,22*s,28*s,4*s);g.fillStyle=lit?"rgba(214,140,255,.55)":"rgba(255,255,255,.16)";g.fill();}
   g.restore();
 }
@@ -308,7 +308,7 @@ function bonus(t){ // 68 – 76 s : la somme des usages dépasse 100 %
   rise("et pas 100 %",W/2,730,p(t,2.3,2.8),{size:48,weight:700,align:"center",color:MUTED});
   const iw=170, ih=iw*363/302, gap=26, x0=W/2-(4*iw+3*gap)/2, y0=800;
   DECK8.forEach((k,i)=>{const a=p(t,3+i*.15,3.4+i*.15); if(a<=0) return; const x=x0+(i%4)*(iw+gap), y=y0+Math.floor(i/4)*(ih+gap);
-    g.save();g.globalAlpha*=a;g.translate(x+iw/2,y+ih/2);const k2=eBack(a);g.scale(k2,k2);g.drawImage(IMG[k],-iw/2,-ih/2,iw,ih);g.restore();});
+    g.save();g.globalAlpha*=a;g.translate(x+iw/2,y+ih/2);const k2=eBack(a);g.scale(k2,k2);g.drawImage(IMG[k],-ih*285/840,-ih/2,ih*285/420,ih);g.restore();});
   rise("Un deck contient 8 cartes :",W/2,1340,p(t,4.4,5),{size:46,weight:800,align:"center"});
   rise("il compte une fois pour chacune",W/2,1405,p(t,4.6,5.2),{size:46,weight:800,align:"center"});
   rise("8 cartes × 100 % = 800 %",W/2,1520,p(t,5.4,6),{size:52,weight:900,align:"center",color:GOLD,font:"Inter Display"});

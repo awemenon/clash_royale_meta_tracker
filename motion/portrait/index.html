@@ -97,7 +97,7 @@ function elixirDrop(cx,cy,r,n,alpha=1){
 
 // ---- Carte officielle avec halo ----
 function cardArt(c,cx,cy,w,t,{glow=1,rays=true,drop=true}={}){
-  const img=IMG[c.key], h=w*363/302, R=RAR[c.rarity];
+  const img=IMG[c.key], h=w*363/302, R=RAR[c.rarity]; w=h*285/420; // largeur au format officiel (285×420), hauteur inchangée
   if(rays){
     g.save();g.translate(cx,cy);g.rotate(t*.25);
     for(let i=0;i<14;i++){g.rotate(Math.PI/7);g.beginPath();g.moveTo(0,0);g.lineTo(w*1.4,-w*.13);g.lineTo(w*1.4,w*.13);g.closePath();
@@ -106,7 +106,7 @@ function cardArt(c,cx,cy,w,t,{glow=1,rays=true,drop=true}={}){
     const hg=g.createRadialGradient(cx,cy,0,cx,cy,w*.95);hg.addColorStop(0,R.a+"66");hg.addColorStop(1,"transparent");
     g.globalAlpha=glow*.9;g.fillStyle=hg;g.fillRect(cx-w*1.2,cy-w*1.2,w*2.4,w*2.4);g.globalAlpha=1;
   }
-  g.save();g.shadowColor=R.a;g.shadowBlur=50*glow;g.drawImage(img,cx-w/2,cy-h/2,w,h);g.restore();
+  g.save();g.shadowColor=R.a;g.shadowBlur=50*glow;g.drawImage(img,cx-h*285/840,cy-h/2,h*285/420,h);g.restore();
   // reflet qui passe
   g.save();rr(cx-w/2+w*.06,cy-h/2+h*.06,w*.88,h*.88,w*.06);g.clip();
   const sx=cx-w*1.5+((t*.45)%2.4)*w*1.4;const sh=g.createLinearGradient(sx,cy-h/2,sx+w*.45,cy+h/2);
@@ -269,7 +269,7 @@ function recap(t){
     const al=p(t,.4+i*.14,.8+i*.14); if(al<=0) return;
     g.save();g.globalAlpha*=al;g.translate((1-eOut(al))*-60,0);
     text("#"+c.rank,70,y+rowH/2+14,{size:44,weight:900,align:"center",color:c.rank<=3?GOLD:MUTED,font:"Inter Display"});
-    const tw=112, th=tw*363/302;g.drawImage(IMG[c.key],120,y+(rowH-th)/2,tw,th);
+    const tw=112, th=tw*363/302;g.drawImage(IMG[c.key],120+(tw-th*285/420)/2,y+(rowH-th)/2,th*285/420,th);
     text(c.name,x0,y+58,{size:38,weight:800,maxW:560});
     const bw=c.usage/max*maxW*a;
     rr(x0,y+80,maxW,40,12);g.fillStyle="rgba(255,255,255,.06)";g.fill();
