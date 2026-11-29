@@ -198,3 +198,4 @@
 | 2026-11-29 | Toutes les illustrations de `motion/portrait/img/` (186) remplacées par les fichiers officiels `api-assets.clashroyale.com` (285×420, non retouchés) ; les pages des vidéos dessinent les cartes à ce ratio (hauteur inchangée). MP4 existants non regénérés. |
 | 2026-11-29 | Vidéo du 25/11 (évolution vs 24/11) : nouvelle mise en page « zone sûre TikTok » demandée par l'humain (rien sous y = 1480, contenu centré à gauche des boutons, variation de rang à droite du badge, variation d'usage à droite du pourcentage). Entrées : Mère sorcière (#7), Bouliste (#10) ; sorties : Fournaise, Sorcier de glace. |
 | 2026-11-29 | Vidéos du 26, 27 et 28/11 (zone sûre TikTok) : même Top 10 qu'au 25/11, Squelettes n°1 ; collecte en baisse le 27/11 (17 487 parties, −16,7 %) et le 28/11 (16 802). |
+| 2026-11-29 | Dépôt passé en public (D118) ; historique vérifié sans secret. `main` avancé jusqu'à `812b923`. |
