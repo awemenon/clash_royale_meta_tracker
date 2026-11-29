@@ -21,7 +21,7 @@
 "key": "giant",
 "type": "troop",
 "en": "Giant",
-"fr": null
+"fr": "Géant"
 },
 "26000004": {
 "key": "pekka",
@@ -39,7 +39,7 @@
 "key": "balloon",
 "type": "troop",
 "en": "Balloon",
-"fr": null
+"fr": "Ballon"
 },
 "26000007": {
 "key": "witch",
@@ -57,7 +57,7 @@
 "key": "golem",
 "type": "troop",
 "en": "Golem",
-"fr": null
+"fr": "Golem"
 },
 "26000010": {
 "key": "skeletons",
@@ -123,13 +123,13 @@
 "key": "giant-skeleton",
 "type": "troop",
 "en": "Giant Skeleton",
-"fr": null
+"fr": "Squelette géant"
 },
 "26000021": {
 "key": "hog-rider",
 "type": "troop",
 "en": "Hog Rider",
-"fr": null
+"fr": "Chevaucheur de cochon"
 },
 "26000022": {
 "key": "minion-horde",
@@ -147,7 +147,7 @@
 "key": "royal-giant",
 "type": "troop",
 "en": "Royal Giant",
-"fr": null
+"fr": "Géant royal"
 },
 "26000025": {
 "key": "guards",
@@ -171,13 +171,13 @@
 "key": "three-musketeers",
 "type": "troop",
 "en": "Three Musketeers",
-"fr": null
+"fr": "Trois mousquetaires"
 },
 "26000029": {
 "key": "lava-hound",
 "type": "troop",
 "en": "Lava Hound",
-"fr": null
+"fr": "Molosse de lave"
 },
 "26000030": {
 "key": "ice-spirit",
@@ -195,7 +195,7 @@
 "key": "miner",
 "type": "troop",
 "en": "Miner",
-"fr": null
+"fr": "Mineur"
 },
 "26000033": {
 "key": "sparky",
@@ -219,7 +219,7 @@
 "key": "battle-ram",
 "type": "troop",
 "en": "Battle Ram",
-"fr": null
+"fr": "Bélier de combat"
 },
 "26000037": {
 "key": "inferno-dragon",
@@ -309,7 +309,7 @@
 "key": "ram-rider",
 "type": "troop",
 "en": "Ram Rider",
-"fr": null
+"fr": "Chevaucheuse de bélier"
 },
 "26000052": {
 "key": "zappies",
@@ -339,7 +339,7 @@
 "key": "skeleton-barrel",
 "type": "troop",
 "en": "Skeleton Barrel",
-"fr": null
+"fr": "Tonneau à squelettes"
 },
 "26000057": {
 "key": "flying-machine",
@@ -351,7 +351,7 @@
 "key": "wall-breakers",
 "type": "troop",
 "en": "Wall Breakers",
-"fr": null
+"fr": "Briseurs de murs"
 },
 "26000059": {
 "key": "royal-hogs",
@@ -363,7 +363,7 @@
 "key": "goblin-giant",
 "type": "troop",
 "en": "Goblin Giant",
-"fr": null
+"fr": "Géant gobelin"
 },
 "26000061": {
 "key": "fisherman",
@@ -405,7 +405,7 @@
 "key": "elixir-golem",
 "type": "troop",
 "en": "Elixir Golem",
-"fr": null
+"fr": "Golem d'élixir"
 },
 "26000068": {
 "key": "battle-healer",
@@ -501,7 +501,7 @@
 "key": "electro-giant",
 "type": "troop",
 "en": "Electro Giant",
-"fr": null
+"fr": "Géant électrique"
 },
 "26000086": {
 "key": "raging-prince",
@@ -531,7 +531,7 @@
 "key": "mortar",
 "type": "building",
 "en": "Mortar",
-"fr": null
+"fr": "Mortier"
 },
 "27000003": {
 "key": "inferno-tower",
@@ -567,7 +567,7 @@
 "key": "x-bow",
 "type": "building",
 "en": "X-Bow",
-"fr": null
+"fr": "Arc-X"
 },
 "27000009": {
 "key": "tombstone",
@@ -591,7 +591,7 @@
 "key": "goblin-drill",
 "type": "building",
 "en": "Goblin Drill",
-"fr": null
+"fr": "Foreuse gobeline"
 },
 "27000014": {
 "key": "party-hut",
@@ -627,7 +627,7 @@
 "key": "goblin-barrel",
 "type": "spell",
 "en": "Goblin Barrel",
-"fr": null
+"fr": "Tonneau de gobelins"
 },
 "28000005": {
 "key": "freeze",
@@ -663,7 +663,7 @@
 "key": "graveyard",
 "type": "spell",
 "en": "Graveyard",
-"fr": null
+"fr": "Cimetière"
 },
 "28000011": {
 "key": "the-log",
@@ -718,5 +718,29 @@
 "type": "spell",
 "en": "Party Rocket",
 "fr": null
+},
+"26000101": {
+"key": "rune-giant",
+"type": "troop",
+"en": "Rune Giant",
+"fr": "Géant runique"
+},
+"26000097": {
+"key": "suspicious-bush",
+"type": "troop",
+"en": "Suspicious Bush",
+"fr": "Buisson suspect"
+},
+"26000103": {
+"key": "boss-bandit",
+"type": "troop",
+"en": "Boss Bandit",
+"fr": "Boss bandit"
+},
+"26000096": {
+"key": "goblin-machine",
+"type": "troop",
+"en": "Goblin Machine",
+"fr": "Machine gobeline"
 }
 }

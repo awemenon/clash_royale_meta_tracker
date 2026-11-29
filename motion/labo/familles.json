@@ -1,0 +1,11 @@
+{
+ "_doc": "Familles de win conditions du « Labo de Démolition » (choix éditorial, D121). Noms anglais de l'API ; ordre d'affichage des familles.",
+ "familles": [
+  {"id": "bulldozers", "nom": "Les Bulldozers", "desc": "poids lourds qui avancent lentement vers la tour",
+   "cartes": ["Giant", "Giant Skeleton", "Golem", "Electro Giant", "Lava Hound", "Three Musketeers", "Royal Giant", "Elixir Golem", "Goblin Giant", "Rune Giant"]},
+  {"id": "beliers", "nom": "Les Béliers", "desc": "rapides, ils foncent sur la tour par le pont",
+   "cartes": ["Battle Ram", "Hog Rider", "Balloon", "Royal Hogs", "Wall Breakers", "Ram Rider", "Suspicious Bush", "Boss Bandit", "Goblin Machine"]},
+  {"id": "artificiers", "nom": "Les Artificiers", "desc": "ils frappent par sort, sous terre ou à distance",
+   "cartes": ["Graveyard", "Miner", "Goblin Barrel", "Goblin Drill", "Mortar", "Skeleton Barrel", "X-Bow"]}
+ ]
+}
