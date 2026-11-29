@@ -6,4 +6,4 @@ Images générées par IA par l'humain (2026-11-29).
   la page garde `plateau_off` en fond et ne superpose de `plateau_on` que les deux gyrophares
   (≈ x 175–395 et 720–945, y 140–410 en 1080 × 1920), chacun à son rythme, plus un halo orange tournant dessiné en code.
 - Écran : ≈ x 176–899, y 372–815 ; bureau (barrière + établi) à gauche, plateau vers y ≈ 1180.
-- Tigre : à venir (`tigre_*.png`, 1024², fond vert, même cadrage que la Biche).
+- `tigre_*.png` : neutre, parle, cligne, lunettes (relevées, « dans la marge »), montre, enthousiaste, sceptique, etonne, surpris, salut1 / salut2 ; RGBA 1024², même cadrage.

@@ -1,7 +1,7 @@
 ---
 name: video
-description: Fabrique les vidéos TikTok du projet à partir des snapshots — « Le Top 10 du jour » (quotidien, présenté par la Biche) et « Flash Bourse du Méta » (hebdo, Taureau et Ours) — avec contrôles, planche d'aperçu, rendu, commit et journal.
-argument-hint: "top10 <AAAA-MM-JJ> | flash <AAAA-MM-JJ> [--a-suivre ID,ID]"
+description: Fabrique les vidéos TikTok du projet à partir des snapshots — « Le Top 10 du jour » (quotidien, la Biche), « Flash Bourse du Méta » (lundi, Taureau et Ours) et « Le Labo de Démolition » (mardi, le Tigre, win conditions du week-end) — avec contrôles, planche d'aperçu, rendu, commit et journal.
+argument-hint: "top10 <AAAA-MM-JJ> | flash <AAAA-MM-JJ> [--a-suivre ID,ID] | labo <dimanche AAAA-MM-JJ>"
 ---
 
 Consigne : **$ARGUMENTS**
@@ -12,6 +12,8 @@ Les deux émissions sont décrites dans `docs/studio/DECISIONS.md` (D119). Tout 
 ## 1. Vérifier que les données existent
 - **Top 10 du jour <J>** : `data/snapshots/<J>.json` et `<J−1>.json`. Le script refuse une journée non certifiée,
   invalide ou partielle : dans ce cas, ne pas forcer, prévenir l'humain.
+- **Labo <dimanche>** : snapshots du samedi et du dimanche, tous deux certifiés ; familles dans
+  `motion/labo/familles.json` (choix éditorial D121, modifiable).
 - **Flash <J>** (semaine qui se termine le jour J, en général un dimanche) : snapshots de J−9 à J, fenêtres
   de 3 jours complètes à J et J−7. Si un fichier manque, `git pull` (la collecte publie chaque jour sur `main`).
 
@@ -19,6 +21,7 @@ Les deux émissions sont décrites dans `docs/studio/DECISIONS.md` (D119). Tout 
 ```
 motion/fabriquer.sh top10 <J> --apercu
 motion/fabriquer.sh flash <J> --apercu [--a-suivre ID_HAUSSE,ID_BAISSE]
+motion/fabriquer.sh labo <dimanche> --apercu
 ```
 Le script écrit `motion/<top10|bourse>/apercu_<J>.jpg` (une image par scène ; ignoré par git). Le relire :
 - **illustration manquante** → le script s'arrête : récupérer `motion/portrait/img/<clé>.png` (source officielle
@@ -34,7 +37,8 @@ Le script écrit `motion/<top10|bourse>/apercu_<J>.jpg` (une image par scène ; 
 ## 3. Rendu (≈ 3 min), puis contrôle
 ```
 motion/fabriquer.sh top10 <J>        # → motion/top10/top10_du_jour_<J>.mp4 (≈ 88 s)
-motion/fabriquer.sh flash <J> ...    # → motion/bourse/flash_bourse_<J>.mp4 (≈ 91 s)
+motion/fabriquer.sh flash <J> ...    # → motion/bourse/flash_bourse_<J>.mp4 (≈ 95 s)
+motion/fabriquer.sh labo <dimanche>  # → motion/labo/labo_demolition_<dimanche>.mp4 (≈ 65 s)
 ```
 Extraire 3 ou 4 images (`ffmpeg -ss <t> -i <mp4> -frames:v 1 ...`) et les regarder : générique, une carte, classement.
 
@@ -45,12 +49,12 @@ Extraire 3 ou 4 images (`ffmpeg -ss <t> -i <mp4> -frames:v 1 ...`) et les regard
 - Envoyer la vidéo à l'humain avec un résumé de 3 lignes.
 
 ## Fichiers
-| Rôle | Top 10 du jour | Flash Bourse |
-|---|---|---|
-| Données | `motion/top10/jour.py` → `jour_<J>.js` | `motion/bourse/semaine.py` → `semaine_<J>.js` |
-| Mise en scène | `motion/top10/journal.html?d=<J>` | `motion/bourse/flash.html?d=<J>` |
-| Bande-son | `motion/top10/audio.py` | `motion/bourse/audio.py` |
-| Art | `motion/top10/art/` (Biche, studio) | `motion/bourse/art/` (Taureau, Ours, salle des marchés) |
+| Rôle | Top 10 du jour | Flash Bourse | Labo de Démolition |
+|---|---|---|---|
+| Données | `motion/top10/jour.py` → `jour_<J>.js` | `motion/bourse/semaine.py` → `semaine_<J>.js` | `motion/labo/weekend.py` → `weekend_<dim>.js` |
+| Mise en scène | `motion/top10/journal.html?d=<J>` | `motion/bourse/flash.html?d=<J>` | `motion/labo/labo.html?d=<dim>` |
+| Bande-son | `motion/top10/audio.py` | `motion/bourse/audio.py` | `motion/labo/audio.py` |
+| Art | `motion/top10/art/` (Biche, studio) | `motion/bourse/art/` (Taureau, Ours, salle des marchés) | `motion/labo/art/` (Tigre, chantier) |
 | Communs | `motion/fabriquer.sh`, `motion/outils.js` (aperçu, timeline), `motion/portrait/render.js` (rendu), `motion/portrait/img/` (cartes), `motion/cartes.json` (noms FR, types) |
 
 Ouvrir une page dans un navigateur sans `render` la joue en boucle (utile pour régler une animation).
