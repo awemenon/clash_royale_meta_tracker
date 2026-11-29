@@ -194,4 +194,4 @@
 | 2026-11-20 | Vidéo du 19/11 avec évolutions depuis le 18/11 (`889d5c1`) : une seule variation hors marge (évolution du Canon 73,1 → 77,7 %), Flèches/Canon et Fournaise/Sorcier de glace échangent leur place. |
 | 2026-11-21 | Reprise. Délégations parallèles : L79 → gameplay-developer, L80 → ui-designer (D117). Vidéo du 20/11 en cours (game-artist). |
 | 2026-11-21 | « Stop » de l'humain : L79, L80 et la vidéo du 20/11 arrêtés ; travail en cours laissé non commité dans l'arbre de travail. |
-| 2026-11-29 | Illustrations de toutes les cartes du catalogue (`data/cards/catalog.json`) ajoutées à `motion/portrait/img/` depuis RoyaleAPI/cr-api-assets : 159 nouvelles (cartes, `-ev1`, `-hero`), 170 au total. Absentes de la source : Ronin, Minion Giant et 14 variantes évo/héros. |
+| 2026-11-29 | Illustrations de toutes les cartes du catalogue (`data/cards/catalog.json`) ajoutées à `motion/portrait/img/` depuis RoyaleAPI/cr-api-assets : 159 nouvelles (cartes, `-ev1`, `-hero`), 170 au total. Ronin, Minion Giant et 14 variantes évo/héros ajoutées ensuite depuis api-assets.clashroyale.com (autorisé par l'humain), mises au format 302×363 ; 186 images au total. |
