@@ -201,3 +201,4 @@
 | 2026-11-29 | Dépôt passé en public (D118) ; historique vérifié sans secret. `main` avancé jusqu'à `812b923`. |
 | 2026-11-29 | Flash Bourse du Méta : 3 images clés (hausse n°1, baisse n°1, tableau) sur les données 19–21/11 → 26–28/11 (`motion/bourse/semaine.py`), en attente de validation de l'humain. Polices Oswald et JetBrains Mono (OFL) ajoutées. |
 | 2026-11-29 | Flash Bourse du Méta, semaine du 22 au 28/11 : vidéo complète (84 s, `motion/bourse/flash_bourse_2026-11-28.mp4`), bande-son générée (`audio.py`) ; « À suivre » Poison vs Foudre (choix éditorial, option `--a-suivre`). |
+| 2026-11-29 | « Le Top 10 du jour » en plateau (D119) : art de la Biche et du studio reçus ; données `motion/top10/jour.py` (identiques à la vidéo portrait du 28/11), page `journal.html`, 3 images clés en attente de validation. |

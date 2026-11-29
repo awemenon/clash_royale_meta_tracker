@@ -1,0 +1,182 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Le Top 10 du jour</title>
+<style>html,body{margin:0;background:#0d1a2e;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script src="jour_2026-11-28.js"></script>
+<script>
+// « Le Top 10 du jour » : le Top 10 quotidien en plateau, présenté par la Biche.
+// Données : window.JOUR, produit par motion/top10/jour.py (aucun chiffre calculé ici hors verdicts de Wilson, P2).
+// L'écran du plateau reprend la charte néon du Top 10 portrait (Inter Display, or, couleurs de rareté) ;
+// l'habillage du plateau (bandeaux, logo) est clair : blanc, turquoise, or.
+// Zone sûre TikTok : rien d'important sous SAFE_B ni à droite de SAFE_R entre y 700 et SAFE_B ; rien au-dessus de y ≈ 130.
+const W=1080, H=1920, SAFE_B=1480, SAFE_R=920;
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+const J=window.JOUR, CARDS=J.CARDS;
+
+// ---- Charte ----
+const GOLD="#ffcf3f", TXT="#f3f5ff", MUTED="#8d97c4";
+const P={white:"#ffffff", ink:"#13314a", teal:"#1fb5b0", tealD:"#0f8c88", sky:"#dff4fb", gold:"#d4a72c"};
+const RAR={common:{a:"#9fc3e8",label:"COMMUNE"},rare:{a:"#ffb347",label:"RARE"},epic:{a:"#d68cff",label:"ÉPIQUE"},
+  legendary:{a:"#5ff2e0",label:"LÉGENDAIRE"},champion:{a:"#ffd84a",label:"CHAMPION"}};
+const TYPE_LABEL={spell:"SORT",troop:"TROUPE",building:"BÂTIMENT"};
+const MOVE={up:{color:"#3ee07f"},down:{color:"#ff5c64"},flat:{color:"#aab2d0"},new:{color:"#3ee07f"}};
+
+// ---- Utilitaires ----
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t, p=(t,a,b)=>clamp((t-a)/(b-a));
+const eOut=t=>1-Math.pow(1-t,3), eBack=t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const fr=(x,d=1)=>x.toFixed(d).replace('.',','), pct=(x,d=1)=>fr(x*100,d)+"\u00a0%";
+const dpt=x=>{const r=Math.round(x*1000)/10;return r===0?"0,0\u00a0pt":(r>0?"+":"−")+fr(Math.abs(r))+"\u00a0pt";};
+const MOIS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const DLONG=iso=>{const [y,m,d]=iso.split('-');return `${+d} ${MOIS[+m-1]} ${y}`;};
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function text(s,x,y,{size=40,weight=700,color=TXT,align="left",base="alphabetic",alpha=1,font="Inter",spacing=0,maxW=0}={}){
+  g.save();g.globalAlpha*=alpha;if(spacing)g.letterSpacing=spacing+"px";g.font=`${weight} ${size}px "${font}"`;
+  if(maxW){const w=g.measureText(s).width;if(w>maxW){size*=maxW/w;g.font=`${weight} ${size}px "${font}"`;}}
+  g.fillStyle=color;g.textAlign=align;g.textBaseline=base;g.fillText(s,x,y);g.restore();}
+function mw(s,size,weight,font="Inter"){g.save();g.font=`${weight} ${size}px "${font}"`;const w=g.measureText(s).width;g.restore();return w;}
+function sym(kind,x,y,s,color){g.save();g.fillStyle=color;g.beginPath();
+  if(kind==="up"){g.moveTo(x,y-s*.62);g.lineTo(x+s*.62,y+s*.45);g.lineTo(x-s*.62,y+s*.45);}
+  else if(kind==="down"){g.moveTo(x,y+s*.62);g.lineTo(x+s*.62,y-s*.45);g.lineTo(x-s*.62,y-s*.45);}
+  else if(kind==="new"){for(let i=0;i<10;i++){const r=i%2?s*.3:s*.68,a=-Math.PI/2+i*Math.PI/5;g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);}}
+  else g.arc(x,y,s*.42,0,7);
+  g.closePath();g.fill();g.restore();}
+function pillW(word,size){return size*.9+size*.4+mw(word,size,800)+size*1.3;}
+function movePill(kind,word,cx,cy,{size=30,alpha=1}={}){const M=MOVE[kind],sw=size*.9,gap=size*.4,w1=mw(word,size,800),inner=sw+gap+w1,h=size*1.75,pw=inner+size*1.3;
+  g.save();g.globalAlpha*=alpha;rr(cx-pw/2,cy-h/2,pw,h,h/2);g.fillStyle=M.color+"24";g.fill();g.strokeStyle=M.color+"aa";g.lineWidth=2;g.stroke();
+  let x=cx-inner/2;sym(kind,x+sw/2,cy,sw,M.color);x+=sw+gap;text(word,x,cy+1,{size,weight:800,color:M.color,base:"middle"});g.restore();return pw;}
+function elixirDrop(cx,cy,r,n){g.save();g.translate(cx,cy);
+  g.beginPath();g.moveTo(0,-r*1.35);g.bezierCurveTo(r*.9,-r*.35,r,r*.2,r,r*.35);g.arc(0,r*.35,r,0,Math.PI);g.bezierCurveTo(-r,r*.2,-r*.9,-r*.35,0,-r*1.35);g.closePath();
+  const gr=g.createLinearGradient(0,-r,0,r*1.3);gr.addColorStop(0,"#ff7cf0");gr.addColorStop(1,"#a11bd8");g.fillStyle=gr;g.fill();g.lineWidth=r*.12;g.strokeStyle="#fff3";g.stroke();
+  g.font=`900 ${r*1.15}px Inter`;g.textAlign="center";g.textBaseline="middle";g.fillStyle="#fff";g.lineWidth=r*.18;g.strokeStyle="#4a0670";g.strokeText(n,0,r*.32);g.fillText(n,0,r*.32);g.restore();}
+
+// ---- Verdicts (même formule que motion/portrait et tracker/analyze.py wilson_p, n = somme des poids) ----
+function wilson(p_,n){if(!(n>0))return null;const z2=J.CI_Z*J.CI_Z,den=1+z2/n,c=(p_+z2/(2*n))/den,h=J.CI_Z*Math.sqrt(Math.max(0,p_*(1-p_))/n+z2/(4*n*n))/den;return [Math.max(0,c-h),Math.min(1,c+h)];}
+function verdict(p0,n0,p1,n1){const a=wilson(p0,n0),b=wilson(p1,n1);if(!a||!b)return "flat";if(b[0]>a[1])return "up";if(b[1]<a[0])return "down";return "flat";}
+CARDS.forEach(c=>{const d=c.prev.rank-c.rank;
+  c.v={usage:verdict(c.prev.usage,J.PREV_N_DECKS,c.usage,J.N_DECKS),wr:verdict(c.prev.wr,c.prev.games,c.wr,c.games),
+       evo:verdict(c.prev.evo,c.prev.app,c.evo,c.app),hero:verdict(c.prev.hero,c.prev.app,c.hero,c.app),
+       rank:c.prev.rank>10?{kind:"new",d:0}:{kind:d>0?"up":d<0?"down":"flat",d}};});
+const rankLabel=rm=>rm.kind==="new"?"NOUV.":rm.kind==="flat"?"=":(rm.d>0?"+":"−")+Math.abs(rm.d);
+
+// ---- Images ----
+const IMG={};
+const load=(k,src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error(src));im.src=src;});
+const POSES=["neutre","parle","montre","surprise","desolee","clin","rire","cligne"];
+
+// ---- Plateau ----
+const SCR={x:84,y:330,w:907,h:530};  // écran du plateau, mesuré sur plateau.jpg (1080×1920)
+function screenBase(){rr(SCR.x,SCR.y,SCR.w,SCR.h,6);const bg=g.createLinearGradient(0,SCR.y,0,SCR.y+SCR.h);bg.addColorStop(0,"#0a1030");bg.addColorStop(1,"#05060f");g.fillStyle=bg;g.fill();}
+// Biche : buste 1024², mains sur le bureau ; bouche (neutre/parle) quand elle parle ; clignement régulier.
+const SOLO={x:-140,desk:1240,s:.7,mouth:[226,930]};  // tête haute (oreilles) : plus petite et plus à gauche que les présentateurs du Flash
+function mouth(t){return Math.sin(t*21)+Math.sin(t*33+1.3)*.8>-.2;}
+function blink(t){return (t%3.7)<.13;}
+function biche(pose,t,talking,x=SOLO.x){
+  let k=pose; if(pose==="neutre"){k=talking&&mouth(t)?"parle":(blink(t)?"cligne":"neutre");}
+  const im=IMG["biche_"+k],sz=1024*SOLO.s,br=1+.006*Math.sin(t*2.1);
+  g.save();g.translate(x+sz/2,SOLO.desk);g.scale(1,br);g.drawImage(im,-sz/2,-830*SOLO.s,sz,sz);g.restore();}
+
+// ---- Habillage clair ----
+function bug(){ // logo de l'émission + date (haut gauche, sous la barre de recherche)
+  const t1="LE TOP 10",t2="DU JOUR",w1=mw(t1,40,900,"Inter Display"),w2=mw(t2,40,600,"Inter Display"),bw=w1+w2+70;
+  rr(40,150,bw,70,35);g.fillStyle=P.white;g.fill();g.strokeStyle=P.teal;g.lineWidth=4;g.stroke();
+  text(t1,70,198,{size:40,weight:900,color:P.ink,font:"Inter Display"});text(t2,70+w1+14,198,{size:40,weight:600,color:P.teal,font:"Inter Display"});
+  const ds=DLONG(J.DAY).toUpperCase(),dw=mw(ds,26,700)+40;rr(60+bw,162,dw,46,23);g.fillStyle=P.ink;g.fill();
+  text(ds,60+bw+dw/2,193,{size:26,weight:700,color:P.white,align:"center"});}
+function rail(rank){ // progression 10 → 1
+  const y=262,sp=60,x0=W/2-sp*4.5;
+  rr(x0-40,y-28,sp*9+80,56,28);g.fillStyle="rgba(255,255,255,.85)";g.fill();
+  for(let r=10;r>=1;r--){const i=10-r,x=x0+i*sp,cur=r===rank,done=r>rank;
+    g.beginPath();g.arc(x,y,cur?22:15,0,7);g.fillStyle=cur?P.gold:done?"rgba(212,167,44,.45)":"rgba(19,49,74,.12)";g.fill();
+    text(String(r),x,y+1,{size:cur?22:15,weight:800,align:"center",base:"middle",color:cur?"#2a1700":P.ink,alpha:cur?1:.7});}}
+function lowerThird(kicker,title,sub,a=1){
+  const x=40-(1-eOut(clamp(a)))*960,y=1290,w=860,h=150;
+  g.save();g.shadowColor="rgba(19,49,74,.3)";g.shadowBlur=20;rr(x,y,w,h,18);g.fillStyle=P.white;g.fill();g.restore();
+  rr(x,y,w,h,18);g.strokeStyle=P.teal;g.lineWidth=4;g.stroke();g.fillStyle=P.teal;g.fillRect(x+3,y+18,10,h-36);
+  rr(x+40,y-26,mw(kicker,26,800)+44,50,25);g.fillStyle=P.gold;g.fill();
+  text(kicker,x+62,y+8,{size:26,weight:800,color:P.ink,spacing:2});
+  text(title,x+40,y+88,{size:58,weight:900,color:P.ink,font:"Inter Display",maxW:w-70});
+  text(sub,x+40,y+126,{size:24,weight:500,color:"#5a7286",maxW:w-70});}
+function bubble(segs,x,y,w,tail,a=1,size=40){
+  if(a<=0)return; segs=segs.map(([s,c])=>[s.replace(/ ([!?;:])/g," $1"),c]);
+  const words=[];segs.forEach(([s,c])=>s.split(/(\s+)/).forEach(t=>{if(t)words.push([t,c]);}));
+  const lines=[[]];let lw=0;const maxw=w-56;
+  words.forEach(([t,c])=>{const tw=mw(t,size,700);if(/^\s+$/.test(t)){if(lw>0){lines[lines.length-1].push([t,c]);lw+=tw;}return;}
+    if(lw+tw>maxw&&lw>0){const L=lines[lines.length-1];while(L.length&&/^\s+$/.test(L[L.length-1][0]))L.pop();lines.push([]);lw=0;}
+    lines[lines.length-1].push([t,c]);lw+=tw;});
+  const lh=size*1.22,h=lines.length*lh+40,s=eBack(clamp(a)),bx=clamp(tail[0]+30,x+44,x+w-44);
+  g.save();g.translate(tail[0],tail[1]);g.scale(s,s);g.translate(-tail[0],-tail[1]);g.globalAlpha*=clamp(a*3);
+  g.fillStyle=P.white;g.strokeStyle=P.ink;g.lineWidth=5;rr(x,y,w,h,30);g.fill();g.stroke();
+  g.beginPath();g.moveTo(bx-30,y+4);g.lineTo(tail[0],tail[1]);g.lineTo(bx+30,y+4);g.closePath();g.fill();
+  g.beginPath();g.moveTo(bx-30,y);g.lineTo(tail[0],tail[1]);g.lineTo(bx+30,y);g.stroke();
+  lines.forEach((L,i)=>{let xx=x+28;L.forEach(([t,c])=>{text(t,xx,y+18+size+i*lh-6,{size,weight:700,color:c});xx+=mw(t,size,700);});});
+  g.restore();}
+
+// ---- Phrases de la Biche (modèles remplis avec les données) ----
+const K=s=>[s,P.ink], Gd=s=>[s,"#1f9d55"], Rd=s=>[s,"#c0392b"], Au=s=>[s,"#b8860b"];
+function quote(c){const rm=c.v.rank,pl=/s$/.test(c.name);
+  if(rm.kind==="new") return [K("Nouvelle entrée : "),Au(c.name),K(` directement n°${c.rank} !`)];
+  if(c.rank===1&&rm.kind==="flat") return [Au(c.name),K(pl?" gardent la couronne !":" garde la couronne !")];
+  if(c.rank===1) return [Au(c.name),K(pl?" prennent la tête du classement !":" prend la tête du classement !")];
+  if(rm.kind==="up") return [K(pl?`${c.name} gagnent `:`${c.name} gagne `),Gd(`${rm.d} place${rm.d>1?"s":""}`),K(" aujourd'hui !")];
+  if(rm.kind==="down") return [K(pl?`${c.name} perdent `:`${c.name} perd `),Rd(`${-rm.d} place${-rm.d>1?"s":""}`),K(".")];
+  if(c.v.usage==="up") return [K("Même place, mais "),Gd(dpt(c.usage-c.prev.usage)),K(" d'usage !")];
+  if(c.v.usage==="down") return [K("Même place, mais "),Rd(dpt(c.usage-c.prev.usage)),K(" d'usage.")];
+  return [K(`Toujours n°${c.rank}, dans `),Au(pct(c.usage)),K(" des decks.")];}
+function poseFor(c){const rm=c.v.rank;
+  if(rm.kind==="new") return "surprise"; if(rm.kind==="down"||c.v.usage==="down") return "desolee";
+  if(c.rank===1||rm.kind==="up") return "rire"; return "clin";}
+
+// =====================================================================================
+// Scène « une carte » (u : temps local, D : durée, T : temps global)
+// =====================================================================================
+function sceneCard(u,D,T,c){
+  g.drawImage(IMG.plateau,0,0,W,H);screenBase();
+  const R=RAR[c.rarity]||RAR.common, top3=c.rank<=3, s=SCR;
+  g.save();rr(s.x,s.y,s.w,s.h,6);g.clip();
+  // halo de rareté derrière la carte
+  const cx=s.x+135, cy=s.y+178, cw=180, ch=cw*420/285;
+  const hg=g.createRadialGradient(cx,cy,0,cx,cy,260);hg.addColorStop(0,R.a+"55");hg.addColorStop(1,"transparent");g.fillStyle=hg;g.fillRect(s.x,s.y,s.w,s.h);
+  const ta=eOut(p(u,.2,.9));
+  g.save();g.translate(cx,cy+(1-ta)*200+Math.sin(T*1.6)*5);g.rotate((1-ta)*.4);g.globalAlpha*=ta;
+  g.shadowColor=R.a;g.shadowBlur=40;g.drawImage(IMG["card_"+c.key],-cw/2,-ch/2,cw,ch);g.shadowBlur=0;
+  elixirDrop(-cw/2+18,-ch/2+22,22,c.elixir);g.restore();
+  // colonne droite : rang + mouvement, nom, rareté, usage + variation
+  const X=s.x+270, rm=c.v.rank, BR=50, ba=eBack(p(u,.1,.5));
+  g.save();g.translate(X+BR,s.y+80);g.scale(ba,ba);g.beginPath();g.arc(0,0,BR,0,7);
+  const bgr=g.createLinearGradient(0,-BR,0,BR);
+  if(top3){bgr.addColorStop(0,["#fff2a8","#e8eef7","#ffcf9e"][c.rank-1]);bgr.addColorStop(1,["#e09b00","#8aa0b8","#b5652a"][c.rank-1]);}else{bgr.addColorStop(0,"#2b3a8a");bgr.addColorStop(1,"#141b45");}
+  g.fillStyle=bgr;g.shadowColor=top3?GOLD:"#4d6bff";g.shadowBlur=30;g.fill();g.shadowBlur=0;g.lineWidth=4;g.strokeStyle="rgba(255,255,255,.5)";g.stroke();
+  text("#"+c.rank,0,4,{size:44,weight:900,align:"center",base:"middle",color:top3?"#2a1700":"#fff",font:"Inter Display"});g.restore();
+  const rpa=eOut(p(u,.5,.9)); if(rpa>0) movePill(rm.kind,rankLabel(rm),X+2*BR+24+pillW(rankLabel(rm),30)/2,s.y+80,{size:30,alpha:rpa});
+  const na=eOut(p(u,.4,1));
+  text(c.name,X,s.y+195+(1-na)*30,{size:74,weight:900,font:"Inter Display",alpha:na,maxW:SAFE_R-X-30});
+  text(`${R.label} · ${TYPE_LABEL[c.type]||""} · ${c.elixir} ÉLIXIR`,X,s.y+238,{size:24,weight:700,color:R.a,spacing:3,alpha:p(u,.7,1.1)});
+  text("PART DES DECKS DU TOP 1000",X,s.y+292,{size:24,weight:700,color:MUTED,spacing:3,alpha:p(u,.9,1.2)});
+  const uv=lerp(c.prev.usage,c.usage,eOut(p(u,1.4,2.2)));
+  g.save();g.shadowColor=GOLD;g.shadowBlur=25;text(pct(uv),X,s.y+392,{size:110,weight:900,color:GOLD,font:"Inter Display",alpha:p(u,.9,1.2)});g.restore();
+  const uw=mw(pct(c.usage),110,900,"Inter Display"), lab=dpt(c.usage-c.prev.usage), upa=eOut(p(u,2.2,2.6));
+  if(upa>0) movePill(c.v.usage,lab,X+uw+24+pillW(lab,30)/2,s.y+355,{size:30,alpha:upa});
+  // victoires / évolution / héros : petites pastilles en bas à droite (au-dessus de la tête de la Biche, à gauche des boutons)
+  const st=[["VICTOIRES",pct(c.wr),c.v.wr]];
+  if(c.evo>0||c.prev.evo>0) st.push(["ÉVOLUTION",pct(c.evo,0),c.v.evo]);
+  if(c.hero>0||c.prev.hero>0) st.push(["HÉROS",pct(c.hero,0),c.v.hero]);
+  // à droite de la tête de la Biche (x ≥ 400) et à gauche des boutons TikTok (x ≤ SAFE_R) : réduit si 3 pastilles
+  const SX=400, avail=SAFE_R-10-SX, ws=st.map(([l,v])=>mw(l,18,700)+mw(v,26,900)+50), tot=ws.reduce((a,b)=>a+b,0)+12*(st.length-1), k_=Math.min(1,avail/tot);
+  let sx=SX; st.forEach(([l,v,k],i)=>{const a=p(u,1.6+i*.15,2+i*.15),w=ws[i]*k_;
+    g.save();g.globalAlpha*=a;rr(sx,s.y+430,w,44*k_+4,22*k_);g.fillStyle="rgba(255,255,255,.07)";g.fill();
+    text(l,sx+14*k_,s.y+458,{size:18*k_,weight:700,color:MUTED,spacing:1});text(v,sx+(24+mw(l,18,700))*k_,s.y+460,{size:26*k_,weight:900,color:k==="flat"?TXT:MOVE[k].color});
+    g.restore();sx+=w+12*k_;});
+  g.restore();
+  bug();rail(c.rank);
+  const talking=u>=1.9&&u<D-1.2, pose=u<1.9?"montre":(u<D-1.1?"neutre":poseFor(c));
+  biche(pose,T,talking);
+  bubble(quote(c),330,990,SAFE_R-330,SOLO.mouth,p(u,1.9,2.2));
+  lowerThird(c.rank<=3?"LE PODIUM":"LE TOP 10 DU JOUR",`N°${c.rank} · ${c.name}`,"part des decks du Top 1000 qui contiennent la carte",p(u,.1,.55));
+}
+
+window.key=n=>{g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);sceneCard(3.6,5,40,CARDS[n-1]);};
+window.ready=Promise.all([load("plateau","art/plateau.jpg"),...POSES.map(k=>load("biche_"+k,`art/biche_${k}.png`)),
+  ...CARDS.map(c=>load("card_"+c.key,`../portrait/img/${c.key}.png`)),
+  ...["500","700","800","900"].map(w=>document.fonts.load(`${w} 40px Inter`)),document.fonts.load('900 40px "Inter Display"'),document.fonts.load('600 40px "Inter Display"')]).then(()=>true);
+if(!location.search.includes('render')) window.ready.then(()=>key(+(new URLSearchParams(location.search).get('k')||3)));
+</script></body></html>

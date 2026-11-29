@@ -1,0 +1,722 @@
+{
+"26000000": {
+"key": "knight",
+"type": "troop",
+"en": "Knight",
+"fr": "Chevalier"
+},
+"26000001": {
+"key": "archers",
+"type": "troop",
+"en": "Archers",
+"fr": null
+},
+"26000002": {
+"key": "goblins",
+"type": "troop",
+"en": "Goblins",
+"fr": null
+},
+"26000003": {
+"key": "giant",
+"type": "troop",
+"en": "Giant",
+"fr": null
+},
+"26000004": {
+"key": "pekka",
+"type": "troop",
+"en": "P.E.K.K.A",
+"fr": null
+},
+"26000005": {
+"key": "minions",
+"type": "troop",
+"en": "Minions",
+"fr": null
+},
+"26000006": {
+"key": "balloon",
+"type": "troop",
+"en": "Balloon",
+"fr": null
+},
+"26000007": {
+"key": "witch",
+"type": "troop",
+"en": "Witch",
+"fr": null
+},
+"26000008": {
+"key": "barbarians",
+"type": "troop",
+"en": "Barbarians",
+"fr": null
+},
+"26000009": {
+"key": "golem",
+"type": "troop",
+"en": "Golem",
+"fr": null
+},
+"26000010": {
+"key": "skeletons",
+"type": "troop",
+"en": "Skeletons",
+"fr": "Squelettes"
+},
+"26000011": {
+"key": "valkyrie",
+"type": "troop",
+"en": "Valkyrie",
+"fr": null
+},
+"26000012": {
+"key": "skeleton-army",
+"type": "troop",
+"en": "Skeleton Army",
+"fr": null
+},
+"26000013": {
+"key": "bomber",
+"type": "troop",
+"en": "Bomber",
+"fr": null
+},
+"26000014": {
+"key": "musketeer",
+"type": "troop",
+"en": "Musketeer",
+"fr": null
+},
+"26000015": {
+"key": "baby-dragon",
+"type": "troop",
+"en": "Baby Dragon",
+"fr": null
+},
+"26000016": {
+"key": "prince",
+"type": "troop",
+"en": "Prince",
+"fr": null
+},
+"26000017": {
+"key": "wizard",
+"type": "troop",
+"en": "Wizard",
+"fr": null
+},
+"26000018": {
+"key": "mini-pekka",
+"type": "troop",
+"en": "Mini P.E.K.K.A",
+"fr": null
+},
+"26000019": {
+"key": "spear-goblins",
+"type": "troop",
+"en": "Spear Goblins",
+"fr": null
+},
+"26000020": {
+"key": "giant-skeleton",
+"type": "troop",
+"en": "Giant Skeleton",
+"fr": null
+},
+"26000021": {
+"key": "hog-rider",
+"type": "troop",
+"en": "Hog Rider",
+"fr": null
+},
+"26000022": {
+"key": "minion-horde",
+"type": "troop",
+"en": "Minion Horde",
+"fr": null
+},
+"26000023": {
+"key": "ice-wizard",
+"type": "troop",
+"en": "Ice Wizard",
+"fr": "Sorcier de glace"
+},
+"26000024": {
+"key": "royal-giant",
+"type": "troop",
+"en": "Royal Giant",
+"fr": null
+},
+"26000025": {
+"key": "guards",
+"type": "troop",
+"en": "Guards",
+"fr": null
+},
+"26000026": {
+"key": "princess",
+"type": "troop",
+"en": "Princess",
+"fr": "Princesse"
+},
+"26000027": {
+"key": "dark-prince",
+"type": "troop",
+"en": "Dark Prince",
+"fr": null
+},
+"26000028": {
+"key": "three-musketeers",
+"type": "troop",
+"en": "Three Musketeers",
+"fr": null
+},
+"26000029": {
+"key": "lava-hound",
+"type": "troop",
+"en": "Lava Hound",
+"fr": null
+},
+"26000030": {
+"key": "ice-spirit",
+"type": "troop",
+"en": "Ice Spirit",
+"fr": null
+},
+"26000031": {
+"key": "fire-spirit",
+"type": "troop",
+"en": "Fire Spirit",
+"fr": null
+},
+"26000032": {
+"key": "miner",
+"type": "troop",
+"en": "Miner",
+"fr": null
+},
+"26000033": {
+"key": "sparky",
+"type": "troop",
+"en": "Sparky",
+"fr": "Sparky"
+},
+"26000034": {
+"key": "bowler",
+"type": "troop",
+"en": "Bowler",
+"fr": "Bouliste"
+},
+"26000035": {
+"key": "lumberjack",
+"type": "troop",
+"en": "Lumberjack",
+"fr": null
+},
+"26000036": {
+"key": "battle-ram",
+"type": "troop",
+"en": "Battle Ram",
+"fr": null
+},
+"26000037": {
+"key": "inferno-dragon",
+"type": "troop",
+"en": "Inferno Dragon",
+"fr": null
+},
+"26000038": {
+"key": "ice-golem",
+"type": "troop",
+"en": "Ice Golem",
+"fr": null
+},
+"26000039": {
+"key": "mega-minion",
+"type": "troop",
+"en": "Mega Minion",
+"fr": null
+},
+"26000040": {
+"key": "dart-goblin",
+"type": "troop",
+"en": "Dart Goblin",
+"fr": null
+},
+"26000041": {
+"key": "goblin-gang",
+"type": "troop",
+"en": "Goblin Gang",
+"fr": null
+},
+"26000042": {
+"key": "electro-wizard",
+"type": "troop",
+"en": "Electro Wizard",
+"fr": "Électro-sorcier"
+},
+"26000043": {
+"key": "elite-barbarians",
+"type": "troop",
+"en": "Elite Barbarians",
+"fr": null
+},
+"26000044": {
+"key": "hunter",
+"type": "troop",
+"en": "Hunter",
+"fr": null
+},
+"26000045": {
+"key": "executioner",
+"type": "troop",
+"en": "Executioner",
+"fr": null
+},
+"26000046": {
+"key": "bandit",
+"type": "troop",
+"en": "Bandit",
+"fr": null
+},
+"26000047": {
+"key": "royal-recruits",
+"type": "troop",
+"en": "Royal Recruits",
+"fr": null
+},
+"26000048": {
+"key": "night-witch",
+"type": "troop",
+"en": "Night Witch",
+"fr": null
+},
+"26000049": {
+"key": "bats",
+"type": "troop",
+"en": "Bats",
+"fr": null
+},
+"26000050": {
+"key": "royal-ghost",
+"type": "troop",
+"en": "Royal Ghost",
+"fr": "Fantôme royal"
+},
+"26000051": {
+"key": "ram-rider",
+"type": "troop",
+"en": "Ram Rider",
+"fr": null
+},
+"26000052": {
+"key": "zappies",
+"type": "troop",
+"en": "Zappies",
+"fr": "Zappies"
+},
+"26000053": {
+"key": "rascals",
+"type": "troop",
+"en": "Rascals",
+"fr": null
+},
+"26000054": {
+"key": "cannon-cart",
+"type": "troop",
+"en": "Cannon Cart",
+"fr": null
+},
+"26000055": {
+"key": "mega-knight",
+"type": "troop",
+"en": "Mega Knight",
+"fr": null
+},
+"26000056": {
+"key": "skeleton-barrel",
+"type": "troop",
+"en": "Skeleton Barrel",
+"fr": null
+},
+"26000057": {
+"key": "flying-machine",
+"type": "troop",
+"en": "Flying Machine",
+"fr": null
+},
+"26000058": {
+"key": "wall-breakers",
+"type": "troop",
+"en": "Wall Breakers",
+"fr": null
+},
+"26000059": {
+"key": "royal-hogs",
+"type": "troop",
+"en": "Royal Hogs",
+"fr": "Cochons royaux"
+},
+"26000060": {
+"key": "goblin-giant",
+"type": "troop",
+"en": "Goblin Giant",
+"fr": null
+},
+"26000061": {
+"key": "fisherman",
+"type": "troop",
+"en": "Fisherman",
+"fr": null
+},
+"26000062": {
+"key": "magic-archer",
+"type": "troop",
+"en": "Magic Archer",
+"fr": null
+},
+"26000063": {
+"key": "electro-dragon",
+"type": "troop",
+"en": "Electro Dragon",
+"fr": null
+},
+"26000064": {
+"key": "firecracker",
+"type": "troop",
+"en": "Firecracker",
+"fr": null
+},
+"26000065": {
+"key": "mighty-miner",
+"type": "troop",
+"en": "Mighty Miner",
+"fr": null
+},
+"26000066": {
+"key": "super-witch",
+"type": "troop",
+"en": "Super Witch",
+"fr": null
+},
+"26000067": {
+"key": "elixir-golem",
+"type": "troop",
+"en": "Elixir Golem",
+"fr": null
+},
+"26000068": {
+"key": "battle-healer",
+"type": "troop",
+"en": "Battle Healer",
+"fr": null
+},
+"26000069": {
+"key": "skeleton-king",
+"type": "troop",
+"en": "Skeleton King",
+"fr": null
+},
+"26000070": {
+"key": "super-lava-hound",
+"type": "troop",
+"en": "Super Lava Hound",
+"fr": null
+},
+"26000071": {
+"key": "super-magic-archer",
+"type": "troop",
+"en": "Super Magic Archer",
+"fr": null
+},
+"26000072": {
+"key": "archer-queen",
+"type": "troop",
+"en": "Archer Queen",
+"fr": null
+},
+"26000073": {
+"key": "santa-hog-rider",
+"type": "troop",
+"en": "Santa Hog Rider",
+"fr": null
+},
+"26000074": {
+"key": "golden-knight",
+"type": "troop",
+"en": "Golden Knight",
+"fr": null
+},
+"26000075": {
+"key": "super-ice-golem",
+"type": "troop",
+"en": "Super Ice Golem",
+"fr": null
+},
+"26000077": {
+"key": "monk",
+"type": "troop",
+"en": "Monk",
+"fr": null
+},
+"26000078": {
+"key": "super-archers",
+"type": "troop",
+"en": "Super Archers",
+"fr": null
+},
+"26000080": {
+"key": "skeleton-dragons",
+"type": "troop",
+"en": "Skeleton Dragons",
+"fr": null
+},
+"26000081": {
+"key": "terry",
+"type": "troop",
+"en": "Terry",
+"fr": null
+},
+"26000082": {
+"key": "super-mini-pekka",
+"type": "troop",
+"en": "Super Mini P.E.K.K.A",
+"fr": null
+},
+"26000083": {
+"key": "mother-witch",
+"type": "troop",
+"en": "Mother Witch",
+"fr": "Mère sorcière"
+},
+"26000084": {
+"key": "electro-spirit",
+"type": "troop",
+"en": "Electro Spirit",
+"fr": null
+},
+"26000085": {
+"key": "electro-giant",
+"type": "troop",
+"en": "Electro Giant",
+"fr": null
+},
+"26000086": {
+"key": "raging-prince",
+"type": "troop",
+"en": "Raging Prince",
+"fr": null
+},
+"26000087": {
+"key": "phoenix",
+"type": "troop",
+"en": "Phoenix",
+"fr": null
+},
+"27000000": {
+"key": "cannon",
+"type": "building",
+"en": "Cannon",
+"fr": "Canon"
+},
+"27000001": {
+"key": "goblin-hut",
+"type": "building",
+"en": "Goblin Hut",
+"fr": "Cabane de gobelins"
+},
+"27000002": {
+"key": "mortar",
+"type": "building",
+"en": "Mortar",
+"fr": null
+},
+"27000003": {
+"key": "inferno-tower",
+"type": "building",
+"en": "Inferno Tower",
+"fr": null
+},
+"27000004": {
+"key": "bomb-tower",
+"type": "building",
+"en": "Bomb Tower",
+"fr": null
+},
+"27000005": {
+"key": "barbarian-hut",
+"type": "building",
+"en": "Barbarian Hut",
+"fr": null
+},
+"27000006": {
+"key": "tesla",
+"type": "building",
+"en": "Tesla",
+"fr": null
+},
+"27000007": {
+"key": "elixir-collector",
+"type": "building",
+"en": "Elixir Collector",
+"fr": null
+},
+"27000008": {
+"key": "x-bow",
+"type": "building",
+"en": "X-Bow",
+"fr": null
+},
+"27000009": {
+"key": "tombstone",
+"type": "building",
+"en": "Tombstone",
+"fr": null
+},
+"27000010": {
+"key": "furnace",
+"type": "building",
+"en": "Furnace",
+"fr": "Fournaise"
+},
+"27000012": {
+"key": "goblin-cage",
+"type": "building",
+"en": "Goblin Cage",
+"fr": null
+},
+"27000013": {
+"key": "goblin-drill",
+"type": "building",
+"en": "Goblin Drill",
+"fr": null
+},
+"27000014": {
+"key": "party-hut",
+"type": "building",
+"en": "Party Hut",
+"fr": null
+},
+"28000000": {
+"key": "fireball",
+"type": "spell",
+"en": "Fireball",
+"fr": "Boule de feu"
+},
+"28000001": {
+"key": "arrows",
+"type": "spell",
+"en": "Arrows",
+"fr": "Flèches"
+},
+"28000002": {
+"key": "rage",
+"type": "spell",
+"en": "Rage",
+"fr": null
+},
+"28000003": {
+"key": "rocket",
+"type": "spell",
+"en": "Rocket",
+"fr": null
+},
+"28000004": {
+"key": "goblin-barrel",
+"type": "spell",
+"en": "Goblin Barrel",
+"fr": null
+},
+"28000005": {
+"key": "freeze",
+"type": "spell",
+"en": "Freeze",
+"fr": null
+},
+"28000006": {
+"key": "mirror",
+"type": "spell",
+"en": "Mirror",
+"fr": null
+},
+"28000007": {
+"key": "lightning",
+"type": "spell",
+"en": "Lightning",
+"fr": "Foudre"
+},
+"28000008": {
+"key": "zap",
+"type": "spell",
+"en": "Zap",
+"fr": "Électrocution"
+},
+"28000009": {
+"key": "poison",
+"type": "spell",
+"en": "Poison",
+"fr": "Poison"
+},
+"28000010": {
+"key": "graveyard",
+"type": "spell",
+"en": "Graveyard",
+"fr": null
+},
+"28000011": {
+"key": "the-log",
+"type": "spell",
+"en": "The Log",
+"fr": "La bûche"
+},
+"28000012": {
+"key": "tornado",
+"type": "spell",
+"en": "Tornado",
+"fr": null
+},
+"28000013": {
+"key": "clone",
+"type": "spell",
+"en": "Clone",
+"fr": null
+},
+"28000014": {
+"key": "earthquake",
+"type": "spell",
+"en": "Earthquake",
+"fr": null
+},
+"28000015": {
+"key": "barbarian-barrel",
+"type": "spell",
+"en": "Barbarian Barrel",
+"fr": "Fût à barbare"
+},
+"28000016": {
+"key": "heal-spirit",
+"type": "troop",
+"en": "Heal Spirit",
+"fr": "Esprit guérisseur"
+},
+"28000017": {
+"key": "giant-snowball",
+"type": "spell",
+"en": "Giant Snowball",
+"fr": null
+},
+"28000018": {
+"key": "royal-delivery",
+"type": "spell",
+"en": "Royal Delivery",
+"fr": null
+},
+"28000020": {
+"key": "party-rocket",
+"type": "spell",
+"en": "Party Rocket",
+"fr": null
+}
+}
