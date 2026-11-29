@@ -184,6 +184,52 @@ const dint=n=>n===0?"0":(n>0?"+":"−")+nfr(Math.abs(n));
 const DSHORT=iso=>{const [y,m,d]=iso.split('-');return `${+d} ${MOIS[+m-1]}`;};
 const CX=610; // centre des textes de l'écran, décalé à droite de la tête de la Biche
 
+// ---- Générique d'ouverture : titre animé, puis ouverture en deux volets sur le plateau ----
+const CONF=(()=>{let k=11;const r=()=>{k=(k*16807)%2147483647;return k/2147483647;};
+  return Array.from({length:70},()=>({x:r()*W,y:r()*H,s:r()*10+6,v:r()*140+60,rot:r()*6.28,vr:(r()-.5)*4,c:r()<.5?P.gold:"#ffffff"}));})();
+function drawGen(u){
+  const bg=g.createLinearGradient(0,0,W,H);bg.addColorStop(0,"#27c7c0");bg.addColorStop(1,"#0c5f7e");g.fillStyle=bg;g.fillRect(0,0,W,H);
+  // rayons lumineux qui tournent depuis le centre du logo
+  const cx=W/2,cy=820;g.save();g.translate(cx,cy);g.rotate(u*.25);
+  for(let i=0;i<18;i++){g.rotate(Math.PI/9);g.beginPath();g.moveTo(0,0);g.lineTo(1500,-120);g.lineTo(1500,120);g.closePath();g.fillStyle=i%2?"rgba(255,255,255,.07)":"rgba(255,215,90,.06)";g.fill();}
+  g.restore();
+  // bandes diagonales qui traversent l'écran à l'ouverture
+  const sa=eOut(p(u,0,.6));g.save();g.translate(cx,cy);g.rotate(-.35);
+  [[-260,"rgba(255,255,255,.18)",90],[-120,"rgba(212,167,44,.55)",26],[230,"rgba(255,255,255,.14)",60],[330,"rgba(212,167,44,.4)",16]].forEach(([y,c,h],i)=>{
+    const x=lerp(i%2?1600:-1600,0,sa);g.fillStyle=c;g.fillRect(x-1400,y,2800,h);});
+  g.restore();
+  // confettis
+  CONF.forEach(q=>{const y=(q.y+u*q.v)%H;g.save();g.translate(q.x+Math.sin(u*2+q.rot)*20,y);g.rotate(q.rot+u*q.vr);g.globalAlpha=.85*p(u,.2,.6);g.fillStyle=q.c;g.fillRect(-q.s/2,-q.s/4,q.s,q.s/2);g.restore();});
+  // « LE » puis « TOP 10 » qui rebondit
+  text("LE",cx,cy-210,{size:64,weight:900,color:P.white,align:"center",font:"Inter Display",alpha:p(u,.2,.5),spacing:12});
+  const k=eBack(p(u,.3,.9));
+  g.save();g.translate(cx,cy);g.scale(k,k);
+  const tg=g.createLinearGradient(0,-170,0,20);tg.addColorStop(0,"#fff6c9");tg.addColorStop(.55,GOLD);tg.addColorStop(1,"#d97a00");
+  g.font='900 250px "Inter Display", Inter';g.textAlign="center";g.lineJoin="round";
+  g.lineWidth=26;g.strokeStyle=P.ink;g.strokeText("TOP 10",0,0);g.shadowColor="rgba(0,0,0,.25)";g.shadowBlur=20;g.fillStyle=tg;g.fillText("TOP 10",0,0);g.shadowBlur=0;
+  // reflet qui balaie le logo
+  const sh=p(u,1.8,2.4);if(sh>0&&sh<1){g.save();g.globalCompositeOperation="source-atop";const sx=lerp(-600,600,sh);
+    const lg=g.createLinearGradient(sx-80,0,sx+80,0);lg.addColorStop(0,"rgba(255,255,255,0)");lg.addColorStop(.5,"rgba(255,255,255,.75)");lg.addColorStop(1,"rgba(255,255,255,0)");
+    g.fillStyle=lg;g.fillRect(-600,-220,1200,260);g.restore();}
+  g.restore();
+  // pastille « DU JOUR » qui glisse
+  const pa=eOut(p(u,.8,1.2)),pw=440,px=cx-pw/2+(1-pa)*-700;
+  g.save();g.globalAlpha=pa;rr(px,cy+50,pw,96,48);g.fillStyle=P.white;g.fill();g.lineWidth=6;g.strokeStyle=P.ink;g.stroke();
+  text("DU JOUR",px+pw/2,cy+118,{size:62,weight:900,color:P.teal,align:"center",font:"Inter Display",spacing:6});g.restore();
+  // date en tampon
+  const da=p(u,1.25,1.5);if(da>0){const ds=lerp(1.8,1,eOut(da)),dl=DLONG(J.DAY).toUpperCase(),dw=mw(dl,46,800)+80;
+    g.save();g.translate(cx,cy+230);g.scale(ds,ds);g.rotate(-.04);g.globalAlpha=clamp(da*1.5);
+    rr(-dw/2,-40,dw,80,40);g.fillStyle=P.ink;g.fill();g.lineWidth=4;g.strokeStyle=P.gold;g.stroke();
+    text(dl,0,16,{size:46,weight:800,color:P.white,align:"center",spacing:2});g.restore();}
+  text("les cartes les plus jouées du Top 1000",cx,cy+340,{size:36,weight:600,color:P.white,align:"center",alpha:p(u,1.6,2)});
+}
+function sceneGenerique(u,D,T){
+  const o=eIO(p(u,D-1.1,D));
+  if(o<=0){drawGen(u);return;}
+  sceneIntro(0,6,T);  // le plateau apparaît derrière les deux volets
+  [[-1,0],[1,W/2]].forEach(([dir,x0])=>{g.save();g.beginPath();g.rect(x0+dir*o*W/2,0,W/2,H);g.clip();g.translate(dir*o*W/2,0);drawGen(u);g.restore();
+    g.fillStyle=P.gold;g.fillRect((dir<0?W/2-6:W/2)+dir*o*W/2,0,6,H);});
+}
 function sceneIntro(u,D,T){
   const CX=SCR.x+SCR.w/2;  // bloc « TOP 10 » centré sur l'écran (il passe au-dessus des oreilles de la Biche)
   g.drawImage(IMG.plateau,0,0,W,H);screenBase();
@@ -271,12 +317,13 @@ function sceneOutro(u,D,T){
 
 // ---- Déroulé ----
 const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
-add(sceneIntro,6);add(sceneContext,8);
+add(sceneGenerique,4);add(sceneIntro,6);add(sceneContext,8);
 for(let r=10;r>=1;r--) add(sceneCard,r<=3?6.5:5,CARDS[r-1]);
 add(sceneRecap,9.5);add(sceneOutro,6);
 const T_END=T0;
 const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
-  if(n==="sceneIntro") CUES.push({t:sc.t0+.3,k:"fanfare"}); else CUES.push({t:sc.t0,k:"whoosh"});
+  if(n==="sceneGenerique"){CUES.push({t:sc.t0+.3,k:"fanfare"});CUES.push({t:sc.t0+1.3,k:"up"});CUES.push({t:sc.t0+sc.D-1.1,k:"whoosh"});}
+  else if(n!=="sceneIntro") CUES.push({t:sc.t0,k:"whoosh"});
   if(n==="sceneCard"){const c=sc.args[0],rm=c.v.rank.kind;
     if(rm!=="flat") CUES.push({t:sc.t0+.55,k:rm==="down"?"down":"up"});
     if(c.v.usage!=="flat") CUES.push({t:sc.t0+2.2,k:c.v.usage});
