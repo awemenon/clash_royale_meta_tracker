@@ -1,0 +1,197 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Flash Bourse du Méta</title>
+<style>
+@font-face{font-family:"Oswald";src:url("fonts/Oswald.ttf");font-weight:200 700}
+@font-face{font-family:"JBMono";src:url("fonts/JetBrainsMono.ttf");font-weight:100 800}
+html,body{margin:0;background:#1d1a16;overflow:hidden}canvas{display:block}
+</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script src="semaine_2026-11-28.js"></script>
+<script>
+// « Flash Bourse du Méta » : vidéo hebdo des hausses / baisses d'usage (Top 1000).
+// Données : window.SEMAINE, produit par motion/bourse/semaine.py (aucun chiffre calculé ici, P2).
+// Zone sûre TikTok : rien d'important sous SAFE_B ni à droite de SAFE_R entre y 700 et SAFE_B ;
+// barre de recherche en haut : rien d'important au-dessus de y ≈ 130.
+const W=1080, H=1920, SAFE_B=1480, SAFE_R=920;
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+const S=window.SEMAINE;
+
+// ---- Charte « presse financière » (volontairement opposée au Top 10 néon) ----
+const C={cream:"#f6ead2", paper:"#efe0c2", ink:"#1d1a16", brass:"#c9a227", brassD:"#8a6a12",
+  screen:"#0f1828", grid:"rgba(246,234,210,.10)", up:"#3ddc84", upD:"#1f9d55", down:"#ff6b6b", downD:"#c0392b",
+  wood:"#5a3418", woodD:"#3a200d"};
+const F={title:'"Oswald", sans-serif', mono:'"JBMono", monospace'};
+
+// ---- Utilitaires ----
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t, p=(t,a,b)=>clamp((t-a)/(b-a));
+const eOut=t=>1-Math.pow(1-t,3);
+const fr=(x,d=1)=>x.toFixed(d).replace('.',',');
+const pct=(x,d=1)=>fr(x*100,d)+" %";
+const pts=x=>(x>=0?"+":"−")+fr(Math.abs(x*100))+" pt";
+const DM=iso=>{const [y,m,d]=iso.split('-');return `${+d}/${m}`;};
+const MOIS=["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+const DLONG=iso=>{const [y,m,d]=iso.split('-');return `${+d} ${MOIS[+m-1]}`;};
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function text(s,x,y,{size=40,weight=600,color=C.ink,align="left",base="alphabetic",font=F.title,alpha=1,maxW=0,spacing=0}={}){
+  g.save();g.globalAlpha*=alpha;if(spacing)g.letterSpacing=spacing+"px";g.font=`${weight} ${size}px ${font}`;
+  if(maxW){const w=g.measureText(s).width;if(w>maxW){size*=maxW/w;g.font=`${weight} ${size}px ${font}`;}}
+  g.fillStyle=color;g.textAlign=align;g.textBaseline=base;g.fillText(s,x,y);g.restore();}
+function mw(s,size,weight,font){g.save();g.font=`${weight} ${size}px ${font}`;const w=g.measureText(s).width;g.restore();return w;}
+function tri(dir,x,y,s,color){g.save();g.fillStyle=color;g.beginPath();
+  if(dir>0){g.moveTo(x,y-s*.6);g.lineTo(x+s*.6,y+s*.45);g.lineTo(x-s*.6,y+s*.45);}else{g.moveTo(x,y+s*.6);g.lineTo(x+s*.6,y-s*.45);g.lineTo(x-s*.6,y-s*.45);}
+  g.closePath();g.fill();g.restore();}
+
+// ---- Images ----
+const IMG={};
+const load=(k,src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error(src));im.src=src;});
+const POSES=["neutre","parle","montre","rire"].flatMap(x=>["taureau_"+x,"ours_"+x]).concat(["taureau_clin","taureau_enthousiaste","ours_depite","ours_sceptique"]);
+
+// ---- Plateau : fond + éclairage d'ambiance (vert = hausses, rouge = baisses) ----
+function set(mood){
+  g.drawImage(IMG.plateau,0,0,W,H);
+  if(mood){const col=mood>0?"61,220,132":"255,90,90";
+    const rg=g.createRadialGradient(W*.5,H*.42,100,W*.5,H*.42,1100);rg.addColorStop(0,`rgba(${col},.16)`);rg.addColorStop(1,`rgba(${col},0)`);
+    g.save();g.globalCompositeOperation="soft-light";g.fillStyle=rg;g.fillRect(0,0,W,H);g.restore();}
+}
+// Écran du plateau (zone utile, mesurée sur plateau.jpg 1080×1920)
+const SCR={x:56,y:302,w:970,h:592};
+
+// ---- Présentateur : buste 1024², ancré par les mains posées sur le bureau ----
+function anchor(pose,x,deskY,s){const im=IMG[pose], sz=1024*s; g.drawImage(im,x,deskY-830*s,sz,sz);}
+
+// ---- Bandeau défilant (haut, sous la barre de recherche TikTok) ----
+function ticker(t){
+  const y=238,h=50; g.fillStyle=C.ink;g.fillRect(0,y,W,h);g.fillStyle=C.brass;g.fillRect(0,y,W,3);g.fillRect(0,y+h-3,W,3);
+  const items=[...S.up.map(r=>[r,1]),...S.down.map(r=>[r,-1])];
+  g.save();g.beginPath();g.rect(0,y,W,h);g.clip();
+  let total=0;const ws=items.map(([r,d])=>{const w=mw(r.name.toUpperCase(),26,600,F.mono)+mw(pts(r.delta),26,700,F.mono)+90;total+=w;return w;});
+  let x=-((t*120)%total);
+  for(let k=0;k<3;k++) items.forEach(([r,d],i)=>{const col=d>0?C.up:C.down;
+    text(r.name.toUpperCase(),x+14,y+h/2+1,{size:26,weight:600,color:C.cream,font:F.mono,base:"middle"});
+    const nx=x+14+mw(r.name.toUpperCase(),26,600,F.mono)+14; tri(d,nx+10,y+h/2,18,col);
+    text(pts(r.delta),nx+28,y+h/2+1,{size:26,weight:700,color:col,font:F.mono,base:"middle"}); x+=ws[i];});
+  g.restore();
+}
+// Logo du flash (coin haut gauche, sous la barre de recherche)
+function bug(){
+  const w1=mw("FLASH BOURSE",40,700,F.title), w2=mw("DU MÉTA",40,400,F.title), bw=100+w1+14+w2+28;
+  rr(40,150,bw,70,10);g.fillStyle=C.ink;g.fill();g.strokeStyle=C.brass;g.lineWidth=3;g.stroke();
+  g.fillStyle=C.downD;g.beginPath();g.arc(78,185,11,0,7);g.fill();
+  text("FLASH BOURSE",100,200,{size:40,weight:700,color:C.cream});
+  text("DU MÉTA",100+w1+14,200,{size:40,weight:400,color:C.brass});
+}
+
+// ---- Courbe d'une carte sur l'écran ----
+function chart(r,dir,x,y,w,h,prog=1){
+  const ser=r.series, n=ser.length, lo=Math.min(...ser), hi=Math.max(...ser);
+  const pad=(hi-lo)*.25+0.005, y0=Math.max(0,lo-pad), y1=hi+pad;
+  const X=i=>x+i/(n-1)*w, Y=v=>y+h-(v-y0)/(y1-y0)*h;
+  // fenêtres comparées : 3 premiers jours (« avant ») et 3 derniers (« après »)
+  const band=(i0,i1,lab,col)=>{const xa=X(i0)-w/(n-1)/2, xb=X(i1)+w/(n-1)/2;
+    g.fillStyle=col;g.fillRect(Math.max(x,xa),y,Math.min(x+w,xb)-Math.max(x,xa),h);
+    text(lab,(Math.max(x,xa)+Math.min(x+w,xb))/2,y-10,{size:20,weight:500,color:"rgba(246,234,210,.6)",font:F.mono,align:"center"});};
+  band(0,2,`${DM(S.before.start)}–${DM(S.before.end)}`,"rgba(246,234,210,.06)");
+  band(n-3,n-1,`${DM(S.after.start)}–${DM(S.after.end)}`,"rgba(246,234,210,.10)");
+  g.strokeStyle=C.grid;g.lineWidth=1;for(let k=0;k<=4;k++){const yy=y+k*h/4;g.beginPath();g.moveTo(x,yy);g.lineTo(x+w,yy);g.stroke();}
+  // moyennes avant / après (traits pointillés)
+  g.save();g.setLineDash([8,8]);g.lineWidth=2;
+  g.strokeStyle="rgba(246,234,210,.45)";g.beginPath();g.moveTo(X(0),Y(r.before));g.lineTo(X(2),Y(r.before));g.stroke();
+  g.strokeStyle=dir>0?C.up:C.down;g.beginPath();g.moveTo(X(n-3),Y(r.after));g.lineTo(X(n-1),Y(r.after));g.stroke();g.restore();
+  // courbe
+  const col=dir>0?C.up:C.down, m=(n-1)*prog;
+  g.save();g.beginPath();for(let i=0;i<=Math.floor(m);i++){i?g.lineTo(X(i),Y(ser[i])):g.moveTo(X(i),Y(ser[i]));}
+  if(m%1>0){const i=Math.floor(m);g.lineTo(lerp(X(i),X(i+1),m%1),lerp(Y(ser[i]),Y(ser[i+1]),m%1));}
+  
+  g.lineWidth=6;g.lineJoin="round";g.strokeStyle=col;g.shadowColor=col;g.shadowBlur=14;g.stroke();g.restore();
+  const li=Math.floor(m); g.fillStyle=col;g.beginPath();g.arc(X(li),Y(ser[li]),9,0,7);g.fill();
+  text(pct(r.series[0],0),x-12,Y(ser[0])+7,{size:20,weight:500,color:"rgba(246,234,210,.55)",font:F.mono,align:"right"});
+}
+
+// ---- Bulle de dialogue (queue vers le présentateur) ----
+function bubble(lines,x,y,w,{tailX,tailY,size=40}={}){
+  const lh=size*1.2, h=lines.length*lh+44;
+  g.save();g.fillStyle="#fffaf0";g.strokeStyle=C.ink;g.lineWidth=5;
+  rr(x,y,w,h,26);g.fill();g.stroke();
+  g.beginPath();g.moveTo(x+24,y+4);g.lineTo(tailX,tailY);g.lineTo(x+90,y+4);g.closePath();g.fill();
+  g.beginPath();g.moveTo(x+24,y);g.lineTo(tailX,tailY);g.lineTo(x+90,y);g.stroke();
+  g.restore();
+  lines.forEach((l,i)=>{let xx=x+28;(Array.isArray(l)?l:[[l,C.ink]]).forEach(([s,c])=>{text(s,xx,y+22+size+i*lh-6,{size,weight:600,color:c});xx+=mw(s,size,600,F.title);});});
+}
+
+// ---- Bandeau-titre posé sur l'avant du bureau ----
+function lowerThird(kicker,title,sub,dir){
+  const x=40,y=1290,w=860,h=150, col=dir>0?C.upD:dir<0?C.downD:C.brassD;
+  g.save();g.shadowColor="rgba(0,0,0,.35)";g.shadowBlur=20;rr(x,y,w,h,12);g.fillStyle=C.cream;g.fill();g.restore();
+  rr(x,y,w,h,12);g.strokeStyle=C.ink;g.lineWidth=4;g.stroke();
+  g.fillStyle=col;g.fillRect(x+2,y+2,24,h-4);
+  rr(x+50,y-26,mw(kicker,30,700,F.title)+40,50,8);g.fillStyle=col;g.fill();
+  text(kicker,x+70,y+10,{size:30,weight:700,color:C.cream,spacing:2});
+  text(title,x+50,y+88,{size:58,weight:700,color:C.ink,maxW:w-80});
+  text(sub,x+50,y+128,{size:24,weight:400,color:"#5b5140",font:F.mono,maxW:w-80});
+}
+
+// ---- Scène « une carte » (hausse ou baisse) ----
+function cardScene(r,rank,dir,pose,quote,t=10){
+  set(dir);bug();ticker(t);
+  const s=SCR; g.save();g.beginPath();rr(s.x,s.y,s.w,s.h,4);g.clip();
+  // en-tête : vignette + nom + étiquette
+  const im=IMG["card_"+r.key], th=118, tw=th*285/420; g.drawImage(im,s.x+34,s.y+26,tw,th);
+  text(r.name.toUpperCase(),s.x+34+tw+24,s.y+84,{size:54,weight:700,color:C.cream,maxW:520});
+  text(`PART DES DECKS DU TOP 1000`,s.x+34+tw+26,s.y+122,{size:20,weight:500,color:"rgba(246,234,210,.6)",font:F.mono,spacing:1});
+  const tag=(dir>0?"HAUSSE":"BAISSE")+" N°"+rank, tgw=mw(tag,28,700,F.title)+36;
+  rr(s.x+s.w-34-tgw,s.y+36,tgw,48,6);g.fillStyle=dir>0?C.upD:C.downD;g.fill();
+  text(tag,s.x+s.w-34-tgw/2,s.y+70,{size:28,weight:700,color:C.cream,align:"center",spacing:2});
+  // courbe (au-dessus de la tête du présentateur)
+  chart(r,dir,s.x+90,s.y+190,s.w-150,180,1);
+  // cours : avant -> après, et variation (côté droit, hors présentateur)
+  const vx=SAFE_R-20, col=dir>0?C.up:C.down;
+  text(`${pct(r.before)} → ${pct(r.after)}`,vx,s.y+470,{size:34,weight:600,color:C.cream,font:F.mono,align:"right"});
+  const big=pts(r.delta), bw=mw(big,84,800,F.mono);
+  tri(dir,vx-bw-40,s.y+548,42,col);
+  text(big,vx,s.y+568,{size:84,weight:800,color:col,font:F.mono,align:"right"});
+  g.restore();
+  anchor(pose,-70,1225,0.8);
+  bubble(quote,390,945,SAFE_R-390,{tailX:352,tailY:878,size:40});
+  lowerThird(dir>0?"LES HAUSSES":"LES BAISSES",`N°${rank} · ${r.name}`,
+    `moyenne ${DM(S.before.start)}–${DM(S.before.end)} → ${DM(S.after.start)}–${DM(S.after.end)} · Top 1000`,dir);
+}
+
+// ---- Scène « tableau de cotation » ----
+function board(t=10){
+  set(0);bug();ticker(t);
+  const s=SCR, L=s.x+34, Rr=SAFE_R-10, mid=(L+Rr)/2; g.save();g.beginPath();rr(s.x,s.y,s.w,s.h,4);g.clip();
+  text("TABLEAU DE LA SEMAINE",mid,s.y+58,{size:40,weight:700,color:C.brass,align:"center",spacing:3});
+  text(`${DLONG(S.after.start)} – ${DLONG(S.after.end)} vs ${DLONG(S.before.start)} – ${DLONG(S.before.end)}`,mid,s.y+92,{size:20,weight:500,color:"rgba(246,234,210,.6)",font:F.mono,align:"center"});
+  // colonnes à gauche de la colonne de boutons TikTok (les lignes du bas passent sous y = 700)
+  const col=(rows,dir,x0)=>{const cw=(Rr-L)/2-24, c=dir>0?C.up:C.down;
+    text(dir>0?"▲ HAUSSES":"▼ BAISSES",x0,s.y+138,{size:30,weight:700,color:c,spacing:2});
+    rows.forEach((r,i)=>{const y=s.y+160+i*64, im=IMG["card_"+r.key], th=54, tw=th*285/420;
+      g.fillStyle=i%2?"rgba(246,234,210,.03)":"rgba(246,234,210,.07)";g.fillRect(x0-10,y,cw+10,60);
+      g.drawImage(im,x0,y+3,tw,th);
+      text(r.name,x0+tw+14,y+40,{size:28,weight:500,color:C.cream,maxW:cw-tw-160});
+      text(pts(r.delta),x0+cw-8,y+41,{size:28,weight:800,color:c,font:F.mono,align:"right"});});};
+  col(S.up,1,L+10); col(S.down,-1,mid+24);
+  g.strokeStyle="rgba(201,162,39,.5)";g.lineWidth=2;g.beginPath();g.moveTo(mid+4,s.y+115);g.lineTo(mid+4,s.y+s.h-20);g.stroke();
+  g.restore();
+  anchor("taureau_rire",-70,1235,0.56); anchor("ours_sceptique",320,1235,0.56);
+  const a=S.up.find(r=>r.id===28000009)||S.up[2], b=S.down.find(r=>r.id===28000007)||S.down[1];
+  lowerThird("À SUIVRE",`${a.name} ▲  vs  ${b.name} ▼`,"le duel des sorts de la semaine · rendez-vous la semaine prochaine",0);
+}
+
+// ---- Images clés (validation) ----
+function key(n){
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);
+  if(n===1){const r=S.up[0];
+    const q=r.ratio>=1.95?[[["Elle a ",C.ink],["DOUBLÉ",C.upD],[" en une",C.ink]],"semaine ! Du jamais vu."]:[[[`${pts(r.delta)} en une semaine !`,C.upD]]];
+    cardScene(r,1,1,"taureau_montre",q);}
+  if(n===2){const r=S.down[0];
+    cardScene(r,1,-1,"ours_sceptique",[[[pts(r.delta),C.downD],[" en sept jours…",C.ink]],"Ça sent le roussi."]);}
+  if(n===3) board();
+}
+window.key=key;
+window.ready=Promise.all([load("plateau","art/plateau.jpg"),...POSES.map(k=>load(k,`art/${k}.png`)),
+  ...[...S.up,...S.down].map(r=>load("card_"+r.key,`../portrait/img/${r.key}.png`)),
+  document.fonts.load('700 40px "Oswald"'),document.fonts.load('400 40px "Oswald"'),document.fonts.load('500 40px "Oswald"'),document.fonts.load('600 40px "Oswald"'),
+  document.fonts.load('800 40px "JBMono"'),document.fonts.load('500 40px "JBMono"'),document.fonts.load('600 40px "JBMono"'),document.fonts.load('700 40px "JBMono"')]).then(()=>true);
+window.ready.then(()=>{ if(!location.search.includes('render')) key(+(new URLSearchParams(location.search).get('k')||1)); });
+</script></body></html>

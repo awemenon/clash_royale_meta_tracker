@@ -199,3 +199,4 @@
 | 2026-11-29 | Vidéo du 25/11 (évolution vs 24/11) : nouvelle mise en page « zone sûre TikTok » demandée par l'humain (rien sous y = 1480, contenu centré à gauche des boutons, variation de rang à droite du badge, variation d'usage à droite du pourcentage). Entrées : Mère sorcière (#7), Bouliste (#10) ; sorties : Fournaise, Sorcier de glace. |
 | 2026-11-29 | Vidéos du 26, 27 et 28/11 (zone sûre TikTok) : même Top 10 qu'au 25/11, Squelettes n°1 ; collecte en baisse le 27/11 (17 487 parties, −16,7 %) et le 28/11 (16 802). |
 | 2026-11-29 | Dépôt passé en public (D118) ; historique vérifié sans secret. `main` avancé jusqu'à `812b923`. |
+| 2026-11-29 | Flash Bourse du Méta : 3 images clés (hausse n°1, baisse n°1, tableau) sur les données 19–21/11 → 26–28/11 (`motion/bourse/semaine.py`), en attente de validation de l'humain. Polices Oswald et JetBrains Mono (OFL) ajoutées. |
