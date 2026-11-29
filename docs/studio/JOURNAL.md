@@ -200,3 +200,4 @@
 | 2026-11-29 | Vidéos du 26, 27 et 28/11 (zone sûre TikTok) : même Top 10 qu'au 25/11, Squelettes n°1 ; collecte en baisse le 27/11 (17 487 parties, −16,7 %) et le 28/11 (16 802). |
 | 2026-11-29 | Dépôt passé en public (D118) ; historique vérifié sans secret. `main` avancé jusqu'à `812b923`. |
 | 2026-11-29 | Flash Bourse du Méta : 3 images clés (hausse n°1, baisse n°1, tableau) sur les données 19–21/11 → 26–28/11 (`motion/bourse/semaine.py`), en attente de validation de l'humain. Polices Oswald et JetBrains Mono (OFL) ajoutées. |
+| 2026-11-29 | Flash Bourse du Méta, semaine du 22 au 28/11 : vidéo complète (84 s, `motion/bourse/flash_bourse_2026-11-28.mp4`), bande-son générée (`audio.py`) ; « À suivre » Poison vs Foudre (choix éditorial, option `--a-suivre`). |

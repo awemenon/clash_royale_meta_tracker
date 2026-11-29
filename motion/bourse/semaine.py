@@ -1,6 +1,6 @@
 """Données de la vidéo hebdo « Flash Bourse du Méta » : hausses et baisses d'usage sur une semaine.
 
-`python motion/bourse/semaine.py 2026-11-28 --js > motion/bourse/semaine_2026-11-28.js` (chargé par flash.html ;
+`python motion/bourse/semaine.py 2026-11-28 --js --a-suivre 28000009,28000007 > motion/bourse/semaine_2026-11-28.js` (chargé par flash.html ;
 sans `--js` : JSON brut)
 
 Segment Top 1000, CARD_STATS_METHOD des snapshots (`data/snapshots/<jour>.json`).
@@ -9,6 +9,8 @@ Segment Top 1000, CARD_STATS_METHOD des snapshots (`data/snapshots/<jour>.json`)
 - Signal (P3) : retenu seulement si les intervalles de Wilson à 95 % (`usage_ci`) des deux fenêtres ne se
   chevauchent pas ; au plus 5 hausses et 5 baisses, classées par variation absolue en points.
 - Courbe : usage quotidien (windows["1"] de chaque snapshot) de J−9 à J.
+- « À suivre » : choix éditorial (interprétation, pas un calcul) passé en option `--a-suivre ID_HAUSSE,ID_BAISSE` ;
+  par défaut, la n°1 des hausses et la n°1 des baisses. Les deux cartes doivent figurer dans le classement.
 Aucun chiffre n'est calculé ailleurs : la vidéo lit ce fichier tel quel.
 """
 import datetime as dt, json, sys
@@ -70,6 +72,11 @@ def main(day):
         "decks_after": w1["totals"]["decks"], "decks_before": w0["totals"]["decks"],
         "battles_week": sum(load(x)["calibration"]["days"][x]["battles"] for x in days[-7:]),
         "up": up, "down": down}
+    ids = next((a.split("=", 1)[1] if "=" in a else sys.argv[sys.argv.index(a) + 1]
+                for a in sys.argv if a.startswith("--a-suivre")), None)
+    pick = [int(x) for x in ids.split(",")] if ids else [up[0]["id"], down[0]["id"]]
+    assert pick[0] in [r["id"] for r in up] and pick[1] in [r["id"] for r in down], "--a-suivre hors classement"
+    out["a_suivre"] = {"up": pick[0], "down": pick[1]}
     txt = json.dumps(out, ensure_ascii=False, indent=1)
     print(f"window.SEMAINE = {txt};" if "--js" in sys.argv else txt)
 
