@@ -220,12 +220,12 @@ function drawGen(u,T){
     text("EN DIRECT",cx-96,cy+383,{size:30,weight:700,color:C.cream,alpha:la,spacing:4});}
 }
 function sceneGenerique(u,D,T){
-  const t0=D-1.2;
-  if(u<t0){drawGen(u,T);return;}
+  const t0=D-1.2, ug=u*.7;  // animations ralenties (×1/0,7) : titre complet vers 3,5 s, puis affiché seul jusqu'à l'ouverture
+  if(u<t0){drawGen(ug,T);return;}
   sceneIntro(0,6,T);  // le plateau apparaît derrière le rideau qui remonte, lamelle par lamelle (du bas vers le haut)
   const N=14,bh=H/N;
   for(let i=0;i<N;i++){const j=N-1-i,o=eIO(p(u,t0+j*.035,t0+.5+j*.035));if(o>=1)continue;
-    const y=i*bh,h=bh*(1-o);g.save();g.beginPath();g.rect(0,y,W,h);g.clip();drawGen(u,T);g.restore();
+    const y=i*bh,h=bh*(1-o);g.save();g.beginPath();g.rect(0,y,W,h);g.clip();drawGen(ug,T);g.restore();
     g.fillStyle=C.brass;g.fillRect(0,y+h-3,W,3);}
 }
 function sceneIntro(u,D,T){
@@ -366,7 +366,7 @@ function sceneOutro(u,D,T){
 // ---- Déroulé ----
 const SC=[]; let T0=0;
 const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
-add(sceneGenerique,4); add(sceneIntro,6); add(sceneTitle,4.5);
+add(sceneGenerique,7); add(sceneIntro,6); add(sceneTitle,4.5);
 for(let i=S.up.length;i>=1;i--) add(sceneCard,i===1?7:5.5,S.up[i-1],i,1);
 add(sceneRelay,4.5);
 for(let i=S.down.length;i>=1;i--) add(sceneCard,i===1?6.5:5,S.down[i-1],i,-1);
