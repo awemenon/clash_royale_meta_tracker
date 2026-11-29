@@ -62,7 +62,7 @@ const rankLabel=rm=>rm.kind==="new"?"NOUV.":rm.kind==="flat"?"=":(rm.d>0?"+":"�
 // ---- Images ----
 const IMG={};
 const load=(k,src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error(src));im.src=src;});
-const POSES=["neutre","parle","montre","surprise","desolee","clin","rire","cligne"];
+const POSES=["neutre","parle","montre","surprise","desolee","clin","rire","cligne","salut1","salut2"];
 
 // ---- Plateau ----
 const SCR={x:84,y:330,w:907,h:530};  // écran du plateau, mesuré sur plateau.jpg (1080×1920)
@@ -73,6 +73,7 @@ function mouth(t){return Math.sin(t*21)+Math.sin(t*33+1.3)*.8>-.2;}
 function blink(t){return (t%3.7)<.13;}
 function biche(pose,t,talking,x=SOLO.x){
   let k=pose; if(pose==="neutre"){k=talking&&mouth(t)?"parle":(blink(t)?"cligne":"neutre");}
+  if(pose==="salut") k=Math.floor(t*3.2)%2?"salut2":"salut1";  // coucou : la main va et vient
   const im=IMG["biche_"+k],sz=1024*SOLO.s,br=1+.006*Math.sin(t*2.1);
   g.save();g.translate(x+sz/2,SOLO.desk);g.scale(1,br);g.drawImage(im,-sz/2,-830*SOLO.s,sz,sz);g.restore();}
 
@@ -309,7 +310,7 @@ function sceneOutro(u,D,T){
    .forEach((l,i)=>text(l,L,SCR.y+130+i*50,{size:25,weight:500,color:i===5?MUTED:TXT,alpha:p(u,.3+i*.12,.6+i*.12),maxW:SAFE_R-L-20}));
   g.restore();g.restore();
   bug();
-  biche(u>D-2.2?"clin":"neutre",T,u>.6&&u<D-2.3);
+  biche(u>D-2.4?"salut":"neutre",T,u>.6&&u<D-2.5);
   bubble([K("C'est tout pour aujourd'hui ! "),Au("À demain"),K(" pour un nouveau Top 10.")],330,990,SAFE_R-330,SOLO.mouth,p(u,.5,.8));
   lowerThird("LE TOP 10 DU JOUR","À demain !","Clash Royale Meta Tracker",1);
   const f=p(u,D-.8,D);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
