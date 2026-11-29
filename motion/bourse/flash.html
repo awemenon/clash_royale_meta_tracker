@@ -183,6 +183,51 @@ const REACT={1:{5:"clin",4:"rire",3:"enthousiaste",2:"clin",1:"enthousiaste"}, "
 // =====================================================================================
 // Scènes (u : temps local en s, D : durée, T : temps global)
 // =====================================================================================
+// ---- Générique d'ouverture : salle des marchés, titre, date tapée au terminal ; rideau à lamelles sur le plateau ----
+const CANDLES=(()=>{let k=7,v=.5;const r=()=>{k=(k*16807)%2147483647;return k/2147483647;};
+  return Array.from({length:26},(_,i)=>{const o=v;v=clamp(v+(r()-.42)*.16,.08,.95);return {o,c:v,h:Math.max(o,v)+r()*.06,l:Math.min(o,v)-r()*.06};});})();
+function drawGen(u,T){
+  g.fillStyle=C.ink;g.fillRect(0,0,W,H);
+  const vg=g.createRadialGradient(W/2,820,100,W/2,820,1100);vg.addColorStop(0,"rgba(201,162,39,.16)");vg.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=vg;g.fillRect(0,0,W,H);
+  g.strokeStyle="rgba(201,162,39,.10)";g.lineWidth=1;for(let x=0;x<W;x+=90){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke();}for(let y=0;y<H;y+=90){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();}
+  // chandeliers qui se tracent de gauche à droite derrière le titre
+  const n=CANDLES.length,cw=W/n,k=p(u,0,2.6)*n,Y=v=>1250-v*700;
+  g.save();g.globalAlpha=.42;
+  CANDLES.forEach((c,i)=>{if(i>k)return;const a=clamp(k-i),x=i*cw+cw/2,up=c.c>=c.o,col=up?C.up:C.down;
+    g.strokeStyle=col;g.lineWidth=3;g.beginPath();g.moveTo(x,Y(c.h));g.lineTo(x,Y(c.l));g.stroke();
+    const y0=Y(Math.max(c.o,c.c)),y1=Y(Math.min(c.o,c.c));g.fillStyle=col;g.fillRect(x-cw*.3,y0,cw*.6,Math.max(4,(y1-y0)*a));});
+  g.restore();
+  // deux bandeaux de cotation qui défilent en sens inverse
+  [[400,1],[1330,-1]].forEach(([y,d])=>{g.fillStyle="rgba(0,0,0,.55)";g.fillRect(0,y,W,54);g.fillStyle=C.brass;g.fillRect(0,y,W,2);g.fillRect(0,y+52,W,2);
+    let x=d>0?-((u*160)%1400):-1400+((u*160)%1400);
+    for(let rep=0;rep<4;rep++)ALL.forEach(r=>{const dir=r.delta>0?1:-1,col=dir>0?C.up:C.down,nm=r.name.toUpperCase();
+      text(nm,x,y+37,{size:26,weight:600,color:C.cream,font:F.mono});const nx=x+mw(nm,26,600,F.mono)+14;tri(dir,nx+10,y+27,18,col);
+      text(pts(r.delta),nx+28,y+37,{size:26,weight:700,color:col,font:F.mono});x+=mw(nm,26,600,F.mono)+mw(pts(r.delta),26,700,F.mono)+90;});});
+  // titre : FLASH lettre par lettre, BOURSE, DU MÉTA
+  const cx=W/2,cy=820;
+  const L="FLASH".split(""),fw=mw("FLASH",230,700,F.title);let lx=cx-fw/2;
+  L.forEach((ch,i)=>{const a=eOut(p(u,.25+i*.09,.55+i*.09)),w=mw(ch,230,700,F.title);
+    text(ch,lx,cy-40-(1-a)*120,{size:230,weight:700,color:C.cream,alpha:a});lx+=w;});
+  const b=eOut(p(u,.8,1.2));
+  g.save();g.globalAlpha=b;g.fillStyle=C.brass;const lw=b*560;g.fillRect(cx-lw/2,cy-8,lw,6);g.restore();
+  text("BOURSE",cx,cy+130,{size:150,weight:400,color:C.brass,align:"center",alpha:b,spacing:10});
+  text("DU MÉTA",cx,cy+215,{size:64,weight:400,color:C.cream,align:"center",alpha:p(u,1.1,1.4),spacing:20});
+  // date tapée au terminal + voyant « en direct »
+  const dl=`SEMAINE ${WEEK_TXT.toUpperCase()}`,nch=Math.floor(clamp(p(u,1.4,2.3))*dl.length),shown=dl.slice(0,nch);
+  if(u>1.35){const dw=mw(dl,32,600,F.mono)+60;rr(cx-dw/2,cy+260,dw,60,8);g.fillStyle="rgba(0,0,0,.6)";g.fill();g.strokeStyle=C.brass;g.lineWidth=2;g.stroke();
+    text(shown+((Math.floor(u*4)%2&&nch<dl.length)?"▌":""),cx-dw/2+30,cy+301,{size:32,weight:600,color:C.up,font:F.mono});}
+  const la=p(u,2.3,2.5);if(la>0){g.save();g.globalAlpha=la*(.55+.45*Math.cos(u*6));g.fillStyle=C.downD;g.beginPath();g.arc(cx-118,cy+372,12,0,7);g.fill();g.restore();
+    text("EN DIRECT",cx-96,cy+383,{size:30,weight:700,color:C.cream,alpha:la,spacing:4});}
+}
+function sceneGenerique(u,D,T){
+  const t0=D-1.2;
+  if(u<t0){drawGen(u,T);return;}
+  sceneIntro(0,6,T);  // le plateau apparaît derrière le rideau qui remonte, lamelle par lamelle (du bas vers le haut)
+  const N=14,bh=H/N;
+  for(let i=0;i<N;i++){const j=N-1-i,o=eIO(p(u,t0+j*.035,t0+.5+j*.035));if(o>=1)continue;
+    const y=i*bh,h=bh*(1-o);g.save();g.beginPath();g.rect(0,y,W,h);g.clip();drawGen(u,T);g.restore();
+    g.fillStyle=C.brass;g.fillRect(0,y+h-3,W,3);}
+}
 function sceneIntro(u,D,T){
   set(1);screenBase();
   const r=S.up[0];
@@ -321,7 +366,7 @@ function sceneOutro(u,D,T){
 // ---- Déroulé ----
 const SC=[]; let T0=0;
 const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
-add(sceneIntro,6); add(sceneTitle,4.5);
+add(sceneGenerique,4); add(sceneIntro,6); add(sceneTitle,4.5);
 for(let i=S.up.length;i>=1;i--) add(sceneCard,i===1?7:5.5,S.up[i-1],i,1);
 add(sceneRelay,4.5);
 for(let i=S.down.length;i>=1;i--) add(sceneCard,i===1?6.5:5,S.down[i-1],i,-1);
@@ -329,7 +374,7 @@ add(sceneBoard,8); add(sceneOutro,5.5);
 const T_END=T0;
 // Repères sonores (lus par audio.py) : changement de scène, révélation d'une variation, cloche, relais
 const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
-  if(n==="sceneTitle") CUES.push({t:sc.t0,k:"bell"});
+  if(n==="sceneGenerique"){CUES.push({t:sc.t0+.3,k:"bell"});CUES.push({t:sc.t0+sc.D-1.2,k:"whoosh"});}
   else if(n!=="sceneIntro") CUES.push({t:sc.t0,k:"whoosh"});
   if(n==="sceneCard") CUES.push({t:sc.t0+2.1,k:sc.args[2]>0?"up":"down",big:sc.args[1]===1});
   if(n==="sceneRelay") CUES.push({t:sc.t0+1.9,k:"relay"});
