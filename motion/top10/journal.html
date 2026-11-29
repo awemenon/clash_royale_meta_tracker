@@ -201,17 +201,18 @@ function sceneIntro(u,D,T){
   lowerThird("LE TOP 10 DU JOUR",DLONG(J.DAY),"Top 1000 mondial · Path of Legends",p(u,.4,.9));
 }
 function sceneContext(u,D,T){
+  const CX=SCR.x+SCR.w/2;  // centré sur l'écran ; bloc resserré pour rester au-dessus des oreilles de la Biche
   g.drawImage(IMG.plateau,0,0,W,H);screenBase();
   g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,6);g.clip();g.save();wipe(u);
   const s=SCR,a=p(u,.2,.7);
-  text(`LE ${DSHORT(J.DAY).toUpperCase()}, ON A COLLECTÉ`,CX,s.y+62,{size:26,weight:700,color:MUTED,align:"center",spacing:3,alpha:a});
-  g.save();g.shadowColor="#5d7bff";g.shadowBlur=40;text(nfr(J.BATTLES*eOut(p(u,.3,2))),CX,s.y+170,{size:110,weight:900,align:"center",font:"Inter Display",alpha:a});g.restore();
-  text("PARTIES",CX,s.y+215,{size:36,weight:800,color:GOLD,align:"center",spacing:10,alpha:a});
-  {const d=J.BATTLES-J.PREV_BATTLES,k=d>0?"up":d<0?"down":"flat";movePill(k,`${dint(d)} · ${d>=0?"+":"−"}${fr(Math.abs(d)/J.PREV_BATTLES*100)} %`,CX,s.y+262,{size:26,alpha:eOut(p(u,1.4,1.8))});}
+  text(`LE ${DSHORT(J.DAY).toUpperCase()}, ON A COLLECTÉ`,CX,s.y+52,{size:26,weight:700,color:MUTED,align:"center",spacing:3,alpha:a});
+  g.save();g.shadowColor="#5d7bff";g.shadowBlur=40;text(nfr(J.BATTLES*eOut(p(u,.3,2))),CX,s.y+152,{size:104,weight:900,align:"center",font:"Inter Display",alpha:a});g.restore();
+  text("PARTIES",CX,s.y+194,{size:34,weight:800,color:GOLD,align:"center",spacing:10,alpha:a});
+  {const d=J.BATTLES-J.PREV_BATTLES,k=d>0?"up":d<0?"down":"flat";movePill(k,`${dint(d)} · ${d>=0?"+":"−"}${fr(Math.abs(d)/J.PREV_BATTLES*100)} %`,CX,s.y+238,{size:26,alpha:eOut(p(u,1.4,1.8))});}
   const b=p(u,3.6,4.2);
-  g.save();g.shadowColor=GOLD;g.shadowBlur=40;text(nfr(J.SIDES*eOut(p(u,3.7,5.2))),CX,s.y+400,{size:110,weight:900,color:GOLD,align:"center",font:"Inter Display",alpha:b});g.restore();
-  text("DECKS JOUÉS",CX,s.y+445,{size:36,weight:800,align:"center",spacing:8,alpha:b});
-  {const d=J.SIDES-J.PREV_SIDES,k=d>0?"up":d<0?"down":"flat";movePill(k,`${dint(d)} · ${d>=0?"+":"−"}${fr(Math.abs(d)/J.PREV_SIDES*100)} %`,CX,s.y+492,{size:26,alpha:eOut(p(u,5,5.4))});}
+  g.save();g.shadowColor=GOLD;g.shadowBlur=40;text(nfr(J.SIDES*eOut(p(u,3.7,5.2))),CX,s.y+352,{size:104,weight:900,color:GOLD,align:"center",font:"Inter Display",alpha:b});g.restore();
+  text("DECKS JOUÉS",CX,s.y+394,{size:34,weight:800,align:"center",spacing:8,alpha:b});
+  {const d=J.SIDES-J.PREV_SIDES,k=d>0?"up":d<0?"down":"flat";movePill(k,`${dint(d)} · ${d>=0?"+":"−"}${fr(Math.abs(d)/J.PREV_SIDES*100)} %`,CX,s.y+440,{size:26,alpha:eOut(p(u,5,5.4))});}
   g.restore();g.restore();
   bug();
   biche("neutre",T,(u>.6&&u<3.4)||(u>3.9&&u<D-.6));
