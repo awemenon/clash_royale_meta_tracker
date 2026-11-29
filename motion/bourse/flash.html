@@ -254,7 +254,7 @@ function sceneIntro(u,D,T){
   presenter("taureau",u>D-1.2?"clin":"neutre",SOLO.x,SOLO.desk,SOLO.s,T,talk1||talk2);
   if(u<3.25) bubble(r.ratio>=1.95?[K("Une carte a "),G_("DOUBLÉ"),K(" son usage cette semaine…")]:[K("Une carte a pris "),G_(pts(r.delta)),K(" cette semaine…")],
     390,945,SAFE_R-390,SOLO.mouth,p(u,.5,.8));
-  else bubble([K("Restez, on vous dit "),G_("laquelle"),K(" !")],390,945,SAFE_R-390,SOLO.mouth,p(u,3.3,3.6));
+  else bubble([K("Réponse à la "),G_("fin de l'émission"),K(" !")],390,945,SAFE_R-390,SOLO.mouth,p(u,3.3,3.6));
 }
 
 function sceneTitle(u,D,T){
@@ -299,21 +299,24 @@ function sceneCard(u,D,T,r,rank,dir){
     `moyenne ${DM(S.before.start)}–${DM(S.before.end)} → ${DM(S.after.start)}–${DM(S.after.end)} · Top 1000`,dir,p(u,.1,.55));
 }
 
-function sceneRelay(u,D,T){
-  const m=lerp(1,-1,eIO(p(u,1.9,2.9)));
+function sceneRelay(u,D,T,to){
+  // Passage de relais : to = -1 (Taureau → Ours, avant les baisses), +1 (Ours → Taureau, avant les hausses)
+  const from=-to, m=lerp(from,to,eIO(p(u,1.9,2.9))), col=to>0?C.up:C.down, lab=to>0?"LES HAUSSES":"LES BAISSES";
   set(m);screenBase();
   g.save();g.beginPath();rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.clip();
   const a=p(u,.2,.6);
-  text("ET MAINTENANT…",SCR.x+SCR.w/2,SCR.y+190,{size:56,weight:500,color:C.dim,align:"center",alpha:a,spacing:6});
+  text(to<0?"ON COMMENCE PAR…":"ET MAINTENANT…",SCR.x+SCR.w/2,SCR.y+190,{size:56,weight:500,color:C.dim,align:"center",alpha:a,spacing:6});
   const k=eBack(p(u,.6,1.1));g.save();g.translate(SCR.x+SCR.w/2,SCR.y+340);g.scale(k,k);
-  const lbw=mw("LES BAISSES",120,700,F.title)+44;tri(-1,-lbw/2-30,-42,70,C.down);text("LES BAISSES",30,0,{size:120,weight:700,color:C.down,align:"center",spacing:4});g.restore();
+  const lbw=mw(lab,120,700,F.title)+44;tri(to,-lbw/2-30,to>0?-30:-42,70,col);text(lab,30,0,{size:120,weight:700,color:col,align:"center",spacing:4});g.restore();
   g.restore();
   bug(T);ticker(T);
-  const bx=lerp(SOLO.x,-800,eIO(p(u,1.9,2.5))), ox=lerp(-800,SOLO.x,eIO(p(u,2.3,2.9)));
-  if(u<2.5) presenter("taureau","neutre",bx,SOLO.desk,SOLO.s,T,u>.4&&u<1.9);
-  if(u>2.3) presenter("ours","neutre",ox,SOLO.desk,SOLO.s,T,u>3.1&&u<D-.3);
-  if(u<1.95) bubble([K("Place aux baisses. À toi, "),R_("l'Ours"),K(" !")],390,945,SAFE_R-390,SOLO.mouth,p(u,.3,.6));
-  else if(u>3.0) bubble([K("Merci le Taureau. Accrochez-vous…")],390,945,SAFE_R-390,SOLO.mouth,p(u,3.0,3.3));
+  const A=to<0?"taureau":"ours", B=to<0?"ours":"taureau";
+  const ax=lerp(SOLO.x,-800,eIO(p(u,1.9,2.5))), bx=lerp(-800,SOLO.x,eIO(p(u,2.3,2.9)));
+  if(u<2.5) presenter(A,"neutre",ax,SOLO.desk,SOLO.s,T,u>.4&&u<1.9);
+  if(u>2.3) presenter(B,"neutre",bx,SOLO.desk,SOLO.s,T,u>3.1&&u<D-.3);
+  if(u<1.95) bubble(to<0?[K("On commence par les baisses. À toi, "),R_("l'Ours"),K(" !")]
+                        :[K("Fini les mauvaises nouvelles. À toi, "),G_("le Taureau"),K(" !")],390,945,SAFE_R-390,SOLO.mouth,p(u,.3,.6));
+  else if(u>3.0) bubble(to<0?[K("Merci le Taureau. Accrochez-vous…")]:[K("Merci l'Ours ! Place aux "),G_("hausses"),K(" !")],390,945,SAFE_R-390,SOLO.mouth,p(u,3.0,3.3));
 }
 
 function sceneBoard(u,D,T){
@@ -371,9 +374,11 @@ function sceneOutro(u,D,T){
 const SC=[]; let T0=0;
 const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
 add(sceneGenerique,7); add(sceneIntro,6); add(sceneTitle,4.5);
-for(let i=S.up.length;i>=1;i--) add(sceneCard,i===1?7:5.5,S.up[i-1],i,1);
-add(sceneRelay,4.5);
+// Ordre (demande de l'humain) : les baisses d'abord (l'Ours), puis les hausses (le Taureau) ; la n°1 des hausses clôt.
+add(sceneRelay,4.5,-1);
 for(let i=S.down.length;i>=1;i--) add(sceneCard,i===1?6.5:5,S.down[i-1],i,-1);
+add(sceneRelay,4.5,1);
+for(let i=S.up.length;i>=1;i--) add(sceneCard,i===1?7:5.5,S.up[i-1],i,1);
 add(sceneBoard,8); add(sceneOutro,5.5);
 const T_END=T0;
 // Repères sonores (lus par audio.py) : changement de scène, révélation d'une variation, cloche, relais
@@ -381,9 +386,9 @@ const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
   if(n==="sceneGenerique"){CUES.push({t:sc.t0+.3,k:"bell"});CUES.push({t:sc.t0+sc.D-1.2,k:"whoosh"});}
   else if(n!=="sceneIntro") CUES.push({t:sc.t0,k:"whoosh"});
   if(n==="sceneCard") CUES.push({t:sc.t0+2.1,k:sc.args[2]>0?"up":"down",big:sc.args[1]===1});
-  if(n==="sceneRelay") CUES.push({t:sc.t0+1.9,k:"relay"});
+  if(n==="sceneRelay") CUES.push({t:sc.t0+1.9,k:"relay",dir:sc.args[0]});
   if(n==="sceneIntro") CUES.push({t:sc.t0+2.4,k:"up",big:true});});
-const MOOD=SC.map(sc=>({t0:sc.t0,t1:sc.t0+sc.D,m:sc.fn.name==="sceneCard"?sc.args[2]:(sc.fn.name==="sceneRelay"?-1:1)}));
+const MOOD=SC.map(sc=>({t0:sc.t0,t1:sc.t0+sc.D,m:sc.fn.name==="sceneCard"?sc.args[2]:(sc.fn.name==="sceneRelay"?sc.args[0]:1)}));
 window.TIMELINE={T_END,CUES,MOOD,scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
 
 function render(T){

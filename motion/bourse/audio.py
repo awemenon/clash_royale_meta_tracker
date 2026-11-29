@@ -74,7 +74,10 @@ for c in tl["CUES"]:
     elif k == "whoosh": add(whoosh(), max(0, c["t"] - .15), .12)
     elif k == "up": add(arp(True, c.get("big")), c["t"], .22 if c.get("big") else .16, pan=.15)
     elif k == "down": add(arp(False, c.get("big")), c["t"], .16); add(gliss(), c["t"] + .1, .10)
-    elif k == "relay": add(bell(), c["t"], .14); add(gliss(), c["t"] + .3, .12)
+    elif k == "relay":                                                       # vers les baisses : glissando ; vers les hausses : arpège
+        add(bell(), c["t"], .14)
+        if c.get("dir", -1) < 0: add(gliss(), c["t"] + .3, .12)
+        else: add(arp(True), c["t"] + .3, .16)
 
 fade_in = int(.5 * SR); out[:fade_in] *= np.linspace(0, 1, fade_in)[:, None]
 fo = int(1.2 * SR); out[-fo:] *= np.linspace(1, 0, fo)[:, None]
