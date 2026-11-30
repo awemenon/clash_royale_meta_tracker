@@ -12,7 +12,7 @@ window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-11-22
 document.write('<script src="weekend_'+window.DATE+'.js"><\/script>');
 </script>
 <script>
-// « Le Labo de Démolition » (mardi) : win conditions du week-end par famille, présenté par le Tigre (D120–D122).
+// « Le Labo de Démolition » (lundi) : win conditions du week-end par famille, présenté par le Tigre (D120–D122).
 // Données : window.LABO (aucun chiffre calculé ici, P2). Victoires en information : gris si dans la marge à 95 % (P3).
 // Zone sûre TikTok : rien d'important sous SAFE_B ni à droite de SAFE_R entre y 700 et SAFE_B ; rien au-dessus de y ≈ 130.
 // Rendu : motion/fabriquer.sh labo <dimanche>.
@@ -232,8 +232,8 @@ function sceneOutro(u,D,T){
   g.restore();g.restore();
   bug(T);
   tigre(u>D-2.4?"salut":"neutre",T,u>.6&&u<D-2.5);
-  BUB([K("Fin de chantier ! "),Y("À mardi prochain"),K(" au Labo.")],p(u,.5,.8));
-  lowerThird("LE LABO DE DÉMOLITION","À mardi prochain !","Clash Royale Meta Tracker",1);
+  BUB([K("Fin de chantier ! "),Y("À lundi prochain"),K(" au Labo.")],p(u,.5,.8));
+  lowerThird("LE LABO DE DÉMOLITION","À lundi prochain !","Clash Royale Meta Tracker",1);
   const f=p(u,D-.8,D);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
 }
 

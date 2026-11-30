@@ -1,14 +1,17 @@
 """Données de la vidéo hebdo « Flash Bourse du Méta » : hausses et baisses d'usage sur une semaine.
 
-`python motion/bourse/semaine.py 2026-11-28 --js --a-suivre 28000009,28000007 > motion/bourse/semaine_2026-11-28.js` (chargé par flash.html ;
+`python motion/bourse/semaine.py <dimanche> --js [--a-suivre ID_HAUSSE,ID_BAISSE] > motion/bourse/semaine_<dimanche>.js` (chargé par flash.html ;
 sans `--js` : JSON brut)
 
 Segment Top 1000, CARD_STATS_METHOD des snapshots (`data/snapshots/<jour>.json`).
-- Variation = usage moyen de la fenêtre de 3 jours se terminant le jour J (windows["3"] du snapshot J)
-  moins celui de la fenêtre de 3 jours se terminant J−7 (snapshot J−7). Lissage : moins de bruit qu'un jour isolé.
+- Semaine du lundi au dimanche (D123) : J est un dimanche. Variation = usage moyen de la semaine J−6 → J
+  (windows["7"] du snapshot J, complète) moins celui de la semaine précédente (windows["7"] du snapshot J−7).
+  La semaine précédente peut être incomplète (jours invalides) : sa moyenne porte alors sur ses jours valides,
+  et `before.days_used` < 7 est affiché à l'écran.
 - Signal (P3) : retenu seulement si les intervalles de Wilson à 95 % (`usage_ci`) des deux fenêtres ne se
   chevauchent pas ; au plus 5 hausses et 5 baisses, classées par variation absolue en points.
-- Courbe : usage quotidien (windows["1"] de chaque snapshot) de J−9 à J.
+- Courbe : usage quotidien (windows["1"] de chaque snapshot) sur les deux semaines, J−13 à J ; les jours sans
+  snapshot valide en tête de courbe sont omis, `split` = nombre de points de la semaine précédente.
 - « À suivre » : choix éditorial (interprétation, pas un calcul) passé en option `--a-suivre ID_HAUSSE,ID_BAISSE` ;
   par défaut, la n°1 des hausses et la n°1 des baisses. Les deux cartes doivent figurer dans le classement.
 Aucun chiffre n'est calculé ailleurs : la vidéo lit ce fichier tel quel.
@@ -25,7 +28,9 @@ FR = {26000000: "Chevalier", 26000010: "Squelettes", 28000015: "Fût à barbare"
       28000007: "Foudre", 26000042: "Électro-sorcier", 28000009: "Poison", 26000052: "Zappies",
       27000001: "Cabane de gobelins", 26000050: "Fantôme royal", 26000026: "Princesse",
       28000016: "Esprit guérisseur", 26000059: "Cochons royaux", 26000033: "Sparky"}
-KEYS = {}  # id -> nom de fichier d'illustration (motion/portrait/img/<key>.png)
+# Complété par motion/cartes.json (champ "fr"), source commune aux trois émissions.
+for _k, _v in json.loads((ROOT / "motion" / "cartes.json").read_text()).items():
+    if _v.get("fr"): FR.setdefault(int(_k), _v["fr"])
 
 
 def load(day):
@@ -40,15 +45,24 @@ def main(day):
     d = dt.date.fromisoformat(day)
     j0 = (d - dt.timedelta(days=7)).isoformat()
     s1, s0 = load(day), load(j0)
-    w1, w0 = s1["segments"]["1000"]["windows"]["3"], s0["segments"]["1000"]["windows"]["3"]
-    assert w1["window"]["complete"] and w0["window"]["complete"], "fenêtre de 3 jours incomplète"
+    assert d.weekday() == 6, "la date doit être un dimanche (semaine du lundi au dimanche)"
+    w1, w0 = s1["segments"]["1000"]["windows"]["7"], s0["segments"]["1000"]["windows"]["7"]
+    assert w1["window"]["complete"], "semaine incomplète"
+    assert w0["window"]["days_used"] >= 4, "semaine précédente trop incomplète (moins de 4 jours valides)"
     a = {c["card_id"]: c for c in w1["cards"]}
     b = {c["card_id"]: c for c in w0["cards"]}
-    days = [(d - dt.timedelta(days=i)).isoformat() for i in range(9, -1, -1)]
+    all_days = [(d - dt.timedelta(days=i)).isoformat() for i in range(13, -1, -1)]
     daily = {}
-    for x in days:
-        w = load(x)["segments"]["1000"]["windows"]["1"]
-        daily[x] = {c["card_id"]: c["usage"] for c in w["cards"]}
+    for x in all_days:
+        f = SNAP / f"{x}.json"
+        if not f.exists(): continue
+        sx = json.loads(f.read_text())
+        if not sx.get("day_valid"): continue
+        daily[x] = {c["card_id"]: c["usage"] for c in sx["segments"]["1000"]["windows"]["1"]["cards"]}
+    first = next(i for i, x in enumerate(all_days) if x in daily)
+    days = all_days[first:]
+    assert all(x in daily for x in days), "jour manquant au milieu de la courbe"
+    split = 7 - first
     rows = []
     for cid, c in a.items():
         if cid not in b:
@@ -68,9 +82,9 @@ def main(day):
     cal = s1["calibration"]["days"]
     out = {
         "day": day, "method": s1["thresholds"].get("CARD_STATS_METHOD"), "segment": 1000,
-        "after": w1["window"], "before": w0["window"], "series_days": days,
+        "after": w1["window"], "before": w0["window"], "series_days": days, "split": split,
         "decks_after": w1["totals"]["decks"], "decks_before": w0["totals"]["decks"],
-        "battles_week": sum(load(x)["calibration"]["days"][x]["battles"] for x in days[-7:]),
+        "battles_week": sum(load(x)["calibration"]["days"][x]["battles"] for x in all_days[-7:]),
         "up": up, "down": down}
     ids = next((a.split("=", 1)[1] if "=" in a else sys.argv[sys.argv.index(a) + 1]
                 for a in sys.argv if a.startswith("--a-suivre")), None)

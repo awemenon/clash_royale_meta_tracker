@@ -8,7 +8,7 @@ html,body{margin:0;background:#1d1a16;overflow:hidden}canvas{display:block}
 </head><body><canvas id="c" width="1080" height="1920"></canvas>
 <script>
 // Date des données : ?d=AAAA-MM-JJ (défaut : 2026-11-28) ; charge semaine_<date>.js produit par le script de données.
-window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-11-28";
+window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-11-29";
 document.write('<script src="semaine_'+window.DATE+'.js"><\/script>');
 </script>
 <script>
@@ -117,13 +117,14 @@ function chart(r,dir,x,y,w,h,prog=1){
   const band=(i0,i1,lab,col)=>{const xa=Math.max(x,X(i0)-w/(n-1)/2), xb=Math.min(x+w,X(i1)+w/(n-1)/2);
     g.fillStyle=col;g.fillRect(xa,y,xb-xa,h);
     text(lab,(xa+xb)/2,y-10,{size:20,weight:500,color:C.dim,font:F.mono,align:"center"});};
-  band(0,2,`${DM(S.before.start)}–${DM(S.before.end)}`,"rgba(246,234,210,.06)");
-  band(n-3,n-1,`${DM(S.after.start)}–${DM(S.after.end)}`,"rgba(246,234,210,.10)");
+  const sp=S.split;  // points de la semaine précédente (D123 : semaines du lundi au dimanche)
+  band(0,sp-1,`${DM(S.before.start)}–${DM(S.before.end)}${S.before.days_used<7?` (${S.before.days_used} j)`:""}`,"rgba(246,234,210,.06)");
+  band(sp,n-1,`${DM(S.after.start)}–${DM(S.after.end)}`,"rgba(246,234,210,.10)");
   g.strokeStyle=C.grid;g.lineWidth=1;for(let k=0;k<=4;k++){const yy=y+k*h/4;g.beginPath();g.moveTo(x,yy);g.lineTo(x+w,yy);g.stroke();}
   const col=dir>0?C.up:C.down, m=(n-1)*prog;
   g.save();g.setLineDash([8,8]);g.lineWidth=2;
-  g.strokeStyle="rgba(246,234,210,.45)";g.beginPath();g.moveTo(X(0),Y(r.before));g.lineTo(X(2),Y(r.before));g.stroke();
-  if(prog>=1){g.strokeStyle=col;g.beginPath();g.moveTo(X(n-3),Y(r.after));g.lineTo(X(n-1),Y(r.after));g.stroke();}
+  g.strokeStyle="rgba(246,234,210,.45)";g.beginPath();g.moveTo(X(0),Y(r.before));g.lineTo(X(sp-1),Y(r.before));g.stroke();
+  if(prog>=1){g.strokeStyle=col;g.beginPath();g.moveTo(X(sp),Y(r.after));g.lineTo(X(n-1),Y(r.after));g.stroke();}
   g.restore();
   const li=Math.floor(m), fx=m%1, ex=li<n-1?lerp(X(li),X(li+1),fx):X(li), ey=li<n-1?lerp(Y(ser[li]),Y(ser[li+1]),fx):Y(ser[li]);
   g.save();g.beginPath();for(let i=0;i<=li;i++){i?g.lineTo(X(i),Y(ser[i])):g.moveTo(X(i),Y(ser[i]));} g.lineTo(ex,ey);
@@ -365,7 +366,7 @@ function sceneOutro(u,D,T){
   bug(T);ticker(T);
   presenter("taureau",u>2.6?"clin":"neutre",DUO.bull.x,DUO.bull.desk,DUO.bull.s,T,false);
   presenter("ours",u>2.6?"rire":"neutre",DUO.bear.x,DUO.bear.desk,DUO.bear.s,T,u>.5&&u<2.5);
-  bubble([K("Bonne semaine… et à lundi prochain !")],330,1035,SAFE_R-330,DUO.bear.mouth,p(u,.4,.7),36);
+  bubble([K("Bonne semaine… et à mardi prochain !")],330,1035,SAFE_R-330,DUO.bear.mouth,p(u,.4,.7),36);
   lowerThird("FLASH BOURSE DU MÉTA",`Semaine ${WEEK_TXT}`,"Clash Royale Meta Tracker",0,1);
   const f=p(u,D-.8,D); if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
 }

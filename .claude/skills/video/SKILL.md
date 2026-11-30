@@ -1,7 +1,7 @@
 ---
 name: video
-description: Fabrique les vidéos TikTok du projet à partir des snapshots — « Le Top 10 du jour » (quotidien, la Biche), « Flash Bourse du Méta » (lundi, Taureau et Ours) et « Le Labo de Démolition » (mardi, le Tigre, win conditions du week-end) — avec contrôles, planche d'aperçu, rendu, commit et journal.
-argument-hint: "top10 <AAAA-MM-JJ> | flash <AAAA-MM-JJ> [--a-suivre ID,ID] | labo <dimanche AAAA-MM-JJ>"
+description: Fabrique les vidéos TikTok du projet à partir des snapshots — « Le Top 10 du jour » (quotidien, la Biche), « Le Labo de Démolition » (lundi, le Tigre, win conditions du samedi + dimanche) et « Flash Bourse du Méta » (mardi, Taureau et Ours, semaine du lundi au dimanche) — avec contrôles, planche d'aperçu, rendu, commit et journal.
+argument-hint: "top10 <AAAA-MM-JJ> | labo <dimanche> | flash <dimanche> [--a-suivre ID,ID]"
 ---
 
 Consigne : **$ARGUMENTS**
@@ -14,8 +14,10 @@ Les deux émissions sont décrites dans `docs/studio/DECISIONS.md` (D119). Tout 
   invalide ou partielle : dans ce cas, ne pas forcer, prévenir l'humain.
 - **Labo <dimanche>** : snapshots du samedi et du dimanche, tous deux certifiés ; familles dans
   `motion/labo/familles.json` (choix éditorial D121, modifiable).
-- **Flash <J>** (semaine qui se termine le jour J, en général un dimanche) : snapshots de J−9 à J, fenêtres
-  de 3 jours complètes à J et J−7. Si un fichier manque, `git pull` (la collecte publie chaque jour sur `main`).
+- **Calendrier** (D123) : Top 10 chaque jour (données de la veille) ; **lundi** : Labo du week-end qui vient de
+  finir ; **mardi** : Flash de la semaine du lundi au dimanche qui vient de finir. Les deux prennent la date du dimanche.
+- **Flash <dimanche>** : semaine lundi → dimanche (fenêtre 7 jours du snapshot du dimanche, complète) comparée
+  à la semaine précédente (fenêtre 7 jours du dimanche d'avant, au moins 4 jours valides ; « (n j) » affiché sinon). Si un fichier manque, `git pull` (la collecte publie chaque jour sur `main`).
 
 ## 2. Aperçu (≈ 3 s), puis relecture
 ```
