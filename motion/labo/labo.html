@@ -198,18 +198,19 @@ function sceneFamille(u,D,T,f,idx){
 function sceneBoard(u,D,T){
   set(T);screenBase();
   g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,6);g.clip();g.save();wipe(u);
-  text("LE BILAN DU CHANTIER",SCR.x+SCR.w/2,SCR.y+64,{size:44,weight:700,color:C.yel,align:"center",spacing:3});
+  text("LE BILAN DU CHANTIER",SCR.x+SCR.w/2,SCR.y+56,{size:40,weight:700,color:C.yel,align:"center",spacing:3});
   const cw=(SAFE_R-20-SCR.x-30)/3;
   FAMS.forEach((f,i)=>{const x=SCR.x+24+i*cw,a=p(u,.3+i*.25,.7+i*.25);
     g.save();g.globalAlpha*=a;
-    text(`${ICON[f.id]} ${f.nom.replace(/^Les /,"").toUpperCase()}`,x+cw/2,SCR.y+120,{size:26,weight:700,color:C.cream,align:"center",maxW:cw-10});
-    f.top.forEach((r,j)=>{const y=SCR.y+150+j*88,th=74,tw=th*285/420;
-      g.fillStyle=j%2?"rgba(255,255,255,.03)":"rgba(255,255,255,.07)";g.fillRect(x+4,y,cw-12,80);
+    text(`${ICON[f.id]} ${f.nom.replace(/^Les /,"").toUpperCase()}`,x+cw/2,SCR.y+104,{size:24,weight:700,color:C.cream,align:"center",maxW:cw-10});
+    // 3 lignes entre y ≈ 500 et 720 : au-dessus des oreilles du Tigre (≈ 740)
+    f.top.forEach((r,j)=>{const y=SCR.y+122+j*74,th=64,tw=th*285/420;
+      g.fillStyle=j%2?"rgba(255,255,255,.03)":"rgba(255,255,255,.07)";g.fillRect(x+4,y,cw-12,70);
       g.drawImage(IMG["card_"+r.key],x+10,y+3,tw,th);
-      text(r.name,x+tw+18,y+32,{size:21,weight:600,color:C.cream,maxW:cw-tw-30});
-      text(pct(r.usage),x+tw+18,y+64,{size:26,weight:700,color:j===0?C.yel:C.cream});
+      text(r.name,x+tw+18,y+28,{size:20,weight:600,color:C.cream,maxW:cw-tw-30});
+      text(pct(r.usage),x+tw+18,y+58,{size:24,weight:700,color:j===0?C.yel:C.cream});
       const col=r.verdict==="up"?C.up:r.verdict==="down"?C.down:C.flat;
-      text(pct(r.wr,0)+" v.",x+cw-16,y+64,{size:17,weight:700,color:col,font:F.mono,align:"right"});});
+      text("⚔ "+pct(r.wr,0),x+cw-16,y+58,{size:16,weight:700,color:col,font:F.mono,align:"right"});});
     g.restore();});
   g.restore();g.restore();
   bug(T);

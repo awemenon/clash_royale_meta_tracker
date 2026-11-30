@@ -515,6 +515,36 @@
 "en": "Phoenix",
 "fr": null
 },
+"26000096": {
+"key": "goblin-machine",
+"type": "troop",
+"en": "Goblin Machine",
+"fr": "Machine gobeline"
+},
+"26000097": {
+"key": "suspicious-bush",
+"type": "troop",
+"en": "Suspicious Bush",
+"fr": "Buisson suspect"
+},
+"26000101": {
+"key": "rune-giant",
+"type": "troop",
+"en": "Rune Giant",
+"fr": "Géant runique"
+},
+"26000103": {
+"key": "boss-bandit",
+"type": "troop",
+"en": "Boss Bandit",
+"fr": "Boss bandit"
+},
+"26000107": {
+"key": "minion-giant",
+"type": "troop",
+"en": "Minion Giant",
+"fr": "Gargouille géante"
+},
 "27000000": {
 "key": "cannon",
 "type": "building",
@@ -718,29 +748,5 @@
 "type": "spell",
 "en": "Party Rocket",
 "fr": null
-},
-"26000101": {
-"key": "rune-giant",
-"type": "troop",
-"en": "Rune Giant",
-"fr": "Géant runique"
-},
-"26000097": {
-"key": "suspicious-bush",
-"type": "troop",
-"en": "Suspicious Bush",
-"fr": "Buisson suspect"
-},
-"26000103": {
-"key": "boss-bandit",
-"type": "troop",
-"en": "Boss Bandit",
-"fr": "Boss bandit"
-},
-"26000096": {
-"key": "goblin-machine",
-"type": "troop",
-"en": "Goblin Machine",
-"fr": "Machine gobeline"
 }
 }
