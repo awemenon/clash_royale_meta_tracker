@@ -28,7 +28,7 @@ echo "données : $DATA"
 python3 -I - "$DATA" <<'PY'
 import json,sys,os
 d=json.loads(open(sys.argv[1]).read().split('=',1)[1].rstrip().rstrip(';'))
-cards=d.get('CARDS') or (d.get('up',[])+d.get('down',[])) or [c for f in d.get('FAMILLES',[]) for c in f['top']] or [c for q in d.get('QUESTIONS',[]) for c in q['cards']]
+cards=d.get('CARDS') or (d.get('up',[])+d.get('down',[])) or [c for f in d.get('FAMILLES',[]) for c in f['top']] or (d['ENIGME']['cards']+[d['SURCOTEE'],d['PRO']] if 'ENIGME' in d else [])
 bad=[c['key'] for c in cards if not os.path.exists(f"motion/portrait/img/{c['key']}.png")]
 en=[c['name'] for c in cards if not c.get('name_fr',True)]
 print('cartes :',', '.join(c['name'] for c in cards))

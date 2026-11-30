@@ -27,87 +27,54 @@ window.MOIS = {
   "start": "2026-11-02"
  },
  "REF_WR": 0.571715,
- "QUESTIONS": [
-  {
-   "kind": "usage",
-   "question": "Laquelle est la MOINS jouée ?",
-   "cards": [
-    {
-     "id": 26000101,
-     "key": "rune-giant",
-     "name": "Géant runique",
-     "name_fr": true,
-     "rarity": "epic",
-     "elixir": 4,
-     "value": 0.004634,
-     "label": "des decks"
-    },
-    {
-     "id": 26000096,
-     "key": "goblin-machine",
-     "name": "Machine gobeline",
-     "name_fr": true,
-     "rarity": "legendary",
-     "elixir": 5,
-     "value": 0.000391,
-     "label": "des decks"
-    }
-   ],
-   "answer": 1
-  },
-  {
-   "kind": "winrate",
-   "question": "Laquelle GAGNE le plus ?",
-   "cards": [
-    {
-     "id": 26000107,
-     "key": "minion-giant",
-     "name": "Gargouille géante",
-     "name_fr": true,
-     "rarity": "rare",
-     "elixir": 4,
-     "value": 0.581986,
-     "label": "de victoires"
-    },
-    {
-     "id": 28000001,
-     "key": "arrows",
-     "name": "Flèches",
-     "name_fr": true,
-     "rarity": "common",
-     "elixir": 3,
-     "value": 0.564447,
-     "label": "de victoires"
-    }
-   ],
-   "answer": 0
-  },
-  {
-   "kind": "evo",
-   "question": "Laquelle est le plus souvent jouée en ÉVOLUTION ?",
-   "cards": [
-    {
-     "id": 26000030,
-     "key": "ice-spirit",
-     "name": "Esprit de glace",
-     "name_fr": true,
-     "rarity": "common",
-     "elixir": 1,
-     "value": 0.03819,
-     "label": "des copies en évolution"
-    },
-    {
-     "id": 26000036,
-     "key": "battle-ram",
-     "name": "Bélier de combat",
-     "name_fr": true,
-     "rarity": "rare",
-     "elixir": 4,
-     "value": 0.996018,
-     "label": "des copies en évolution"
-    }
-   ],
-   "answer": 1
-  }
- ]
+ "ENIGME": {
+  "question": "Laquelle gagne le plus ?",
+  "cards": [
+   {
+    "id": 26000021,
+    "key": "hog-rider",
+    "name": "Chevaucheur de cochon",
+    "name_fr": true,
+    "rarity": "rare",
+    "elixir": 4,
+    "wr": 0.556872,
+    "usage": 0.084118
+   },
+   {
+    "id": 28000010,
+    "key": "graveyard",
+    "name": "Cimetière",
+    "name_fr": true,
+    "rarity": "legendary",
+    "elixir": 5,
+    "wr": 0.586299,
+    "usage": 0.111318
+   }
+  ],
+  "answer": 1
+ },
+ "SURCOTEE": {
+  "id": 28000001,
+  "key": "arrows",
+  "name": "Flèches",
+  "name_fr": true,
+  "rarity": "common",
+  "elixir": 3,
+  "usage": 0.19856,
+  "rank": 6,
+  "wr": 0.564447,
+  "vs_ref": -0.009311,
+  "significant": true
+ },
+ "PRO": {
+  "id": 26000031,
+  "key": "fire-spirit",
+  "name": "Esprit de feu",
+  "name_fr": true,
+  "rarity": "common",
+  "elixir": 1,
+  "usage100": 0.08665,
+  "usage1000": 0.042278,
+  "ratio": 2.0495
+ }
 };
