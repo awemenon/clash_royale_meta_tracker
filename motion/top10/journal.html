@@ -196,7 +196,7 @@ const CONF=(()=>{let k=11;const r=()=>{k=(k*16807)%2147483647;return k/214748364
 function drawGen(u){
   const bg=g.createLinearGradient(0,0,W,H);bg.addColorStop(0,"#27c7c0");bg.addColorStop(1,"#0c5f7e");g.fillStyle=bg;g.fillRect(0,0,W,H);
   // rayons lumineux qui tournent depuis le centre du logo
-  const cx=W/2,cy=820;g.save();g.translate(cx,cy);g.rotate(u*.25);
+  const cx=W/2,cy=920;g.save();g.translate(cx,cy);g.rotate(u*.25);
   for(let i=0;i<18;i++){g.rotate(Math.PI/9);g.beginPath();g.moveTo(0,0);g.lineTo(1500,-120);g.lineTo(1500,120);g.closePath();g.fillStyle=i%2?"rgba(255,255,255,.07)":"rgba(255,215,90,.06)";g.fill();}
   g.restore();
   // bandes diagonales qui traversent l'écran à l'ouverture
@@ -205,10 +205,19 @@ function drawGen(u){
     const x=lerp(i%2?1600:-1600,0,sa);g.fillStyle=c;g.fillRect(x-1400,y,2800,h);});
   g.restore();
   // confettis
-  CONF.forEach(q=>{const y=(q.y+u*q.v)%H;g.save();g.translate(q.x+Math.sin(u*2+q.rot)*20,y);g.rotate(q.rot+u*q.vr);g.globalAlpha=.85*p(u,.2,.6);g.fillStyle=q.c;g.fillRect(-q.s/2,-q.s/4,q.s,q.s/2);g.restore();});
-  // « LE » puis « TOP 10 » qui rebondit
-  text("LE",cx,cy-210,{size:64,weight:900,color:P.white,align:"center",font:"Inter Display",alpha:p(u,.2,.5),spacing:12});
-  const k=eBack(p(u,.3,.9));
+  CONF.forEach(q=>{const y=(q.y+u*q.v)%H;g.save();g.translate(q.x+Math.sin(u*2+q.rot)*20,y);g.rotate(q.rot+u*q.vr);g.globalAlpha=.85;g.fillStyle=q.c;g.fillRect(-q.s/2,-q.s/4,q.s,q.s/2);g.restore();});
+  // Reconnaissable dès la 1re image (spectateurs qui décrochent en quelques secondes) : « CLASH ROYALE » + vraies cartes
+  // du jour en éventail, tout est visible à t = 0 (les animations ne font que se mettre en place).
+  const ck=lerp(1.12,1,eOut(p(u,0,.4)));g.save();g.translate(cx,235);g.scale(ck,ck);
+  g.font='900 104px "Inter Display", Inter';g.textAlign="center";g.lineJoin="round";g.lineWidth=18;g.strokeStyle=P.ink;g.strokeText("CLASH ROYALE",0,0);
+  g.fillStyle=P.white;g.fillText("CLASH ROYALE",0,0);g.restore();
+  { const top=CARDS.slice(0,5),sp=lerp(.55,1,eOut(p(u,0,.6))),ch=270,cw_=ch*285/420;
+    [3,4,1,2,0].forEach(i=>{const c=top[i];if(!c)return;const o=[0,-1,1,-2,2][i],a=o*.17*sp;
+      g.save();g.translate(cx+o*155*sp,450+Math.abs(o)*24*sp);g.rotate(a);g.shadowColor="rgba(0,0,0,.35)";g.shadowBlur=18;
+      g.drawImage(IMG["card_"+c.key],-cw_/2,-ch/2,cw_,ch);g.restore();}); }
+  // « LE TOP 10 » visible dès la 1re image, avec un léger rebond
+  text("LE",cx,cy-205,{size:56,weight:900,color:P.white,align:"center",font:"Inter Display",spacing:12});
+  const k=lerp(.82,1,eBack(p(u,0,.5)));
   g.save();g.translate(cx,cy);g.scale(k,k);
   const tg=g.createLinearGradient(0,-170,0,20);tg.addColorStop(0,"#fff6c9");tg.addColorStop(.55,GOLD);tg.addColorStop(1,"#d97a00");
   g.font='900 250px "Inter Display", Inter';g.textAlign="center";g.lineJoin="round";
@@ -219,15 +228,15 @@ function drawGen(u){
     g.fillStyle=lg;g.fillRect(-600,-220,1200,260);g.restore();}
   g.restore();
   // pastille « DU JOUR » qui glisse
-  const pa=eOut(p(u,.8,1.2)),pw=440,px=cx-pw/2+(1-pa)*-700;
-  g.save();g.globalAlpha=pa;rr(px,cy+50,pw,96,48);g.fillStyle=P.white;g.fill();g.lineWidth=6;g.strokeStyle=P.ink;g.stroke();
+  const pa=1,pw=440,px=cx-pw/2;
+  g.save();rr(px,cy+50,pw,96,48);g.fillStyle=P.white;g.fill();g.lineWidth=6;g.strokeStyle=P.ink;g.stroke();
   text("DU JOUR",px+pw/2,cy+118,{size:62,weight:900,color:P.teal,align:"center",font:"Inter Display",spacing:6});g.restore();
   // date en tampon
-  const da=p(u,1.25,1.5);if(da>0){const ds=lerp(1.8,1,eOut(da)),dl=DLONG(J.DAY).toUpperCase(),dw=mw(dl,46,800)+80;
+  const da=1;{const ds=lerp(1.25,1,eOut(p(u,0,.4))),dl=DLONG(J.DAY).toUpperCase(),dw=mw(dl,46,800)+80;
     g.save();g.translate(cx,cy+230);g.scale(ds,ds);g.rotate(-.04);g.globalAlpha=clamp(da*1.5);
     rr(-dw/2,-40,dw,80,40);g.fillStyle=P.ink;g.fill();g.lineWidth=4;g.strokeStyle=P.gold;g.stroke();
     text(dl,0,16,{size:46,weight:800,color:P.white,align:"center",spacing:2});g.restore();}
-  text("les cartes les plus jouées du Top 1000",cx,cy+340,{size:36,weight:600,color:P.white,align:"center",alpha:p(u,1.6,2)});
+  text("les cartes les plus jouées du Top 1000",cx,cy+330,{size:36,weight:600,color:P.white,align:"center"});
 }
 function sceneGenerique(u,D,T){
   const o=eIO(p(u,D-1.1,D));
@@ -338,7 +347,7 @@ const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
 window.TIMELINE={T_END,CUES,scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
 function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
   const sc=SC.find(s=>T>=s.t0&&T<s.t0+s.D)||SC[SC.length-1];sc.fn(T-sc.t0,sc.D,T,...sc.args);
-  if(T<.5){g.fillStyle=`rgba(0,0,0,${1-T/.5})`;g.fillRect(0,0,W,H);}}
+}
 window.render=render;
 
 window.key=n=>{g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);sceneCard(3.6,5,40,CARDS[n-1]);};
