@@ -41,14 +41,14 @@ window.MOIS = {
     "usage": 0.084118
    },
    {
-    "id": 28000010,
-    "key": "graveyard",
-    "name": "Cimetière",
+    "id": 26000020,
+    "key": "giant-skeleton",
+    "name": "Squelette géant",
     "name_fr": true,
-    "rarity": "legendary",
-    "elixir": 5,
-    "wr": 0.586299,
-    "usage": 0.111318
+    "rarity": "epic",
+    "elixir": 6,
+    "wr": 0.580855,
+    "usage": 0.089063
    }
   ],
   "answer": 1

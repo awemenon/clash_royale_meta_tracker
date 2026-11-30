@@ -5,8 +5,9 @@
 Snapshot du jour donné, fenêtre « saison » (le mois de jeu jusqu'à ce jour). Aucune statistique calculée ici : on
 choisit dans les valeurs du snapshot avec des règles fixes (P2), et seulement des écarts hors marge à 95 % (P3).
 - Énigme : « Laquelle de ces 2 win conditions gagne le plus ? » (familles de motion/labo/familles.json, Top 1000).
-  Parmi les win conditions jouées dans au moins 5 % des decks : réponse = meilleur taux de victoire ; leurre = la plus
-  jouée des autres dont l'intervalle de victoires est entièrement sous celui de la réponse.
+  Parmi les win conditions jouées dans au moins 5 % des decks, **sauf la plus jouée du mois** (réponse trop évidente
+  quand elle gagne aussi le plus, D128) : réponse = meilleur taux de victoire ; leurre = la plus jouée des autres dont
+  l'intervalle de victoires est entièrement sous celui de la réponse.
 - Bizarrerie 1, « la carte surcotée » : parmi les 20 cartes les plus jouées du Top 1000, celle dont l'écart de victoires
   à la moyenne (wr_rel) est le plus bas, intervalle entièrement sous 0 (si aucune : la plus basse, `significant` faux).
 - Bizarrerie 2, « le secret des pros » : carte jouée dans au moins 5 % des decks du Top 100, au plus fort rapport
@@ -37,6 +38,8 @@ def main(day):
     en2id = {v["name"]: int(k) for k, v in s["cards"].items()}
     wc = [c1[en2id[n]] for f in FAMILLES for n in f["cartes"]
           if en2id.get(n) in c1 and c1[en2id[n]]["display"]["winrate"] == "shown" and c1[en2id[n]]["usage"] >= .05]
+    star = max(wc, key=lambda c: c["usage"])
+    wc = [c for c in wc if c["card_id"] != star["card_id"]]
     a = max(wc, key=lambda c: c["winrate"])
     d = next(c for c in sorted(wc, key=lambda c: -c["usage"])
              if c["card_id"] != a["card_id"] and c["winrate_ci"][1] < a["winrate_ci"][0])
