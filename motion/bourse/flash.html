@@ -191,6 +191,24 @@ const REACT={1:{5:"clin",4:"rire",3:"enthousiaste",2:"clin",1:"enthousiaste"}, "
 // ---- Générique d'ouverture : salle des marchés, titre, date tapée au terminal ; rideau à lamelles sur le plateau ----
 const CANDLES=(()=>{let k=7,v=.5;const r=()=>{k=(k*16807)%2147483647;return k/2147483647;};
   return Array.from({length:26},(_,i)=>{const o=v;v=clamp(v+(r()-.42)*.16,.08,.95);return {o,c:v,h:Math.max(o,v)+r()*.06,l:Math.min(o,v)-r()*.06};});})();
+// ---- Repère « Clash Royale » visible dès la 1re image du générique (commun aux trois émissions) ----
+// Titre CLASH / ROYALE dans l'esprit du jeu (argent et or, contour épais, biseau) ; ni logo ni blason officiels (D124).
+function crTitle(cx,y,u,scale=1){
+  const ck=lerp(1.12,1,eOut(p(u,0,.4)))*scale;g.save();g.translate(cx,y);g.scale(ck,ck);g.rotate(-.02);
+  const word=(t,yy,size,c0,c1,c2)=>{g.font=`900 ${size}px "Inter Display", Inter`;g.textAlign="center";g.lineJoin="round";
+    g.lineWidth=size*.28;g.strokeStyle="#1d1a2e";g.strokeText(t,0,yy+size*.06);
+    g.lineWidth=size*.2;g.strokeStyle="#2b2236";g.strokeText(t,0,yy);
+    const top=yy-size*.74,gr=g.createLinearGradient(0,top,0,yy);gr.addColorStop(0,c0);gr.addColorStop(.42,c1);gr.addColorStop(.46,c2);gr.addColorStop(1,c1);
+    g.fillStyle=gr;g.fillText(t,0,yy);
+    g.lineWidth=size*.035;g.strokeStyle="rgba(255,255,255,.55)";g.save();g.beginPath();g.rect(-W,top-10,2*W,size*.22);g.clip();g.strokeText(t,0,yy);g.restore();};
+  word("CLASH",-40,104,"#ffffff","#e4e7ee","#a7adbb");word("ROYALE",65,120,"#fff1a8","#ffcc33","#e08a0c");
+  g.restore();}
+// Éventail de cartes (illustrations officielles), la première au centre et au premier plan.
+function crFan(keys,cx,cy,u,ch=230){
+  const sp=lerp(.55,1,eOut(p(u,0,.6))),cw=ch*285/420,n=keys.length,off=[0,-1,1,-2,2].slice(0,n);
+  const order=off.map((o,i)=>[Math.abs(o),i]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+  order.forEach(i=>{const o=off[i];g.save();g.translate(cx+o*ch*.6*sp,cy+Math.abs(o)*ch*.09*sp);g.rotate(o*.17*sp);
+    g.shadowColor="rgba(0,0,0,.45)";g.shadowBlur=18;g.drawImage(IMG["card_"+keys[i]],-cw/2,-ch/2,cw,ch);g.restore();});}
 function drawGen(u,T){
   g.fillStyle=C.ink;g.fillRect(0,0,W,H);
   const vg=g.createRadialGradient(W/2,820,100,W/2,820,1100);vg.addColorStop(0,"rgba(201,162,39,.16)");vg.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=vg;g.fillRect(0,0,W,H);
@@ -203,13 +221,14 @@ function drawGen(u,T){
     const y0=Y(Math.max(c.o,c.c)),y1=Y(Math.min(c.o,c.c));g.fillStyle=col;g.fillRect(x-cw*.3,y0,cw*.6,Math.max(4,(y1-y0)*a));});
   g.restore();
   // deux bandeaux de cotation qui défilent en sens inverse
-  [[400,1],[1330,-1]].forEach(([y,d])=>{g.fillStyle="rgba(0,0,0,.55)";g.fillRect(0,y,W,54);g.fillStyle=C.brass;g.fillRect(0,y,W,2);g.fillRect(0,y+52,W,2);
+  [[400,1],[1380,-1]].forEach(([y,d])=>{g.fillStyle="rgba(0,0,0,.55)";g.fillRect(0,y,W,54);g.fillStyle=C.brass;g.fillRect(0,y,W,2);g.fillRect(0,y+52,W,2);
     let x=d>0?-((u*160)%1400):-1400+((u*160)%1400);
     for(let rep=0;rep<4;rep++)ALL.forEach(r=>{const dir=r.delta>0?1:-1,col=dir>0?C.up:C.down,nm=r.name.toUpperCase();
       text(nm,x,y+37,{size:26,weight:600,color:C.cream,font:F.mono});const nx=x+mw(nm,26,600,F.mono)+14;tri(dir,nx+10,y+27,18,col);
       text(pts(r.delta),nx+28,y+37,{size:26,weight:700,color:col,font:F.mono});x+=mw(nm,26,600,F.mono)+mw(pts(r.delta),26,700,F.mono)+90;});});
   // titre : FLASH lettre par lettre, BOURSE, DU MÉTA
-  const cx=W/2,cy=820;
+  crTitle(W/2,215,u);crFan(S.up.map(r=>r.key),W/2,575,u,200);  // reconnaissable dès t = 0
+  const cx=W/2,cy=930;
   const L="FLASH".split(""),fw=mw("FLASH",230,700,F.title);let lx=cx-fw/2;
   L.forEach((ch,i)=>{const a=eOut(p(u,.25+i*.09,.55+i*.09)),w=mw(ch,230,700,F.title);
     text(ch,lx,cy-40-(1-a)*120,{size:230,weight:700,color:C.cream,alpha:a});lx+=w;});
@@ -396,13 +415,12 @@ function render(T){
   g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
   const sc=SC.find(s=>T>=s.t0&&T<s.t0+s.D)||SC[SC.length-1];
   sc.fn(T-sc.t0,sc.D,T,...sc.args);
-  if(T<.5){g.fillStyle=`rgba(0,0,0,${1-T/.5})`;g.fillRect(0,0,W,H);}
 }
 window.render=render;
 // Images clés de validation : hausse n°1, baisse n°1, tableau
 window.key=n=>{const f=n===1?SC.find(s=>s.fn===sceneCard&&s.args[2]>0&&s.args[1]===1):n===2?SC.find(s=>s.fn===sceneCard&&s.args[2]<0&&s.args[1]===1):SC.find(s=>s.fn===sceneBoard);
   render(f.t0+(n===3?3:3.5));};
-window.ready=Promise.all([load("plateau","art/plateau.jpg"),...POSES.map(k=>load(k,`art/${k}.png`)),
+window.ready=Promise.all([document.fonts.load('900 40px "Inter Display"'),load("plateau","art/plateau.jpg"),...POSES.map(k=>load(k,`art/${k}.png`)),
   ...ALL.map(r=>load("card_"+r.key,`../portrait/img/${r.key}.png`)),
   ...["400","500","600","700"].map(w=>document.fonts.load(`${w} 40px "Oswald"`)),
   ...["400","500","600","700","800"].map(w=>document.fonts.load(`${w} 40px "JBMono"`))]).then(()=>true);

@@ -113,26 +113,45 @@ const BUB=(segs,a)=>bubble(segs,300,1000,SAFE_R-300,SOLO.mouth,a);
 // =====================================================================================
 const CONF=(()=>{let k=5;const r=()=>{k=(k*16807)%2147483647;return k/2147483647;};
   return Array.from({length:60},()=>({x:r()*W,y:r()*H,s:r()*14+8,v:r()*260+120,rot:r()*6.28,vr:(r()-.5)*5}));})();
+// ---- Repère « Clash Royale » visible dès la 1re image du générique (commun aux trois émissions) ----
+// Titre CLASH / ROYALE dans l'esprit du jeu (argent et or, contour épais, biseau) ; ni logo ni blason officiels (D124).
+function crTitle(cx,y,u,scale=1){
+  const ck=lerp(1.12,1,eOut(p(u,0,.4)))*scale;g.save();g.translate(cx,y);g.scale(ck,ck);g.rotate(-.02);
+  const word=(t,yy,size,c0,c1,c2)=>{g.font=`900 ${size}px "Inter Display", Inter`;g.textAlign="center";g.lineJoin="round";
+    g.lineWidth=size*.28;g.strokeStyle="#1d1a2e";g.strokeText(t,0,yy+size*.06);
+    g.lineWidth=size*.2;g.strokeStyle="#2b2236";g.strokeText(t,0,yy);
+    const top=yy-size*.74,gr=g.createLinearGradient(0,top,0,yy);gr.addColorStop(0,c0);gr.addColorStop(.42,c1);gr.addColorStop(.46,c2);gr.addColorStop(1,c1);
+    g.fillStyle=gr;g.fillText(t,0,yy);
+    g.lineWidth=size*.035;g.strokeStyle="rgba(255,255,255,.55)";g.save();g.beginPath();g.rect(-W,top-10,2*W,size*.22);g.clip();g.strokeText(t,0,yy);g.restore();};
+  word("CLASH",-40,104,"#ffffff","#e4e7ee","#a7adbb");word("ROYALE",65,120,"#fff1a8","#ffcc33","#e08a0c");
+  g.restore();}
+// Éventail de cartes (illustrations officielles), la première au centre et au premier plan.
+function crFan(keys,cx,cy,u,ch=230){
+  const sp=lerp(.55,1,eOut(p(u,0,.6))),cw=ch*285/420,n=keys.length,off=[0,-1,1,-2,2].slice(0,n);
+  const order=off.map((o,i)=>[Math.abs(o),i]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+  order.forEach(i=>{const o=off[i];g.save();g.translate(cx+o*ch*.6*sp,cy+Math.abs(o)*ch*.09*sp);g.rotate(o*.17*sp);
+    g.shadowColor="rgba(0,0,0,.45)";g.shadowBlur=18;g.drawImage(IMG["card_"+keys[i]],-cw/2,-ch/2,cw,ch);g.restore();});}
 function drawGen(u,T){
   g.fillStyle="#2a2a2a";g.fillRect(0,0,W,H);
   g.fillStyle="#333";for(let y=0;y<H;y+=60)for(let x=(y/60%2)*60;x<W;x+=120)g.fillRect(x,y,120,58);  // mur de parpaings
-  const fl=.5+.5*Math.sin(T*7);const rg=g.createRadialGradient(W/2,760,50,W/2,760,900);rg.addColorStop(0,`rgba(255,140,30,${.25+.2*fl})`);rg.addColorStop(1,"rgba(255,140,30,0)");g.fillStyle=rg;g.fillRect(0,0,W,H);
-  stripes(0,300,W,70,u*160);stripes(0,1300,W,70,-u*160);
+  const fl=.5+.5*Math.sin(T*7);const rg=g.createRadialGradient(W/2,880,50,W/2,880,900);rg.addColorStop(0,`rgba(255,140,30,${.25+.2*fl})`);rg.addColorStop(1,"rgba(255,140,30,0)");g.fillStyle=rg;g.fillRect(0,0,W,H);
+  stripes(0,380,W,56,u*160);stripes(0,1300,W,70,-u*160);
+  crTitle(W/2,215,u);crFan(FAMS.map(f=>f.top[0].key),W/2,585,u,210);  // reconnaissable dès t = 0 : les 3 n°1 des familles
   // gravats qui tombent après l'impact
   const hit=p(u,1.0,1.1);if(u>1){CONF.forEach(q=>{const y=500+(u-1)*q.v+q.y*.2;if(y>H)return;g.save();g.translate(q.x,y);g.rotate(q.rot+u*q.vr);g.fillStyle=q.s>16?"#777":"#a35a2a";g.fillRect(-q.s/2,-q.s/2,q.s,q.s*.7);g.restore();});}
   // boule de démolition qui arrive et percute le titre
-  const sw=eIO(p(u,0,1.0)),bx=lerp(-300,W/2-330,sw),by=760+Math.sin(sw*Math.PI)*-120, shake=u>1&&u<1.5?Math.sin(u*90)*14*(1.5-u)*2:0;
+  const sw=eIO(p(u,0,1.0)),bx=lerp(-300,W/2-330,sw),by=880+Math.sin(sw*Math.PI)*-120, shake=u>1&&u<1.5?Math.sin(u*90)*14*(1.5-u)*2:0;
   g.save();g.translate(shake,0);
   if(u<1.6){g.strokeStyle="#555";g.lineWidth=8;g.beginPath();g.moveTo(bx+160,0);g.lineTo(bx,by);g.stroke();
     g.fillStyle="#3c3c3c";g.beginPath();g.arc(bx,by,110,0,7);g.fill();g.fillStyle="#555";g.beginPath();g.arc(bx-30,by-30,35,0,7);g.fill();}
   const k=eBack(p(u,1.0,1.5));
-  g.save();g.translate(W/2,760);g.scale(k,k);
+  g.save();g.translate(W/2,880);g.scale(k,k);
   text("LE LABO",0,-40,{size:170,weight:700,color:C.yel,align:"center",spacing:6});
   text("DE DÉMOLITION",0,70,{size:96,weight:700,color:C.cream,align:"center",spacing:4});g.restore();
   const da=p(u,1.7,2.1);if(da>0){const ds=`WIN CONDITIONS DU WEEK-END ${WE.toUpperCase()}`,dw=mw(ds,30,700,F.mono)+60;
-    g.save();g.globalAlpha=da;rr(W/2-dw/2,880,dw,64,8);g.fillStyle=C.ink;g.fill();g.strokeStyle=C.yel;g.lineWidth=3;g.stroke();
-    text(ds,W/2,923,{size:30,weight:700,color:C.yel,font:F.mono,align:"center",maxW:900});g.restore();}
-  text("Top 1000 mondial · Path of Legends",W/2,1010,{size:34,weight:400,color:C.cream,align:"center",alpha:p(u,2.3,2.7)});
+    g.save();g.globalAlpha=da;rr(W/2-dw/2,1000,dw,64,8);g.fillStyle=C.ink;g.fill();g.strokeStyle=C.yel;g.lineWidth=3;g.stroke();
+    text(ds,W/2,1043,{size:30,weight:700,color:C.yel,font:F.mono,align:"center",maxW:900});g.restore();}
+  text("Top 1000 mondial · Path of Legends",W/2,1130,{size:34,weight:400,color:C.cream,align:"center",alpha:p(u,2.3,2.7)});
   g.restore();
   if(hit>0&&hit<1){g.fillStyle=`rgba(255,255,255,${(1-hit)*.7})`;g.fillRect(0,0,W,H);}
 }
@@ -251,10 +270,10 @@ const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
 window.TIMELINE={T_END,CUES,scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
 function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
   const sc=SC.find(s=>T>=s.t0&&T<s.t0+s.D)||SC[SC.length-1];sc.fn(T-sc.t0,sc.D,T,...sc.args);
-  if(T<.4){g.fillStyle=`rgba(0,0,0,${1-T/.4})`;g.fillRect(0,0,W,H);}}
+}
 window.render=render;
 window.key=n=>render(SC[2+n-1].t0+10);
-window.ready=Promise.all([load("off","art/plateau_off.jpg"),load("on","art/plateau_on.jpg"),...POSES.map(k=>load("tigre_"+k,`art/tigre_${k}.png`)),
+window.ready=Promise.all([document.fonts.load('900 40px "Inter Display"'),load("off","art/plateau_off.jpg"),load("on","art/plateau_on.jpg"),...POSES.map(k=>load("tigre_"+k,`art/tigre_${k}.png`)),
   ...CARDS.map(r=>load("card_"+r.key,`../portrait/img/${r.key}.png`)),
   ...["400","500","600","700"].map(w=>document.fonts.load(`${w} 40px "Oswald"`)),...["500","600","700"].map(w=>document.fonts.load(`${w} 40px "JBMono"`))]).then(()=>true);
 if(!location.search.includes('render')) window.ready.then(()=>{const t0=performance.now();(function loop(){render(((performance.now()-t0)/1000)%T_END);requestAnimationFrame(loop)})();});
