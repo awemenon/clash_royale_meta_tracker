@@ -16,7 +16,7 @@ Les deux émissions sont décrites dans `docs/studio/DECISIONS.md` (D119). Tout 
   `motion/labo/familles.json` (choix éditorial D121, modifiable).
 - **Calendrier** (D123) : Top 10 chaque jour (données de la veille) ; **lundi** : Labo du week-end qui vient de
   finir ; **mardi** : Flash de la semaine du lundi au dimanche qui vient de finir. Les deux prennent la date du dimanche.
-- **Curios <J>** : snapshot du jour J (fenêtre « saison » = mois de jeu jusqu'à J). En fin de mois, prendre le dernier
+- **Curios <J>** (`--evo ID` pour choisir la carte de la bizarrerie « évolution ») : snapshot du jour J (fenêtre « saison » = mois de jeu jusqu'à J). En fin de mois, prendre le dernier
   jour de la saison (veille du premier lundi). Paires choisies par règles fixes (`motion/curios/mois.py`), réponses à la fin.
 - **Flash <dimanche>** : semaine lundi → dimanche (fenêtre 7 jours du snapshot du dimanche, complète) comparée
   à la semaine précédente (fenêtre 7 jours du dimanche d'avant, au moins 4 jours valides ; « (n j) » affiché sinon). Si un fichier manque, `git pull` (la collecte publie chaque jour sur `main`).

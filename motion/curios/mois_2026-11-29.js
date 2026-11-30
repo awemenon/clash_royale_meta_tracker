@@ -76,5 +76,19 @@ window.MOIS = {
   "usage100": 0.08665,
   "usage1000": 0.042278,
   "ratio": 2.0495
+ },
+ "EVO": {
+  "id": 26000003,
+  "key": "giant",
+  "name": "Géant",
+  "name_fr": true,
+  "rarity": "rare",
+  "elixir": 5,
+  "usage": 0.101665,
+  "evo": 0.16124,
+  "evo_7j": 0.184103,
+  "evo_top100": 0.094755,
+  "evo_median_autres": 0.681233,
+  "editorial": true
  }
 };

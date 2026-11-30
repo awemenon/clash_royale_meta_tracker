@@ -3,14 +3,14 @@
 #   motion/fabriquer.sh top10 <AAAA-MM-JJ> [--apercu]                       « Le Top 10 du jour » (la Biche)
 #   motion/fabriquer.sh flash <AAAA-MM-JJ> [--apercu] [--a-suivre ID,ID]    « Flash Bourse du Méta » (semaine finissant ce jour)
 #   motion/fabriquer.sh labo <dimanche AAAA-MM-JJ> [--apercu]               « Le Labo de Démolition » (week-end samedi + dimanche)
-#   motion/fabriquer.sh curios <AAAA-MM-JJ> [--apercu]                       « Les Bizarreries du mois » (mois de jeu jusqu'à ce jour)
+#   motion/fabriquer.sh curios <AAAA-MM-JJ> [--apercu] [--evo ID]                    « Les Bizarreries du mois » (mois de jeu jusqu'à ce jour)
 # --apercu : données + contrôles + planche d'aperçu seulement (pas de rendu, ~15 s).
 # Sortie : motion/top10/top10_du_jour_<date>.mp4, motion/bourse/flash_bourse_<date>.mp4 ou motion/labo/labo_demolition_<date>.mp4 (≈ 3 min de rendu).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 EMISSION=${1:?émission : top10 ou flash}; D=${2:?date AAAA-MM-JJ}; shift 2
-APERCU=0; A_SUIVRE=""
-while [ $# -gt 0 ]; do case "$1" in --apercu) APERCU=1;; --a-suivre) A_SUIVRE="$2"; shift;; *) echo "option inconnue : $1"; exit 2;; esac; shift; done
+APERCU=0; A_SUIVRE=""; EVO=""
+while [ $# -gt 0 ]; do case "$1" in --apercu) APERCU=1;; --a-suivre) A_SUIVRE="$2"; shift;; --evo) EVO="$2"; shift;; *) echo "option inconnue : $1"; exit 2;; esac; shift; done
 TMP=$(mktemp -d)
 case "$EMISSION" in
   top10) DIR=motion/top10; PAGE=journal.html; DATA=$DIR/jour_$D.js; OUT=$DIR/top10_du_jour_$D.mp4
@@ -20,7 +20,7 @@ case "$EMISSION" in
   labo)  DIR=motion/labo; PAGE=labo.html; DATA=$DIR/weekend_$D.js; OUT=$DIR/labo_demolition_$D.mp4
          python3 -I motion/labo/weekend.py "$D" > "$DATA";;
   curios) DIR=motion/curios; PAGE=curios.html; DATA=$DIR/mois_$D.js; OUT=$DIR/bizarreries_$D.mp4
-         python3 -I motion/curios/mois.py "$D" > "$DATA";;
+         python3 -I motion/curios/mois.py "$D" ${EVO:+--evo "$EVO"} > "$DATA";;
   *) echo "émission inconnue : $EMISSION (top10 | flash | labo | curios)"; exit 2;;
 esac
 echo "données : $DATA"
@@ -28,7 +28,7 @@ echo "données : $DATA"
 python3 -I - "$DATA" <<'PY'
 import json,sys,os
 d=json.loads(open(sys.argv[1]).read().split('=',1)[1].rstrip().rstrip(';'))
-cards=d.get('CARDS') or (d.get('up',[])+d.get('down',[])) or [c for f in d.get('FAMILLES',[]) for c in f['top']] or (d['ENIGME']['cards']+[d['SURCOTEE'],d['PRO']] if 'ENIGME' in d else [])
+cards=d.get('CARDS') or (d.get('up',[])+d.get('down',[])) or [c for f in d.get('FAMILLES',[]) for c in f['top']] or (d['ENIGME']['cards']+[d['SURCOTEE'],d['PRO'],d['EVO']] if 'ENIGME' in d else [])
 bad=[c['key'] for c in cards if not os.path.exists(f"motion/portrait/img/{c['key']}.png")]
 en=[c['name'] for c in cards if not c.get('name_fr',True)]
 print('cartes :',', '.join(c['name'] for c in cards))

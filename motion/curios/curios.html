@@ -36,7 +36,7 @@ function mw(s,size,weight,font=F.body){g.save();g.font=`${weight} ${size}px ${fo
 const IMG={};
 const load=(k,src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error(src));im.src=src;});
 const POSES=["neutre","parle","cligne","clin","intriguee","rire","surprise","loupe","salut1","salut2"];
-const CARDS=[...Mo.ENIGME.cards,Mo.SURCOTEE,Mo.PRO];
+const CARDS=[...Mo.ENIGME.cards,Mo.SURCOTEE,Mo.PRO,Mo.EVO];
 
 // ---- Repère « Clash Royale » dès la 1re image (D124) ----
 function crTitle(cx,y,u,scale=1){
@@ -104,7 +104,7 @@ const BUB=(segs,a)=>bubble(segs,300,990,SAFE_R-300,SOLO.mouth,a);
 
 // ---- Duel de deux cartes sur l'écran (à droite de la tête de la Fouine : x ≥ 380) ----
 function duel(q,u,{reveal=0,shuffle=true}={}){
-  const X=[480,780],cy=SCR.y+262,ch=212,cw=ch*285/420;
+  const X=[400,680],cy=SCR.y+262,ch=212,cw=ch*285/420;  // centrées sur l'écran (x 539)
   q.cards.forEach((c,i)=>{const t0=.5+i*.35,a=eBack(p(u,t0,t0+.45));if(p(u,t0,t0+.45)<=0)return;
     const isA=i===q.answer, r=clamp(reveal), lose=!isA&&r>0, sc=a*(isA?1+.1*eOut(r):1-.08*r);
     g.save();g.translate(X[i],cy+(shuffle?Math.sin(u*2.2+i*2)*6:0));g.scale(sc,sc);
@@ -119,12 +119,12 @@ function duel(q,u,{reveal=0,shuffle=true}={}){
 }
 const pct=(x,d=1)=>fr(x*100,d)+" %";
 const ptsTxt=x=>(x>=0?"+":"−")+fr(Math.abs(x*100))+" pt";
-const E_=Mo.ENIGME, SUR=Mo.SURCOTEE, PRO=Mo.PRO;
+const E_=Mo.ENIGME, SUR=Mo.SURCOTEE, PRO=Mo.PRO, EVO=Mo.EVO;
 
 // ---- Fiche d'une bizarrerie : carte à gauche de l'écran (au-dessus de la Fouine), faits à droite ----
 function fiche(c,u,title,color){
   const s=SCR, cx=s.x+190, cy=s.y+200, ch=260, cw=ch*285/420, a=eBack(p(u,.4,.9));
-  text(title,s.x+s.w/2+40,s.y+62,{size:40,weight:900,color,align:"center",font:F.title,spacing:3,alpha:p(u,.2,.5),maxW:s.w-120});
+  text(title,s.x+s.w/2,s.y+62,{size:40,weight:900,color,align:"center",font:F.title,spacing:3,alpha:p(u,.2,.5),maxW:s.w-120});
   if(p(u,.4,.9)>0){g.save();g.translate(cx,cy+Math.sin(u*2)*5);g.scale(a,a);g.rotate(-.05);g.shadowColor=color;g.shadowBlur=40;
     g.drawImage(IMG["card_"+c.key],-cw/2,-ch/2,cw,ch);g.restore();}
 }
@@ -149,7 +149,7 @@ function drawGen(u,T){
   const gr=g.createLinearGradient(0,-90,0,10);gr.addColorStop(0,"#fff6d0");gr.addColorStop(.5,C.brassL);gr.addColorStop(1,"#b07a1a");g.fillStyle=gr;g.fillText("BIZARRERIES",0,0);g.restore();
   text("DU MOIS",W/2,990,{size:64,weight:800,color:C.parch,align:"center",font:F.title,spacing:12});
   const mk=MONTH,mwid=mw(mk,40,800)+70;rr(W/2-mwid/2,1030,mwid,70,35);g.fillStyle=C.brass;g.fill();text(mk,W/2,1078,{size:40,weight:800,color:C.ink,align:"center"});
-  text("1 énigme · 2 bizarreries",W/2,1170,{size:38,weight:600,color:C.parch,align:"center",alpha:p(u,.8,1.2)});
+  text("1 énigme · 3 bizarreries",W/2,1170,{size:38,weight:600,color:C.parch,align:"center",alpha:p(u,.8,1.2)});
   g.save();g.translate(lx,ly);g.rotate(-.5);g.lineWidth=18;g.strokeStyle="#7a5220";g.beginPath();g.moveTo(80,80);g.lineTo(190,190);g.stroke();
   g.lineWidth=14;g.strokeStyle=C.brass;g.beginPath();g.arc(0,0,95,0,7);g.stroke();g.fillStyle="rgba(180,230,255,.18)";g.fill();g.restore();
 }
@@ -158,20 +158,20 @@ function sceneGenerique(u,D,T){const t0=D-1;if(u<t0){drawGen(u,T);return;}
 function sceneIntro(u,D,T){
   set(T);screenBase();
   g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.clip();
-  text("LE CABINET DES",SCR.x+SCR.w/2+90,SCR.y+120,{size:44,weight:700,color:C.brassL,align:"center",font:F.title,alpha:p(u,.2,.6)});
-  text("BIZARRERIES",SCR.x+SCR.w/2+90,SCR.y+220,{size:96,weight:900,color:C.parch,align:"center",font:F.title,alpha:p(u,.3,.7)});
-  text("1 énigme · 2 bizarreries · "+MONTH.toLowerCase(),SCR.x+SCR.w/2+90,SCR.y+300,{size:34,weight:600,color:C.dim,align:"center",alpha:p(u,.7,1.1)});
+  text("LE CABINET DES",SCR.x+SCR.w/2,SCR.y+120,{size:44,weight:700,color:C.brassL,align:"center",font:F.title,alpha:p(u,.2,.6)});
+  text("BIZARRERIES",SCR.x+SCR.w/2,SCR.y+220,{size:96,weight:900,color:C.parch,align:"center",font:F.title,alpha:p(u,.3,.7)});
+  text("1 énigme · 3 bizarreries · "+MONTH.toLowerCase(),SCR.x+SCR.w/2,SCR.y+300,{size:34,weight:600,color:C.dim,align:"center",alpha:p(u,.7,1.1)});
   g.restore();
   bug();fouine(u>D-1.3?"clin":"neutre",T,u>.6&&u<D-1.4);
-  BUB([K("Bienvenue dans mon cabinet ! Une "),V("énigme"),K(" et deux "),V("bizarreries"),K(" de Clash Royale ce mois-ci…")],p(u,.5,.8));
+  BUB([K("Bienvenue dans mon cabinet ! Une "),V("énigme"),K(" et trois "),V("bizarreries"),K(" de Clash Royale ce mois-ci…")],p(u,.5,.8));
   lowerThird("LES BIZARRERIES DU MOIS",MONTH.charAt(0)+MONTH.slice(1).toLowerCase(),"les stats étonnantes du Top 1000",p(u,.2,.7));
 }
 // =====================================================================================
 function sceneEnigme(u,D,T){
   set(T);screenBase();
   g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.clip();g.save();wipe(u);
-  text("L'ÉNIGME DU MOIS",SCR.x+SCR.w/2+90,SCR.y+62,{size:34,weight:800,color:C.brassL,align:"center",font:F.title,spacing:4});
-  text("Laquelle de ces 2 win conditions GAGNE le plus ?",SCR.x+SCR.w/2+90,SCR.y+112,{size:30,weight:800,color:C.parch,align:"center",maxW:SAFE_R-SCR.x-210});
+  text("L'ÉNIGME DU MOIS",SCR.x+SCR.w/2,SCR.y+62,{size:34,weight:800,color:C.brassL,align:"center",font:F.title,spacing:4});
+  text("Laquelle de ces 2 win conditions GAGNE le plus ?",SCR.x+SCR.w/2,SCR.y+112,{size:30,weight:800,color:C.parch,align:"center",maxW:SCR.w-120});
   duel(E_,u);
   g.restore();g.restore();
   bug();fouine(u<2?"loupe":(u<D-1.6?"neutre":"clin"),T,u>=2.2&&u<D-1.7);
@@ -212,11 +212,29 @@ function scenePro(u,D,T){
   else BUB([K("Les 100 meilleurs la jouent "),V(`${fr(PRO.ratio,1)} fois plus`),K(" ! Ils savent quelque chose ?")],p(u,4.2,4.5));
   lowerThird("BIZARRERIE N°2","Le secret des pros","beaucoup plus jouée par le Top 100 que par le Top 1000",p(u,.2,.6));
 }
+function sceneEvo(u,D,T){
+  set(T);screenBase();
+  g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.clip();g.save();wipe(u);
+  fiche(EVO,u,"BIZARRERIE N°3 · L'ÉVO QUI NE DÉCOLLE PAS","#9fc3ff");
+  const X=SCR.x+370,Wd=SAFE_R-20-X;
+  text(EVO.name+" évolué",X,SCR.y+150,{size:48,weight:900,font:F.title,color:C.parch,alpha:p(u,.6,1),maxW:Wd});
+  text(`joué dans ${pct(EVO.usage)} des decks`,X,SCR.y+194,{size:26,weight:600,color:C.dim,alpha:p(u,1,1.4),maxW:Wd});
+  bar(X,SCR.y+250,Wd,EVO.evo,1,"#9fc3ff","évolué ce mois-ci",pct(EVO.evo,0),p(u,1.6,2.4));
+  bar(X,SCR.y+340,Wd,EVO.evo_median_autres,1,C.lose,"une évolution typique",pct(EVO.evo_median_autres,0),p(u,2.8,3.6));
+  const ta=p(u,4.4,4.9);
+  if(EVO.evo_7j!=null) text(`cette semaine : ${pct(EVO.evo_7j,0)} ${EVO.evo_7j>EVO.evo?"▲":""}`,X,SCR.y+430,{size:30,weight:800,color:C.jade,alpha:ta,maxW:Wd});
+  if(EVO.evo_top100!=null) text(`dans le Top 100 : ${pct(EVO.evo_top100,0)}`,X,SCR.y+470,{size:26,weight:700,color:C.dim,alpha:p(u,5,5.5),maxW:Wd});
+  g.restore();g.restore();
+  bug();fouine(u<1.4?"loupe":(u<D-1.4?"neutre":"intriguee"),T,(u>=1.5&&u<4.2)||(u>=4.6&&u<D-1.5));
+  if(u<4.4) BUB([K("Le "),V(EVO.name),K(` évolué ? Seulement ${pct(EVO.evo,0)} des ${EVO.name}s joués…`)],p(u,1.4,1.7));
+  else BUB([K("Ça monte doucement… "),V("pas encore débloquée"),K(" ou pas convaincante ?")],p(u,4.4,4.7));
+  lowerThird("BIZARRERIE N°3","L'évo qui ne décolle pas",`${EVO.name} : évolué ${pct(EVO.evo,0)} du temps, contre ${pct(EVO.evo_median_autres,0)} en général`,p(u,.2,.6));
+}
 function sceneReponse(u,D,T){
   set(T);screenBase();
   g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.clip();g.save();wipe(u);
-  text("LA RÉPONSE",SCR.x+SCR.w/2+90,SCR.y+62,{size:36,weight:800,color:C.win,align:"center",font:F.title,spacing:4});
-  text("Laquelle de ces 2 win conditions GAGNE le plus ?",SCR.x+SCR.w/2+90,SCR.y+112,{size:28,weight:700,color:C.dim,align:"center",maxW:SAFE_R-SCR.x-210});
+  text("LA RÉPONSE",SCR.x+SCR.w/2,SCR.y+62,{size:36,weight:800,color:C.win,align:"center",font:F.title,spacing:4});
+  text("Laquelle de ces 2 win conditions GAGNE le plus ?",SCR.x+SCR.w/2,SCR.y+112,{size:28,weight:700,color:C.dim,align:"center",maxW:SCR.w-120});
   duel(E_,u+2,{reveal:eOut(p(u,1.4,2)),shuffle:false});
   g.restore();g.restore();
   const A=E_.cards[E_.answer],B=E_.cards[1-E_.answer];
@@ -228,9 +246,9 @@ function sceneReponse(u,D,T){
 function sceneOutro(u,D,T){
   set(T);screenBase();
   g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.clip();
-  text("AU MOIS PROCHAIN",SCR.x+SCR.w/2+90,SCR.y+170,{size:56,weight:900,color:C.brassL,align:"center",font:F.title});
-  text("pour de nouvelles bizarreries",SCR.x+SCR.w/2+90,SCR.y+230,{size:34,weight:600,color:C.parch,align:"center"});
-  text("Fan, non affilié à Supercell",SCR.x+SCR.w/2+90,SCR.y+470,{size:20,weight:500,color:C.dim,align:"center"});
+  text("AU MOIS PROCHAIN",SCR.x+SCR.w/2,SCR.y+170,{size:56,weight:900,color:C.brassL,align:"center",font:F.title});
+  text("pour de nouvelles bizarreries",SCR.x+SCR.w/2,SCR.y+230,{size:34,weight:600,color:C.parch,align:"center"});
+  text("Fan, non affilié à Supercell",SCR.x+SCR.w/2,SCR.y+470,{size:20,weight:500,color:C.dim,align:"center"});
   g.restore();
   bug();fouine(u>D-2.4?"salut":"neutre",T,u>.4&&u<D-2.5);
   BUB([K("Abonnez-vous pour ne rien rater ! "),V("À bientôt"),K(" !")],p(u,.3,.6));
@@ -238,9 +256,9 @@ function sceneOutro(u,D,T){
   const f=p(u,D-.8,D);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
 }
 
-// ---- Déroulé (≈ 60 s) : énigme au début, 2 bizarreries, réponse à la fin (D127) ----
+// ---- Déroulé (≈ 70 s) : énigme au début, 3 bizarreries, réponse à la fin (D127, D129) ----
 const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
-add(sceneGenerique,4.5);add(sceneIntro,5);add(sceneEnigme,9);add(sceneSurcotee,12);add(scenePro,12);add(sceneReponse,9);add(sceneOutro,6);
+add(sceneGenerique,4.5);add(sceneIntro,5);add(sceneEnigme,9);add(sceneSurcotee,12);add(scenePro,12);add(sceneEvo,12);add(sceneReponse,9);add(sceneOutro,6);
 const T_END=T0;
 const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
   if(n==="sceneGenerique"){CUES.push({t:sc.t0+.2,k:"fanfare"});CUES.push({t:sc.t0+sc.D-1,k:"whoosh"});}
@@ -248,6 +266,7 @@ const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
   if(n==="sceneEnigme"){CUES.push({t:sc.t0+.5,k:"up"});CUES.push({t:sc.t0+.85,k:"up"});}
   if(n==="sceneSurcotee"){CUES.push({t:sc.t0+1.6,k:"up"});CUES.push({t:sc.t0+3.8,k:"down"});}
   if(n==="scenePro"){CUES.push({t:sc.t0+1.4,k:"up"});CUES.push({t:sc.t0+2.4,k:"down"});CUES.push({t:sc.t0+3.8,k:"fanfare"});}
+  if(n==="sceneEvo"){CUES.push({t:sc.t0+1.6,k:"down"});CUES.push({t:sc.t0+4.4,k:"up"});}
   if(n==="sceneReponse") CUES.push({t:sc.t0+1.4,k:"fanfare"});});
 window.TIMELINE={T_END,CUES,scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
 function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);

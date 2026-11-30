@@ -12,6 +12,9 @@ choisit dans les valeurs du snapshot avec des règles fixes (P2), et seulement d
   à la moyenne (wr_rel) est le plus bas, intervalle entièrement sous 0 (si aucune : la plus basse, `significant` faux).
 - Bizarrerie 2, « le secret des pros » : carte jouée dans au moins 5 % des decks du Top 100, au plus fort rapport
   usage Top 100 / usage Top 1000, intervalles d'usage disjoints.
+- Bizarrerie 3, « l'évolution qui ne décolle pas » : carte jouée dans au moins 8 % des decks du Top 1000, ayant une
+  évolution, à la plus faible part d'évolution ; option `--evo ID` pour imposer la carte (choix éditorial, ex. une
+  évolution récente). Repères : part d'évolution sur 7 jours, dans le Top 100, et médiane des autres cartes très jouées.
 Le côté (A ou B) de la réponse dépend de la date.
 """
 import hashlib, json, sys
@@ -61,9 +64,22 @@ def main(day):
     ratio, pid = max(cand)
     pro = info(pid, usage100=round(c100[pid]["usage"], 6), usage1000=round(c1[pid]["usage"], 6), ratio=round(ratio, 4))
 
+    # Bizarrerie 3 : évolution qui ne décolle pas
+    w7 = {c["card_id"]: c for c in s["segments"]["1000"]["windows"]["7"]["cards"]}
+    evo = [c for c in w1["cards"] if c["usage"] >= .08 and c["evo_share"] > 0 and c["appearances"] >= 300]
+    opt = next((sys.argv[sys.argv.index(x) + 1] for x in sys.argv if x == "--evo"), None)
+    e = c1[int(opt)] if opt else min(evo, key=lambda c: c["evo_share"])
+    others = sorted(c["evo_share"] for c in evo if c["card_id"] != e["card_id"])
+    med = (others[(len(others) - 1) // 2] + others[len(others) // 2]) / 2
+    eid = e["card_id"]
+    evolution = info(eid, usage=round(e["usage"], 6), evo=round(e["evo_share"], 6),
+                     evo_7j=round(w7[eid]["evo_share"], 6) if eid in w7 else None,
+                     evo_top100=round(c100[eid]["evo_share"], 6) if eid in c100 else None,
+                     evo_median_autres=round(med, 6), editorial=bool(opt))
+
     data = {"DAY": day, "SEASON": s["season_id"], "WINDOW": w1["window"], "REF_WR": w1["reference"]["ref_wr"],
             "ENIGME": {"question": "Laquelle gagne le plus ?", "cards": pair, "answer": answer},
-            "SURCOTEE": over, "PRO": pro}
+            "SURCOTEE": over, "PRO": pro, "EVO": evolution}
     print("window.MOIS = " + json.dumps(data, ensure_ascii=False, indent=1) + ";")
 
 
