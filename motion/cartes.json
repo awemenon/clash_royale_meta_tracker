@@ -9,13 +9,13 @@
 "key": "archers",
 "type": "troop",
 "en": "Archers",
-"fr": null
+"fr": "Archères"
 },
 "26000002": {
 "key": "goblins",
 "type": "troop",
 "en": "Goblins",
-"fr": null
+"fr": "Gobelins"
 },
 "26000003": {
 "key": "giant",
@@ -27,13 +27,13 @@
 "key": "pekka",
 "type": "troop",
 "en": "P.E.K.K.A",
-"fr": null
+"fr": "P.E.K.K.A"
 },
 "26000005": {
 "key": "minions",
 "type": "troop",
 "en": "Minions",
-"fr": null
+"fr": "Gargouilles"
 },
 "26000006": {
 "key": "balloon",
@@ -45,13 +45,13 @@
 "key": "witch",
 "type": "troop",
 "en": "Witch",
-"fr": null
+"fr": "Sorcière"
 },
 "26000008": {
 "key": "barbarians",
 "type": "troop",
 "en": "Barbarians",
-"fr": null
+"fr": "Barbares"
 },
 "26000009": {
 "key": "golem",
@@ -69,55 +69,55 @@
 "key": "valkyrie",
 "type": "troop",
 "en": "Valkyrie",
-"fr": null
+"fr": "Valkyrie"
 },
 "26000012": {
 "key": "skeleton-army",
 "type": "troop",
 "en": "Skeleton Army",
-"fr": null
+"fr": "Armée de squelettes"
 },
 "26000013": {
 "key": "bomber",
 "type": "troop",
 "en": "Bomber",
-"fr": null
+"fr": "Bombardier"
 },
 "26000014": {
 "key": "musketeer",
 "type": "troop",
 "en": "Musketeer",
-"fr": null
+"fr": "Mousquetaire"
 },
 "26000015": {
 "key": "baby-dragon",
 "type": "troop",
 "en": "Baby Dragon",
-"fr": null
+"fr": "Bébé dragon"
 },
 "26000016": {
 "key": "prince",
 "type": "troop",
 "en": "Prince",
-"fr": null
+"fr": "Prince"
 },
 "26000017": {
 "key": "wizard",
 "type": "troop",
 "en": "Wizard",
-"fr": null
+"fr": "Sorcier"
 },
 "26000018": {
 "key": "mini-pekka",
 "type": "troop",
 "en": "Mini P.E.K.K.A",
-"fr": null
+"fr": "Mini P.E.K.K.A"
 },
 "26000019": {
 "key": "spear-goblins",
 "type": "troop",
 "en": "Spear Goblins",
-"fr": null
+"fr": "Gobelins à lances"
 },
 "26000020": {
 "key": "giant-skeleton",
@@ -135,7 +135,7 @@
 "key": "minion-horde",
 "type": "troop",
 "en": "Minion Horde",
-"fr": null
+"fr": "Horde de gargouilles"
 },
 "26000023": {
 "key": "ice-wizard",
@@ -153,7 +153,7 @@
 "key": "guards",
 "type": "troop",
 "en": "Guards",
-"fr": null
+"fr": "Gardes"
 },
 "26000026": {
 "key": "princess",
@@ -165,7 +165,7 @@
 "key": "dark-prince",
 "type": "troop",
 "en": "Dark Prince",
-"fr": null
+"fr": "Prince ténébreux"
 },
 "26000028": {
 "key": "three-musketeers",
@@ -183,13 +183,13 @@
 "key": "ice-spirit",
 "type": "troop",
 "en": "Ice Spirit",
-"fr": null
+"fr": "Esprit de glace"
 },
 "26000031": {
 "key": "fire-spirit",
 "type": "troop",
 "en": "Fire Spirit",
-"fr": null
+"fr": "Esprit de feu"
 },
 "26000032": {
 "key": "miner",
@@ -201,7 +201,7 @@
 "key": "sparky",
 "type": "troop",
 "en": "Sparky",
-"fr": "Sparky"
+"fr": "Zappy"
 },
 "26000034": {
 "key": "bowler",
@@ -213,7 +213,7 @@
 "key": "lumberjack",
 "type": "troop",
 "en": "Lumberjack",
-"fr": null
+"fr": "Bûcheron"
 },
 "26000036": {
 "key": "battle-ram",
@@ -225,31 +225,31 @@
 "key": "inferno-dragon",
 "type": "troop",
 "en": "Inferno Dragon",
-"fr": null
+"fr": "Dragon de l'enfer"
 },
 "26000038": {
 "key": "ice-golem",
 "type": "troop",
 "en": "Ice Golem",
-"fr": null
+"fr": "Golem de glace"
 },
 "26000039": {
 "key": "mega-minion",
 "type": "troop",
 "en": "Mega Minion",
-"fr": null
+"fr": "Méga gargouille"
 },
 "26000040": {
 "key": "dart-goblin",
 "type": "troop",
 "en": "Dart Goblin",
-"fr": null
+"fr": "Gobelin à sarbacane"
 },
 "26000041": {
 "key": "goblin-gang",
 "type": "troop",
 "en": "Goblin Gang",
-"fr": null
+"fr": "Gang de gobelins"
 },
 "26000042": {
 "key": "electro-wizard",
@@ -261,37 +261,37 @@
 "key": "elite-barbarians",
 "type": "troop",
 "en": "Elite Barbarians",
-"fr": null
+"fr": "Barbares d'élite"
 },
 "26000044": {
 "key": "hunter",
 "type": "troop",
 "en": "Hunter",
-"fr": null
+"fr": "Chasseur"
 },
 "26000045": {
 "key": "executioner",
 "type": "troop",
 "en": "Executioner",
-"fr": null
+"fr": "Bourreau"
 },
 "26000046": {
 "key": "bandit",
 "type": "troop",
 "en": "Bandit",
-"fr": null
+"fr": "Voleuse"
 },
 "26000047": {
 "key": "royal-recruits",
 "type": "troop",
 "en": "Royal Recruits",
-"fr": null
+"fr": "Recrues royales"
 },
 "26000048": {
 "key": "night-witch",
 "type": "troop",
 "en": "Night Witch",
-"fr": null
+"fr": "Sorcière de la nuit"
 },
 "26000049": {
 "key": "bats",
@@ -309,49 +309,49 @@
 "key": "ram-rider",
 "type": "troop",
 "en": "Ram Rider",
-"fr": "Chevaucheuse de bélier"
+"fr": "Cavabélière"
 },
 "26000052": {
 "key": "zappies",
 "type": "troop",
 "en": "Zappies",
-"fr": "Zappies"
+"fr": "Électrocuteurs"
 },
 "26000053": {
 "key": "rascals",
 "type": "troop",
 "en": "Rascals",
-"fr": null
+"fr": "Fripons"
 },
 "26000054": {
 "key": "cannon-cart",
 "type": "troop",
 "en": "Cannon Cart",
-"fr": null
+"fr": "Charrette à canon"
 },
 "26000055": {
 "key": "mega-knight",
 "type": "troop",
 "en": "Mega Knight",
-"fr": null
+"fr": "Méga chevalier"
 },
 "26000056": {
 "key": "skeleton-barrel",
 "type": "troop",
 "en": "Skeleton Barrel",
-"fr": "Tonneau à squelettes"
+"fr": "Fût à squelettes"
 },
 "26000057": {
 "key": "flying-machine",
 "type": "troop",
 "en": "Flying Machine",
-"fr": null
+"fr": "Machine volante"
 },
 "26000058": {
 "key": "wall-breakers",
 "type": "troop",
 "en": "Wall Breakers",
-"fr": "Briseurs de murs"
+"fr": "Sapeurs"
 },
 "26000059": {
 "key": "royal-hogs",
@@ -363,157 +363,157 @@
 "key": "goblin-giant",
 "type": "troop",
 "en": "Goblin Giant",
-"fr": "Géant gobelin"
+"fr": "Gobelin géant"
 },
 "26000061": {
 "key": "fisherman",
 "type": "troop",
 "en": "Fisherman",
-"fr": null
+"fr": "Pêcheur"
 },
 "26000062": {
 "key": "magic-archer",
 "type": "troop",
 "en": "Magic Archer",
-"fr": null
+"fr": "Archer magique"
 },
 "26000063": {
 "key": "electro-dragon",
 "type": "troop",
 "en": "Electro Dragon",
-"fr": null
+"fr": "Électro-dragon"
 },
 "26000064": {
 "key": "firecracker",
 "type": "troop",
 "en": "Firecracker",
-"fr": null
+"fr": "Artificière"
 },
 "26000065": {
 "key": "mighty-miner",
 "type": "troop",
 "en": "Mighty Miner",
-"fr": null
+"fr": "Maître mineur"
 },
 "26000066": {
 "key": "super-witch",
 "type": "troop",
 "en": "Super Witch",
-"fr": null
+"fr": "Super sorcière"
 },
 "26000067": {
 "key": "elixir-golem",
 "type": "troop",
 "en": "Elixir Golem",
-"fr": "Golem d'élixir"
+"fr": "Golem élixir"
 },
 "26000068": {
 "key": "battle-healer",
 "type": "troop",
 "en": "Battle Healer",
-"fr": null
+"fr": "Guérisseuse armée"
 },
 "26000069": {
 "key": "skeleton-king",
 "type": "troop",
 "en": "Skeleton King",
-"fr": null
+"fr": "Roi squelette"
 },
 "26000070": {
 "key": "super-lava-hound",
 "type": "troop",
 "en": "Super Lava Hound",
-"fr": null
+"fr": "Super molosse de lave"
 },
 "26000071": {
 "key": "super-magic-archer",
 "type": "troop",
 "en": "Super Magic Archer",
-"fr": null
+"fr": "Super archer magique"
 },
 "26000072": {
 "key": "archer-queen",
 "type": "troop",
 "en": "Archer Queen",
-"fr": null
+"fr": "Reine des archères"
 },
 "26000073": {
 "key": "santa-hog-rider",
 "type": "troop",
 "en": "Santa Hog Rider",
-"fr": null
+"fr": "Chevaucheur de Noël"
 },
 "26000074": {
 "key": "golden-knight",
 "type": "troop",
 "en": "Golden Knight",
-"fr": null
+"fr": "Chevalier d'or"
 },
 "26000075": {
 "key": "super-ice-golem",
 "type": "troop",
 "en": "Super Ice Golem",
-"fr": null
+"fr": "Super golem de glace"
 },
 "26000077": {
 "key": "monk",
 "type": "troop",
 "en": "Monk",
-"fr": null
+"fr": "Moine"
 },
 "26000078": {
 "key": "super-archers",
 "type": "troop",
 "en": "Super Archers",
-"fr": null
+"fr": "Super archères"
 },
 "26000080": {
 "key": "skeleton-dragons",
 "type": "troop",
 "en": "Skeleton Dragons",
-"fr": null
+"fr": "Dragons squelettes"
 },
 "26000081": {
 "key": "terry",
 "type": "troop",
 "en": "Terry",
-"fr": null
+"fr": "Terry"
 },
 "26000082": {
 "key": "super-mini-pekka",
 "type": "troop",
 "en": "Super Mini P.E.K.K.A",
-"fr": null
+"fr": "Super mini P.E.K.K.A"
 },
 "26000083": {
 "key": "mother-witch",
 "type": "troop",
 "en": "Mother Witch",
-"fr": "Mère sorcière"
+"fr": "Mamie sorcière"
 },
 "26000084": {
 "key": "electro-spirit",
 "type": "troop",
 "en": "Electro Spirit",
-"fr": null
+"fr": "Électro-esprit"
 },
 "26000085": {
 "key": "electro-giant",
 "type": "troop",
 "en": "Electro Giant",
-"fr": "Géant électrique"
+"fr": "Électro-géant"
 },
 "26000086": {
 "key": "raging-prince",
 "type": "troop",
 "en": "Raging Prince",
-"fr": null
+"fr": "Prince enragé"
 },
 "26000087": {
 "key": "phoenix",
 "type": "troop",
 "en": "Phoenix",
-"fr": null
+"fr": "Phénix"
 },
 "26000096": {
 "key": "goblin-machine",
@@ -567,31 +567,31 @@
 "key": "inferno-tower",
 "type": "building",
 "en": "Inferno Tower",
-"fr": null
+"fr": "Tour de l'enfer"
 },
 "27000004": {
 "key": "bomb-tower",
 "type": "building",
 "en": "Bomb Tower",
-"fr": null
+"fr": "Tour à bombes"
 },
 "27000005": {
 "key": "barbarian-hut",
 "type": "building",
 "en": "Barbarian Hut",
-"fr": null
+"fr": "Cabane de barbares"
 },
 "27000006": {
 "key": "tesla",
 "type": "building",
 "en": "Tesla",
-"fr": null
+"fr": "Tesla"
 },
 "27000007": {
 "key": "elixir-collector",
 "type": "building",
 "en": "Elixir Collector",
-"fr": null
+"fr": "Extracteur d'élixir"
 },
 "27000008": {
 "key": "x-bow",
@@ -603,7 +603,7 @@
 "key": "tombstone",
 "type": "building",
 "en": "Tombstone",
-"fr": null
+"fr": "Pierre tombale"
 },
 "27000010": {
 "key": "furnace",
@@ -615,7 +615,7 @@
 "key": "goblin-cage",
 "type": "building",
 "en": "Goblin Cage",
-"fr": null
+"fr": "Cage gobeline"
 },
 "27000013": {
 "key": "goblin-drill",
@@ -627,7 +627,7 @@
 "key": "party-hut",
 "type": "building",
 "en": "Party Hut",
-"fr": null
+"fr": "Cabane de fête"
 },
 "28000000": {
 "key": "fireball",
@@ -645,31 +645,31 @@
 "key": "rage",
 "type": "spell",
 "en": "Rage",
-"fr": null
+"fr": "Rage"
 },
 "28000003": {
 "key": "rocket",
 "type": "spell",
 "en": "Rocket",
-"fr": null
+"fr": "Roquette"
 },
 "28000004": {
 "key": "goblin-barrel",
 "type": "spell",
 "en": "Goblin Barrel",
-"fr": "Tonneau de gobelins"
+"fr": "Fût à gobelins"
 },
 "28000005": {
 "key": "freeze",
 "type": "spell",
 "en": "Freeze",
-"fr": null
+"fr": "Gel"
 },
 "28000006": {
 "key": "mirror",
 "type": "spell",
 "en": "Mirror",
-"fr": null
+"fr": "Miroir"
 },
 "28000007": {
 "key": "lightning",
@@ -705,19 +705,19 @@
 "key": "tornado",
 "type": "spell",
 "en": "Tornado",
-"fr": null
+"fr": "Tornade"
 },
 "28000013": {
 "key": "clone",
 "type": "spell",
 "en": "Clone",
-"fr": null
+"fr": "Clonage"
 },
 "28000014": {
 "key": "earthquake",
 "type": "spell",
 "en": "Earthquake",
-"fr": null
+"fr": "Séisme"
 },
 "28000015": {
 "key": "barbarian-barrel",
@@ -729,24 +729,24 @@
 "key": "heal-spirit",
 "type": "troop",
 "en": "Heal Spirit",
-"fr": "Esprit guérisseur"
+"fr": "Esprit de guérison"
 },
 "28000017": {
 "key": "giant-snowball",
 "type": "spell",
 "en": "Giant Snowball",
-"fr": null
+"fr": "Méga boule de neige"
 },
 "28000018": {
 "key": "royal-delivery",
 "type": "spell",
 "en": "Royal Delivery",
-"fr": null
+"fr": "Colis royal"
 },
 "28000020": {
 "key": "party-rocket",
 "type": "spell",
 "en": "Party Rocket",
-"fr": null
+"fr": "Roquette de fête"
 }
 }

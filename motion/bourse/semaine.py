@@ -22,15 +22,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SNAP = ROOT / "data" / "snapshots"
 # Noms français (jeu en français) ; les autres gardent le nom anglais de l'API, signalé par "name_fr": false.
-FR = {26000000: "Chevalier", 26000010: "Squelettes", 28000015: "Fût à barbare", 28000000: "Boule de feu",
-      28000008: "Électrocution", 28000001: "Flèches", 28000011: "La bûche", 27000000: "Canon",
-      26000083: "Mère sorcière", 26000034: "Bouliste", 26000023: "Sorcier de glace", 27000010: "Fournaise",
-      28000007: "Foudre", 26000042: "Électro-sorcier", 28000009: "Poison", 26000052: "Zappies",
-      27000001: "Cabane de gobelins", 26000050: "Fantôme royal", 26000026: "Princesse",
-      28000016: "Esprit guérisseur", 26000059: "Cochons royaux", 26000033: "Sparky"}
+FR = {}  # noms français : motion/cartes.json (traductions officielles du jeu), complété ci-dessous
 # Complété par motion/cartes.json (champ "fr"), source commune aux trois émissions.
 for _k, _v in json.loads((ROOT / "motion" / "cartes.json").read_text()).items():
-    if _v.get("fr"): FR.setdefault(int(_k), _v["fr"])
+    if _v.get("fr"): FR[int(_k)] = _v["fr"]
 
 
 def load(day):

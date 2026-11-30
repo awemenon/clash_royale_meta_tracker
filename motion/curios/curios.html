@@ -1,0 +1,231 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Les Bizarreries du mois</title>
+<style>
+@font-face{font-family:"Cinzel";src:url("fonts/Cinzel.ttf");font-weight:400 900}
+html,body{margin:0;background:#1a1530;overflow:hidden}canvas{display:block}
+</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Date des données : ?d=AAAA-MM-JJ (défaut : 2026-11-29) ; charge mois_<date>.js (motion/curios/mois.py).
+window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-11-29";
+document.write('<script src="mois_'+window.DATE+'.js"><\/script>');
+</script>
+<script>
+// « Les Bizarreries du mois » : quiz mensuel présenté par la Fouine (D125). 3 énigmes à 2 cartes, réponses à la fin.
+// Données : window.MOIS (aucun chiffre calculé ici, P2). Zone sûre TikTok : rien sous SAFE_B, rien à droite de SAFE_R
+// entre y 700 et SAFE_B, rien au-dessus de y ≈ 130. Rendu : motion/fabriquer.sh curios <date>.
+const W=1080, H=1920, SAFE_B=1480, SAFE_R=920;
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+const Mo=window.MOIS, QS=Mo.QUESTIONS;
+
+const C={ink:"#1e1733", violet:"#3b2a66", brass:"#c9a24a", brassL:"#f1d58a", parch:"#f4ead2", teal:"#3fb8a8",
+  jade:"#7ee0b0", dim:"rgba(244,234,210,.65)", screen:"#141a33", win:"#ffd447", lose:"#8f8aa6"};
+const F={title:'"Cinzel", serif', body:'Inter, sans-serif', disp:'"Inter Display", Inter, sans-serif'};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t, p=(t,a,b)=>clamp((t-a)/(b-a));
+const eOut=t=>1-Math.pow(1-t,3), eIO=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2, eBack=t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const fr=(x,d=1)=>x.toFixed(d).replace('.',',');
+const MOIS_FR=["JANVIER","FÉVRIER","MARS","AVRIL","MAI","JUIN","JUILLET","AOÛT","SEPTEMBRE","OCTOBRE","NOVEMBRE","DÉCEMBRE"];
+const MONTH=(()=>{const [y,m]=Mo.SEASON.split('-');return `${MOIS_FR[+m-1]} ${y}`;})();
+function fmt(c){return c.label==="de victoires"?fr(c.value*100,1)+" %":c.value<.01?fr(c.value*100,2)+" %":fr(c.value*100,c.value>.995?0:1)+" %";}
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function text(s,x,y,{size=40,weight=700,color=C.parch,align="left",base="alphabetic",font=F.body,alpha=1,maxW=0,spacing=0}={}){
+  g.save();g.globalAlpha*=alpha;if(spacing)g.letterSpacing=spacing+"px";g.font=`${weight} ${size}px ${font}`;
+  if(maxW){const w=g.measureText(s).width;if(w>maxW){size*=maxW/w;g.font=`${weight} ${size}px ${font}`;}}
+  g.fillStyle=color;g.textAlign=align;g.textBaseline=base;g.fillText(s,x,y);g.restore();}
+function mw(s,size,weight,font=F.body){g.save();g.font=`${weight} ${size}px ${font}`;const w=g.measureText(s).width;g.restore();return w;}
+
+const IMG={};
+const load=(k,src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error(src));im.src=src;});
+const POSES=["neutre","parle","cligne","clin","intriguee","rire","surprise","loupe","salut1","salut2"];
+const CARDS=QS.flatMap(q=>q.cards);
+
+// ---- Repère « Clash Royale » dès la 1re image (D124) ----
+function crTitle(cx,y,u,scale=1){
+  const ck=lerp(1.12,1,eOut(p(u,0,.4)))*scale;g.save();g.translate(cx,y);g.scale(ck,ck);g.rotate(-.02);
+  const word=(t,yy,size,c0,c1,c2)=>{g.font=`900 ${size}px "Inter Display", Inter`;g.textAlign="center";g.lineJoin="round";
+    g.lineWidth=size*.28;g.strokeStyle="#1d1a2e";g.strokeText(t,0,yy+size*.06);g.lineWidth=size*.2;g.strokeStyle="#2b2236";g.strokeText(t,0,yy);
+    const top=yy-size*.74,gr=g.createLinearGradient(0,top,0,yy);gr.addColorStop(0,c0);gr.addColorStop(.42,c1);gr.addColorStop(.46,c2);gr.addColorStop(1,c1);
+    g.fillStyle=gr;g.fillText(t,0,yy);g.lineWidth=size*.035;g.strokeStyle="rgba(255,255,255,.55)";g.save();g.beginPath();g.rect(-W,top-10,2*W,size*.22);g.clip();g.strokeText(t,0,yy);g.restore();};
+  word("CLASH",-40,104,"#ffffff","#e4e7ee","#a7adbb");word("ROYALE",65,120,"#fff1a8","#ffcc33","#e08a0c");g.restore();}
+function crFan(keys,cx,cy,u,ch=230){
+  const sp=lerp(.55,1,eOut(p(u,0,.6))),cw=ch*285/420,off=[0,-1,1,-2,2,-3].slice(0,keys.length);
+  off.map((o,i)=>[Math.abs(o),i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{const o=off[i];g.save();g.translate(cx+o*ch*.55*sp,cy+Math.abs(o)*ch*.09*sp);g.rotate(o*.15*sp);
+    g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=18;g.drawImage(IMG["card_"+keys[i]],-cw/2,-ch/2,cw,ch);g.restore();});}
+
+// ---- Plateau : bougies et bocaux qui pulsent ----
+const GLOWS=[{x:22,y:598,r:120,c:"255,190,90",f:9},{x:1058,y:586,r:120,c:"255,190,90",f:11},
+  {x:110,y:95,r:170,c:"126,224,176",f:2},{x:1030,y:930,r:130,c:"126,224,176",f:2.6},{x:120,y:1165,r:150,c:"255,200,110",f:0}];
+function set(T){g.drawImage(IMG.plateau,0,0,W,H);
+  g.save();g.globalCompositeOperation="screen";
+  GLOWS.forEach((q,i)=>{const k=q.f?(.55+.25*Math.sin(T*q.f+i)+.2*Math.sin(T*q.f*2.3+i*2)):.6;
+    const rg=g.createRadialGradient(q.x,q.y,0,q.x,q.y,q.r);rg.addColorStop(0,`rgba(${q.c},${.35*k})`);rg.addColorStop(1,`rgba(${q.c},0)`);g.fillStyle=rg;g.fillRect(q.x-q.r,q.y-q.r,2*q.r,2*q.r);});
+  g.restore();}
+const SCR={x:92,y:334,w:894,h:512};
+function screenBase(){rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.fillStyle=C.screen;g.fill();}
+function wipe(u){const k=eOut(p(u,0,.45));g.beginPath();g.arc(SCR.x+SCR.w/2,SCR.y+SCR.h/2,k*700,0,7);g.clip();}  // ouverture en iris (loupe)
+
+// ---- Fouine : buste 1024², mains sur le bureau ----
+const SOLO={x:-150,desk:1232,s:.66,mouth:[190,960]};
+function mouth(t){return Math.sin(t*21)+Math.sin(t*33+1.3)*.8>-.2;}
+function blink(t){return (t%3.6)<.13;}
+function fouine(pose,t,talking){let k=pose;
+  if(pose==="neutre") k=talking&&mouth(t)?"parle":(blink(t)?"cligne":"neutre");
+  if(pose==="salut") k=Math.floor(t*3.2)%2?"salut2":"salut1";
+  const im=IMG["fouine_"+k],sz=1024*SOLO.s,br=1+.006*Math.sin(t*2.1);
+  g.save();g.translate(SOLO.x+sz/2,SOLO.desk);g.scale(1,br);g.drawImage(im,-sz/2,-830*SOLO.s,sz,sz);g.restore();}
+
+// ---- Habillage ----
+function bug(){const t1="LES BIZARRERIES",t2=MONTH,w1=mw(t1,30,800,F.title),w2=mw(t2,22,700),bw=w1+48;
+  rr(40,140,bw,64,10);g.fillStyle=C.ink;g.fill();g.strokeStyle=C.brass;g.lineWidth=3;g.stroke();
+  text(t1,64,183,{size:30,weight:800,color:C.brassL,font:F.title});
+  rr(56+bw,150,w2+30,44,22);g.fillStyle=C.brass;g.fill();text(t2,56+bw+(w2+30)/2,180,{size:22,weight:700,color:C.ink,align:"center"});}
+function lowerThird(kicker,title,sub,a=1){
+  const x=40-(1-eOut(clamp(a)))*960,y=1300,w=860,h=150;
+  g.save();g.shadowColor="rgba(0,0,0,.45)";g.shadowBlur=22;rr(x,y,w,h,14);g.fillStyle=C.parch;g.fill();g.restore();
+  rr(x,y,w,h,14);g.strokeStyle=C.brass;g.lineWidth=5;g.stroke();
+  const kw=mw(kicker,24,800,F.title)+44;rr(x+40,y-26,kw,48,24);g.fillStyle=C.violet;g.fill();text(kicker,x+62,y+7,{size:24,weight:800,color:C.brassL,font:F.title});
+  text(title,x+40,y+88,{size:52,weight:800,color:C.ink,font:F.title,maxW:w-70});
+  text(sub,x+40,y+128,{size:24,weight:500,color:"#5d5470",maxW:w-70});}
+function bubble(segs,x,y,w,tail,a=1,size=40){
+  if(a<=0)return; segs=segs.map(([s,c])=>[s.replace(/ ([!?;:%])/g," $1"),c]);
+  const words=[];segs.forEach(([s,c])=>s.split(/( +)/).forEach(t=>{if(t)words.push([t,c]);}));
+  const lines=[[]];let lw=0;const maxw=w-56;
+  words.forEach(([t,c])=>{const tw=mw(t,size,700);if(/^ +$/.test(t)){if(lw>0){lines[lines.length-1].push([t,c]);lw+=tw;}return;}
+    if(lw+tw>maxw&&lw>0){const Ln=lines[lines.length-1];while(Ln.length&&/^ +$/.test(Ln[Ln.length-1][0]))Ln.pop();lines.push([]);lw=0;}
+    lines[lines.length-1].push([t,c]);lw+=tw;});
+  const lh=size*1.22,h=lines.length*lh+40,s=eBack(clamp(a)),bx=clamp(tail[0]+30,x+44,x+w-44);
+  g.save();g.translate(tail[0],tail[1]);g.scale(s,s);g.translate(-tail[0],-tail[1]);g.globalAlpha*=clamp(a*3);
+  g.fillStyle="#fffaf0";g.strokeStyle=C.ink;g.lineWidth=5;rr(x,y,w,h,24);g.fill();g.stroke();
+  g.beginPath();g.moveTo(bx-30,y+4);g.lineTo(tail[0],tail[1]);g.lineTo(bx+30,y+4);g.closePath();g.fill();
+  g.beginPath();g.moveTo(bx-30,y);g.lineTo(tail[0],tail[1]);g.lineTo(bx+30,y);g.stroke();
+  lines.forEach((Ln,i)=>{let xx=x+28;Ln.forEach(([t,c])=>{text(t,xx,y+18+size+i*lh-6,{size,weight:700,color:c});xx+=mw(t,size,700);});});
+  g.restore();}
+const K=s=>[s,C.ink], V=s=>[s,"#6a3fb0"], Gd=s=>[s,"#a77a12"];
+const BUB=(segs,a)=>bubble(segs,300,990,SAFE_R-300,SOLO.mouth,a);
+
+// ---- Duel de deux cartes sur l'écran (à droite de la tête de la Fouine : x ≥ 380) ----
+function duel(q,u,{reveal=0,shuffle=true}={}){
+  const X=[480,780],cy=SCR.y+262,ch=212,cw=ch*285/420;
+  q.cards.forEach((c,i)=>{const a=eBack(p(u,.5+i*.35,.95+i*.35));if(p(u,.5+i*.35,.95+i*.35)<=0)return;
+    const isA=i===q.answer, r=clamp(reveal), lose=!isA&&r>0, sc=a*(isA?1+.1*eOut(r):1-.08*r);
+    g.save();g.translate(X[i],cy+(shuffle?Math.sin(u*2.2+i*2)*6:0));g.scale(sc,sc);
+    if(isA&&r>0){g.shadowColor=C.win;g.shadowBlur=50*r;}
+    g.globalAlpha*=lose?1-.55*r:1;g.drawImage(IMG["card_"+c.key],-cw/2,-ch/2,cw,ch);g.shadowBlur=0;
+    if(r<=0){rr(-34,-ch/2-28,68,56,28);g.fillStyle=C.brass;g.fill();text(i?"B":"A",0,-ch/2+12,{size:40,weight:900,color:C.ink,align:"center",font:F.title});}
+    g.restore();
+    text(c.name,X[i],cy+ch/2+42,{size:28,weight:800,color:lose?C.lose:C.parch,align:"center",maxW:290,alpha:a>0?1:0});
+    if(r>0){const v=fmt(c);text(v,X[i],cy+ch/2+92,{size:46,weight:900,font:F.disp,color:isA?C.win:C.lose,align:"center",alpha:r});
+      text(c.label,X[i],cy+ch/2+120,{size:20,weight:600,color:C.dim,align:"center",alpha:r});}});
+  text(reveal>0?"":"OU",(X[0]+X[1])/2,cy+16,{size:44,weight:900,color:C.brassL,align:"center",font:F.title,alpha:p(u,1.2,1.5)});
+}
+
+// =====================================================================================
+function drawGen(u,T){
+  const bg=g.createRadialGradient(W/2,800,50,W/2,800,1200);bg.addColorStop(0,"#4a3585");bg.addColorStop(1,"#120d24");g.fillStyle=bg;g.fillRect(0,0,W,H);
+  // étoiles / poussière dorée
+  for(let i=0;i<70;i++){const x=(i*137.5)%W,y=(i*263.1+u*30*(1+i%3))%H;g.globalAlpha=.3+.3*Math.sin(T*3+i);g.fillStyle=C.brassL;g.beginPath();g.arc(x,y,1.5+i%3,0,7);g.fill();}
+  g.globalAlpha=1;
+  crTitle(W/2,215,u);crFan(CARDS.map(c=>c.key),W/2,520,u,190);   // reconnaissable dès t = 0 (D124)
+  // loupe géante qui balaie puis s'arrête sur le titre
+  const lx=lerp(W+200,W/2+250,eIO(p(u,0,1.2))),ly=lerp(1400,960,eIO(p(u,0,1.2)));
+  text("LES",W/2,760,{size:54,weight:700,color:C.brassL,align:"center",font:F.title,spacing:14});
+  const k=lerp(.85,1,eBack(p(u,0,.6)));g.save();g.translate(W/2,900);g.scale(k,k);
+  g.font=`900 118px ${F.title}`;g.textAlign="center";g.lineJoin="round";g.lineWidth=16;g.strokeStyle="#140f22";g.strokeText("BIZARRERIES",0,0);
+  const gr=g.createLinearGradient(0,-90,0,10);gr.addColorStop(0,"#fff6d0");gr.addColorStop(.5,C.brassL);gr.addColorStop(1,"#b07a1a");g.fillStyle=gr;g.fillText("BIZARRERIES",0,0);g.restore();
+  text("DU MOIS",W/2,990,{size:64,weight:800,color:C.parch,align:"center",font:F.title,spacing:12});
+  const mk=MONTH,mwid=mw(mk,40,800)+70;rr(W/2-mwid/2,1030,mwid,70,35);g.fillStyle=C.brass;g.fill();text(mk,W/2,1078,{size:40,weight:800,color:C.ink,align:"center"});
+  text("3 énigmes · les réponses à la fin !",W/2,1170,{size:38,weight:600,color:C.parch,align:"center",alpha:p(u,.8,1.2)});
+  g.save();g.translate(lx,ly);g.rotate(-.5);g.lineWidth=18;g.strokeStyle="#7a5220";g.beginPath();g.moveTo(80,80);g.lineTo(190,190);g.stroke();
+  g.lineWidth=14;g.strokeStyle=C.brass;g.beginPath();g.arc(0,0,95,0,7);g.stroke();g.fillStyle="rgba(180,230,255,.18)";g.fill();g.restore();
+}
+function sceneGenerique(u,D,T){const t0=D-1;if(u<t0){drawGen(u,T);return;}
+  sceneIntro(0,5,T);const o=eIO(p(u,t0,D));g.save();g.beginPath();g.rect(0,0,W,H);g.arc(W/2,820,o*1300,0,7,true);g.clip("evenodd");drawGen(t0,T);g.restore();}
+function sceneIntro(u,D,T){
+  set(T);screenBase();
+  g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.clip();
+  text("LE CABINET DES",SCR.x+SCR.w/2+90,SCR.y+120,{size:44,weight:700,color:C.brassL,align:"center",font:F.title,alpha:p(u,.2,.6)});
+  text("BIZARRERIES",SCR.x+SCR.w/2+90,SCR.y+220,{size:96,weight:900,color:C.parch,align:"center",font:F.title,alpha:p(u,.3,.7)});
+  text("3 énigmes du mois de "+MONTH.toLowerCase().split(" ")[0],SCR.x+SCR.w/2+90,SCR.y+300,{size:34,weight:600,color:C.dim,align:"center",alpha:p(u,.7,1.1)});
+  g.restore();
+  bug();fouine(u>D-1.3?"clin":"neutre",T,u>.6&&u<D-1.4);
+  BUB([K("Bienvenue dans mon cabinet ! "),V("3 énigmes"),K(" sur Clash Royale… réponses à la fin !")],p(u,.5,.8));
+  lowerThird("LES BIZARRERIES DU MOIS",MONTH.charAt(0)+MONTH.slice(1).toLowerCase(),"le quiz des stats étonnantes du Top 1000",p(u,.2,.7));
+}
+function sceneQuestion(u,D,T,q,i){
+  set(T);screenBase();
+  g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.clip();g.save();wipe(u);
+  text(`ÉNIGME N°${i+1}`,SCR.x+SCR.w/2+90,SCR.y+62,{size:34,weight:800,color:C.brassL,align:"center",font:F.title,spacing:4});
+  text(q.question,SCR.x+SCR.w/2+90,SCR.y+112,{size:36,weight:800,color:C.parch,align:"center",maxW:SAFE_R-SCR.x-200});
+  duel(q,u);
+  // sablier : temps de réflexion
+  const sk=p(u,3,D-.6);if(sk>0&&sk<1){const x=SCR.x+70,y=SCR.y+70;g.save();g.translate(x,y);g.rotate(sk*Math.PI*2*3);
+    g.strokeStyle=C.brass;g.lineWidth=4;g.beginPath();g.moveTo(-18,-26);g.lineTo(18,-26);g.lineTo(-18,26);g.lineTo(18,26);g.closePath();g.stroke();g.restore();}
+  g.restore();g.restore();
+  bug();
+  const pose=u<2?"loupe":(u<D-1.6?"neutre":"intriguee");fouine(pose,T,u>=2.2&&u<D-1.7);
+  BUB(i===0?[K("Première énigme : "),V(q.question.toLowerCase())]:i===1?[K("Énigme n°2… "),V(q.question.toLowerCase())]:[K("Dernière énigme : "),V(q.question.toLowerCase())],p(u,2.1,2.4));
+  lowerThird(`ÉNIGME ${i+1}/3`,"A ou B ?","notez votre réponse… on vérifie à la fin !",p(u,.2,.6));
+}
+function sceneAnnonce(u,D,T){
+  set(T);screenBase();
+  g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.clip();
+  const k=eBack(p(u,.2,.8));g.save();g.translate(SCR.x+SCR.w/2,SCR.y+280);g.scale(k,k);
+  text("LES RÉPONSES",0,0,{size:84,weight:900,color:C.win,align:"center",font:F.title});g.restore();
+  g.restore();
+  bug();fouine("surprise",T,false);
+  BUB([K("Alors, vous avez trouvé ?")],p(u,.3,.6));
+  lowerThird("VERDICT","Les réponses !","vérifiez vos réponses",1);
+}
+const REACT={usage:"rire",winrate:"surprise",evo:"clin"};
+function line(q){const a=q.cards[q.answer],b=q.cards[1-q.answer];
+  if(q.kind==="usage") return [K("C'est "),Gd(a.name),K(` : à peine ${fmt(a)} des decks ! ${b.name} : ${fmt(b)}.`)];
+  if(q.kind==="winrate") return [Gd(a.name),K(` gagne ${fmt(a)} de ses parties, contre ${fmt(b)} pour ${b.name} !`)];
+  return [Gd(a.name),K(` est en évolution ${fmt(a)} du temps ; ${b.name} seulement ${fmt(b)} !`)];}
+function sceneReponse(u,D,T,q,i){
+  set(T);screenBase();
+  g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.clip();g.save();wipe(u);
+  text(`RÉPONSE N°${i+1}`,SCR.x+SCR.w/2+90,SCR.y+62,{size:34,weight:800,color:C.win,align:"center",font:F.title,spacing:4});
+  text(q.question,SCR.x+SCR.w/2+90,SCR.y+112,{size:32,weight:700,color:C.dim,align:"center",maxW:SAFE_R-SCR.x-200});
+  duel(q,u+2,{reveal:eOut(p(u,1,1.6)),shuffle:false});
+  g.restore();g.restore();
+  bug();fouine(u<1.4?"loupe":(u<D-1.5?"neutre":REACT[q.kind]),T,u>=1.6&&u<D-1.6);
+  BUB(line(q),p(u,1.5,1.8));
+  lowerThird(`RÉPONSE ${i+1}/3`,`C'était ${q.answer?"B":"A"} !`,q.cards[q.answer].name,p(u,1,1.4));
+}
+function sceneOutro(u,D,T){
+  set(T);screenBase();
+  g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.clip();
+  text("COMBIEN DE BONNES",SCR.x+SCR.w/2+90,SCR.y+150,{size:52,weight:800,color:C.parch,align:"center",font:F.title});
+  text("RÉPONSES ?",SCR.x+SCR.w/2+90,SCR.y+230,{size:76,weight:900,color:C.win,align:"center",font:F.title});
+  text("Dites-le en commentaire !",SCR.x+SCR.w/2+90,SCR.y+300,{size:34,weight:600,color:C.dim,align:"center"});
+  text("Fan, non affilié à Supercell",SCR.x+SCR.w/2+90,SCR.y+470,{size:20,weight:500,color:C.dim,align:"center"});
+  g.restore();
+  bug();fouine(u>D-2.4?"salut":"neutre",T,u>.5&&u<D-2.5);
+  BUB([K("Rendez-vous le mois prochain pour de "),V("nouvelles bizarreries"),K(" !")],p(u,.4,.7));
+  lowerThird("LES BIZARRERIES DU MOIS","Au mois prochain !","Clash Royale Meta Tracker",1);
+  const f=p(u,D-.8,D);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
+}
+
+// ---- Déroulé (≈ 60 s) ----
+const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
+add(sceneGenerique,4.5);add(sceneIntro,5);
+QS.forEach((q,i)=>add(sceneQuestion,9,q,i));
+add(sceneAnnonce,2.5);
+QS.forEach((q,i)=>add(sceneReponse,6.5,q,i));
+add(sceneOutro,5.5);
+const T_END=T0;
+const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
+  if(n==="sceneGenerique"){CUES.push({t:sc.t0+.2,k:"fanfare"});CUES.push({t:sc.t0+sc.D-1,k:"whoosh"});}
+  else CUES.push({t:sc.t0,k:"whoosh"});
+  if(n==="sceneQuestion"){CUES.push({t:sc.t0+.5,k:"up"});CUES.push({t:sc.t0+.85,k:"up"});}
+  if(n==="sceneAnnonce") CUES.push({t:sc.t0+.2,k:"fanfare"});
+  if(n==="sceneReponse") CUES.push({t:sc.t0+1,k:"fanfare"});});
+window.TIMELINE={T_END,CUES,scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
+function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
+  const sc=SC.find(s=>T>=s.t0&&T<s.t0+s.D)||SC[SC.length-1];sc.fn(T-sc.t0,sc.D,T,...sc.args);}
+window.render=render;
+window.ready=Promise.all([load("plateau","art/plateau.jpg"),...POSES.map(k=>load("fouine_"+k,`art/fouine_${k}.png`)),
+  ...CARDS.map(c=>load("card_"+c.key,`../portrait/img/${c.key}.png`)),
+  ...["700","800","900"].map(w=>document.fonts.load(`${w} 40px "Cinzel"`)),...["500","600","700","800","900"].map(w=>document.fonts.load(`${w} 40px Inter`)),document.fonts.load('900 40px "Inter Display"')]).then(()=>true);
+if(!location.search.includes('render')) window.ready.then(()=>{const t0=performance.now();(function loop(){render(((performance.now()-t0)/1000)%T_END);requestAnimationFrame(loop)})();});
+</script></body></html>

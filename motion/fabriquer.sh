@@ -3,6 +3,7 @@
 #   motion/fabriquer.sh top10 <AAAA-MM-JJ> [--apercu]                       « Le Top 10 du jour » (la Biche)
 #   motion/fabriquer.sh flash <AAAA-MM-JJ> [--apercu] [--a-suivre ID,ID]    « Flash Bourse du Méta » (semaine finissant ce jour)
 #   motion/fabriquer.sh labo <dimanche AAAA-MM-JJ> [--apercu]               « Le Labo de Démolition » (week-end samedi + dimanche)
+#   motion/fabriquer.sh curios <AAAA-MM-JJ> [--apercu]                       « Les Bizarreries du mois » (mois de jeu jusqu'à ce jour)
 # --apercu : données + contrôles + planche d'aperçu seulement (pas de rendu, ~15 s).
 # Sortie : motion/top10/top10_du_jour_<date>.mp4, motion/bourse/flash_bourse_<date>.mp4 ou motion/labo/labo_demolition_<date>.mp4 (≈ 3 min de rendu).
 set -euo pipefail
@@ -18,14 +19,16 @@ case "$EMISSION" in
          python3 -I motion/bourse/semaine.py "$D" --js ${A_SUIVRE:+--a-suivre "$A_SUIVRE"} > "$DATA";;
   labo)  DIR=motion/labo; PAGE=labo.html; DATA=$DIR/weekend_$D.js; OUT=$DIR/labo_demolition_$D.mp4
          python3 -I motion/labo/weekend.py "$D" > "$DATA";;
-  *) echo "émission inconnue : $EMISSION (top10 | flash | labo)"; exit 2;;
+  curios) DIR=motion/curios; PAGE=curios.html; DATA=$DIR/mois_$D.js; OUT=$DIR/bizarreries_$D.mp4
+         python3 -I motion/curios/mois.py "$D" > "$DATA";;
+  *) echo "émission inconnue : $EMISSION (top10 | flash | labo | curios)"; exit 2;;
 esac
 echo "données : $DATA"
 # Contrôles : illustration présente pour chaque carte, nom français connu (sinon nom anglais de l'API à l'écran)
 python3 -I - "$DATA" <<'PY'
 import json,sys,os
 d=json.loads(open(sys.argv[1]).read().split('=',1)[1].rstrip().rstrip(';'))
-cards=d.get('CARDS') or (d.get('up',[])+d.get('down',[])) or [c for f in d.get('FAMILLES',[]) for c in f['top']]
+cards=d.get('CARDS') or (d.get('up',[])+d.get('down',[])) or [c for f in d.get('FAMILLES',[]) for c in f['top']] or [c for q in d.get('QUESTIONS',[]) for c in q['cards']]
 bad=[c['key'] for c in cards if not os.path.exists(f"motion/portrait/img/{c['key']}.png")]
 en=[c['name'] for c in cards if not c.get('name_fr',True)]
 print('cartes :',', '.join(c['name'] for c in cards))
