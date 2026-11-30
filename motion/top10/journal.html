@@ -196,7 +196,7 @@ const CONF=(()=>{let k=11;const r=()=>{k=(k*16807)%2147483647;return k/214748364
 function drawGen(u){
   const bg=g.createLinearGradient(0,0,W,H);bg.addColorStop(0,"#27c7c0");bg.addColorStop(1,"#0c5f7e");g.fillStyle=bg;g.fillRect(0,0,W,H);
   // rayons lumineux qui tournent depuis le centre du logo
-  const cx=W/2,cy=920;g.save();g.translate(cx,cy);g.rotate(u*.25);
+  const cx=W/2,cy=960;g.save();g.translate(cx,cy);g.rotate(u*.25);
   for(let i=0;i<18;i++){g.rotate(Math.PI/9);g.beginPath();g.moveTo(0,0);g.lineTo(1500,-120);g.lineTo(1500,120);g.closePath();g.fillStyle=i%2?"rgba(255,255,255,.07)":"rgba(255,215,90,.06)";g.fill();}
   g.restore();
   // bandes diagonales qui traversent l'écran à l'ouverture
@@ -208,12 +208,21 @@ function drawGen(u){
   CONF.forEach(q=>{const y=(q.y+u*q.v)%H;g.save();g.translate(q.x+Math.sin(u*2+q.rot)*20,y);g.rotate(q.rot+u*q.vr);g.globalAlpha=.85;g.fillStyle=q.c;g.fillRect(-q.s/2,-q.s/4,q.s,q.s/2);g.restore();});
   // Reconnaissable dès la 1re image (spectateurs qui décrochent en quelques secondes) : « CLASH ROYALE » + vraies cartes
   // du jour en éventail, tout est visible à t = 0 (les animations ne font que se mettre en place).
-  const ck=lerp(1.12,1,eOut(p(u,0,.4)));g.save();g.translate(cx,235);g.scale(ck,ck);
-  g.font='900 104px "Inter Display", Inter';g.textAlign="center";g.lineJoin="round";g.lineWidth=18;g.strokeStyle=P.ink;g.strokeText("CLASH ROYALE",0,0);
-  g.fillStyle=P.white;g.fillText("CLASH ROYALE",0,0);g.restore();
+  // Titre « CLASH / ROYALE » dans l'esprit du jeu (argent + or, contour épais, relief) ; ni logo ni blason officiels.
+  const ck=lerp(1.12,1,eOut(p(u,0,.4)));g.save();g.translate(cx,255);g.scale(ck,ck);g.rotate(-.02);
+  const word=(t,y,size,c0,c1,c2)=>{g.font=`900 ${size}px "Inter Display", Inter`;g.textAlign="center";g.lineJoin="round";
+    g.lineWidth=size*.28;g.strokeStyle="#1d1a2e";g.strokeText(t,0,y+size*.06);              // ombre portée épaisse
+    g.lineWidth=size*.2;g.strokeStyle="#2b2236";g.strokeText(t,0,y);
+    const top=y-size*.74, gr=g.createLinearGradient(0,top,0,y);
+    gr.addColorStop(0,c0);gr.addColorStop(.42,c1);gr.addColorStop(.46,c2);gr.addColorStop(1,c1);  // bord net à mi-hauteur : effet de biseau
+    g.fillStyle=gr;g.fillText(t,0,y);
+    g.lineWidth=size*.035;g.strokeStyle="rgba(255,255,255,.55)";g.save();g.beginPath();g.rect(-W,top-10,2*W,size*.22);g.clip();g.strokeText(t,0,y);g.restore();};
+  word("CLASH",-40,104,"#ffffff","#e4e7ee","#a7adbb");
+  word("ROYALE",65,120,"#fff1a8","#ffcc33","#e08a0c");
+  g.restore();
   { const top=CARDS.slice(0,5),sp=lerp(.55,1,eOut(p(u,0,.6))),ch=270,cw_=ch*285/420;
     [3,4,1,2,0].forEach(i=>{const c=top[i];if(!c)return;const o=[0,-1,1,-2,2][i],a=o*.17*sp;
-      g.save();g.translate(cx+o*155*sp,450+Math.abs(o)*24*sp);g.rotate(a);g.shadowColor="rgba(0,0,0,.35)";g.shadowBlur=18;
+      g.save();g.translate(cx+o*155*sp,500+Math.abs(o)*24*sp);g.rotate(a);g.shadowColor="rgba(0,0,0,.35)";g.shadowBlur=18;
       g.drawImage(IMG["card_"+c.key],-cw_/2,-ch/2,cw_,ch);g.restore();}); }
   // « LE TOP 10 » visible dès la 1re image, avec un léger rebond
   text("LE",cx,cy-205,{size:56,weight:900,color:P.white,align:"center",font:"Inter Display",spacing:12});
