@@ -217,3 +217,4 @@
 | 2026-11-30 | Bizarreries de novembre : énigme changée (D128) → Squelette géant (58,1 %) contre Chevaucheur de cochon (55,7 %), vidéo refaite. |
 | 2026-11-30 | Bizarreries de novembre : 3e bizarrerie (Géant évolué, `--evo 26000003`), textes centrés sur l'écran, 69,5 s (D129). |
 | 2026-12-01 | Top 10 du jour du 30.11 (88 s) : Squelettes gardent la n°1 (34,0 %) ; Tornade entre directement n°9 (17,1 %) ; Canon +2 (n°8), Mamie sorcière −2 (n°10, −2,2 pt) ; Boule de feu +2,3 pt (n°3) ; sortie : Bouliste (11e). |
+| 2026-12-01 | Flash Bourse du 23 au 29.11 (95,5 s), premier avec les présentateurs animés (D130) : hausse n°1 Mamie sorcière +8,2 pt (9,4 → 17,6 %), puis Bouliste +3,6 et Poison +3,5 ; baisse n°1 Électro-sorcier −3,0 pt, puis Canon −2,7 et Chauves-souris −2,4 ; À suivre (défaut) : Mamie sorcière contre Électro-sorcier. |

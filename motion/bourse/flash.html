@@ -55,8 +55,11 @@ function tri(dir,x,y,s,color){g.save();g.fillStyle=color;g.beginPath();
 // ---- Images ----
 const IMG={};
 const load=(k,src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error(src));im.src=src;});
-const POSES=["taureau_neutre","taureau_parle","taureau_montre","taureau_rire","taureau_clin","taureau_enthousiaste",
-  "ours_neutre","ours_parle","ours_montre","ours_rire","ours_depite","ours_sceptique"];
+const POSES=["taureau_neutre","taureau_parle_eh","taureau_parle_ah","taureau_parle_oh","taureau_montre","taureau_rire",
+  "taureau_clin","taureau_enthousiaste","taureau_sourire","taureau_epate","taureau_pouce","taureau_reflechit",
+  "taureau_paupiere_mi","taureau_paupiere",
+  "ours_neutre","ours_parle_eh","ours_parle_ah","ours_parle_oh","ours_montre","ours_rire","ours_depite","ours_sceptique",
+  "ours_soupir","ours_facepalm","ours_bras_croises","ours_gene","ours_paupiere_mi","ours_paupiere"];
 const ALL=[...S.up,...S.down];
 const byId=id=>ALL.find(r=>r.id===id);
 
@@ -77,11 +80,22 @@ function wipe(u){const k=eOut(p(u,0,.4)), x=SCR.x+SCR.w*k;
 
 // ---- Présentateur : buste 1024², ancré par les mains posées sur le bureau, respiration légère ----
 // Bouche : alterne neutre / parle tant qu'il parle (motif pseudo-aléatoire, déterministe).
-function mouth(t){return Math.sin(t*21)+Math.sin(t*33+1.3)*.8>-.2;}
+// Synchro labiale sur 4 bouches (planche « bouche »), changement toutes les ~90 ms, pseudo-aléatoire
+const BOUCHES=["neutre","parle_eh","parle_ah","parle_oh"];
+function bouche(t){const i=Math.floor(t*11), h=Math.abs(Math.sin(i*12.9898)*43758.5453)%1;
+  return BOUCHES[h<.2?0:h<.5?1:h<.8?2:3];}
+// Clignement : toutes les 3 à 5 s ; mi-clos 60 ms, fermé 90 ms, mi-clos 60 ms. Calque posé sur les
+// poses de la planche « bouche » seulement (les autres planches ont leurs propres yeux).
+function paupiere(t,who){const P=3.7, k=Math.floor((t+(who==="ours"?1.3:0))/P),
+  t0=k*P+1.2+(Math.abs(Math.sin(k*7.31))%1)*1.6, d=t+(who==="ours"?1.3:0)-t0;
+  return d<0||d>.21?null:(d<.06||d>.15?"paupiere_mi":"paupiere");}
 function presenter(who,pose,x,deskY,s,t,talking){
-  let k=pose; if(talking&&pose==="neutre") k=mouth(t)?"parle":"neutre";
+  let k=pose, oeil=null;
+  if(pose==="neutre"){ if(talking) k=bouche(t+(who==="ours"?.37:0)); oeil=paupiere(t,who); }
   const im=IMG[who+"_"+k], sz=1024*s, br=1+.006*Math.sin(t*2.1+(who==="ours"?1:0));
-  g.save();g.translate(x+sz/2,deskY);g.scale(1,br);g.drawImage(im,-sz/2,-830*s,sz,sz);g.restore();}
+  g.save();g.translate(x+sz/2,deskY);g.scale(1,br);g.drawImage(im,-sz/2,-830*s,sz,sz);
+  if(oeil) g.drawImage(IMG[who+"_"+oeil],-sz/2,-830*s,sz,sz);
+  g.restore();}
 // Positions : seul (grand, à gauche) ou en duo
 const SOLO={x:-70,desk:1225,s:.8, mouth:[338,878]};
 const DUO={bull:{x:-70,desk:1235,s:.56,mouth:[216,972]}, bear:{x:320,desk:1235,s:.56,mouth:[606,972]}};
@@ -183,7 +197,7 @@ function quoteDown(r,rank){
           3:[R_(pts(r.delta)),K(". Le marché n'en veut plus.")],
           2:[R_(pts(r.delta)),K(". Aïe.")]}[rank];
 }
-const REACT={1:{5:"clin",4:"rire",3:"enthousiaste",2:"clin",1:"enthousiaste"}, "-1":{5:"depite",4:"sceptique",3:"depite",2:"sceptique",1:"sceptique"}};
+const REACT={1:{5:"sourire",4:"pouce",3:"clin",2:"rire",1:"enthousiaste"}, "-1":{5:"sceptique",4:"depite",3:"soupir",2:"bras_croises",1:"facepalm"}};
 
 // =====================================================================================
 // Scènes (u : temps local en s, D : durée, T : temps global)
