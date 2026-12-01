@@ -1,7 +1,7 @@
 ---
 name: video
-description: Fabrique les vidéos TikTok du projet à partir des snapshots — « Le Top 10 du jour » (quotidien, la Biche), « Le Labo de Démolition » (lundi, le Tigre, win conditions du samedi + dimanche) « Flash Bourse du Méta » (mardi, Taureau et Ours, semaine du lundi au dimanche) et « Les Bizarreries du mois » (quiz mensuel, la Fouine) — avec contrôles, planche d'aperçu, rendu, commit et journal.
-argument-hint: "top10 <AAAA-MM-JJ> | labo <dimanche> | flash <dimanche> [--a-suivre ID,ID] | curios <AAAA-MM-JJ>"
+description: Fabrique les vidéos TikTok du projet à partir des snapshots — « Le Top 10 du jour » (quotidien, la Biche), « Le Labo de Démolition » (lundi, le Tigre, win conditions du samedi + dimanche) « Flash Bourse du Méta » (mardi, Taureau et Ours, semaine du mardi au lundi) et « Les Bizarreries du mois » (quiz mensuel, la Fouine) — avec contrôles, planche d'aperçu, rendu, commit et journal.
+argument-hint: "top10 <AAAA-MM-JJ> | labo <dimanche> | flash <lundi> [--a-suivre ID,ID] | curios <AAAA-MM-JJ>"
 ---
 
 Consigne : **$ARGUMENTS**
@@ -15,11 +15,11 @@ Les deux émissions sont décrites dans `docs/studio/DECISIONS.md` (D119). Tout 
 - **Labo <dimanche>** : snapshots du samedi et du dimanche, tous deux certifiés ; familles dans
   `motion/labo/familles.json` (choix éditorial D121, modifiable).
 - **Calendrier** (D123) : Top 10 chaque jour (données de la veille) ; **lundi** : Labo du week-end qui vient de
-  finir ; **mardi** : Flash de la semaine du lundi au dimanche qui vient de finir. Les deux prennent la date du dimanche.
+  finir ; **mardi** : Flash de la semaine du mardi au lundi qui vient de finir (D131), date du lundi. Le Labo prend la date du dimanche.
 - **Curios <J>** (`--evo ID` pour choisir la carte de la bizarrerie « évolution ») : snapshot du jour J (fenêtre « saison » = mois de jeu jusqu'à J). En fin de mois, prendre le dernier
   jour de la saison (veille du premier lundi). Paires choisies par règles fixes (`motion/curios/mois.py`), réponses à la fin.
-- **Flash <dimanche>** : semaine lundi → dimanche (fenêtre 7 jours du snapshot du dimanche, complète) comparée
-  à la semaine précédente (fenêtre 7 jours du dimanche d'avant, au moins 4 jours valides ; « (n j) » affiché sinon). Si un fichier manque, `git pull` (la collecte publie chaque jour sur `main`).
+- **Flash <lundi>** : semaine mardi → lundi (fenêtre 7 jours du snapshot du lundi, complète) comparée
+  à la semaine précédente (fenêtre 7 jours du lundi d'avant, au moins 4 jours valides ; « (n j) » affiché sinon). Si un fichier manque, `git pull` (la collecte publie chaque jour sur `main`).
 
 ## 2. Aperçu (≈ 3 s), puis relecture
 ```

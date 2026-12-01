@@ -1,10 +1,10 @@
 """Données de la vidéo hebdo « Flash Bourse du Méta » : hausses et baisses d'usage sur une semaine.
 
-`python motion/bourse/semaine.py <dimanche> --js [--a-suivre ID_HAUSSE,ID_BAISSE] > motion/bourse/semaine_<dimanche>.js` (chargé par flash.html ;
+`python motion/bourse/semaine.py <lundi> --js [--a-suivre ID_HAUSSE,ID_BAISSE] > motion/bourse/semaine_<lundi>.js` (chargé par flash.html ;
 sans `--js` : JSON brut)
 
 Segment Top 1000, CARD_STATS_METHOD des snapshots (`data/snapshots/<jour>.json`).
-- Semaine du lundi au dimanche (D123) : J est un dimanche. Variation = usage moyen de la semaine J−6 → J
+- Semaine du mardi au lundi (D131, remplace le lundi → dimanche de D123) : J est un lundi, la vidéo sort le mardi. Variation = usage moyen de la semaine J−6 → J
   (windows["7"] du snapshot J, complète) moins celui de la semaine précédente (windows["7"] du snapshot J−7).
   La semaine précédente peut être incomplète (jours invalides) : sa moyenne porte alors sur ses jours valides,
   et `before.days_used` < 7 est affiché à l'écran.
@@ -40,7 +40,7 @@ def main(day):
     d = dt.date.fromisoformat(day)
     j0 = (d - dt.timedelta(days=7)).isoformat()
     s1, s0 = load(day), load(j0)
-    assert d.weekday() == 6, "la date doit être un dimanche (semaine du lundi au dimanche)"
+    assert d.weekday() == 0, "la date doit être un lundi (semaine du mardi au lundi, D131)"
     w1, w0 = s1["segments"]["1000"]["windows"]["7"], s0["segments"]["1000"]["windows"]["7"]
     assert w1["window"]["complete"], "semaine incomplète"
     assert w0["window"]["days_used"] >= 4, "semaine précédente trop incomplète (moins de 4 jours valides)"

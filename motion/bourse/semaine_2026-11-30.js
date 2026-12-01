@@ -1,25 +1,24 @@
 window.SEMAINE = {
- "day": "2026-11-29",
+ "day": "2026-11-30",
  "method": "player_weight_v1",
  "segment": 1000,
  "after": {
   "complete": true,
   "days_invalid": [],
   "days_used": 7,
-  "end": "2026-11-29",
+  "end": "2026-11-30",
   "length": 7,
-  "start": "2026-11-23"
+  "start": "2026-11-24"
  },
  "before": {
-  "complete": false,
+  "complete": true,
   "days_invalid": [
-   "2026-11-16",
    "2026-11-17"
   ],
-  "days_used": 5,
-  "end": "2026-11-22",
+  "days_used": 6,
+  "end": "2026-11-23",
   "length": 7,
-  "start": "2026-11-16"
+  "start": "2026-11-17"
  },
  "series_days": [
   "2026-11-18",
@@ -33,12 +32,13 @@ window.SEMAINE = {
   "2026-11-26",
   "2026-11-27",
   "2026-11-28",
-  "2026-11-29"
+  "2026-11-29",
+  "2026-11-30"
  ],
- "split": 5,
- "decks_after": 65518,
- "decks_before": 50842,
- "battles_week": 136573,
+ "split": 6,
+ "decks_after": 64264,
+ "decks_before": 61090,
+ "battles_week": 134004,
  "up": [
   {
    "id": 26000083,
@@ -47,10 +47,10 @@ window.SEMAINE = {
    "key": "mother-witch",
    "rarity": "legendary",
    "elixir": 4,
-   "before": 0.094417,
-   "after": 0.176098,
-   "delta": 0.081681,
-   "ratio": 1.8651,
+   "before": 0.098897,
+   "after": 0.183043,
+   "delta": 0.084146,
+   "ratio": 1.8508,
    "significant": true,
    "series": [
     0.069606,
@@ -64,7 +64,8 @@ window.SEMAINE = {
     0.196815,
     0.198198,
     0.195053,
-    0.191313
+    0.191313,
+    0.169488
    ]
   },
   {
@@ -74,10 +75,10 @@ window.SEMAINE = {
    "key": "bowler",
    "rarity": "epic",
    "elixir": 5,
-   "before": 0.124496,
-   "after": 0.160844,
-   "delta": 0.036348,
-   "ratio": 1.292,
+   "before": 0.126096,
+   "after": 0.165884,
+   "delta": 0.039788,
+   "ratio": 1.3155,
    "significant": true,
    "series": [
     0.105966,
@@ -91,34 +92,8 @@ window.SEMAINE = {
     0.164833,
     0.176498,
     0.184341,
-    0.185328
-   ]
-  },
-  {
-   "id": 28000009,
-   "name": "Poison",
-   "name_fr": true,
-   "key": "poison",
-   "rarity": "epic",
-   "elixir": 4,
-   "before": 0.103754,
-   "after": 0.138495,
-   "delta": 0.034741,
-   "ratio": 1.3348,
-   "significant": true,
-   "series": [
-    0.098144,
-    0.096547,
-    0.103142,
-    0.104761,
-    0.11624,
-    0.137015,
-    0.14892,
-    0.131141,
-    0.156047,
-    0.152895,
-    0.130267,
-    0.130974
+    0.185328,
+    0.166098
    ]
   },
   {
@@ -128,10 +103,10 @@ window.SEMAINE = {
    "key": "zappies",
    "rarity": "rare",
    "elixir": 4,
-   "before": 0.061197,
-   "after": 0.09012,
-   "delta": 0.028923,
-   "ratio": 1.4726,
+   "before": 0.061689,
+   "after": 0.094352,
+   "delta": 0.032663,
+   "ratio": 1.5295,
    "significant": true,
    "series": [
     0.05969,
@@ -145,34 +120,64 @@ window.SEMAINE = {
     0.090804,
     0.112919,
     0.105316,
-    0.09479
+    0.09479,
+    0.095584
    ]
   },
   {
-   "id": 27000001,
-   "name": "Cabane de gobelins",
+   "id": 28000009,
+   "name": "Poison",
    "name_fr": true,
-   "key": "goblin-hut",
-   "rarity": "rare",
+   "key": "poison",
+   "rarity": "epic",
    "elixir": 4,
-   "before": 0.110609,
-   "after": 0.131138,
-   "delta": 0.020529,
-   "ratio": 1.1856,
+   "before": 0.108749,
+   "after": 0.134572,
+   "delta": 0.025823,
+   "ratio": 1.2375,
    "significant": true,
    "series": [
-    0.107824,
-    0.109972,
-    0.107069,
-    0.117854,
-    0.114451,
-    0.130901,
-    0.142483,
-    0.126612,
-    0.146197,
-    0.134966,
-    0.131979,
-    0.124815
+    0.098144,
+    0.096547,
+    0.103142,
+    0.104761,
+    0.11624,
+    0.137015,
+    0.14892,
+    0.131141,
+    0.156047,
+    0.152895,
+    0.130267,
+    0.130974,
+    0.10711
+   ]
+  },
+  {
+   "id": 26000020,
+   "name": "Squelette géant",
+   "name_fr": true,
+   "key": "giant-skeleton",
+   "rarity": "epic",
+   "elixir": 6,
+   "before": 0.078819,
+   "after": 0.098981,
+   "delta": 0.020162,
+   "ratio": 1.2558,
+   "significant": true,
+   "series": [
+    0.079704,
+    0.086835,
+    0.07959,
+    0.080052,
+    0.077408,
+    0.07208,
+    0.083249,
+    0.111422,
+    0.097324,
+    0.108796,
+    0.106698,
+    0.104865,
+    0.090331
    ]
   }
  ],
@@ -184,10 +189,10 @@ window.SEMAINE = {
    "key": "electro-wizard",
    "rarity": "legendary",
    "elixir": 4,
-   "before": 0.142145,
-   "after": 0.112552,
-   "delta": -0.029593,
-   "ratio": 0.7918,
+   "before": 0.1398,
+   "after": 0.108474,
+   "delta": -0.031326,
+   "ratio": 0.7759,
    "significant": true,
    "series": [
     0.144645,
@@ -201,34 +206,8 @@ window.SEMAINE = {
     0.112551,
     0.095263,
     0.104678,
-    0.10684
-   ]
-  },
-  {
-   "id": 27000000,
-   "name": "Canon",
-   "name_fr": true,
-   "key": "cannon",
-   "rarity": "common",
-   "elixir": 3,
-   "before": 0.198387,
-   "after": 0.171339,
-   "delta": -0.027048,
-   "ratio": 0.8637,
-   "significant": true,
-   "series": [
-    0.202799,
-    0.196595,
-    0.20154,
-    0.200907,
-    0.203509,
-    0.175403,
-    0.163085,
-    0.162292,
-    0.173446,
-    0.179627,
-    0.182174,
-    0.177671
+    0.10684,
+    0.098763
    ]
   },
   {
@@ -238,10 +217,10 @@ window.SEMAINE = {
    "key": "bats",
    "rarity": "common",
    "elixir": 2,
-   "before": 0.118802,
-   "after": 0.09527,
-   "delta": -0.023532,
-   "ratio": 0.8019,
+   "before": 0.116922,
+   "after": 0.092561,
+   "delta": -0.024361,
+   "ratio": 0.7916,
    "significant": true,
    "series": [
     0.120292,
@@ -255,7 +234,64 @@ window.SEMAINE = {
     0.102314,
     0.096778,
     0.095406,
-    0.095048
+    0.095048,
+    0.095311
+   ]
+  },
+  {
+   "id": 27000000,
+   "name": "Canon",
+   "name_fr": true,
+   "key": "cannon",
+   "rarity": "common",
+   "elixir": 3,
+   "before": 0.195081,
+   "after": 0.172637,
+   "delta": -0.022444,
+   "ratio": 0.885,
+   "significant": true,
+   "series": [
+    0.202799,
+    0.196595,
+    0.20154,
+    0.200907,
+    0.203509,
+    0.175403,
+    0.163085,
+    0.162292,
+    0.173446,
+    0.179627,
+    0.182174,
+    0.177671,
+    0.187023
+   ]
+  },
+  {
+   "id": 26000050,
+   "name": "Fantôme royal",
+   "name_fr": true,
+   "key": "royal-ghost",
+   "rarity": "legendary",
+   "elixir": 3,
+   "before": 0.110233,
+   "after": 0.087946,
+   "delta": -0.022287,
+   "ratio": 0.7978,
+   "significant": true,
+   "series": [
+    0.123212,
+    0.108873,
+    0.111709,
+    0.099987,
+    0.096145,
+    0.116351,
+    0.094228,
+    0.096699,
+    0.089861,
+    0.085962,
+    0.082234,
+    0.079192,
+    0.083166
    ]
   },
   {
@@ -265,10 +301,10 @@ window.SEMAINE = {
    "key": "lightning",
    "rarity": "epic",
    "elixir": 6,
-   "before": 0.144096,
-   "after": 0.122787,
-   "delta": -0.021309,
-   "ratio": 0.8521,
+   "before": 0.142823,
+   "after": 0.12109,
+   "delta": -0.021733,
+   "ratio": 0.8478,
    "significant": true,
    "series": [
     0.128116,
@@ -282,34 +318,8 @@ window.SEMAINE = {
     0.129084,
     0.115567,
     0.113785,
-    0.107133
-   ]
-  },
-  {
-   "id": 26000107,
-   "name": "Gargouille géante",
-   "name_fr": true,
-   "key": "minion-giant",
-   "rarity": "rare",
-   "elixir": 4,
-   "before": 0.097546,
-   "after": 0.07866,
-   "delta": -0.018886,
-   "ratio": 0.8064,
-   "significant": true,
-   "series": [
-    0.092153,
-    0.098623,
-    0.100123,
-    0.103703,
-    0.107383,
-    0.093906,
-    0.076361,
-    0.073749,
-    0.079999,
-    0.084241,
-    0.078514,
-    0.077046
+    0.107133,
+    0.117986
    ]
   }
  ],

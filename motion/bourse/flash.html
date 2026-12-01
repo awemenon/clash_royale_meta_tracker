@@ -131,7 +131,7 @@ function chart(r,dir,x,y,w,h,prog=1){
   const band=(i0,i1,lab,col)=>{const xa=Math.max(x,X(i0)-w/(n-1)/2), xb=Math.min(x+w,X(i1)+w/(n-1)/2);
     g.fillStyle=col;g.fillRect(xa,y,xb-xa,h);
     text(lab,(xa+xb)/2,y-10,{size:20,weight:500,color:C.dim,font:F.mono,align:"center"});};
-  const sp=S.split;  // points de la semaine précédente (D123 : semaines du lundi au dimanche)
+  const sp=S.split;  // points de la semaine précédente (D131 : semaines du mardi au lundi)
   band(0,sp-1,`${DM(S.before.start)}–${DM(S.before.end)}${S.before.days_used<7?` (${S.before.days_used} j)`:""}`,"rgba(246,234,210,.06)");
   band(sp,n-1,`${DM(S.after.start)}–${DM(S.after.end)}`,"rgba(246,234,210,.10)");
   g.strokeStyle=C.grid;g.lineWidth=1;for(let k=0;k<=4;k++){const yy=y+k*h/4;g.beginPath();g.moveTo(x,yy);g.lineTo(x+w,yy);g.stroke();}
