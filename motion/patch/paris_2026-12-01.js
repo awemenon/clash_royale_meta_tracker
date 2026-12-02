@@ -304,8 +304,8 @@ window.PARIS = {
   {
    "id": 28000023,
    "key": "void",
-   "name": "Void",
-   "name_fr": false,
+   "name": "Néant",
+   "name_fr": true,
    "variante": null,
    "type": "buff",
    "changement": "dégâts +9 à +10 % (cibles moyennes et faibles)",
