@@ -369,7 +369,7 @@ window.PARIS = {
    "id": 26000011,
    "mesure": "usage",
    "sens": "<",
-   "seuil": 0.0695,
+   "seuil": 0.069,
    "texte": "son usage baisse d'au moins 2 points : sous 6,9 %"
   },
   {

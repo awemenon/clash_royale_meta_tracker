@@ -14,7 +14,7 @@ Aucune statistique calculée ici : on lit les valeurs du snapshot et on choisit 
 - Paris (vérifiés sur les 7 premiers jours du patch, Top 1000) : zoom 1, l'écart perd au moins la moitié de son avance ;
   zoom 2, l'usage baisse d'au moins 2 points ; zoom 3, l'écart repasse au-dessus de 0.
 """
-import json, sys
+import json, math, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -60,11 +60,12 @@ def main(day, eq_path):
     z2 = min([c for c in nerfs if c["usage"] >= ZOOM2_MIN_USAGE and c["id"] != z1["id"]], key=lambda c: c["vs_ref"])
     z3 = min([c for c in buffs if c["games"] >= ZOOM3_MIN_GAMES], key=lambda c: c["vs_ref"])
     half = round(z1["vs_ref"] * 100 / 2 * 2) / 2          # moitié de l'avance, au demi-point
+    u2 = math.floor((z2["usage"] - .02) * 1000) / 1000    # usage − 2 points, arrondi au dixième inférieur
     paris = [
         {"id": z1["id"], "mesure": "vs_ref", "sens": "<", "seuil": round(half / 100, 4),
          "texte": f"son avance fond de moitié : sous +{half:.1f} pt".replace(".", ",")},
-        {"id": z2["id"], "mesure": "usage", "sens": "<", "seuil": round(z2["usage"] - .02, 4),
-         "texte": f"son usage baisse d'au moins 2 points : sous {(z2['usage'] - .02) * 100:.1f} %".replace(".", ",")},
+        {"id": z2["id"], "mesure": "usage", "sens": "<", "seuil": u2,
+         "texte": f"son usage baisse d'au moins 2 points : sous {u2 * 100:.1f} %".replace(".", ",")},
         {"id": z3["id"], "mesure": "vs_ref", "sens": ">", "seuil": 0,
          "texte": "son écart repasse au-dessus de la moyenne"},
     ]
