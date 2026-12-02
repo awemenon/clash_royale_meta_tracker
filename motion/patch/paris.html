@@ -1,0 +1,342 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Les Paris du Patch</title>
+<style>
+@font-face{font-family:"Cinzel";src:url("../curios/fonts/Cinzel.ttf");font-weight:400 900}
+html,body{margin:0;background:#0b2618;overflow:hidden}canvas{display:block}
+</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Date des données : ?d=AAAA-MM-JJ (défaut : 2026-12-01) ; charge paris_<date>.js (motion/patch/paris.py).
+window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-12-01";
+document.write('<script src="paris_'+window.DATE+'.js"><\/script>');
+</script>
+<script>
+// « Les Paris du Patch » : à chaque équilibrage PROVISOIRE, la Renarde montre ce que valaient les cartes touchées avant
+// le patch (Top 1000, saison en cours) et pose 3 paris vérifiés après une semaine de patch. Studio des Bizarreries.
+// Données : window.PARIS (aucun chiffre calculé ici, P2). Zone sûre TikTok : rien sous SAFE_B, rien à droite de SAFE_R
+// entre y 700 et SAFE_B, rien au-dessus de y ≈ 130. Rendu : motion/fabriquer.sh paris <date>.
+const W=1080, H=1920, SAFE_B=1480, SAFE_R=920;
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+const P=window.PARIS, EQ=P.EQ;
+
+const C={ink:"#1e1733", violet:"#3b2a66", brass:"#c9a24a", brassL:"#f1d58a", parch:"#f4ead2", dim:"rgba(244,234,210,.65)",
+  screen:"#141a33", nerf:"#ff6b5e", buff:"#5fd68a", retouche:"#7fb2ff", felt:"#1d6b47", feltD:"#0a2618", red:"#d8433a", win:"#ffd447", lose:"#8f8aa6"};
+const TYPE={nerf:{c:C.nerf,lab:"NERF",ico:"▼"},buff:{c:C.buff,lab:"BUFF",ico:"▲"},retouche:{c:C.retouche,lab:"RETOUCHE",ico:"⟳"}};
+const F={title:'"Cinzel", serif', body:'Inter, sans-serif', disp:'"Inter Display", Inter, sans-serif'};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t, p=(t,a,b)=>clamp((t-a)/(b-a));
+const eOut=t=>1-Math.pow(1-t,3), eIO=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2, eBack=t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const fr=(x,d=1)=>x.toFixed(d).replace('.',',');
+const pct=(x,d=1)=>fr(x*100,d)+" %";
+const pts=x=>(x>=0?"+":"−")+fr(Math.abs(x*100))+" pt";
+const MOIS_FR=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const MONTH=(()=>{const [y,m]=EQ.mois.split('-');return `${MOIS_FR[+m-1]} ${y}`;})();
+const PUBLIE=(()=>{const [y,m,d]=EQ.publie.split('-');return `${+d}/${m}`;})();
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function text(s,x,y,{size=40,weight=700,color=C.parch,align="left",base="alphabetic",font=F.body,alpha=1,maxW=0,spacing=0}={}){
+  g.save();g.globalAlpha*=alpha;if(spacing)g.letterSpacing=spacing+"px";g.font=`${weight} ${size}px ${font}`;
+  if(maxW){const w=g.measureText(s).width;if(w>maxW){size*=maxW/w;g.font=`${weight} ${size}px ${font}`;}}
+  g.fillStyle=color;g.textAlign=align;g.textBaseline=base;g.fillText(s,x,y);g.restore();}
+function mw(s,size,weight,font=F.body){g.save();g.font=`${weight} ${size}px ${font}`;const w=g.measureText(s).width;g.restore();return w;}
+
+const IMG={};
+const load=(k,src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error(src));im.src=src;});
+const POSES=["neutre","neutre_parle","juge","marteau_arme","marteau_descente","marteau","marteau_rebond","pointe_gauche_mi1","pointe_gauche_mi2",
+  "pointe_gauche","pointe_gauche_parle","pointe_haut_mi2","pointe_haut","pointe_haut_parle","pouce_haut","pouce_bas","poing","carte_sort","carte",
+  "carte_parle","reflechit","sceptique","sceptique_parle","carnet","triomphe_arme","triomphe","grimace","haussement_mi","haussement","chuchote"];
+const MASQUES=["carte","carte_parle","carte_sort"];
+const CARDS=P.CARDS, BY=Object.fromEntries(CARDS.map(c=>[c.id,c]));
+const Z=P.ZOOMS.map(id=>BY[id]);
+const NERFS_TOTAL=P.COMPTES.nerf+P.HORS_DONNEES.filter(h=>h.type==="nerf").length;
+const QUAD={carte:[[192,312],[313,303],[332,492],[211,502]],carte_parle:[[192,312],[313,303],[332,492],[211,502]],carte_sort:[[441,494],[581,494],[581,706],[441,706]]};
+
+// ---- Repère « Clash Royale » dès la 1re image (D124) ----
+function crTitle(cx,y,u,scale=1){
+  const ck=lerp(1.12,1,eOut(p(u,0,.4)))*scale;g.save();g.translate(cx,y);g.scale(ck,ck);g.rotate(-.02);
+  const word=(t,yy,size,c0,c1,c2)=>{g.font=`900 ${size}px "Inter Display", Inter`;g.textAlign="center";g.lineJoin="round";
+    g.lineWidth=size*.28;g.strokeStyle="#1d1a2e";g.strokeText(t,0,yy+size*.06);g.lineWidth=size*.2;g.strokeStyle="#2b2236";g.strokeText(t,0,yy);
+    const top=yy-size*.74,gr=g.createLinearGradient(0,top,0,yy);gr.addColorStop(0,c0);gr.addColorStop(.42,c1);gr.addColorStop(.46,c2);gr.addColorStop(1,c1);
+    g.fillStyle=gr;g.fillText(t,0,yy);g.lineWidth=size*.035;g.strokeStyle="rgba(255,255,255,.55)";g.save();g.beginPath();g.rect(-W,top-10,2*W,size*.22);g.clip();g.strokeText(t,0,yy);g.restore();};
+  word("CLASH",-40,104,"#ffffff","#e4e7ee","#a7adbb");word("ROYALE",65,120,"#fff1a8","#ffcc33","#e08a0c");g.restore();}
+function crFan(keys,cx,cy,u,ch=230){
+  const sp=lerp(.55,1,eOut(p(u,0,.6))),cw=ch*285/420,off=[0,-1,1,-2,2,-3].slice(0,keys.length);
+  off.map((o,i)=>[Math.abs(o),i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{const o=off[i];g.save();g.translate(cx+o*ch*.55*sp,cy+Math.abs(o)*ch*.09*sp);g.rotate(o*.15*sp);
+    g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=18;g.drawImage(IMG["card_"+keys[i]],-cw/2,-ch/2,cw,ch);g.restore();});}
+
+// ---- Plateau du cabinet (studio des Bizarreries) : bougies et bocaux qui pulsent ----
+const GLOWS=[{x:22,y:598,r:120,c:"255,190,90",f:9},{x:1058,y:586,r:120,c:"255,190,90",f:11},
+  {x:110,y:95,r:170,c:"126,224,176",f:2},{x:1030,y:930,r:130,c:"126,224,176",f:2.6},{x:120,y:1165,r:150,c:"255,200,110",f:0}];
+function set(T){g.drawImage(IMG.plateau,0,0,W,H);
+  g.save();g.globalCompositeOperation="screen";
+  GLOWS.forEach((q,i)=>{const k=q.f?(.55+.25*Math.sin(T*q.f+i)+.2*Math.sin(T*q.f*2.3+i*2)):.6;
+    const rg=g.createRadialGradient(q.x,q.y,0,q.x,q.y,q.r);rg.addColorStop(0,`rgba(${q.c},${.35*k})`);rg.addColorStop(1,`rgba(${q.c},0)`);g.fillStyle=rg;g.fillRect(q.x-q.r,q.y-q.r,2*q.r,2*q.r);});
+  g.restore();}
+const SCR={x:92,y:334,w:894,h:512};
+function screenOpen(u){set(0);}
+function screen(u,T,draw){set(T);rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.fillStyle=C.screen;g.fill();
+  g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.clip();
+  const k=eOut(p(u,0,.45));g.beginPath();g.arc(SCR.x+SCR.w/2,SCR.y+SCR.h/2,k*700,0,7);g.clip();   // ouverture en iris
+  // liseré « tapis » vert en haut de l'écran : repère de la série
+  g.fillStyle="rgba(29,107,71,.35)";g.fillRect(SCR.x,SCR.y,SCR.w,8);
+  draw();g.restore();}
+
+// ---- Renarde : buste 1024², bureau à y 830 de l'image ; x = −20 (les bras tendus atteignent x ≈ 42) ----
+const SOLO={x:-20,desk:1232,s:.66,mouth:[330,946]};
+function mouth(t){return Math.sin(t*21)+Math.sin(t*33+1.3)*.8>-.2;}
+const off=document.createElement('canvas');off.width=off.height=1024;const og=off.getContext('2d');
+function cardInHand(pose,key){  // carte du jeu incrustée dans le rectangle blanc, sous les doigts (masque)
+  const q=QUAD[pose],im=IMG["card_"+key];if(!q||!im)return null;const [tl,tr,,bl]=q,cw=285,ch=420;
+  og.setTransform(1,0,0,1,0,0);og.globalCompositeOperation="source-over";og.clearRect(0,0,1024,1024);
+  og.setTransform((tr[0]-tl[0])/cw,(tr[1]-tl[1])/cw,(bl[0]-tl[0])/ch,(bl[1]-tl[1])/ch,tl[0],tl[1]);
+  og.fillStyle="#faf6ec";og.fillRect(0,0,cw,ch);og.drawImage(im,0,0,cw,ch);
+  og.setTransform(1,0,0,1,0,0);og.globalCompositeOperation="destination-in";og.drawImage(IMG["masque_"+pose],0,0);og.globalCompositeOperation="source-over";
+  return off;}
+function renarde(pose,T,talking,{card=null,shake=0}={}){
+  let k=pose;if(talking&&mouth(T)&&IMG["renarde_"+pose+"_parle"])k=pose+"_parle";
+  const im=IMG["renarde_"+k],sz=1024*SOLO.s,br=1+.006*Math.sin(T*2.1);
+  const dx=shake?Math.sin(shake*90)*14*(1-shake):0, dy=shake?Math.cos(shake*70)*18*(1-shake):0;
+  g.save();g.translate(SOLO.x+sz/2+dx,SOLO.desk+dy);g.scale(1,br);g.translate(-sz/2,-830*SOLO.s);
+  g.drawImage(im,0,0,sz,sz);if(card){const o=cardInHand(k,card);if(o)g.drawImage(o,0,0,sz,sz);}g.restore();}
+// Poses par images clés [t, pose] ; gestes avec étapes intermédiaires (motion/patch/art/README.md)
+const KF=(u,keys)=>{let k=keys[0][1];for(const [t,v] of keys)if(u>=t)k=v;return k;};
+const G={
+  marteau:t=>[[t,"juge"],[t+.4,"marteau_arme"],[t+.6,"marteau_descente"],[t+.67,"marteau"],[t+.8,"marteau_rebond"],[t+1.1,"juge"]],
+  pointeHaut:t=>[[t,"pointe_gauche_mi1"],[t+.1,"pointe_haut_mi2"],[t+.2,"pointe_haut"]],
+  baisseHaut:t=>[[t,"pointe_haut_mi2"],[t+.1,"pointe_gauche_mi1"],[t+.2,"neutre"]],
+  pointeGauche:t=>[[t,"pointe_gauche_mi1"],[t+.1,"pointe_gauche_mi2"],[t+.17,"pointe_gauche"]],
+  pouce:(t,k)=>[[t,"pointe_gauche_mi1"],[t+.1,k]],
+  carte:t=>[[t,"carte_sort"],[t+.45,"carte"]],
+  triomphe:t=>[[t,"triomphe_arme"],[t+.18,"triomphe"]],
+  haussement:t=>[[t,"haussement_mi"],[t+.12,"haussement"]],
+};
+const shakeAt=(u,t)=>{const k=(u-t)/.35;return k>=0&&k<1?Math.max(k,.001):0;};   // secousse au coup de marteau
+
+// ---- Habillage ----
+function bug(){const t1="LES PARIS DU PATCH",t2=`SAISON ${EQ.saison} · PROVISOIRE`,w1=mw(t1,28,800,F.title),w2=mw(t2,21,800),bw=w1+48;
+  rr(40,140,bw,62,10);g.fillStyle=C.feltD;g.fill();g.strokeStyle=C.brass;g.lineWidth=3;g.stroke();
+  text(t1,64,182,{size:28,weight:800,color:C.brassL,font:F.title});
+  rr(56+bw,149,w2+30,44,22);g.fillStyle=C.red;g.fill();text(t2,56+bw+(w2+30)/2,179,{size:21,weight:800,color:"#fff",align:"center"});}
+function lowerThird(kicker,title,sub,a=1){
+  const x=40-(1-eOut(clamp(a)))*960,y=1300,w=860,h=150;
+  g.save();g.shadowColor="rgba(0,0,0,.45)";g.shadowBlur=22;rr(x,y,w,h,14);g.fillStyle=C.parch;g.fill();g.restore();
+  rr(x,y,w,h,14);g.strokeStyle=C.brass;g.lineWidth=5;g.stroke();
+  const kw=mw(kicker,24,800,F.title)+44;rr(x+40,y-26,kw,48,24);g.fillStyle=C.felt;g.fill();text(kicker,x+62,y+7,{size:24,weight:800,color:C.brassL,font:F.title});
+  text(title,x+40,y+88,{size:50,weight:800,color:C.ink,font:F.title,maxW:w-70});
+  text(sub,x+40,y+128,{size:24,weight:500,color:"#5d5470",maxW:w-70});}
+function bubble(segs,x,y,w,tail,a=1,size=36){
+  if(a<=0)return; segs=segs.map(([s,c])=>[s.replace(/ ([!?;:%])/g," $1"),c]);
+  const words=[];segs.forEach(([s,c])=>s.split(/( +)/).forEach(t=>{if(t)words.push([t,c]);}));
+  const lines=[[]];let lw=0;const maxw=w-56;
+  words.forEach(([t,c])=>{const tw=mw(t,size,700);if(/^ +$/.test(t)){if(lw>0){lines[lines.length-1].push([t,c]);lw+=tw;}return;}
+    if(lw+tw>maxw&&lw>0){const Ln=lines[lines.length-1];while(Ln.length&&/^ +$/.test(Ln[Ln.length-1][0]))Ln.pop();lines.push([]);lw=0;}
+    lines[lines.length-1].push([t,c]);lw+=tw;});
+  const lh=size*1.22,h=lines.length*lh+40,s=eBack(clamp(a)),bx=clamp(tail[0]+30,x+44,x+w-44);
+  g.save();g.translate(tail[0],tail[1]);g.scale(s,s);g.translate(-tail[0],-tail[1]);g.globalAlpha*=clamp(a*3);
+  g.fillStyle="#fffaf0";g.strokeStyle=C.ink;g.lineWidth=5;rr(x,y,w,h,24);g.fill();g.stroke();
+  g.beginPath();g.moveTo(bx-26,y+4);g.lineTo(tail[0],tail[1]);g.lineTo(bx+26,y+4);g.closePath();g.fill();
+  g.beginPath();g.moveTo(bx-26,y);g.lineTo(tail[0],tail[1]);g.lineTo(bx+26,y);g.stroke();
+  lines.forEach((Ln,i)=>{let xx=x+28;Ln.forEach(([t,c])=>{text(t,xx,y+18+size+i*lh-6,{size,weight:700,color:c});xx+=mw(t,size,700);});});
+  g.restore();}
+const K=s=>[s,C.ink], V=s=>[s,"#1d7a4f"], R=s=>[s,"#c0392b"], Gd=s=>[s,"#a77a12"];
+const BUB=(segs,a)=>bubble(segs,440,990,SAFE_R-440,SOLO.mouth,a);
+const nom=c=>c.name+(c.variante?` (${c.variante})`:"");
+
+// ---- Cartes ----
+function card(key,x,y,ch,{rot=0,scale=1,glow=null,alpha=1}={}){const cw=ch*285/420;g.save();g.globalAlpha*=alpha;g.translate(x,y);g.rotate(rot);g.scale(scale,scale);
+  g.shadowColor=glow||"rgba(0,0,0,.5)";g.shadowBlur=glow?36:14;g.drawImage(IMG["card_"+key],-cw/2,-ch/2,cw,ch);g.restore();}
+function badge(type,x,y,r=22,a=1){const t=TYPE[type];g.save();g.globalAlpha*=a;g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=t.c;g.fill();
+  g.lineWidth=4;g.strokeStyle=C.ink;g.stroke();text(t.ico,x,y+r*.42,{size:r*1.15,weight:900,color:C.ink,align:"center"});g.restore();}
+function chip(x,y,r,col,rot=0){  // jeton de casino vu de dessus, légère perspective
+  g.save();g.translate(x,y);g.scale(1,.42);g.rotate(rot);
+  g.beginPath();g.arc(0,16,r,0,7);g.fillStyle="rgba(0,0,0,.45)";g.fill();
+  g.beginPath();g.arc(0,0,r,0,7);g.fillStyle=col;g.fill();g.lineWidth=3;g.strokeStyle="#1a1a1a";g.stroke();
+  for(let i=0;i<8;i++){g.save();g.rotate(i*Math.PI/4);g.fillStyle="#f6f1e3";g.fillRect(-r*.1,-r,r*.2,r*.26);g.restore();}
+  g.beginPath();g.arc(0,0,r*.62,0,7);g.strokeStyle="rgba(255,255,255,.75)";g.lineWidth=3;g.setLineDash([6,6]);g.stroke();g.setLineDash([]);
+  g.restore();}
+
+// =====================================================================================
+// Générique de la série (à chaque équilibrage provisoire) : tapis de jeu, jetons, tampon « PROVISOIRE »
+const CHIPS=Array.from({length:14},(_,i)=>({x:[150,232,190,850,930,890,170,910,210,870,150,930,190,890][i],
+  stack:i<3||i===6||i===8||i===10||i===12?0:1,d:.15+i*.09,col:["#c0392b","#1b1b1b","#e9e3d0","#c9a24a","#2f6fd1"][i%5]}));
+function drawGen(u,T){
+  const bg=g.createRadialGradient(W/2,820,60,W/2,820,1250);bg.addColorStop(0,"#2b8a5c");bg.addColorStop(.6,C.felt);bg.addColorStop(1,C.feltD);g.fillStyle=bg;g.fillRect(0,0,W,H);
+  g.save();g.globalAlpha=.08;g.strokeStyle="#000";g.lineWidth=2;for(let i=-H;i<W;i+=22){g.beginPath();g.moveTo(i,0);g.lineTo(i+H,H);g.stroke();}g.restore();   // trame du tapis
+  g.save();g.strokeStyle=C.brass;g.lineWidth=4;g.globalAlpha=.7;g.beginPath();g.ellipse(W/2,1560,640,330,0,Math.PI,2*Math.PI);g.stroke();
+  g.globalAlpha=.35;g.beginPath();g.ellipse(W/2,1560,560,260,0,Math.PI,2*Math.PI);g.stroke();g.restore();
+  crTitle(W/2,215,u);crFan(CARDS.slice(0,6).map(c=>c.key),W/2,500,u,180);   // reconnaissable dès t = 0 (D124)
+  const k=lerp(.8,1,eBack(p(u,0,.55)));g.save();g.translate(W/2,830);g.scale(k,k);
+  g.font=`900 132px ${F.title}`;g.textAlign="center";g.lineJoin="round";g.lineWidth=18;g.strokeStyle="#06180f";g.strokeText("LES PARIS",0,0);
+  const gr=g.createLinearGradient(0,-100,0,10);gr.addColorStop(0,"#fff6d0");gr.addColorStop(.5,C.brassL);gr.addColorStop(1,"#b07a1a");g.fillStyle=gr;g.fillText("LES PARIS",0,0);
+  g.font=`800 96px ${F.title}`;g.lineWidth=14;g.strokeText("DU PATCH",0,112);g.fillStyle=C.parch;g.fillText("DU PATCH",0,112);g.restore();
+  const pl=`ÉQUILIBRAGE · SAISON ${EQ.saison}`,pw=mw(pl,38,800)+80;rr(W/2-pw/2,1000,pw,70,35);g.fillStyle=C.brass;g.fill();text(pl,W/2,1048,{size:38,weight:800,color:C.ink,align:"center"});
+  text(`${P.COMPTES.total} cartes touchées · ${MONTH}`,W/2,1130,{size:36,weight:600,color:C.parch,align:"center",alpha:p(u,.5,.9)});
+  // jetons qui tombent et s'empilent de chaque côté
+  const cnt=[0,0,0,0];CHIPS.forEach((c,i)=>{const t=p(u,c.d,c.d+.45);if(t<=0)return;const side=c.x<W/2?0:1,lvl=cnt[side]++;
+    const yEnd=1430-lvl*13,y=lerp(-80,yEnd,eOut(t))-Math.sin(Math.PI*p(u,c.d+.45,c.d+.6))*14;chip(side?890:190,y,58,c.col,i);});
+  // tampon PROVISOIRE
+  const st=p(u,1.0,1.22);if(st>0){const sc=lerp(2.4,1,eOut(st));g.save();g.translate(W/2,1270);g.rotate(-.12);g.scale(sc,sc);g.globalAlpha=clamp(st*2)*.92;
+    g.lineWidth=10;g.strokeStyle=C.red;rr(-300,-62,600,124,16);g.stroke();g.lineWidth=4;rr(-284,-48,568,96,10);g.stroke();
+    text("PROVISOIRE",0,26,{size:80,weight:900,color:C.red,align:"center",font:F.title,spacing:6});g.restore();}
+}
+function sceneGenerique(u,D,T){const t0=D-1;if(u<t0){drawGen(u,T);return;}
+  sceneIntro(0,7,T);const o=eIO(p(u,t0,D));g.save();g.beginPath();g.rect(0,0,W,H);g.arc(W/2,820,o*1300,0,7,true);g.clip("evenodd");drawGen(t0,T);g.restore();}
+// =====================================================================================
+function sceneIntro(u,D,T){
+  screen(u,T,()=>{const cx=SCR.x+SCR.w/2;
+    text("LES PARIS DU PATCH",cx,SCR.y+110,{size:70,weight:900,color:C.brassL,align:"center",font:F.title,alpha:p(u,.2,.6)});
+    text(`Équilibrage provisoire · saison ${EQ.saison}`,cx,SCR.y+170,{size:34,weight:700,color:C.parch,align:"center",alpha:p(u,.4,.8)});
+    const n=[[NERFS_TOTAL,"nerfs","nerf"],[P.COMPTES.buff,"buffs","buff"],[P.COMPTES.retouche,"retouche","retouche"]];
+    n.forEach(([v,l,t],i)=>{const x=SCR.x+260+i*190,a=eBack(p(u,.9+i*.25,1.3+i*.25));if(a<=0)return;g.save();g.translate(x,SCR.y+290);g.scale(a,a);
+      text(String(v),0,0,{size:96,weight:900,color:TYPE[t].c,align:"center",font:F.disp});text(l,0,44,{size:28,weight:700,color:C.parch,align:"center"});g.restore();});
+    text(`liste publiée le ${PUBLIE} · Top 1000 de novembre`,SCR.x+SCR.w-30,SCR.y+470,{size:24,weight:600,color:C.dim,align:"right",alpha:p(u,1.6,2)});});
+  bug();
+  const pose=KF(u,[[0,"neutre"],...G.pointeHaut(3.4),...G.marteau(5.4)]);
+  renarde(pose,T,(u>.6&&u<3.3)||(u>3.6&&u<5.3),{shake:shakeAt(u,6.07)});
+  if(u<3.5) BUB([K("Supercell a publié sa "),R("liste provisoire"),K(` : ${P.COMPTES.total} cartes touchées !`)],p(u,.5,.8));
+  else BUB([K("Avant le patch, voyons ce qu'elles valaient… "),V("Faites vos jeux !")],p(u,3.5,3.8));
+  lowerThird("LES PARIS DU PATCH",`Saison ${EQ.saison} · provisoire`,`liste du ${PUBLIE} : les chiffres peuvent encore changer`,p(u,.2,.7));
+}
+// =====================================================================================
+const ORDER=[...CARDS].sort((a,b)=>["nerf","buff","retouche"].indexOf(a.type)-["nerf","buff","retouche"].indexOf(b.type));
+function sceneListe(u,D,T){
+  screen(u,T,()=>{const cx=SCR.x+SCR.w/2;
+    text("LA LISTE PROVISOIRE",cx,SCR.y+56,{size:38,weight:900,color:C.brassL,align:"center",font:F.title,spacing:3});
+    ORDER.forEach((c,i)=>{const col=i%6,row=Math.floor(i/6),x=SCR.x+90+col*143,y=SCR.y+170+row*176,t0=.5+i*.16,a=eBack(p(u,t0,t0+.35));if(a<=0)return;
+      card(c.key,x,y,140,{scale:a,rot:(col-2.5)*.02});badge(c.type,x+40,y-60,20,clamp(a));
+      if(c.variante){const l=c.variante==="évolution"?"ÉVO":"HÉROS",lw=mw(l,17,900)+16;g.save();g.globalAlpha*=clamp(a);rr(x-lw/2,y+42,lw,26,8);g.fillStyle=c.variante==="évolution"?"#b05cff":"#f0b429";g.fill();
+        text(l,x,y+61,{size:17,weight:900,color:C.ink,align:"center"});g.restore();}});
+    const hd=P.HORS_DONNEES.length;if(hd) text(`+ ${hd} troupe de tour (non mesurée)`,SCR.x+SCR.w-24,SCR.y+490,{size:22,weight:600,color:C.dim,align:"right",alpha:p(u,2.6,3)});});
+  bug();
+  const pose=KF(u,[[0,"neutre"],...G.pointeHaut(.4),...G.baisseHaut(6.4),[7.2,"poing"]]);
+  renarde(pose,T,(u>.8&&u<6.2));
+  if(u<4.4) BUB([R(`${NERFS_TOTAL} nerfs`),K(", "),V(`${P.COMPTES.buff} buffs`),K(` et ${P.COMPTES.retouche} retouche.`)],p(u,.7,1));
+  else BUB([K("En rouge, ce qui baisse ; en vert, ce qui monte !")],p(u,4.4,4.7));
+  lowerThird("LA LISTE","Qui est touché ?",`${NERFS_TOTAL} nerfs · ${P.COMPTES.buff} buffs · ${P.COMPTES.retouche} retouche (héros et évolutions compris)`,p(u,.2,.6));
+}
+// =====================================================================================
+// Tableau : usage (axe vertical, racine) × écart de victoires (axe horizontal) ; « très jouée » au-dessus de P.TRES_JOUEE
+const PLOT={x0:SCR.x+60,x1:SCR.x+SCR.w-40,y0:SCR.y+124,y1:SCR.y+400},XMAX=.025,YMIN=Math.log(.004),YMAX=Math.log(.25);
+const px=v=>lerp(PLOT.x0,PLOT.x1,(clamp(v,-XMAX,XMAX)+XMAX)/(2*XMAX)), py=v=>lerp(PLOT.y1,PLOT.y0,(Math.log(Math.max(v,.004))-YMIN)/(YMAX-YMIN));   // échelle logarithmique
+const POS=(()=>{const pts=CARDS.map(c=>({c,x:px(c.vs_ref),y:py(c.usage)}));   // écarte les icônes qui se chevauchent
+  for(let it=0;it<80;it++)for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const a=pts[i],b=pts[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,m=62;
+    if(d<m){const k=(m-d)/2/d;a.x-=dx*k;a.y-=dy*k;b.x+=dx*k;b.y+=dy*k;}}
+  pts.forEach(q=>{q.x=clamp(q.x,PLOT.x0+24,PLOT.x1-24);q.y=clamp(q.y,PLOT.y0+30,PLOT.y1-20);});return pts;})();
+function sceneTableau(u,D,T){
+  screen(u,T,()=>{const cx=SCR.x+SCR.w/2,X0=px(0),Y8=py(P.TRES_JOUEE),la=p(u,.4,.9);
+    text("AVANT LE PATCH",cx,SCR.y+50,{size:36,weight:900,color:C.brassL,align:"center",font:F.title,spacing:3});
+    g.save();g.globalAlpha*=la;g.fillStyle="rgba(255,107,94,.07)";g.fillRect(PLOT.x0,PLOT.y0,PLOT.x1-PLOT.x0,Y8-PLOT.y0);
+    g.strokeStyle="rgba(244,234,210,.45)";g.lineWidth=2;g.setLineDash([8,8]);
+    g.beginPath();g.moveTo(X0,PLOT.y0);g.lineTo(X0,PLOT.y1);g.moveTo(PLOT.x0,Y8);g.lineTo(PLOT.x1,Y8);g.stroke();g.setLineDash([]);g.restore();
+    text(`▲ très jouées : ≥ ${pct(P.TRES_JOUEE,0)} des decks`,PLOT.x1,Y8+28,{size:21,weight:700,color:C.brassL,align:"right",alpha:la});
+    text("▼ peu jouées",PLOT.x1,Y8+56,{size:21,weight:700,color:C.dim,align:"right",alpha:la});
+    text("◀ gagnent moins",X0-14,SCR.y+96,{size:24,weight:800,color:C.nerf,align:"right",alpha:la});
+    text("gagnent plus ▶",X0+14,SCR.y+96,{size:24,weight:800,color:C.buff,align:"left",alpha:la});
+    POS.forEach((q,i)=>{const t0=1+i*.22,a=eBack(p(u,t0,t0+.3));if(a<=0)return;const c=q.c;
+      g.save();g.beginPath();g.arc(q.x,q.y,31*a,0,7);g.fillStyle=TYPE[c.type].c;g.fill();g.restore();
+      card(c.key,q.x,q.y,54,{scale:a});});});
+  bug();
+  const pose=KF(u,[[0,"neutre"],...G.pointeHaut(.6),...G.baisseHaut(5.6),[10.4,"pouce_haut"]]);
+  renarde(pose,T,(u>.9&&u<5.4)||(u>6&&u<10.2));
+  const C_=P.COMPTES;
+  if(u<5.8) BUB([K("En haut, les cartes "),Gd("très jouées"),K(". À droite, celles qui "),V("gagnent plus"),K(" que la moyenne.")],p(u,.8,1.1));
+  else BUB([R(`${C_.nerf_tres_joues} nerfs sur ${C_.nerf}`),K(" visent des cartes très jouées… et "),V(`${C_.buff_peu_joues_perdants} buffs sur ${C_.buff}`),K(" des cartes peu jouées qui perdent !")],p(u,5.8,6.1));
+  lowerThird("LE TABLEAU","Usage × victoires","Top 1000, saison en cours, avant le patch",p(u,.2,.6));
+}
+// =====================================================================================
+const ZT=[{titre:"LE NERF MÉRITÉ",kick:"PARI N°1",col:C.nerf},{titre:"LE NERF DISCUTÉ",kick:"PARI N°2",col:"#ffb35c"},{titre:"LE BUFF SUFFIRA-T-IL ?",kick:"PARI N°3",col:C.buff}];
+function zoomScreen(c,i,u){const s=SCR,zt=ZT[i],X=s.x+380,Wd=s.x+s.w-36-X;
+  text(zt.titre,s.x+s.w/2,s.y+56,{size:38,weight:900,color:zt.col,align:"center",font:F.title,spacing:3,alpha:p(u,.2,.5)});
+  const a=eBack(p(u,.4,.9));if(a>0){card(c.key,s.x+190,s.y+225+Math.sin(u*2)*5,270,{scale:a,rot:-.05,glow:TYPE[c.type].c});badge(c.type,s.x+272,s.y+108,26,clamp(a));}
+  text(nom(c),X,s.y+128,{size:44,weight:900,font:F.title,color:C.parch,alpha:p(u,.6,1),maxW:Wd});
+  text(`${TYPE[c.type].lab} : ${c.changement}`,X,s.y+170,{size:25,weight:700,color:TYPE[c.type].c,alpha:p(u,.9,1.3),maxW:Wd});
+  const ba=p(u,1.6,2.3),bw=Wd*clamp(c.usage/.2)*eOut(ba);
+  g.save();g.globalAlpha*=ba;text(`jouée dans ${pct(c.usage)} des decks`,X,s.y+222,{size:26,weight:700,color:C.parch,maxW:Wd-90});
+  text(`n°${c.rank}`,X+Wd,s.y+222,{size:26,weight:900,color:C.brassL,align:"right",font:F.disp});
+  rr(X,s.y+236,Wd,24,8);g.fillStyle="rgba(255,255,255,.08)";g.fill();rr(X,s.y+236,Math.max(8,bw),24,8);g.fillStyle=C.brassL;g.fill();g.restore();
+  const ea=p(u,4.2,4.8),col=c.vs_ref>=0?C.buff:C.nerf;
+  text("victoires par rapport à la moyenne",X,s.y+312,{size:22,weight:600,color:C.dim,alpha:ea,maxW:Wd});
+  const k=eBack(ea);if(k>0){g.save();g.translate(X,s.y+376);g.scale(k,k);text(pts(c.vs_ref),0,0,{size:66,weight:900,color:col,font:F.disp});g.restore();}
+  text(`marge : ${pts(c.vs_ref_ci[0])} à ${pts(c.vs_ref_ci[1])}`,X,s.y+412,{size:21,weight:600,color:C.dim,alpha:p(u,5,5.4),maxW:Wd});
+  const xa=p(u,6.6,7.1);
+  if(i===1&&c.usage_top100!=null) text(`dans le Top 100 : ${pct(c.usage_top100)} des decks`,X,s.y+460,{size:27,weight:800,color:C.win,alpha:xa,maxW:Wd});
+  if(i===2&&c.vs_ref_7j!=null) text(`sur les 7 derniers jours : ${pts(c.vs_ref_7j)}`,X,s.y+460,{size:27,weight:800,color:C.nerf,alpha:xa,maxW:Wd});
+  if(i===0&&c.part_variante!=null) text(`joué en héros dans ${pct(c.part_variante,0)} des cas`,X,s.y+460,{size:25,weight:700,color:C.dim,alpha:xa,maxW:Wd});
+}
+function sceneZoom(u,D,T,i){const c=Z[i];
+  screen(u,T,()=>zoomScreen(c,i,u));bug();
+  let pose,opt={};
+  if(i===0){pose=KF(u,[[0,"neutre"],...G.carte(.5),[8.6,"carte_sort"],...G.pouce(9,"pouce_haut")]);opt.card=c.key;}
+  if(i===1){pose=KF(u,[[0,"neutre"],[.6,"sceptique"],[8.4,"reflechit"]]);}
+  if(i===2){pose=KF(u,[[0,"neutre"],[4.1,"reflechit"],...G.haussement(7.6)]);}
+  renarde(pose,T,(u>1&&u<3.9)||(u>4.3&&u<8.2),opt);
+  const a1=p(u,1,1.3),a2=p(u,4.3,4.6),a3=p(u,7,7.3);
+  if(i===0){if(u<4.3) BUB([V(nom(c)),K(` : dans ${pct(c.usage)} des decks du Top 1000…`)],a1);
+    else BUB([K("…et elle gagne "),V(pts(c.vs_ref)),K(" de plus que la moyenne. Ce nerf-là, les chiffres le réclament !")],a2);}
+  if(i===1){if(u<4.3) BUB([V(nom(c)),K(` : nerfée alors qu'elle gagne `),R(pts(c.vs_ref)),K(" par rapport à la moyenne !")],a1);
+    else if(u<7) BUB(c.usage_7j>c.usage?[K("Ses victoires ne justifient pas le nerf… mais elle monte : "),Gd(`${pct(c.usage_7j)} des decks cette semaine`),K(".")]
+      :[K("Ses victoires ne justifient pas le nerf…")],a2);
+    else BUB([K("Dans le Top 100 : "),Gd(`${pct(c.usage_top100)} des decks`),K(" ! Le nerf vise les meilleurs joueurs ?")],a3);}
+  if(i===2){if(u<4.3) BUB([V(nom(c)),K(` : ${pct(c.usage)} des decks seulement, n°${c.rank} du Top 1000…`)],a1);
+    else BUB([K("…et "),R(pts(c.vs_ref)),K(` sous la moyenne. ${c.changement.replace(/^.*\((.*)\).*$/,"$1")||"Un petit bonus"} : est-ce assez ?`)],a2);}
+  lowerThird(ZT[i].kick,ZT[i].titre.charAt(0)+ZT[i].titre.slice(1).toLowerCase(),`${nom(c)} · ${TYPE[c.type].lab.toLowerCase()} : ${c.changement}`,p(u,.2,.6));
+}
+// =====================================================================================
+function sceneParis(u,D,T){
+  screen(u,T,()=>{const s=SCR,x=s.x+34,y=s.y+28,w=s.w-68,h=s.h-56;
+    g.save();g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=20;rr(x,y,w,h,12);g.fillStyle=C.parch;g.fill();g.restore();
+    g.save();g.setLineDash([10,8]);g.strokeStyle=C.brass;g.lineWidth=3;rr(x+12,y+12,w-24,h-24,8);g.stroke();g.restore();
+    text(`TICKET DE PARIS · SAISON ${EQ.saison}`,x+w/2,y+66,{size:34,weight:900,color:C.ink,align:"center",font:F.title,spacing:2});
+    text("vérifiés après 7 jours de patch · Top 1000",x+w/2,y+98,{size:21,weight:600,color:"#5d5470",align:"center"});
+    P.PARIS.forEach((q,i)=>{const c=BY[q.id],t0=1.3+i*2.2,a=p(u,t0,t0+.3),yy=y+142+i*92;if(a<=0)return;
+      g.save();g.globalAlpha*=a;g.translate(lerp(60,0,eOut(a)),0);
+      text(`${i+1}`,x+46,yy+24,{size:46,weight:900,color:ZT[i].col,align:"center",font:F.title});
+      card(c.key,x+112,yy+6,92);
+      text(nom(c),x+170,yy-4,{size:30,weight:900,color:C.ink,maxW:w-200});
+      text(q.texte,x+170,yy+34,{size:25,weight:700,color:"#4a4160",maxW:w-200});g.restore();
+      if(i<2){g.save();g.strokeStyle="rgba(30,23,51,.2)";g.lineWidth=2;g.beginPath();g.moveTo(x+30,yy+66);g.lineTo(x+w-30,yy+66);g.stroke();g.restore();}});
+    const st=p(u,9.1,9.3);if(st>0){const sc=lerp(2.2,1,eOut(st));g.save();g.translate(x+w-210,y+h-92);g.rotate(-.14);g.scale(sc,sc);g.globalAlpha=clamp(st*2)*.9;
+      g.lineWidth=8;g.strokeStyle=C.red;rr(-180,-44,360,88,12);g.stroke();text("RIEN NE VA PLUS",0,16,{size:40,weight:900,color:C.red,align:"center",font:F.title});g.restore();}});
+  bug();
+  const pose=KF(u,[[0,"carnet"],...G.marteau(8.45)]);
+  renarde(pose,T,false,{shake:shakeAt(u,9.12)});
+  if(u<8.4) BUB([K("Mes "),V("trois paris"),K(", vérifiés après une semaine de patch.")],p(u,.6,.9));
+  else BUB([K("Les jeux sont faits… "),R("rien ne va plus !")],p(u,8.5,8.8));
+  lowerThird("LES PARIS","Trois paris sur le patch","on vérifie tout après 7 jours de patch",p(u,.2,.6));
+}
+function sceneOutro(u,D,T){
+  screen(u,T,()=>{const cx=SCR.x+SCR.w/2;
+    text("VERDICT",cx,SCR.y+150,{size:80,weight:900,color:C.brassL,align:"center",font:F.title});
+    text("après une semaine de patch",cx,SCR.y+210,{size:36,weight:600,color:C.parch,align:"center"});
+    text(`liste provisoire du ${PUBLIE} : les chiffres peuvent changer`,cx,SCR.y+330,{size:24,weight:600,color:C.dim,align:"center",maxW:SCR.w-80});
+    text("Fan, non affilié à Supercell",SCR.x+SCR.w-30,SCR.y+470,{size:20,weight:500,color:C.dim,align:"right"});});
+  bug();
+  const pose=KF(u,[[0,"neutre"],[3.4,"chuchote"]]);
+  renarde(pose,T,u>.4&&u<3.2);
+  if(u<3.4) BUB([K("Abonnez-vous pour le "),V("verdict"),K(" !")],p(u,.3,.6));
+  else BUB([K("Psst… je ne parie "),Gd("jamais au hasard"),K(".")],p(u,3.5,3.8));
+  lowerThird("LES PARIS DU PATCH","Rendez-vous au verdict !","Clash Royale Meta Tracker",1);
+  const f=p(u,D-.8,D);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
+}
+
+// ---- Déroulé (≈ 83 s) ----
+const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
+add(sceneGenerique,5);add(sceneIntro,7);add(sceneListe,8.5);add(sceneTableau,12);
+add(sceneZoom,10.5,0);add(sceneZoom,11,1);add(sceneZoom,10.5,2);add(sceneParis,11.5);add(sceneOutro,7);
+const T_END=T0;
+const CUES=[];SC.forEach(sc=>{const n=sc.fn.name,t=sc.t0;
+  if(n==="sceneGenerique"){CUES.push({t:t+.2,k:"fanfare"});CHIPS.forEach(c=>CUES.push({t:t+c.d+.42,k:"jeton"}));CUES.push({t:t+1.2,k:"marteau"});CUES.push({t:t+sc.D-1,k:"whoosh"});return;}
+  CUES.push({t,k:"whoosh"});
+  if(n==="sceneIntro") CUES.push({t:t+6.07,k:"marteau"});
+  if(n==="sceneListe") ORDER.forEach((c,i)=>CUES.push({t:t+.5+i*.16,k:"jeton"}));
+  if(n==="sceneTableau") POS.forEach((q,i)=>CUES.push({t:t+1+i*.22,k:"jeton"}));
+  if(n==="sceneZoom"){const c=Z[sc.args[0]];CUES.push({t:t+4.2,k:c.vs_ref>=0?"up":"down"});}
+  if(n==="sceneParis"){P.PARIS.forEach((q,i)=>CUES.push({t:t+1.3+i*2.2,k:"jeton"}));CUES.push({t:t+9.12,k:"marteau"});CUES.push({t:t+9.3,k:"fanfare"});}});
+window.TIMELINE={T_END,CUES,scenes:SC.map(s=>({name:s.fn.name+(s.args.length?s.args[0]:""),t0:s.t0,D:s.D}))};
+function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
+  const sc=SC.find(s=>T>=s.t0&&T<s.t0+s.D)||SC[SC.length-1];sc.fn(T-sc.t0,sc.D,T,...sc.args);}
+window.render=render;
+window.ready=Promise.all([load("plateau","../curios/art/plateau.jpg"),...POSES.map(k=>load("renarde_"+k,`art/renarde_${k}.png`)),
+  ...MASQUES.map(k=>load("masque_"+k,`art/renarde_${k}_masque.png`)),
+  ...CARDS.map(c=>load("card_"+c.key,`../portrait/img/${c.key}.png`)),
+  ...["700","800","900"].map(w=>document.fonts.load(`${w} 40px "Cinzel"`)),...["500","600","700","800","900"].map(w=>document.fonts.load(`${w} 40px Inter`)),document.fonts.load('900 40px "Inter Display"')]).then(()=>true);
+if(!location.search.includes('render')) window.ready.then(()=>{const t0=performance.now();(function loop(){render(((performance.now()-t0)/1000)%T_END);requestAnimationFrame(loop)})();});
+</script></body></html>

@@ -4,13 +4,14 @@
 #   motion/fabriquer.sh flash <AAAA-MM-JJ> [--apercu] [--a-suivre ID,ID]    « Flash Bourse du Méta » (semaine finissant ce jour)
 #   motion/fabriquer.sh labo <dimanche AAAA-MM-JJ> [--apercu]               « Le Labo de Démolition » (week-end samedi + dimanche)
 #   motion/fabriquer.sh curios <AAAA-MM-JJ> [--apercu] [--evo ID]                    « Les Bizarreries du mois » (mois de jeu jusqu'à ce jour)
+#   motion/fabriquer.sh paris <AAAA-MM-JJ> [--apercu] [--equilibrage FICHIER]       « Les Paris du Patch » (équilibrage provisoire ; défaut : dernier fichier de motion/patch/equilibrages/)
 # --apercu : données + contrôles + planche d'aperçu seulement (pas de rendu, ~15 s).
 # Sortie : motion/top10/top10_du_jour_<date>.mp4, motion/bourse/flash_bourse_<date>.mp4 ou motion/labo/labo_demolition_<date>.mp4 (≈ 3 min de rendu).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 EMISSION=${1:?émission : top10 ou flash}; D=${2:?date AAAA-MM-JJ}; shift 2
-APERCU=0; A_SUIVRE=""; EVO=""
-while [ $# -gt 0 ]; do case "$1" in --apercu) APERCU=1;; --a-suivre) A_SUIVRE="$2"; shift;; --evo) EVO="$2"; shift;; *) echo "option inconnue : $1"; exit 2;; esac; shift; done
+APERCU=0; A_SUIVRE=""; EVO=""; EQUI=""
+while [ $# -gt 0 ]; do case "$1" in --apercu) APERCU=1;; --a-suivre) A_SUIVRE="$2"; shift;; --evo) EVO="$2"; shift;; --equilibrage) EQUI="$2"; shift;; *) echo "option inconnue : $1"; exit 2;; esac; shift; done
 TMP=$(mktemp -d)
 case "$EMISSION" in
   top10) DIR=motion/top10; PAGE=journal.html; DATA=$DIR/jour_$D.js; OUT=$DIR/top10_du_jour_$D.mp4
@@ -21,7 +22,10 @@ case "$EMISSION" in
          python3 -I motion/labo/weekend.py "$D" > "$DATA";;
   curios) DIR=motion/curios; PAGE=curios.html; DATA=$DIR/mois_$D.js; OUT=$DIR/bizarreries_$D.mp4
          python3 -I motion/curios/mois.py "$D" ${EVO:+--evo "$EVO"} > "$DATA";;
-  *) echo "émission inconnue : $EMISSION (top10 | flash | labo | curios)"; exit 2;;
+  paris) DIR=motion/patch; PAGE=paris.html; DATA=$DIR/paris_$D.js; OUT=$DIR/paris_du_patch_$D.mp4
+         EQUI=${EQUI:-$(ls motion/patch/equilibrages/*.json | tail -1)}; echo "équilibrage : $EQUI"
+         python3 -I motion/patch/paris.py "$D" "$EQUI" > "$DATA";;
+  *) echo "émission inconnue : $EMISSION (top10 | flash | labo | curios | paris)"; exit 2;;
 esac
 echo "données : $DATA"
 # Contrôles : illustration présente pour chaque carte, nom français connu (sinon nom anglais de l'API à l'écran)

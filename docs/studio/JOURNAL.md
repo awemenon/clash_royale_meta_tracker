@@ -216,3 +216,4 @@
 | 2026-11-30 | Bizarreries de novembre refaites au nouveau format (D127, 57,5 s) : énigme Chevaucheur de cochon ou Cimetière (réponse : Cimetière, 58,6 % contre 55,7 %) ; surcotée : Flèches (n°6 des plus jouées, 19,9 %, 0,9 pt sous la moyenne) ; secret des pros : Esprit de feu (8,7 % dans le Top 100 contre 4,2 % dans le Top 1000, ×2,0). |
 | 2026-11-30 | Bizarreries de novembre : énigme changée (D128) → Squelette géant (58,1 %) contre Chevaucheur de cochon (55,7 %), vidéo refaite. |
 | 2026-11-30 | Bizarreries de novembre : 3e bizarrerie (Géant évolué, `--evo 26000003`), textes centrés sur l'écran, 69,5 s (D129). |
+| 2026-12-02 | Paris du Patch n°1, équilibrage provisoire de la saison 90 (D130, 83 s) : 13 cartes touchées (7 nerfs, 5 buffs, 1 retouche) ; nerf mérité : Sorcier de glace héros (+2,1 pt, 16 % des decks) ; nerf discuté : Valkyrie héros (−0,7 pt mais 12,2 % du Top 100) ; buff suffira-t-il : Géant royal (−1,1 pt). Paris à vérifier vers le 9 décembre. |

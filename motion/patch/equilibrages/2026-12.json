@@ -1,0 +1,22 @@
+{
+ "saison": 90,
+ "mois": "2026-12",
+ "statut": "provisoire",
+ "publie": "2026-11-20",
+ "source": "RoyaleAPI, « WIP Balance Changes for December 2026 (Season 90) », liste provisoire du 20/11/2026 ; chiffres susceptibles de changer.",
+ "hors_donnees": [{"nom": "Royal Chef", "type": "nerf", "raison": "troupe de tour, absente des decks collectés"}],
+ "cartes": [
+  {"id": 26000023, "variante": "hero", "type": "nerf", "changement": "bonhomme de neige 266 → 81 PV, gel 5 → 4,5 s"},
+  {"id": 26000011, "variante": "hero", "type": "nerf", "changement": "capacité 388 → 324 dégâts/s, réduction des dégâts 15 → 10 %"},
+  {"id": 26000036, "variante": "evo", "type": "nerf", "changement": "dégâts des rebonds suivants divisés par 2 (573 → 286)"},
+  {"id": 26000043, "variante": "evo", "type": "nerf", "changement": "dégâts de la lance 220 → 192"},
+  {"id": 27000000, "variante": "evo", "type": "nerf", "changement": "barrage retardé de 0,8 s"},
+  {"id": 27000010, "variante": "toutes", "type": "nerf", "changement": "un esprit de feu toutes les 6 s au lieu de 5 s"},
+  {"id": 26000051, "variante": "toutes", "type": "buff", "changement": "PV 1 766 → 1 861, bola plus rapide"},
+  {"id": 26000024, "variante": "toutes", "type": "buff", "changement": "PV 3 164 → 3 289 (+4 %)"},
+  {"id": 26000004, "variante": "toutes", "type": "buff", "changement": "dégâts et PV +3 %"},
+  {"id": 26000045, "variante": "toutes", "type": "buff", "changement": "dégâts +4 %"},
+  {"id": 28000023, "variante": "toutes", "type": "buff", "changement": "dégâts +9 à +10 % (cibles moyennes et faibles)"},
+  {"id": 26000020, "variante": "toutes", "type": "retouche", "changement": "portée de détection 5 → 5,5 cases"}
+ ]
+}
