@@ -36,6 +36,21 @@ def alpha_vert(rgb):
     return out, a
 
 
+def nettoyer(a, marge=10, ep=5):
+    """Efface ce qui n'appartient pas au personnage : bord de la case (traits de la grille) et traits fins
+    posés sur le vert (ligne de bureau dessinée sous les pattes), c.-à-d. tout pixel opaque qui a du vert
+    à ep px au-dessus ET au-dessous (ou à gauche ET à droite). Un contour du personnage, lui, a du
+    personnage d'un côté et reste."""
+    a = a.copy()
+    a[:marge] = a[-marge:] = 0; a[:, :marge] = a[:, -marge:] = 0
+    for _ in range(2):
+        vide = a < 0.2
+        h = np.zeros_like(vide); h[ep:-ep] = vide[:-2 * ep] & vide[2 * ep:]
+        v = np.zeros_like(vide); v[:, ep:-ep] = vide[:, :-2 * ep] & vide[:, 2 * ep:]
+        a[h | v] = 0
+    return a
+
+
 def mesure(alpha):
     """(sommet, bas, centre x de la tête, largeur de la tête)."""
     m = alpha > 0.5
@@ -66,6 +81,7 @@ def main():
     for k in range(4):
         y0, x0 = (k // 2) * H // 2, (k % 2) * W // 2
         rgb, a = alpha_vert(im[y0:y0 + H // 2, x0:x0 + W // 2])
+        a = nettoyer(a)
         cases.append((rgb, a, mesure(a)))
     med = lambda i: float(np.median([c[2][i] for c in cases]))
     top, bot, cx, larg = (med(i) for i in range(4))

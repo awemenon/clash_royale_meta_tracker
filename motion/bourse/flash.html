@@ -97,10 +97,10 @@ function presenter(who,pose,x,deskY,s,t,talking){
   if(oeil) g.drawImage(IMG[who+"_"+oeil],-sz/2,-830*s,sz,sz);
   g.restore();}
 // Positions : seul (grand, à gauche) ou en duo
-// Bouches mesurées sur les poses (1024²) : taureau (512, 450), ours (512, 405) ; écran = x + px·s, desk + (py − 830)·s.
+// Bouches mesurées sur les poses (1024²), coin droit : taureau (560, 440), ours (550, 410) ; écran = x + px·s, desk + (py − 830)·s.
 // La pointe de la bulle vise le coin droit de la bouche ; la bulle commence sous le menton (SOLO.by, DUO.by).
-const SOLO={x:-70,desk:1225,s:.8, by:968, mouth:{taureau:[372,921],ours:[372,885]}};
-const DUO={by:1078, bull:{x:-70,desk:1235,s:.56,mouth:[240,1025]}, bear:{x:320,desk:1235,s:.56,mouth:[630,1000]}};
+const SOLO={x:-70,desk:1225,s:.8, by:968, mouth:{taureau:[378,913],ours:[370,889]}};
+const DUO={by:1078, bull:{x:-70,desk:1235,s:.56,mouth:[244,1017]}, bear:{x:320,desk:1235,s:.56,mouth:[630,1000]}};
 
 // ---- Bandeau défilant (haut, sous la barre de recherche TikTok) ----
 function ticker(T){
