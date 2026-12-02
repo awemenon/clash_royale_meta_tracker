@@ -19,7 +19,9 @@ Fabrication (2026-12-02) :
 - `decouper.py` découpe une planche, détoure le vert, efface les traits de grille et la ligne de bureau dessinée
   sous les pattes, et recale le personnage : planche « bouche » avec `--cadre` sur l'ancienne pose neutre, puis
   les autres planches avec `--cadre` sur la nouvelle (le corps reste à la même place d'une planche à l'autre).
-  Exemple : `python3 decouper.py source/ours_planche_bouche.jpg ours neutre parle_eh parle_ah parle_oh --cadre`.
+  `--caler` (planches bouche, cligne, émotions) recale chaque case sur la tête de la première : la rangée du bas
+  de l'ours était décalée de 7 px dans la source et le faisait « vibrer » en parlant.
+  Exemple : `python3 decouper.py source/ours_planche_bouche.jpg ours neutre parle_eh parle_ah parle_oh --cadre --caler`.
 - `clignement.py` tire les calques `paupiere_mi` / `paupiere` des cases « mi-clos » et « fermé » de la planche
   « cligne » (bande des yeux seulement, recalée et remise à la teinte de la pose neutre) : taureau `222 332`,
   ours `222 292`. Ils se posent sur les poses de la planche « bouche », même pendant la parole.

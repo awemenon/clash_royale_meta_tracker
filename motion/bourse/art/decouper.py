@@ -3,9 +3,12 @@
 référence (RGBA 1024²), pour que le personnage ne saute pas quand on passe d'une pose à l'autre.
 
   python3 motion/bourse/art/decouper.py <planche.jpg> <perso> <nom1> <nom2> <nom3> <nom4> \
-      [--ref <pose.png>] [--out <dossier>] [--cadre]
+      [--ref <pose.png>] [--out <dossier>] [--cadre] [--caler]
 
 Cases lues de gauche à droite, de haut en bas ; « - » saute une case.
+--caler : le générateur décale parfois une case de quelques pixels (l'ours « vibrait » en parlant) ;
+chaque case est recalée sur la première par la silhouette de la tête. Pour les planches où seul le visage change
+(bouche, cligne, émotions), pas pour les gestes.
 
 Une seule transformation pour toute la planche (le générateur place le personnage au même endroit
 dans les 4 cases ; un geste ou un affaissement reste ainsi visible au lieu d'être « corrigé ») :
@@ -51,6 +54,32 @@ def nettoyer(a, marge=10, ep=5):
     return a
 
 
+def decaler(x, dx, dy):
+    """Décale un tableau (H, W[, C]) de (dx, dy) pixels, en remplissant de zéros."""
+    out = np.zeros_like(x)
+    H, W = x.shape[:2]
+    ys, yd = (slice(0, H - dy), slice(dy, H)) if dy >= 0 else (slice(-dy, H), slice(0, H + dy))
+    xs, xd = (slice(0, W - dx), slice(dx, W)) if dx >= 0 else (slice(-dx, W), slice(0, W + dx))
+    out[yd, xd] = x[ys, xs]
+    return out
+
+
+def caler(a_ref, a, rayon=30):
+    """Décalage entier qui superpose au mieux la tête (silhouette du haut) de a sur celle de a_ref ; la
+    bouche et les yeux, à l'intérieur de la silhouette, ne comptent pas."""
+    R, A = a_ref > 0.5, a > 0.5
+    # tête seulement (haut de la silhouette) : c'est le visage qui doit rester immobile quand la bouche bouge
+    rows = np.where(R.sum(1) > 6)[0]
+    R = R.copy(); R[rows[0] + int(0.40 * (rows[-1] - rows[0])):] = False
+    best = (-1, 0, 0)
+    for dy in range(-rayon, rayon + 1):
+        for dx in range(-rayon, rayon + 1):
+            score = (R & decaler(A, dx, dy)).sum()
+            if score > best[0]:
+                best = (score, dx, dy)
+    return best[1], best[2]
+
+
 def mesure(alpha):
     """(sommet, bas, centre x de la tête, largeur de la tête)."""
     m = alpha > 0.5
@@ -66,6 +95,9 @@ def main():
     cadre = "--cadre" in args
     if cadre:
         args.remove("--cadre")
+    cal = "--caler" in args
+    if cal:
+        args.remove("--caler")
     opts = {}
     for o in ("--ref", "--out"):
         if o in args:
@@ -82,6 +114,11 @@ def main():
         y0, x0 = (k // 2) * H // 2, (k % 2) * W // 2
         rgb, a = alpha_vert(im[y0:y0 + H // 2, x0:x0 + W // 2])
         a = nettoyer(a)
+        if cal and cases:   # cases du même cadrage : recaler sur la première (silhouette)
+            dx, dy = caler(cases[0][1], a)
+            if dx or dy:
+                print(f"  case {k + 1} recalée de ({dx}, {dy})")
+                rgb, a = decaler(rgb, dx, dy), decaler(a, dx, dy)
         cases.append((rgb, a, mesure(a)))
     med = lambda i: float(np.median([c[2][i] for c in cases]))
     top, bot, cx, larg = (med(i) for i in range(4))
