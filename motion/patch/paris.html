@@ -228,11 +228,7 @@ const POS=(()=>{const pts=CARDS.map(c=>({c,x:px(c.vs_ref),y:py(c.usage)}));   //
   for(let it=0;it<80;it++)for(const a of pts)for(const b of pts){if(a===b)continue;const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;if(d<70){const k=(70-d)/2/d;a.x-=dx*k;a.y-=dy*k;b.x+=dx*k;b.y+=dy*k;}}
   pts.forEach(q=>{q.x=clamp(q.x,PLOT.x0+34,PLOT.x1-34);q.y=clamp(q.y,PLOT.y0+34,PLOT.y1-26);});return pts;})();
 const ZONE=c=>(c.type==="nerf"&&c.tres_jouee)||(c.type==="buff"&&!c.tres_jouee&&c.vs_ref<0);   // carte dans « sa » zone
-function sceneTableau(u,D,T){
-  screen(u,T,()=>{const X0=px(0),Y8=py(P.TRES_JOUEE),la=p(u,.4,.9),za=p(u,5.8,6.4),hi=p(u,7,7.4);
-    // zones : très jouées (haut) et peu jouées qui perdent (bas gauche)
-    g.save();g.globalAlpha*=za;g.fillStyle="rgba(255,107,94,.16)";g.fillRect(PLOT.x0,PLOT.y0,PLOT.x1-PLOT.x0,Y8-PLOT.y0);
-    g.fillStyle="rgba(95,214,138,.14)";g.fillRect(PLOT.x0,Y8,X0-PLOT.x0,PLOT.y1-Y8);g.restore();
+function plotGrid(la){const X0=px(0),Y8=py(P.TRES_JOUEE);
     // grille : ±1 et ±2 points
     g.save();g.globalAlpha*=la;g.strokeStyle="rgba(244,234,210,.12)";g.lineWidth=2;
     [-.02,-.01,.01,.02].forEach(v=>{const x=px(v);g.beginPath();g.moveTo(x,PLOT.y0);g.lineTo(x,PLOT.y1);g.stroke();
@@ -243,11 +239,17 @@ function sceneTableau(u,D,T){
     text(pct(P.TRES_JOUEE,0),PLOT.x0-10,Y8+7,{size:21,weight:900,color:C.brassL,align:"right",alpha:la});
     text("◀ gagnent moins",X0-16,SCR.y+40,{size:27,weight:800,color:C.nerf,align:"right",alpha:la});
     text("gagnent plus ▶",X0+16,SCR.y+40,{size:27,weight:800,color:C.buff,alpha:la});
+    text("decks",PLOT.x0-10,PLOT.y0-10,{size:19,weight:700,color:C.dim,align:"right",alpha:la});}
+function sceneTableau(u,D,T){
+  screen(u,T,()=>{const X0=px(0),Y8=py(P.TRES_JOUEE),la=p(u,.4,.9),za=p(u,5.8,6.4),hi=p(u,7,7.4);
+    // zones : très jouées (haut) et peu jouées qui perdent (bas gauche)
+    g.save();g.globalAlpha*=za;g.fillStyle="rgba(255,107,94,.16)";g.fillRect(PLOT.x0,PLOT.y0,PLOT.x1-PLOT.x0,Y8-PLOT.y0);
+    g.fillStyle="rgba(95,214,138,.14)";g.fillRect(PLOT.x0,Y8,X0-PLOT.x0,PLOT.y1-Y8);g.restore();
+    plotGrid(la);
     POS.forEach((q,i)=>{const t0=1+i*.22,a=eBack(p(u,t0,t0+.3));if(a<=0)return;const c=q.c,dim=ZONE(c)||c.type==="retouche"?1:1-.65*hi;
       g.save();g.globalAlpha*=dim;g.beginPath();g.arc(q.x,q.y,35*a,0,7);g.fillStyle=TYPE[c.type].c;g.fill();
       if(hi>0&&ZONE(c)){g.lineWidth=4;g.strokeStyle=`rgba(255,240,200,${hi})`;g.stroke();}g.restore();
       card(c.key,q.x,q.y,60,{scale:a,alpha:dim});});
-    text("decks",PLOT.x0-10,PLOT.y0-10,{size:19,weight:700,color:C.dim,align:"right",alpha:la});
     // légende sous le graphique, à droite des oreilles : couleurs, puis zones
     const ly=SCR.y+SCR.h-30,leg=(items,al)=>{if(al<=0)return;let lx=PLOT.x1;[...items].reverse().forEach(([col,l,sq])=>{const w=mw(l,23,800);text(l,lx,ly,{size:23,weight:800,color:C.parch,align:"right",alpha:al});
       lx-=w+12;g.save();g.globalAlpha*=al;g.beginPath();if(sq)rr(lx-24,ly-22,24,24,5);else g.arc(lx-11,ly-8,11,0,7);g.fillStyle=col;g.fill();g.restore();lx-=46;});};
@@ -301,42 +303,58 @@ function sceneZoom(u,D,T,i){const c=Z[i];
 }
 // =====================================================================================
 const PARI_VAL=(q,c)=>{const f=q.mesure==="usage"?(v=>pct(v)):(v=>pts(v));
-  return {now:f(c[q.mesure]),cible:q.seuil===0?(q.sens===">"?"au-dessus de 0":"sous 0"):(q.sens==="<"?"sous ":"au-dessus de ")+f(q.seuil),
-          quoi:q.mesure==="usage"?"part des decks":"victoires / moyenne"};};
-function ticket(u){const x=56,w=968,y=222,h=520,dr=eOut(p(u,.15,.65));if(dr<=0)return;
-  g.save();g.translate(0,lerp(-760,0,dr));g.rotate(lerp(-.05,-.012,dr));
-  g.save();g.shadowColor="rgba(0,0,0,.6)";g.shadowBlur=30;g.shadowOffsetY=10;rr(x,y,w,h,14);g.fillStyle=C.parch;g.fill();g.restore();
-  g.save();g.setLineDash([10,8]);g.strokeStyle=C.brass;g.lineWidth=3;rr(x+12,y+12,w-24,h-24,8);g.stroke();g.restore();
-  // dents de ticket sur les côtés
-  g.fillStyle=C.feltD;for(let k=0;k<6;k++){g.beginPath();g.arc(x,y+60+k*80,10,0,7);g.arc(x+w,y+60+k*80,10,0,7);g.fill();}
-  text(`TICKET DE PARIS · SAISON ${EQ.saison}`,x+w/2,y+62,{size:38,weight:900,color:C.ink,align:"center",font:F.title,spacing:2});
-  text("vérifiés après 7 jours de patch · Top 1000",x+w/2,y+96,{size:23,weight:700,color:"#5d5470",align:"center"});
-  P.PARIS.forEach((q,i)=>{const c=BY[q.id],t0=1.3+i*2.2,a=p(u,t0,t0+.35),ry=y+116+i*130;if(a<=0)return;const v=PARI_VAL(q,c);
-    g.save();g.globalAlpha*=a;g.translate(lerp(80,0,eOut(a)),0);
-    rr(x+28,ry+6,w-56,118,12);g.fillStyle=i%2?"rgba(30,23,51,.05)":"rgba(201,162,74,.14)";g.fill();
-    text(`${i+1}`,x+66,ry+84,{size:60,weight:900,color:ZT[i].col,align:"center",font:F.title});
-    card(c.key,x+150,ry+65,104);
-    const X=x+212;text(nom(c),X,ry+44,{size:32,weight:900,color:C.ink,maxW:440});
-    text(ZT[i].titre.toLowerCase(),x+w-40,ry+44,{size:20,weight:800,color:"#7a6f8c",align:"right"});
-    // aujourd'hui → pari
-    text(v.now,X,ry+102,{size:44,weight:900,color:c.type==="buff"?"#1f8a4c":"#c8392f",font:F.disp});
-    const nw=mw(v.now,44,900,F.disp);text("➜",X+nw+18,ry+100,{size:38,weight:900,color:C.ink});
-    const cx=X+nw+66,cw=mw(v.cible,34,900)+36;rr(cx,ry+66,cw,50,25);g.fillStyle=C.ink;g.fill();
-    text(v.cible,cx+18,ry+101,{size:34,weight:900,color:C.brassL});
-    text(v.quoi,cx+cw+14,ry+100,{size:20,weight:700,color:"#7a6f8c",maxW:x+w-60-(cx+cw+14)});
-    g.restore();});
-  const st=p(u,9.1,9.3);if(st>0){const sc=lerp(2.2,1,eOut(st));g.save();g.translate(x+w-300,y+h+34);g.rotate(-.08);g.scale(sc,sc);g.globalAlpha=clamp(st*2)*.85;
-    g.lineWidth=8;g.strokeStyle=C.red;rr(-190,-46,380,92,12);g.stroke();text("RIEN NE VA PLUS",0,16,{size:42,weight:900,color:C.red,align:"center",font:F.title});g.restore();}
+  return {now:f(c[q.mesure]),cible:q.seuil===0?(q.sens===">"?"au-dessus de 0":"sous 0"):(q.sens==="<"?"sous ":"au-dessus de ")+f(q.seuil)};};
+const PT0=1,PDUR=4;   // début et durée de chaque pari
+function pariGeom(q){const P_=POS.find(o=>o.c.id===q.id),hz=q.mesure==="vs_ref";
+  const L=hz?px(q.seuil):py(q.seuil),dir=hz?(q.sens==="<"?-1:1):(q.sens==="<"?1:-1);   // dir : sens du mouvement à l'écran
+  const tx=hz?L+dir*48:P_.x,ty=hz?P_.y:L+dir*42;return {P_,hz,L,dir,tx,ty};}
+function drawPari(q,i,k,full){   // k : avancement (0→1), full : 1 = pari en cours, 0.35 = rappel
+  const {P_,hz,L,dir,tx,ty}=pariGeom(q),col=ZT[i].col,c=P_.c;
+  g.save();g.globalAlpha*=full;
+  // côté gagnant du pari, teinté
+  const zk=p(k,0,.3);g.save();g.globalAlpha*=zk*.5;g.fillStyle=col;g.globalAlpha*=.28;
+  if(hz){const a=dir<0?PLOT.x0:L,b=dir<0?L:PLOT.x1;g.fillRect(a,PLOT.y0,b-a,PLOT.y1-PLOT.y0);}else{const a=dir<0?PLOT.y0:L,b=dir<0?L:PLOT.y1;g.fillRect(PLOT.x0,a,PLOT.x1-PLOT.x0,b-a);}g.restore();
+  // ligne du seuil
+  g.save();g.globalAlpha*=zk;g.strokeStyle=col;g.lineWidth=4;g.setLineDash([12,8]);g.beginPath();
+  if(hz){g.moveTo(L,PLOT.y0);g.lineTo(L,PLOT.y1);}else{g.moveTo(PLOT.x0,L);g.lineTo(PLOT.x1,L);}g.stroke();g.restore();
+  // flèche de la carte vers la cible
+  const ak=eOut(p(k,.25,.7));if(ak>0){const ex=lerp(P_.x,tx,ak),ey=lerp(P_.y,ty,ak),sx=P_.x+(hz?dir*40:0),sy=P_.y+(hz?0:dir*40);
+    g.save();g.strokeStyle=col;g.fillStyle=col;g.lineWidth=7;g.lineCap="round";g.beginPath();g.moveTo(sx,sy);g.lineTo(ex,ey);g.stroke();
+    const an=Math.atan2(ey-sy,ex-sx);g.translate(ex,ey);g.rotate(an);g.beginPath();g.moveTo(14,0);g.lineTo(-10,-14);g.lineTo(-10,14);g.closePath();g.fill();g.restore();}
+  // fantôme de la carte à l'arrivée
+  const gk=p(k,.6,.8);if(gk>0){g.save();g.globalAlpha*=gk*.6;g.setLineDash([6,6]);g.strokeStyle=col;g.lineWidth=3;g.beginPath();g.arc(tx+(hz?dir*30:0),ty+(hz?0:dir*30),35,0,7);g.stroke();g.restore();
+    card(c.key,tx+(hz?dir*30:0),ty+(hz?0:dir*30),60,{alpha:gk*.45});}
+  // la carte elle-même, entourée
+  g.save();g.beginPath();g.arc(P_.x,P_.y,38,0,7);g.fillStyle=TYPE[c.type].c;g.fill();g.lineWidth=5;g.strokeStyle=col;g.stroke();g.restore();card(c.key,P_.x,P_.y,60);
+  // étiquette du seuil, le long de la ligne
+  const lk=p(k,.3,.5);if(lk>0){const v=PARI_VAL(q,c),lab=`${i+1} · ${v.cible}`,w=mw(lab,24,900)+30;
+    let lx=hz?(dir<0?L+8:L-w-8):PLOT.x1-w-6,ly=hz?PLOT.y1-44:L+(dir>0?8:-46);lx=clamp(lx,PLOT.x0+4,PLOT.x1-w-4);
+    g.save();g.globalAlpha*=lk;rr(lx,ly,w,38,19);g.fillStyle=col;g.fill();text(lab,lx+w/2,ly+28,{size:24,weight:900,color:C.ink,align:"center"});g.restore();}
   g.restore();}
-function sceneParis(u,D,T){
-  screen(u,T,()=>{});
+function sceneParis(u,D,T){const n=P.PARIS.length,end=PT0+n*PDUR,cur=Math.floor((u-PT0)/PDUR);
+  screen(u,T,()=>{const la=p(u,0,.4);plotGrid(la);
+    text("◀ gagnent moins",px(0)-16,SCR.y+40,{size:27,weight:800,color:C.nerf,align:"right",alpha:la});
+    text("gagnent plus ▶",px(0)+16,SCR.y+40,{size:27,weight:800,color:C.buff,alpha:la});
+    const act=new Set(P.PARIS.map(q=>q.id));
+    POS.forEach(q=>{if(act.has(q.c.id))return;g.save();g.globalAlpha*=.22*la;g.beginPath();g.arc(q.x,q.y,35,0,7);g.fillStyle=TYPE[q.c.type].c;g.fill();g.restore();card(q.c.key,q.x,q.y,60,{alpha:.22*la});});
+    P.PARIS.forEach((q,i)=>{const t0=PT0+i*PDUR,k=p(u,t0,t0+PDUR*.8);
+      if(u<t0){const P_=pariGeom(q).P_;card(P_.c.key,P_.x,P_.y,60,{alpha:.35*la});return;}
+      const full=u>=end?1:(i===cur?1:.35);drawPari(q,i,k,full);});
+    // légende : le pari en cours
+    const ly=SCR.y+SCR.h-56;
+    if(cur>=0&&cur<n){const q=P.PARIS[cur],c=BY[q.id],a=p(u,PT0+cur*PDUR,PT0+cur*PDUR+.3);
+      text(`PARI N°${cur+1} · ${ZT[cur].titre}`,PLOT.x1,ly,{size:24,weight:900,color:ZT[cur].col,align:"right",font:F.title,alpha:a});
+      text(`${nom(c)} : ${PARI_VAL(q,c).now} ➜ ${PARI_VAL(q,c).cible}`,PLOT.x1,ly+34,{size:24,weight:800,color:C.parch,align:"right",alpha:a,maxW:PLOT.x1-SCR.x-360});}
+    const st=p(u,end+1.97,end+2.17);if(st>0){const sc=lerp(2.2,1,eOut(st));g.save();g.translate(SCR.x+SCR.w/2+120,SCR.y+SCR.h-60);g.rotate(-.08);g.scale(sc,sc);g.globalAlpha=clamp(st*2)*.92;
+      rr(-210,-48,420,96,12);g.fillStyle="rgba(20,26,51,.85)";g.fill();g.lineWidth=8;g.strokeStyle=C.red;g.stroke();text("RIEN NE VA PLUS",0,16,{size:42,weight:900,color:C.red,align:"center",font:F.title});g.restore();}});
   bug();
-  const pose=KF(u,[[0,"carnet"],...G.marteau(8.45)]);
-  renarde(pose,T,false,{shake:shakeAt(u,9.12)});
-  ticket(u);
-  if(u<8.4) BUB([K("Mes "),V("trois paris"),K(", vérifiés après une semaine de patch.")],p(u,.6,.9));
-  else BUB([K("Les jeux sont faits… "),R("rien ne va plus !")],p(u,8.5,8.8));
-  lowerThird("LES PARIS","Trois paris sur le patch","on vérifie tout après 7 jours de patch",p(u,.2,.6));
+  const pose=KF(u,[[0,"neutre"],...G.pointeHaut(.7),...G.baisseHaut(end-.2),...G.marteau(end+1.3)]);
+  renarde(pose,T,u>.8&&u<end+1.2&&((u-PT0)%PDUR)<PDUR-.5,{shake:shakeAt(u,end+1.97)});
+  if(u<PT0) BUB([K("Place aux "),V("paris"),K(" ! On les vérifie après une semaine de patch.")],p(u,.3,.6));
+  else if(u<end){const q=P.PARIS[cur],c=BY[q.id],v=PARI_VAL(q,c);
+    BUB([[`Pari n°${cur+1} : `,ZT[cur].col==="#ffb35c"?"#b8701c":ZT[cur].col===C.buff?"#1d7a4f":"#c0392b"],K(`${nom(c)} passe `),Gd(v.cible+(q.mesure==="usage"?" des decks":"")),K(" !")],p(u,PT0+cur*PDUR,PT0+cur*PDUR+.3));}
+  else BUB([K("Les jeux sont faits… "),R("rien ne va plus !")],p(u,end+.2,end+.5));
+  lowerThird("LES PARIS","Trois paris sur le patch","vérifiés après 7 jours de patch · Top 1000",p(u,.2,.6));
 }
 function sceneOutro(u,D,T){
   screen(u,T,()=>{const cx=SCR.x+SCR.w/2;
@@ -356,7 +374,7 @@ function sceneOutro(u,D,T){
 // ---- Déroulé (≈ 83 s) ----
 const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
 add(sceneGenerique,5);add(sceneIntro,7);add(sceneListe,8.5);add(sceneTableau,12);
-add(sceneZoom,10.5,0);add(sceneZoom,11,1);add(sceneZoom,10.5,2);add(sceneParis,11.5);add(sceneOutro,7);
+add(sceneZoom,10.5,0);add(sceneZoom,11,1);add(sceneZoom,10.5,2);add(sceneParis,16.5);add(sceneOutro,7);
 const T_END=T0;
 const CUES=[];SC.forEach(sc=>{const n=sc.fn.name,t=sc.t0;
   if(n==="sceneGenerique"){CUES.push({t:t+.2,k:"fanfare"});CHIPS.forEach(c=>CUES.push({t:t+c.d+.42,k:"jeton"}));CUES.push({t:t+1.2,k:"marteau"});CUES.push({t:t+sc.D-1.1,k:"whoosh"});CUES.push({t:t+sc.D-.55,k:"jeton"});return;}
@@ -365,7 +383,7 @@ const CUES=[];SC.forEach(sc=>{const n=sc.fn.name,t=sc.t0;
   if(n==="sceneListe") ORDER.forEach((c,i)=>CUES.push({t:t+.5+i*.16,k:"jeton"}));
   if(n==="sceneTableau") POS.forEach((q,i)=>CUES.push({t:t+1+i*.22,k:"jeton"}));
   if(n==="sceneZoom"){const c=Z[sc.args[0]];CUES.push({t:t+4.2,k:c.vs_ref>=0?"up":"down"});}
-  if(n==="sceneParis"){P.PARIS.forEach((q,i)=>CUES.push({t:t+1.3+i*2.2,k:"jeton"}));CUES.push({t:t+9.12,k:"marteau"});CUES.push({t:t+9.3,k:"fanfare"});}});
+  if(n==="sceneParis"){const e=PT0+P.PARIS.length*PDUR;P.PARIS.forEach((q,i)=>CUES.push({t:t+PT0+i*PDUR,k:"jeton"}));CUES.push({t:t+e+1.97,k:"marteau"});CUES.push({t:t+e+2.15,k:"fanfare"});}});
 window.TIMELINE={T_END,CUES,scenes:SC.map(s=>({name:s.fn.name+(s.args.length?s.args[0]:""),t0:s.t0,D:s.D}))};
 function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
   const sc=SC.find(s=>T>=s.t0&&T<s.t0+s.D)||SC[SC.length-1];sc.fn(T-sc.t0,sc.D,T,...sc.args);}
