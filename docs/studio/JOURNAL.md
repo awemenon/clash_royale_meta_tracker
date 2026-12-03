@@ -218,3 +218,4 @@
 | 2026-11-30 | Bizarreries de novembre : 3e bizarrerie (Géant évolué, `--evo 26000003`), textes centrés sur l'écran, 69,5 s (D129). |
 | 2026-12-03 | Top 10 du 02/12 (88 s) : Squelettes toujours n°1 (35,4 %) ; entrée de Sorcier de glace (n°9, 15,6 %) ; sortie de Bouliste (11e) ; Chevalier +3,0 pt (n°4) ; 32 194 decks (−6,7 %). |
 | 2026-12-03 | Nouvelle émission « Le Diagnostic du Dr Moustache » (D130), 1er épisode (saison 2026-11, 87,5 s) : 3 nerfs au bloc (Gargouille géante +2,3 pt, Sorcier de glace héros +2,2 pt, Cimetière +1,7 pt) et 2 buffs au cabinet (Golem −2,1 pt, Golem élixir −2,8 pt) ; 11 candidats nerf et 9 candidats buff selon la règle. Tableau des win conditions en cadrans publié à part (artefact). |
+| 2026-12-03 | Diagnostic du Dr Moustache refait : 14 poses de la Docteure (tenue de bloc, tampon, stéthoscope) puis message « notre proposition, pas une annonce de Supercell » rendu explicite partout (D131), 92,5 s. |

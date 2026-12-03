@@ -87,7 +87,10 @@ function chatte(pose,t,talking){let k=pose;
 function bug(){const t1="LE DIAGNOSTIC",t2="DR MOUSTACHE",w1=mw(t1,30,900,F.disp),w2=mw(t2,22,800),bw=w1+48;
   rr(40,140,bw,64,10);g.fillStyle=C.ink;g.fill();g.strokeStyle=C.mint;g.lineWidth=3;g.stroke();
   text(t1,64,183,{size:30,weight:900,color:C.paper,font:F.disp});
-  rr(56+bw,150,w2+30,44,22);g.fillStyle=C.teal;g.fill();text(t2,56+bw+(w2+30)/2,180,{size:22,weight:800,color:"#fff",align:"center"});}
+  rr(56+bw,150,w2+30,44,22);g.fillStyle=C.teal;g.fill();text(t2,56+bw+(w2+30)/2,180,{size:22,weight:800,color:"#fff",align:"center"});
+  // rappel permanent : ce sont nos propositions, pas des changements annoncés par Supercell
+  const t3="NOTRE PROPOSITION · PAS UNE ANNONCE DE SUPERCELL",w3=mw(t3,20,900)+36;
+  rr(40,216,w3,40,20);g.fillStyle=C.gold;g.fill();text(t3,40+w3/2,243,{size:20,weight:900,color:C.ink,align:"center"});}
 function lowerThird(kicker,title,sub,a=1,kc=C.teal){
   const x=40-(1-eOut(clamp(a)))*960,y=1300,w=860,h=150;
   g.save();g.shadowColor="rgba(0,0,0,.4)";g.shadowBlur=22;rr(x,y,w,h,14);g.fillStyle=C.paper;g.fill();g.restore();
@@ -147,10 +150,11 @@ function postIt(c,x,y,u){const a=eBack(p(u,4.6,5.1));if(p(u,4.6,5.1)<=0||!c.ante
 function stamp(c,cx,cy,u,kind){const t=p(u,7.2,7.6);if(t<=0)return;const s=lerp(2,.72,eOut(t)),col=kind==="nerf"?C.nerf:C.buff;
   g.save();g.translate(cx,cy);g.rotate(-.12);g.scale(s,s);g.globalAlpha=clamp(t*2);
   const l1=kind==="nerf"?"NERF":"BUFF",l2=`${c.levier} ${c.valeur}`,w=Math.max(mw(l2,34,900)+60,300);
-  rr(-w/2,-78,w,156,18);g.fillStyle="rgba(12,26,33,.9)";g.fill();g.lineWidth=8;g.strokeStyle=col;g.stroke();
-  rr(-w/2+12,-66,w-24,132,12);g.lineWidth=2;g.stroke();
-  text(l1,0,-6,{size:64,weight:900,color:col,align:"center",font:F.disp,spacing:6});
-  text(l2,0,46,{size:34,weight:900,color:"#fff",align:"center"});g.restore();}
+  rr(-w/2,-96,w,184,18);g.fillStyle="rgba(12,26,33,.9)";g.fill();g.lineWidth=8;g.strokeStyle=col;g.stroke();
+  rr(-w/2+12,-84,w-24,160,12);g.lineWidth=2;g.stroke();
+  text("NOTRE PROPOSITION",0,-54,{size:22,weight:900,color:C.gold,align:"center",spacing:3});
+  text(l1,0,6,{size:60,weight:900,color:col,align:"center",font:F.disp,spacing:6});
+  text(l2,0,56,{size:34,weight:900,color:"#fff",align:"center"});g.restore();}
 
 // Une scène patient. Bloc (nerf) : écran large ; cabinet (buff) : écran plus étroit.
 function patient(c,i,kind,u,D,T){
@@ -180,9 +184,9 @@ function patient(c,i,kind,u,D,T){
   const name=nom(c);
   if(u<7.4) BUB(isN?[V(name),K(` : ${pct(c.usage)} des decks, et `),R(`${pts(c.rel)} de victoires`),K(" au-dessus de la normale !")]
                   :[V(name),K(` : ${pct(c.usage)} des decks, et `),R(`${pts(c.rel)} de victoires`),K(" sous la normale.")],p(u,1.5,1.8));
-  else BUB([K(c.motif+" "),isN?R(`${c.levier} ${c.valeur}.`):G(`${c.levier} ${c.valeur}.`)],p(u,7.6,7.9));
+  else BUB([K(c.motif+" Je propose : "),isN?R(`${c.levier.toLowerCase()} ${c.valeur}.`):G(`${c.levier.toLowerCase()} ${c.valeur}.`)],p(u,7.6,7.9));
   lowerThird(isN?`AU BLOC · NERF ${i+1}/${n}`:`ORDONNANCE · BUFF ${i+1}/${n}`,name,
-    u<7.4?(isN?"gagne plus que la normale, saison et semaine":"gagne moins que la normale, saison et semaine"):`proposition : ${c.levier.toLowerCase()} ${c.valeur}`,p(u,.3,.7),isN?"#d63339":"#1d9a5a");
+    u<7.4?(isN?"gagne plus que la normale, saison et semaine":"gagne moins que la normale, saison et semaine"):`notre proposition : ${c.levier.toLowerCase()} ${c.valeur}`,p(u,.3,.7),isN?"#d63339":"#1d9a5a");
 }
 
 // =====================================================================================
@@ -195,16 +199,18 @@ function drawGen(u,T){
   g.save();g.translate(W/2,915);g.scale(k,k);g.font=`900 116px ${F.disp}`;g.textAlign="center";g.lineJoin="round";g.lineWidth=16;g.strokeStyle="#06201d";
   g.strokeText("DR MOUSTACHE",0,0);const gr=g.createLinearGradient(0,-90,0,10);gr.addColorStop(0,"#ffffff");gr.addColorStop(1,"#bff3e8");g.fillStyle=gr;g.fillText("DR MOUSTACHE",0,0);g.restore();
   const mk=SAISON.toUpperCase(),mwid=mw(mk,34,800)+70;rr(W/2-mwid/2,970,mwid,64,32);g.fillStyle=C.teal;g.fill();text(mk,W/2,1014,{size:34,weight:800,color:"#fff",align:"center"});
-  text(`${NERFS.length} nerfs · ${BUFFS.length} buffs`,W/2,1110,{size:40,weight:800,color:C.paper,align:"center",alpha:p(u,.8,1.2)});
+  text(`${NERFS.length} nerfs · ${BUFFS.length} buffs`,W/2,1092,{size:40,weight:800,color:C.paper,align:"center",alpha:p(u,.6,1)});
+  text("nos propositions, pas celles de Supercell",W/2,1146,{size:32,weight:800,color:C.gold,align:"center",alpha:p(u,.8,1.2)});
   // tracé de moniteur qui balaie l'écran (motif décoratif, aucune donnée)
   const xs=lerp(0,W,eIO(p(u,0,2.2)));g.save();g.beginPath();g.rect(0,1160,xs,140);g.clip();g.strokeStyle=C.ecg;g.lineWidth=5;g.shadowColor=C.ecg;g.shadowBlur=16;g.beginPath();
   for(let x=0;x<=W;x+=6){const ph=(x%270)/270;const v=ph>.42&&ph<.48?-60:ph>.48&&ph<.52?55:ph>.52&&ph<.56?-15:0;x?g.lineTo(x,1230+v):g.moveTo(x,1230);}g.stroke();g.restore();
 }
 function sceneGenerique(u,D,T){const t0=D-1;if(u<t0){drawGen(u,T);return;}
-  sceneIntro(0,7,T);const o=eIO(p(u,t0,D));g.save();g.beginPath();g.rect(0,0,W,H);g.arc(W/2,820,o*1300,0,7,true);g.clip("evenodd");drawGen(t0,T);g.restore();}
+  sceneIntro(0,10,T);const o=eIO(p(u,t0,D));g.save();g.beginPath();g.rect(0,0,W,H);g.arc(W/2,820,o*1300,0,7,true);g.clip("evenodd");drawGen(t0,T);g.restore();}
 function sceneIntro(u,D,T){
   set("cabinet",T);screenClip();const s=SCR;
   text("SALLE D'ATTENTE",s.x+s.w/2,s.y+70,{size:44,weight:900,color:C.mint,align:"center",font:F.disp,spacing:4,alpha:p(u,.2,.6)});
+  text("ce que NOUS changerions, pas Supercell",s.x+s.w/2,s.y+112,{size:26,weight:800,color:C.gold,align:"center",alpha:p(u,3.5,4),maxW:s.w-60});
   const ch=176,cw=ch*285/420,gap=(s.w-60-5*cw)/4;
   ALL.forEach((c,i)=>{const a=eBack(p(u,.8+i*.35,1.3+i*.35));if(p(u,.8+i*.35,1.3+i*.35)<=0)return;const isN=i<NERFS.length,cx=s.x+30+cw/2+i*(cw+gap),cy=s.y+230;
     g.save();g.translate(cx,cy);g.scale(a,a);g.drawImage(IMG["card_"+c.key],-cw/2,-ch/2,cw,ch);g.restore();
@@ -212,9 +218,10 @@ function sceneIntro(u,D,T){
     text(tg,cx,cy+ch/2+38,{size:20,weight:900,color:"#fff",align:"center",alpha:p(u,3,3.4)});g.globalAlpha=1;});
   g.restore();
   bug();chatte(u<1.8?"salut":"neutre",T,u>1.8&&u<D-1);
-  if(u<4) BUB([K("Bonjour, ici la "),V("Dr Moustache"),K(" ! Cinq patients aujourd'hui…")],p(u,.5,.8));
-  else BUB([R(`${NERFS.length} au bloc`),K(" pour un nerf, "),G(`${BUFFS.length} en consultation`),K(" pour un buff. On commence !")],p(u,4,4.3));
-  lowerThird("LE DIAGNOSTIC DU DR MOUSTACHE",SAISON.charAt(0).toUpperCase()+SAISON.slice(1),"mes propositions de fan, d'après les stats du Top 1000",p(u,.2,.7));
+  if(u<3.5) BUB([K("Bonjour, ici la "),V("Dr Moustache"),K(" ! Cinq patients aujourd'hui…")],p(u,.5,.8));
+  else if(u<7) BUB([K("Attention : c'est "),V("mon diagnostic"),K(". Ce que "),V("moi"),K(" je changerais, "),R("pas ce que Supercell va faire"),K(" !")],p(u,3.5,3.8));
+  else BUB([R(`${NERFS.length} au bloc`),K(" pour un nerf, "),G(`${BUFFS.length} en consultation`),K(" pour un buff. On commence !")],p(u,7,7.3));
+  lowerThird("LE DIAGNOSTIC DU DR MOUSTACHE",SAISON.charAt(0).toUpperCase()+SAISON.slice(1),"nos propositions de fan, d'après les stats du Top 1000",p(u,.2,.7));
 }
 function sceneOrdonnance(u,D,T){
   set("cabinet",T);
@@ -224,7 +231,7 @@ function sceneOrdonnance(u,D,T){
   g.fillStyle=C.teal;g.fillRect(x,y,w,8);
   text("Dr Moustache",x+28,y+56,{size:34,weight:900,color:C.ink,font:F.disp});
   text("ORDONNANCE",x+w-28,y+56,{size:26,weight:900,color:C.teal,align:"right",spacing:3});
-  text(`Clash Royale · ${SAISON}`,x+28,y+88,{size:20,weight:600,color:"#5b7179"});
+  text(`Ce que nous changerions · ${SAISON}`,x+28,y+88,{size:20,weight:700,color:"#5b7179"});
   g.strokeStyle="#d6e2df";g.lineWidth=2;g.beginPath();g.moveTo(x+24,y+104);g.lineTo(x+w-24,y+104);g.stroke();
   const ch=56,cw=ch*285/420;
   ALL.forEach((c,i)=>{const t=p(u,.8+i*.45,1.2+i*.45);if(t<=0)return;const isN=i<NERFS.length,ly=y+140+i*54;
@@ -238,7 +245,7 @@ function sceneOrdonnance(u,D,T){
     for(let k=0;k<=60;k++){const xx=x+w-250+k*3.6,yy=y+h-28+Math.sin(k*.55)*14*(1-k/80)+(k%9<2?-10:0);k?g.lineTo(xx,yy):g.moveTo(xx,yy);}g.stroke();g.restore();}
   g.restore();
   bug();chatte(u>4.3&&u<4.9?"satisfaite":"neutre",T,(u>.6&&u<4.3)||(u>4.9&&u<D-1.2));
-  if(u<4.6) BUB([K("Voici mon ordonnance : "),R(`${NERFS.length} nerfs`),K(" et "),G(`${BUFFS.length} buffs`),K(".")],p(u,.5,.8));
+  if(u<4.6) BUB([K("Voici ce que je changerais : "),R(`${NERFS.length} nerfs`),K(" et "),G(`${BUFFS.length} buffs`),K(". Supercell décidera peut-être autre chose !")],p(u,.5,.8));
   else BUB([K("Et vous, "),V("vous prescririez quoi"),K(" ? Dites-le en commentaire !")],p(u,4.6,4.9));
   lowerThird("L'ORDONNANCE",`${NERFS.length} nerfs · ${BUFFS.length} buffs`,"proposition de fan, pas une annonce de Supercell",p(u,.3,.7));
 }
@@ -260,7 +267,7 @@ function sceneOutro(u,D,T){
 const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
 const SWEEP_BUFF=4.4;
 const sceneNerf=(u,D,T,i)=>patient(NERFS[i],i,"nerf",u,D,T), sceneBuff=(u,D,T,i)=>patient(BUFFS[i],i,"buff",u,D,T);
-add(sceneGenerique,4.5);add(sceneIntro,7);NERFS.forEach((_,i)=>add(sceneNerf,12,i));BUFFS.forEach((_,i)=>add(sceneBuff,13,i));add(sceneOrdonnance,9);add(sceneOutro,7);
+add(sceneGenerique,4.5);add(sceneIntro,10);NERFS.forEach((_,i)=>add(sceneNerf,12,i));BUFFS.forEach((_,i)=>add(sceneBuff,13,i));add(sceneOrdonnance,9);add(sceneOutro,7);
 const T_END=T0;
 const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
   if(n==="sceneGenerique"){CUES.push({t:sc.t0+.2,k:"fanfare"});CUES.push({t:sc.t0+sc.D-1,k:"whoosh"});}

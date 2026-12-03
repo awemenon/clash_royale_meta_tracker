@@ -46,11 +46,11 @@ Le script écrit `motion/<top10|bourse>/apercu_<J>.jpg` (une image par scène ; 
 
 ## 3. Rendu (≈ 3 min), puis contrôle
 ```
-motion/fabriquer.sh top10 <J>        # → motion/top10/top10_du_jour_<J>.mp4 (≈ 90 s)
+motion/fabriquer.sh top10 <J>        # → motion/top10/top10_du_jour_<J>.mp4 (≈ 93 s)
 motion/fabriquer.sh flash <J> ...    # → motion/bourse/flash_bourse_<J>.mp4 (≈ 95 s)
 motion/fabriquer.sh labo <dimanche>  # → motion/labo/labo_demolition_<dimanche>.mp4 (≈ 65 s)
 motion/fabriquer.sh curios <J>       # → motion/curios/bizarreries_<J>.mp4 (≈ 64 s)
-motion/fabriquer.sh docteur <J>      # → motion/docteur/diagnostic_dr_moustache_<J>.mp4 (≈ 90 s)
+motion/fabriquer.sh docteur <J>      # → motion/docteur/diagnostic_dr_moustache_<J>.mp4 (≈ 93 s)
 ```
 Extraire 3 ou 4 images (`ffmpeg -ss <t> -i <mp4> -frames:v 1 ...`) et les regarder : générique, une carte, classement.
 
