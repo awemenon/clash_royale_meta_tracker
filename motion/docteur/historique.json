@@ -1,0 +1,7 @@
+{
+ "_doc": "Antécédents des cartes (patchs d'équilibrage déjà appliqués par Supercell), tenus à la main avec leur source. Faits extérieurs au tracker : n'ajouter qu'une ligne sourcée (notes officielles de Supercell de préférence).",
+ "cartes": {
+  "26000107": [{"quand": "octobre 2026", "change": "dégâts 168 → 153", "source": "https://supercell.com/en/games/clashroyale/blog/release-notes/october-balance-changes-2026/"}],
+  "26000023": [{"quand": "septembre 2026", "variante": "héros", "change": "gel de la capacité 7 s → 5 s", "source": "https://supercell.com/en/games/clashroyale/blog/release-notes/september-balance-changes-2026/"}]
+ }
+}

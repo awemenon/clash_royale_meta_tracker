@@ -1,0 +1,276 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Le Diagnostic du Dr Moustache</title>
+<style>html,body{margin:0;background:#0d1b22;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Date des données : ?d=AAAA-MM-JJ (défaut : 2026-12-02) ; charge diagnostic_<date>.js (motion/docteur/diagnostic.py).
+window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-12-02";
+document.write('<script src="diagnostic_'+window.DATE+'.js"><\/script>');
+</script>
+<script>
+// « Le Diagnostic du Dr Moustache » : émission de mi-saison de la Chatte (D130). 3 nerfs au bloc opératoire, 2 buffs au
+// cabinet, puis l'ordonnance. Données : window.DIAG (aucun chiffre calculé ici, P2) ; les changements proposés sont un
+// choix éditorial (ordonnances/<date>.json). Zone sûre TikTok : rien sous SAFE_B, rien à droite de SAFE_R entre y 700 et
+// SAFE_B, rien au-dessus de y ≈ 130. Rendu : motion/fabriquer.sh docteur <date>.
+const W=1080, H=1920, SAFE_B=1480, SAFE_R=920;
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+const Dg=window.DIAG, NERFS=Dg.NERFS, BUFFS=Dg.BUFFS, ALL=[...NERFS,...BUFFS];
+
+const C={ink:"#14303a",teal:"#1d9a92",tealD:"#0f5f5a",mint:"#9be7d8",paper:"#f7fbfa",dim:"rgba(232,246,243,.72)",
+  scr:"#0c1a21",nerf:"#ff5a5f",buff:"#35d07f",ecg:"#4dff9a",grid:"rgba(77,255,154,.12)",post:"#ffe98a",gold:"#ffd447"};
+const F={body:'Inter, sans-serif',disp:'"Inter Display", Inter, sans-serif'};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t, p=(t,a,b)=>clamp((t-a)/(b-a));
+const eOut=t=>1-Math.pow(1-t,3), eIO=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2, eBack=t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const fr=(x,d=1)=>x.toFixed(d).replace('.',',');
+const pct=(x,d=1)=>fr(x*100,d)+" %";
+const pts=x=>(x>=0?"+":"−")+fr(Math.abs(x*100))+" pt";
+const marge=c=>"±"+fr((c[1]-c[0])/2*100)+" pt";
+const MOIS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const SAISON=(()=>{const [y,m]=Dg.SEASON.split('-');return `saison de ${MOIS[+m-1]} ${y}`;})();
+const dFR=d=>{const [y,m,j]=d.split('-');return `${+j} ${MOIS[+m-1]}`;};
+const PERIODE=(()=>{let d=new Date(Dg.WINDOW.start+"T12:00:00Z");while(Dg.WINDOW.days_invalid.includes(d.toISOString().slice(0,10)))d.setUTCDate(d.getUTCDate()+1);
+  return `du ${dFR(d.toISOString().slice(0,10))} au ${dFR(Dg.WINDOW.end)}`;})();
+const nom=c=>c.name+(c.variante?` (${c.variante})`:"");
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function text(s,x,y,{size=40,weight=700,color=C.paper,align="left",base="alphabetic",font=F.body,alpha=1,maxW=0,spacing=0}={}){
+  g.save();g.globalAlpha*=alpha;if(spacing)g.letterSpacing=spacing+"px";g.font=`${weight} ${size}px ${font}`;
+  if(maxW){const w=g.measureText(s).width;if(w>maxW){size*=maxW/w;g.font=`${weight} ${size}px ${font}`;}}
+  g.fillStyle=color;g.textAlign=align;g.textBaseline=base;g.fillText(s,x,y);g.restore();}
+function mw(s,size,weight,font=F.body){g.save();g.font=`${weight} ${size}px ${font}`;const w=g.measureText(s).width;g.restore();return w;}
+
+const IMG={};
+const load=(k,src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error(src));im.src=src;});
+const POSES=["neutre","parle","cligne","clin"];
+
+// ---- Repère « Clash Royale » dès la 1re image (D124) ----
+function crTitle(cx,y,u,scale=1){
+  const ck=lerp(1.12,1,eOut(p(u,0,.4)))*scale;g.save();g.translate(cx,y);g.scale(ck,ck);g.rotate(-.02);
+  const word=(t,yy,size,c0,c1,c2)=>{g.font=`900 ${size}px "Inter Display", Inter`;g.textAlign="center";g.lineJoin="round";
+    g.lineWidth=size*.28;g.strokeStyle="#1d1a2e";g.strokeText(t,0,yy+size*.06);g.lineWidth=size*.2;g.strokeStyle="#2b2236";g.strokeText(t,0,yy);
+    const top=yy-size*.74,gr=g.createLinearGradient(0,top,0,yy);gr.addColorStop(0,c0);gr.addColorStop(.42,c1);gr.addColorStop(.46,c2);gr.addColorStop(1,c1);
+    g.fillStyle=gr;g.fillText(t,0,yy);g.lineWidth=size*.035;g.strokeStyle="rgba(255,255,255,.55)";g.save();g.beginPath();g.rect(-W,top-10,2*W,size*.22);g.clip();g.strokeText(t,0,yy);g.restore();};
+  word("CLASH",-40,104,"#ffffff","#e4e7ee","#a7adbb");word("ROYALE",65,120,"#fff1a8","#ffcc33","#e08a0c");g.restore();}
+function crFan(keys,cx,cy,u,ch=230){
+  const sp=lerp(.55,1,eOut(p(u,0,.6))),cw=ch*285/420,off=[0,-1,1,-2,2,-3].slice(0,keys.length);
+  off.map((o,i)=>[Math.abs(o),i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{const o=off[i];g.save();g.translate(cx+o*ch*.55*sp,cy+Math.abs(o)*ch*.09*sp);g.rotate(o*.15*sp);
+    g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=18;g.drawImage(IMG["card_"+keys[i]],-cw/2,-ch/2,cw,ch);g.restore();});}
+
+// ---- Deux décors : le cabinet (buffs, ordonnance) et le bloc opératoire (nerfs) ----
+const SETS={cabinet:{scr:{x:184,y:364,w:712,h:486},glow:[{x:540,y:150,r:260,c:"255,214,140",f:0}]},
+  bloc:{scr:{x:100,y:342,w:880,h:526},glow:[{x:540,y:150,r:330,c:"190,240,255",f:.8},{x:960,y:985,r:90,c:"77,255,154",f:6}]}};
+let SCR=SETS.cabinet.scr;
+function set(name,T){const S=SETS[name];SCR=S.scr;g.drawImage(IMG[name],0,0,W,H);
+  g.save();g.globalCompositeOperation="screen";
+  S.glow.forEach((q,i)=>{const k=q.f?(.6+.25*Math.sin(T*q.f*3+i)):.55;const rg=g.createRadialGradient(q.x,q.y,0,q.x,q.y,q.r);
+    rg.addColorStop(0,`rgba(${q.c},${.32*k})`);rg.addColorStop(1,`rgba(${q.c},0)`);g.fillStyle=rg;g.fillRect(q.x-q.r,q.y-q.r,2*q.r,2*q.r);});
+  g.restore();
+  rr(SCR.x,SCR.y,SCR.w,SCR.h,6);g.fillStyle=C.scr;g.fill();
+  const sh=g.createLinearGradient(0,SCR.y,0,SCR.y+SCR.h);sh.addColorStop(0,"rgba(155,231,216,.07)");sh.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=sh;g.fill();}
+function screenClip(){g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,6);g.clip();}
+// rideau d'hôpital qui s'ouvre au changement de décor
+function curtain(u){const k=eIO(p(u,0,.7));if(k>=1)return;const w=W/2*(1-k);
+  [0,1].forEach(s=>{const x=s?W-w:0;const gr=g.createLinearGradient(x,0,x+w,0);gr.addColorStop(0,"#5e9c8a");gr.addColorStop(.5,"#7dbba8");gr.addColorStop(1,"#4f8a79");
+    g.fillStyle=gr;g.fillRect(x,0,w,H);g.strokeStyle="rgba(0,0,0,.18)";g.lineWidth=3;for(let i=1;i<6;i++){const xx=x+w*i/6;g.beginPath();g.moveTo(xx,0);g.lineTo(xx,H);g.stroke();}});}
+
+// ---- La Chatte : buste 1024², mains sur le bureau (même cadrage que les autres présentateurs) ----
+const SOLO={x:-150,desk:1232,s:.66,mouth:[188,943]};
+function mouth(t){return Math.sin(t*21)+Math.sin(t*33+1.3)*.8>-.2;}
+function blink(t){return (t%3.8)<.13;}
+function chatte(pose,t,talking){let k=pose;
+  if(pose==="neutre") k=talking&&mouth(t)?"parle":(blink(t)?"cligne":"neutre");
+  const im=IMG["chatte_"+k],sz=1024*SOLO.s,br=1+.006*Math.sin(t*2.1);
+  g.save();g.translate(SOLO.x+sz/2,SOLO.desk);g.scale(1,br);g.drawImage(im,-sz/2,-830*SOLO.s,sz,sz);g.restore();}
+
+// ---- Habillage ----
+function bug(){const t1="LE DIAGNOSTIC",t2="DR MOUSTACHE",w1=mw(t1,30,900,F.disp),w2=mw(t2,22,800),bw=w1+48;
+  rr(40,140,bw,64,10);g.fillStyle=C.ink;g.fill();g.strokeStyle=C.mint;g.lineWidth=3;g.stroke();
+  text(t1,64,183,{size:30,weight:900,color:C.paper,font:F.disp});
+  rr(56+bw,150,w2+30,44,22);g.fillStyle=C.teal;g.fill();text(t2,56+bw+(w2+30)/2,180,{size:22,weight:800,color:"#fff",align:"center"});}
+function lowerThird(kicker,title,sub,a=1,kc=C.teal){
+  const x=40-(1-eOut(clamp(a)))*960,y=1300,w=860,h=150;
+  g.save();g.shadowColor="rgba(0,0,0,.4)";g.shadowBlur=22;rr(x,y,w,h,14);g.fillStyle=C.paper;g.fill();g.restore();
+  rr(x,y,w,h,14);g.strokeStyle=kc;g.lineWidth=5;g.stroke();
+  const kw=mw(kicker,24,900)+44;rr(x+40,y-26,kw,48,24);g.fillStyle=kc;g.fill();text(kicker,x+62,y+7,{size:24,weight:900,color:"#fff"});
+  text(title,x+40,y+88,{size:52,weight:900,color:C.ink,font:F.disp,maxW:w-70});
+  text(sub,x+40,y+128,{size:24,weight:600,color:"#4c6670",maxW:w-70});}
+function bubble(segs,x,y,w,tail,a=1,size=38){
+  if(a<=0)return; segs=segs.map(([s,c])=>[s.replace(/ ([!?;:%])/g," $1"),c]);
+  const words=[];segs.forEach(([s,c])=>s.split(/( +)/).forEach(t=>{if(t)words.push([t,c]);}));
+  const lines=[[]];let lw=0;const maxw=w-56;
+  words.forEach(([t,c])=>{const tw=mw(t,size,700);if(/^ +$/.test(t)){if(lw>0){lines[lines.length-1].push([t,c]);lw+=tw;}return;}
+    if(lw+tw>maxw&&lw>0){const Ln=lines[lines.length-1];while(Ln.length&&/^ +$/.test(Ln[Ln.length-1][0]))Ln.pop();lines.push([]);lw=0;}
+    lines[lines.length-1].push([t,c]);lw+=tw;});
+  const lh=size*1.22,h=lines.length*lh+40,s=eBack(clamp(a)),bx=clamp(tail[0]+30,x+44,x+w-44);
+  g.save();g.translate(tail[0],tail[1]);g.scale(s,s);g.translate(-tail[0],-tail[1]);g.globalAlpha*=clamp(a*3);
+  g.fillStyle="#ffffff";g.strokeStyle=C.ink;g.lineWidth=5;rr(x,y,w,h,24);g.fill();g.stroke();
+  g.beginPath();g.moveTo(bx-30,y+4);g.lineTo(tail[0],tail[1]);g.lineTo(bx+30,y+4);g.closePath();g.fill();
+  g.beginPath();g.moveTo(bx-30,y);g.lineTo(tail[0],tail[1]);g.lineTo(bx+30,y);g.stroke();
+  lines.forEach((Ln,i)=>{let xx=x+28;Ln.forEach(([t,c])=>{text(t,xx,y+18+size+i*lh-6,{size,weight:700,color:c});xx+=mw(t,size,700);});});
+  g.restore();}
+const K=s=>[s,C.ink], V=s=>[s,C.tealD], R=s=>[s,"#d63339"], G=s=>[s,"#1d9a5a"];
+const BUB=(segs,a)=>bubble(segs,300,1000,SAFE_R-300,SOLO.mouth,a);
+
+// ---- Fiche patient ----
+function cardImg(c,cx,cy,ch,u,glow){const a=eBack(p(u,.3,.8));if(p(u,.3,.8)<=0)return;const cw=ch*285/420;
+  g.save();g.translate(cx,cy+Math.sin(u*2)*4);g.scale(a,a);g.rotate(-.04);g.shadowColor=glow;g.shadowBlur=36;
+  g.drawImage(IMG["card_"+c.key],-cw/2,-ch/2,cw,ch);g.restore();}
+// Moniteur : écart de victoires à la normale, jour par jour (fenêtre « 1 jour » des 14 derniers snapshots)
+function monitor(c,x,y,w,h,u,col){
+  rr(x,y,w,h,12);g.fillStyle="#04110c";g.fill();g.strokeStyle="rgba(77,255,154,.45)";g.lineWidth=2;g.stroke();
+  g.save();rr(x,y,w,h,12);g.clip();g.strokeStyle=C.grid;g.lineWidth=1;
+  for(let i=1;i<14;i++){const xx=x+w*i/14;g.beginPath();g.moveTo(xx,y);g.lineTo(xx,y+h);g.stroke();}
+  for(let i=1;i<6;i++){const yy=y+h*i/6;g.beginPath();g.moveTo(x,yy);g.lineTo(x+w,yy);g.stroke();}
+  const n=c.ecg.filter(v=>v!=null).length, M=.07, top=y+40, bot=y+h-14, base=(top+bot)/2, Y=v=>base-clamp(v/M,-1,1)*(bot-top)/2;
+  text("VICTOIRES / NORMALE, JOUR PAR JOUR",x+16,y+28,{size:17,weight:800,color:"rgba(77,255,154,.8)",spacing:1,maxW:w-110});
+  text("14 jours",x+w-16,y+28,{size:17,weight:700,color:"rgba(77,255,154,.6)",align:"right"});
+  g.setLineDash([8,8]);g.strokeStyle="rgba(232,246,243,.5)";g.lineWidth=2;g.beginPath();g.moveTo(x,base);g.lineTo(x+w,base);g.stroke();g.setLineDash([]);
+  text("normale",x+w-12,base-8,{size:16,weight:700,color:"rgba(232,246,243,.6)",align:"right"});
+  if(n<7){text("Pas assez de parties chaque jour",x+w/2,base+44,{size:22,weight:700,color:C.dim,align:"center",alpha:p(u,2,2.5)});
+    text("pour un tracé quotidien",x+w/2,base+72,{size:22,weight:700,color:C.dim,align:"center",alpha:p(u,2,2.5)});g.restore();return;}
+  const k=eIO(p(u,2,5)), X=i=>x+20+(w-40)*i/13, xs=x+20+(w-40)*k;
+  g.save();g.beginPath();g.rect(x,y,xs-x+2,h);g.clip();
+  g.strokeStyle=col;g.lineWidth=4;g.shadowColor=col;g.shadowBlur=14;g.lineJoin="round";
+  let open=false;g.beginPath();c.ecg.forEach((v,i)=>{if(v==null){open=false;return;}if(!open){g.moveTo(X(i),Y(v));open=true;}else g.lineTo(X(i),Y(v));});g.stroke();
+  g.shadowBlur=0;c.ecg.forEach((v,i)=>{if(v==null)return;g.fillStyle=col;g.beginPath();g.arc(X(i),Y(v),5,0,7);g.fill();});
+  g.restore();
+  if(k>0&&k<1){g.fillStyle="rgba(77,255,154,.25)";g.fillRect(xs-6,y,6,h);}
+  const last=c.ecg.length-1;if(k>=1&&c.ecg[last]!=null&&Math.floor(u*2.5)%2===0){g.fillStyle="#fff";g.beginPath();g.arc(X(last),Y(c.ecg[last]),8,0,7);g.fill();}
+  g.restore();}
+function postIt(c,x,y,u){const a=eBack(p(u,4.6,5.1));if(p(u,4.6,5.1)<=0||!c.antecedents.length)return;const A=c.antecedents[0];
+  g.save();g.translate(x+125,y+48);g.rotate(-.06);g.scale(a,a);g.shadowColor="rgba(0,0,0,.4)";g.shadowBlur=12;
+  g.fillStyle=C.post;g.fillRect(-125,-48,250,96);g.shadowBlur=0;
+  text("ANTÉCÉDENT",-110,-18,{size:18,weight:900,color:"#7a5a00",spacing:1});
+  text(A.change,-110,12,{size:22,weight:800,color:"#3a2b00",maxW:226});
+  text(A.quand+(A.variante?` · ${A.variante}`:""),-110,38,{size:18,weight:600,color:"#7a5a00",maxW:226});g.restore();}
+function stamp(c,cx,cy,u,kind){const t=p(u,7.2,7.6);if(t<=0)return;const s=lerp(2,.72,eOut(t)),col=kind==="nerf"?C.nerf:C.buff;
+  g.save();g.translate(cx,cy);g.rotate(-.12);g.scale(s,s);g.globalAlpha=clamp(t*2);
+  const l1=kind==="nerf"?"NERF":"BUFF",l2=`${c.levier} ${c.valeur}`,w=Math.max(mw(l2,34,900)+60,300);
+  rr(-w/2,-78,w,156,18);g.fillStyle="rgba(12,26,33,.9)";g.fill();g.lineWidth=8;g.strokeStyle=col;g.stroke();
+  rr(-w/2+12,-66,w-24,132,12);g.lineWidth=2;g.stroke();
+  text(l1,0,-6,{size:64,weight:900,color:col,align:"center",font:F.disp,spacing:6});
+  text(l2,0,46,{size:34,weight:900,color:"#fff",align:"center"});g.restore();}
+
+// Une scène patient. Bloc (nerf) : écran large ; cabinet (buff) : écran plus étroit.
+function patient(c,i,kind,u,D,T){
+  const isN=kind==="nerf",col=isN?C.nerf:C.buff,n=isN?NERFS.length:BUFFS.length;
+  set(isN?"bloc":"cabinet",T);screenClip();
+  const s=SCR,cardX=s.x+(isN?150:122),X=s.x+(isN?300:250),Wd=Math.min(s.x+s.w,SAFE_R)-30-X;
+  text(isN?`PATIENT ${i+1}/${n} · AU BLOC`:`PATIENT ${i+1}/${n} · EN CONSULTATION`,s.x+30,s.y+50,{size:24,weight:900,color:col,spacing:2,alpha:p(u,.2,.5)});
+  cardImg(c,cardX,s.y+(isN?235:230),isN?250:228,u,col);
+  postIt(c,s.x+(isN?24:4),s.y+(isN?300:276),u);
+  text(c.name,X,s.y+112,{size:50,weight:900,font:F.disp,color:C.paper,alpha:p(u,.5,.9),maxW:Wd});
+  let yy=s.y+152;
+  if(c.variante){text(`joué en ${c.variante} ${pct(c.hero,0)} du temps`,X,yy,{size:24,weight:700,color:C.mint,alpha:p(u,.7,1.1),maxW:Wd});yy+=34;}
+  text(`Part des decks : ${pct(c.usage)} (n°${c.rank})`,X,yy+8,{size:26,weight:700,color:C.dim,alpha:p(u,1,1.4),maxW:Wd});
+  text("Victoires / normale",X,yy+56,{size:24,weight:700,color:C.dim,alpha:p(u,1.4,1.8)});
+  text(pts(c.rel),X,yy+108,{size:56,weight:900,font:F.disp,color:col,alpha:p(u,1.6,2),maxW:Wd*.55});
+  text(`marge ${marge(c.rel_ci)}`,X+Wd*.58,yy+90,{size:20,weight:600,color:C.dim,alpha:p(u,1.8,2.2),maxW:Wd*.42});
+  text(`7 jours : ${pts(c.rel7)}`,X+Wd*.58,yy+116,{size:22,weight:800,color:C.paper,alpha:p(u,2,2.4),maxW:Wd*.42});
+  const my=yy+140,mh=Math.min(s.y+s.h-16,SAFE_B)-my;
+  monitor(c,X,my,Wd,mh,u,isN?"#ff7a7f":C.ecg);
+  g.restore();
+  stamp(c,cardX+(isN?10:0),s.y+(isN?220:215),u,kind);
+  curtain(u);
+  bug();chatte(u>D-1.2?"clin":"neutre",T,(u>1.6&&u<6.6)||(u>7.8&&u<D-1.3));
+  const name=nom(c);
+  if(u<7.4) BUB(isN?[V(name),K(` : ${pct(c.usage)} des decks, et `),R(`${pts(c.rel)} de victoires`),K(" au-dessus de la normale !")]
+                  :[V(name),K(` : ${pct(c.usage)} des decks, et `),R(`${pts(c.rel)} de victoires`),K(" sous la normale.")],p(u,1.5,1.8));
+  else BUB([K(c.motif+" "),isN?R(`${c.levier} ${c.valeur}.`):G(`${c.levier} ${c.valeur}.`)],p(u,7.6,7.9));
+  lowerThird(isN?`AU BLOC · NERF ${i+1}/${n}`:`ORDONNANCE · BUFF ${i+1}/${n}`,name,
+    u<7.4?(isN?"gagne plus que la normale, saison et semaine":"gagne moins que la normale, saison et semaine"):`proposition : ${c.levier.toLowerCase()} ${c.valeur}`,p(u,.3,.7),isN?"#d63339":"#1d9a5a");
+}
+
+// =====================================================================================
+function drawGen(u,T){
+  const bg=g.createRadialGradient(W/2,820,60,W/2,820,1250);bg.addColorStop(0,"#1f6f68");bg.addColorStop(1,"#071518");g.fillStyle=bg;g.fillRect(0,0,W,H);
+  g.strokeStyle="rgba(77,255,154,.07)";g.lineWidth=1;for(let x=0;x<W;x+=60){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke();}for(let y=0;y<H;y+=60){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();}
+  crTitle(W/2,215,u);crFan(ALL.map(c=>c.key),W/2,520,u,190);   // reconnaissable dès t = 0 (D124)
+  const k=lerp(.85,1,eBack(p(u,0,.6)));
+  text("LE DIAGNOSTIC",W/2,780,{size:60,weight:900,color:C.mint,align:"center",font:F.disp,spacing:6});
+  g.save();g.translate(W/2,915);g.scale(k,k);g.font=`900 116px ${F.disp}`;g.textAlign="center";g.lineJoin="round";g.lineWidth=16;g.strokeStyle="#06201d";
+  g.strokeText("DR MOUSTACHE",0,0);const gr=g.createLinearGradient(0,-90,0,10);gr.addColorStop(0,"#ffffff");gr.addColorStop(1,"#bff3e8");g.fillStyle=gr;g.fillText("DR MOUSTACHE",0,0);g.restore();
+  const mk=SAISON.toUpperCase(),mwid=mw(mk,34,800)+70;rr(W/2-mwid/2,970,mwid,64,32);g.fillStyle=C.teal;g.fill();text(mk,W/2,1014,{size:34,weight:800,color:"#fff",align:"center"});
+  text(`${NERFS.length} nerfs · ${BUFFS.length} buffs`,W/2,1110,{size:40,weight:800,color:C.paper,align:"center",alpha:p(u,.8,1.2)});
+  // tracé de moniteur qui balaie l'écran (motif décoratif, aucune donnée)
+  const xs=lerp(0,W,eIO(p(u,0,2.2)));g.save();g.beginPath();g.rect(0,1160,xs,140);g.clip();g.strokeStyle=C.ecg;g.lineWidth=5;g.shadowColor=C.ecg;g.shadowBlur=16;g.beginPath();
+  for(let x=0;x<=W;x+=6){const ph=(x%270)/270;const v=ph>.42&&ph<.48?-60:ph>.48&&ph<.52?55:ph>.52&&ph<.56?-15:0;x?g.lineTo(x,1230+v):g.moveTo(x,1230);}g.stroke();g.restore();
+}
+function sceneGenerique(u,D,T){const t0=D-1;if(u<t0){drawGen(u,T);return;}
+  sceneIntro(0,7,T);const o=eIO(p(u,t0,D));g.save();g.beginPath();g.rect(0,0,W,H);g.arc(W/2,820,o*1300,0,7,true);g.clip("evenodd");drawGen(t0,T);g.restore();}
+function sceneIntro(u,D,T){
+  set("cabinet",T);screenClip();const s=SCR;
+  text("SALLE D'ATTENTE",s.x+s.w/2,s.y+70,{size:44,weight:900,color:C.mint,align:"center",font:F.disp,spacing:4,alpha:p(u,.2,.6)});
+  const ch=176,cw=ch*285/420,gap=(s.w-60-5*cw)/4;
+  ALL.forEach((c,i)=>{const a=eBack(p(u,.8+i*.35,1.3+i*.35));if(p(u,.8+i*.35,1.3+i*.35)<=0)return;const isN=i<NERFS.length,cx=s.x+30+cw/2+i*(cw+gap),cy=s.y+230;
+    g.save();g.translate(cx,cy);g.scale(a,a);g.drawImage(IMG["card_"+c.key],-cw/2,-ch/2,cw,ch);g.restore();
+    const tg=isN?"BLOC":"SOINS",tw=mw(tg,20,900)+24;rr(cx-tw/2,cy+ch/2+14,tw,34,17);g.fillStyle=isN?C.nerf:C.buff;g.globalAlpha=p(u,3,3.4);g.fill();
+    text(tg,cx,cy+ch/2+38,{size:20,weight:900,color:"#fff",align:"center",alpha:p(u,3,3.4)});g.globalAlpha=1;});
+  g.restore();
+  bug();chatte("neutre",T,u>.7&&u<D-1);
+  if(u<4) BUB([K("Bonjour, ici la "),V("Dr Moustache"),K(" ! Cinq patients aujourd'hui…")],p(u,.5,.8));
+  else BUB([R(`${NERFS.length} au bloc`),K(" pour un nerf, "),G(`${BUFFS.length} en consultation`),K(" pour un buff. On commence !")],p(u,4,4.3));
+  lowerThird("LE DIAGNOSTIC DU DR MOUSTACHE",SAISON.charAt(0).toUpperCase()+SAISON.slice(1),"mes propositions de fan, d'après les stats du Top 1000",p(u,.2,.7));
+}
+function sceneOrdonnance(u,D,T){
+  set("cabinet",T);
+  const s=SCR,x=s.x+22,y=s.y+16,w=s.w-44,h=s.h-32,a=eOut(p(u,0,.6));
+  g.save();g.translate(0,(1-a)*80);g.globalAlpha=a;
+  g.save();g.shadowColor="rgba(0,0,0,.4)";g.shadowBlur=20;rr(x,y,w,h,10);g.fillStyle="#fdfdf8";g.fill();g.restore();
+  g.fillStyle=C.teal;g.fillRect(x,y,w,8);
+  text("Dr Moustache",x+28,y+56,{size:34,weight:900,color:C.ink,font:F.disp});
+  text("ORDONNANCE",x+w-28,y+56,{size:26,weight:900,color:C.teal,align:"right",spacing:3});
+  text(`Clash Royale · ${SAISON}`,x+28,y+88,{size:20,weight:600,color:"#5b7179"});
+  g.strokeStyle="#d6e2df";g.lineWidth=2;g.beginPath();g.moveTo(x+24,y+104);g.lineTo(x+w-24,y+104);g.stroke();
+  const ch=56,cw=ch*285/420;
+  ALL.forEach((c,i)=>{const t=p(u,.8+i*.45,1.2+i*.45);if(t<=0)return;const isN=i<NERFS.length,ly=y+140+i*54;
+    g.save();g.globalAlpha*=t;g.drawImage(IMG["card_"+c.key],x+30,ly-ch/2-6,cw,ch);
+    const val=`${isN?"▼":"▲"} ${c.levier} ${c.valeur}`,vw=Math.min(mw(val,24,900),w*.52);
+    text(val,x+w-26,ly+4,{size:24,weight:900,color:isN?"#d63339":"#1d9a5a",align:"right",maxW:vw});
+    text(nom(c),x+30+cw+16,ly+4,{size:26,weight:800,color:C.ink,maxW:w-26-vw-(30+cw+16)-20});
+    g.restore();});
+  // signature griffonnée
+  const sg=p(u,3.4,4.4);if(sg>0){g.save();g.beginPath();g.rect(x+w-260,y+h-58,250*sg,58);g.clip();g.strokeStyle=C.ink;g.lineWidth=3;g.beginPath();
+    for(let k=0;k<=60;k++){const xx=x+w-250+k*3.6,yy=y+h-28+Math.sin(k*.55)*14*(1-k/80)+(k%9<2?-10:0);k?g.lineTo(xx,yy):g.moveTo(xx,yy);}g.stroke();g.restore();}
+  g.restore();
+  bug();chatte("neutre",T,u>.6&&u<D-1.2);
+  if(u<4.6) BUB([K("Voici mon ordonnance : "),R(`${NERFS.length} nerfs`),K(" et "),G(`${BUFFS.length} buffs`),K(".")],p(u,.5,.8));
+  else BUB([K("Et vous, "),V("vous prescririez quoi"),K(" ? Dites-le en commentaire !")],p(u,4.6,4.9));
+  lowerThird("L'ORDONNANCE",`${NERFS.length} nerfs · ${BUFFS.length} buffs`,"proposition de fan, pas une annonce de Supercell",p(u,.3,.7));
+}
+function sceneOutro(u,D,T){
+  set("cabinet",T);screenClip();const s=SCR;
+  text("PROCHAINE CONSULTATION",s.x+s.w/2,s.y+110,{size:44,weight:900,color:C.mint,align:"center",font:F.disp,maxW:s.w-60});
+  text("à la mi-saison",s.x+s.w/2,s.y+165,{size:34,weight:700,color:C.paper,align:"center"});
+  const L=["Données : API officielle Clash Royale, Top 1000 mondial",`Saison ${PERIODE} (${Dg.WINDOW.days_used} jours valides)`,
+    "Victoires comparées à la normale (decks comparables), marge 95 %","Changements proposés : choix éditorial","Contenu de fan, non affilié à Supercell"];
+  L.forEach((l,i)=>text(l,s.x+s.w/2,s.y+250+i*38,{size:22,weight:600,color:C.dim,align:"center",alpha:p(u,.6+i*.15,1+i*.15),maxW:s.w-60}));
+  g.restore();
+  bug();chatte(u>D-2.2?"clin":"neutre",T,u>.4&&u<D-2.4);
+  BUB([K("Abonnez-vous pour la "),V("prochaine consultation"),K(" ! À bientôt.")],p(u,.3,.6));
+  lowerThird("LE DIAGNOSTIC DU DR MOUSTACHE","À la mi-saison !","Clash Royale Meta Tracker",1);
+  const f=p(u,D-.8,D);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
+}
+
+// ---- Déroulé (≈ 88 s) ----
+const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
+const sceneNerf=(u,D,T,i)=>patient(NERFS[i],i,"nerf",u,D,T), sceneBuff=(u,D,T,i)=>patient(BUFFS[i],i,"buff",u,D,T);
+add(sceneGenerique,4.5);add(sceneIntro,7);NERFS.forEach((_,i)=>add(sceneNerf,12,i));BUFFS.forEach((_,i)=>add(sceneBuff,12,i));add(sceneOrdonnance,9);add(sceneOutro,7);
+const T_END=T0;
+const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
+  if(n==="sceneGenerique"){CUES.push({t:sc.t0+.2,k:"fanfare"});CUES.push({t:sc.t0+sc.D-1,k:"whoosh"});}
+  else CUES.push({t:sc.t0,k:"whoosh"});
+  if(n==="sceneNerf"||n==="sceneBuff"){const c=n==="sceneNerf"?NERFS[sc.args[0]]:BUFFS[sc.args[0]];
+    if(c.ecg.filter(v=>v!=null).length>=7) for(let b=0;b<4;b++) CUES.push({t:sc.t0+2.2+b*.8,k:"beep"});
+    if(c.antecedents.length) CUES.push({t:sc.t0+4.6,k:"up"});
+    CUES.push({t:sc.t0+7.3,k:"stamp"});CUES.push({t:sc.t0+7.4,k:n==="sceneNerf"?"down":"up"});}
+  if(n==="sceneIntro") ALL.forEach((_,i)=>CUES.push({t:sc.t0+.8+i*.35,k:"beep"}));
+  if(n==="sceneOrdonnance") CUES.push({t:sc.t0+3.4,k:"fanfare"});});
+window.TIMELINE={T_END,CUES,scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
+function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
+  const sc=SC.find(s=>T>=s.t0&&T<s.t0+s.D)||SC[SC.length-1];sc.fn(T-sc.t0,sc.D,T,...sc.args);}
+window.render=render;
+window.ready=Promise.all([load("cabinet","art/cabinet.jpg"),load("bloc","art/bloc.jpg"),...POSES.map(k=>load("chatte_"+k,`art/chatte_${k}.png`)),
+  ...ALL.map(c=>load("card_"+c.key,`../portrait/img/${c.key}.png`)),
+  ...["500","600","700","800","900"].map(w=>document.fonts.load(`${w} 40px Inter`)),document.fonts.load('900 40px "Inter Display"')]).then(()=>true);
+if(!location.search.includes('render')) window.ready.then(()=>{const t0=performance.now();(function loop(){render(((performance.now()-t0)/1000)%T_END);requestAnimationFrame(loop)})();});
+</script></body></html>

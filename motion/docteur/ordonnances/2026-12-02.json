@@ -1,0 +1,12 @@
+{
+ "_doc": "Ordonnance du Dr Moustache (choix éditorial, D130) : cartes retenues parmi les candidats calculés par diagnostic.py, levier et valeur proposés, et motif dit par la présentatrice. Proposition de fan, pas une annonce de Supercell.",
+ "nerfs": [
+  {"id": 26000107, "levier": "Points de vie", "valeur": "−5 %", "motif": "Ses dégâts ont déjà été baissés, mais elle gagne toujours trop : on s'attaque à sa résistance."},
+  {"id": 26000023, "variante": "héros", "levier": "Rayon de la capacité", "valeur": "−0,5 case", "motif": "Raccourcir le gel n'a pas suffi : on réduit la zone gelée."},
+  {"id": 28000010, "levier": "Durée", "valeur": "−0,5 s", "motif": "Un squelette de moins par sort, sans toucher à leurs dégâts."}
+ ],
+ "buffs": [
+  {"id": 26000009, "levier": "Points de vie", "valeur": "+3 %", "motif": "Le tank le plus en difficulté : un peu plus de résistance."},
+  {"id": 26000067, "levier": "Points de vie", "valeur": "+4 %", "motif": "Rarement joué et souvent battu : il a besoin d'un remontant."}
+ ]
+}

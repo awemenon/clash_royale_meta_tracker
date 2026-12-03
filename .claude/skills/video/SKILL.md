@@ -1,7 +1,7 @@
 ---
 name: video
 description: Fabrique les vidéos TikTok du projet à partir des snapshots — « Le Top 10 du jour » (quotidien, la Biche), « Le Labo de Démolition » (lundi, le Tigre, win conditions du samedi + dimanche) « Flash Bourse du Méta » (mardi, Taureau et Ours, semaine du lundi au dimanche) et « Les Bizarreries du mois » (quiz mensuel, la Fouine) — avec contrôles, planche d'aperçu, rendu, commit et journal.
-argument-hint: "top10 <AAAA-MM-JJ> | labo <dimanche> | flash <dimanche> [--a-suivre ID,ID] | curios <AAAA-MM-JJ>"
+argument-hint: "top10 <AAAA-MM-JJ> | labo <dimanche> | flash <dimanche> [--a-suivre ID,ID] | curios <AAAA-MM-JJ> | docteur <AAAA-MM-JJ>"
 ---
 
 Consigne : **$ARGUMENTS**
@@ -18,6 +18,10 @@ Les deux émissions sont décrites dans `docs/studio/DECISIONS.md` (D119). Tout 
   finir ; **mardi** : Flash de la semaine du lundi au dimanche qui vient de finir. Les deux prennent la date du dimanche.
 - **Curios <J>** (`--evo ID` pour choisir la carte de la bizarrerie « évolution ») : snapshot du jour J (fenêtre « saison » = mois de jeu jusqu'à J). En fin de mois, prendre le dernier
   jour de la saison (veille du premier lundi). Paires choisies par règles fixes (`motion/curios/mois.py`), réponses à la fin.
+- **Diagnostic <J>** (D130, mi-saison) : snapshot du jour J. Écrire d'abord `motion/docteur/ordonnances/<J>.json`
+  (3 nerfs, 2 buffs : carte, levier, valeur, motif) en choisissant parmi les candidats que liste le script (il refuse
+  une carte hors règle) ; antécédents sourcés dans `motion/docteur/historique.json`. Choix éditorial : le proposer à
+  l'humain avant le rendu.
 - **Flash <dimanche>** : semaine lundi → dimanche (fenêtre 7 jours du snapshot du dimanche, complète) comparée
   à la semaine précédente (fenêtre 7 jours du dimanche d'avant, au moins 4 jours valides ; « (n j) » affiché sinon). Si un fichier manque, `git pull` (la collecte publie chaque jour sur `main`).
 
@@ -27,6 +31,7 @@ motion/fabriquer.sh top10 <J> --apercu
 motion/fabriquer.sh flash <J> --apercu [--a-suivre ID_HAUSSE,ID_BAISSE]
 motion/fabriquer.sh labo <dimanche> --apercu
 motion/fabriquer.sh curios <J> --apercu
+motion/fabriquer.sh docteur <J> --apercu
 ```
 Le script écrit `motion/<top10|bourse>/apercu_<J>.jpg` (une image par scène ; ignoré par git). Le relire :
 - **illustration manquante** → le script s'arrête : récupérer `motion/portrait/img/<clé>.png` (source officielle
@@ -45,6 +50,7 @@ motion/fabriquer.sh top10 <J>        # → motion/top10/top10_du_jour_<J>.mp4 (�
 motion/fabriquer.sh flash <J> ...    # → motion/bourse/flash_bourse_<J>.mp4 (≈ 95 s)
 motion/fabriquer.sh labo <dimanche>  # → motion/labo/labo_demolition_<dimanche>.mp4 (≈ 65 s)
 motion/fabriquer.sh curios <J>       # → motion/curios/bizarreries_<J>.mp4 (≈ 64 s)
+motion/fabriquer.sh docteur <J>      # → motion/docteur/diagnostic_dr_moustache_<J>.mp4 (≈ 88 s)
 ```
 Extraire 3 ou 4 images (`ffmpeg -ss <t> -i <mp4> -frames:v 1 ...`) et les regarder : générique, une carte, classement.
 
