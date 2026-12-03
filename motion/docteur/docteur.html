@@ -40,7 +40,7 @@ function mw(s,size,weight,font=F.body){g.save();g.font=`${weight} ${size}px ${fo
 
 const IMG={};
 const load=(k,src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error(src));im.src=src;});
-const POSES=["neutre","parle","cligne","clin"];
+const POSES=["neutre","parle","cligne","clin","salut1","salut2","tampon","tampon_frappe","serieuse","ecoute","satisfaite","surprise","bloc_neutre","bloc_parle"];
 
 // ---- Repère « Clash Royale » dès la 1re image (D124) ----
 function crTitle(cx,y,u,scale=1){
@@ -73,11 +73,13 @@ function curtain(u){const k=eIO(p(u,0,.7));if(k>=1)return;const w=W/2*(1-k);
     g.fillStyle=gr;g.fillRect(x,0,w,H);g.strokeStyle="rgba(0,0,0,.18)";g.lineWidth=3;for(let i=1;i<6;i++){const xx=x+w*i/6;g.beginPath();g.moveTo(xx,0);g.lineTo(xx,H);g.stroke();}});}
 
 // ---- La Chatte : buste 1024², mains sur le bureau (même cadrage que les autres présentateurs) ----
-const SOLO={x:-150,desk:1232,s:.66,mouth:[188,943]};
+const SOLO={x:-90,desk:1232,s:.66,mouth:[248,943]};   // 60 px plus à droite que les autres présentateurs : le tampon reste dans l'image
 function mouth(t){return Math.sin(t*21)+Math.sin(t*33+1.3)*.8>-.2;}
 function blink(t){return (t%3.8)<.13;}
 function chatte(pose,t,talking){let k=pose;
   if(pose==="neutre") k=talking&&mouth(t)?"parle":(blink(t)?"cligne":"neutre");
+  if(pose==="bloc") k=talking&&mouth(t)?"bloc_parle":"bloc_neutre";          // tenue de bloc (pas de clignement)
+  if(pose==="salut") k=Math.floor(t*3.2)%2?"salut2":"salut1";
   const im=IMG["chatte_"+k],sz=1024*SOLO.s,br=1+.006*Math.sin(t*2.1);
   g.save();g.translate(SOLO.x+sz/2,SOLO.desk);g.scale(1,br);g.drawImage(im,-sz/2,-830*SOLO.s,sz,sz);g.restore();}
 
@@ -115,7 +117,7 @@ function cardImg(c,cx,cy,ch,u,glow){const a=eBack(p(u,.3,.8));if(p(u,.3,.8)<=0)r
   g.save();g.translate(cx,cy+Math.sin(u*2)*4);g.scale(a,a);g.rotate(-.04);g.shadowColor=glow;g.shadowBlur=36;
   g.drawImage(IMG["card_"+c.key],-cw/2,-ch/2,cw,ch);g.restore();}
 // Moniteur : écart de victoires à la normale, jour par jour (fenêtre « 1 jour » des 14 derniers snapshots)
-function monitor(c,x,y,w,h,u,col){
+function monitor(c,x,y,w,h,u,col,s0=2){
   rr(x,y,w,h,12);g.fillStyle="#04110c";g.fill();g.strokeStyle="rgba(77,255,154,.45)";g.lineWidth=2;g.stroke();
   g.save();rr(x,y,w,h,12);g.clip();g.strokeStyle=C.grid;g.lineWidth=1;
   for(let i=1;i<14;i++){const xx=x+w*i/14;g.beginPath();g.moveTo(xx,y);g.lineTo(xx,y+h);g.stroke();}
@@ -125,9 +127,9 @@ function monitor(c,x,y,w,h,u,col){
   text("14 jours",x+w-16,y+28,{size:17,weight:700,color:"rgba(77,255,154,.6)",align:"right"});
   g.setLineDash([8,8]);g.strokeStyle="rgba(232,246,243,.5)";g.lineWidth=2;g.beginPath();g.moveTo(x,base);g.lineTo(x+w,base);g.stroke();g.setLineDash([]);
   text("normale",x+w-12,base-8,{size:16,weight:700,color:"rgba(232,246,243,.6)",align:"right"});
-  if(n<7){text("Pas assez de parties chaque jour",x+w/2,base+44,{size:22,weight:700,color:C.dim,align:"center",alpha:p(u,2,2.5)});
-    text("pour un tracé quotidien",x+w/2,base+72,{size:22,weight:700,color:C.dim,align:"center",alpha:p(u,2,2.5)});g.restore();return;}
-  const k=eIO(p(u,2,5)), X=i=>x+20+(w-40)*i/13, xs=x+20+(w-40)*k;
+  if(n<7){text("Pas assez de parties chaque jour",x+w/2,base+44,{size:22,weight:700,color:C.dim,align:"center",alpha:p(u,s0,s0+.5)});
+    text("pour un tracé quotidien",x+w/2,base+72,{size:22,weight:700,color:C.dim,align:"center",alpha:p(u,s0,s0+.5)});g.restore();return;}
+  const k=eIO(p(u,s0,s0+3)), X=i=>x+20+(w-40)*i/13, xs=x+20+(w-40)*k;
   g.save();g.beginPath();g.rect(x,y,xs-x+2,h);g.clip();
   g.strokeStyle=col;g.lineWidth=4;g.shadowColor=col;g.shadowBlur=14;g.lineJoin="round";
   let open=false;g.beginPath();c.ecg.forEach((v,i)=>{if(v==null){open=false;return;}if(!open){g.moveTo(X(i),Y(v));open=true;}else g.lineTo(X(i),Y(v));});g.stroke();
@@ -154,7 +156,7 @@ function stamp(c,cx,cy,u,kind){const t=p(u,7.2,7.6);if(t<=0)return;const s=lerp(
 function patient(c,i,kind,u,D,T){
   const isN=kind==="nerf",col=isN?C.nerf:C.buff,n=isN?NERFS.length:BUFFS.length;
   set(isN?"bloc":"cabinet",T);screenClip();
-  const s=SCR,cardX=s.x+(isN?150:122),X=s.x+(isN?300:250),Wd=Math.min(s.x+s.w,SAFE_R)-30-X;
+  const s=SCR,cardX=s.x+(isN?150:122),X=s.x+(isN?340:250),Wd=Math.min(s.x+s.w,SAFE_R)-30-X;
   text(isN?`PATIENT ${i+1}/${n} · AU BLOC`:`PATIENT ${i+1}/${n} · EN CONSULTATION`,s.x+30,s.y+50,{size:24,weight:900,color:col,spacing:2,alpha:p(u,.2,.5)});
   cardImg(c,cardX,s.y+(isN?235:230),isN?250:228,u,col);
   postIt(c,s.x+(isN?24:4),s.y+(isN?300:276),u);
@@ -167,11 +169,14 @@ function patient(c,i,kind,u,D,T){
   text(`marge ${marge(c.rel_ci)}`,X+Wd*.58,yy+90,{size:20,weight:600,color:C.dim,alpha:p(u,1.8,2.2),maxW:Wd*.42});
   text(`7 jours : ${pts(c.rel7)}`,X+Wd*.58,yy+116,{size:22,weight:800,color:C.paper,alpha:p(u,2,2.4),maxW:Wd*.42});
   const my=yy+140,mh=Math.min(s.y+s.h-16,SAFE_B)-my;
-  monitor(c,X,my,Wd,mh,u,isN?"#ff7a7f":C.ecg);
+  monitor(c,X,my,Wd,mh,u,isN?"#ff7a7f":C.ecg,isN?2:SWEEP_BUFF);
   g.restore();
   stamp(c,cardX+(isN?10:0),s.y+(isN?220:215),u,kind);
   curtain(u);
-  bug();chatte(u>D-1.2?"clin":"neutre",T,(u>1.6&&u<6.6)||(u>7.8&&u<D-1.3));
+  bug();
+  if(isN) chatte("bloc",T,(u>1.6&&u<5)||(u>7.8&&u<D-1.3));
+  else chatte(u<1.5?"neutre":u<2.1?"serieuse":u<SWEEP_BUFF?"neutre":u<6.6?"ecoute":u<7.2?"tampon":u<7.9?"tampon_frappe":u<8.4?"satisfaite":u>D-1.2?"clin":"neutre",
+    T,(u>2.1&&u<SWEEP_BUFF-.2)||(u>8.5&&u<D-1.3));
   const name=nom(c);
   if(u<7.4) BUB(isN?[V(name),K(` : ${pct(c.usage)} des decks, et `),R(`${pts(c.rel)} de victoires`),K(" au-dessus de la normale !")]
                   :[V(name),K(` : ${pct(c.usage)} des decks, et `),R(`${pts(c.rel)} de victoires`),K(" sous la normale.")],p(u,1.5,1.8));
@@ -206,7 +211,7 @@ function sceneIntro(u,D,T){
     const tg=isN?"BLOC":"SOINS",tw=mw(tg,20,900)+24;rr(cx-tw/2,cy+ch/2+14,tw,34,17);g.fillStyle=isN?C.nerf:C.buff;g.globalAlpha=p(u,3,3.4);g.fill();
     text(tg,cx,cy+ch/2+38,{size:20,weight:900,color:"#fff",align:"center",alpha:p(u,3,3.4)});g.globalAlpha=1;});
   g.restore();
-  bug();chatte("neutre",T,u>.7&&u<D-1);
+  bug();chatte(u<1.8?"salut":"neutre",T,u>1.8&&u<D-1);
   if(u<4) BUB([K("Bonjour, ici la "),V("Dr Moustache"),K(" ! Cinq patients aujourd'hui…")],p(u,.5,.8));
   else BUB([R(`${NERFS.length} au bloc`),K(" pour un nerf, "),G(`${BUFFS.length} en consultation`),K(" pour un buff. On commence !")],p(u,4,4.3));
   lowerThird("LE DIAGNOSTIC DU DR MOUSTACHE",SAISON.charAt(0).toUpperCase()+SAISON.slice(1),"mes propositions de fan, d'après les stats du Top 1000",p(u,.2,.7));
@@ -232,7 +237,7 @@ function sceneOrdonnance(u,D,T){
   const sg=p(u,3.4,4.4);if(sg>0){g.save();g.beginPath();g.rect(x+w-260,y+h-58,250*sg,58);g.clip();g.strokeStyle=C.ink;g.lineWidth=3;g.beginPath();
     for(let k=0;k<=60;k++){const xx=x+w-250+k*3.6,yy=y+h-28+Math.sin(k*.55)*14*(1-k/80)+(k%9<2?-10:0);k?g.lineTo(xx,yy):g.moveTo(xx,yy);}g.stroke();g.restore();}
   g.restore();
-  bug();chatte("neutre",T,u>.6&&u<D-1.2);
+  bug();chatte(u>4.3&&u<4.9?"satisfaite":"neutre",T,(u>.6&&u<4.3)||(u>4.9&&u<D-1.2));
   if(u<4.6) BUB([K("Voici mon ordonnance : "),R(`${NERFS.length} nerfs`),K(" et "),G(`${BUFFS.length} buffs`),K(".")],p(u,.5,.8));
   else BUB([K("Et vous, "),V("vous prescririez quoi"),K(" ? Dites-le en commentaire !")],p(u,4.6,4.9));
   lowerThird("L'ORDONNANCE",`${NERFS.length} nerfs · ${BUFFS.length} buffs`,"proposition de fan, pas une annonce de Supercell",p(u,.3,.7));
@@ -245,7 +250,7 @@ function sceneOutro(u,D,T){
     "Victoires comparées à la normale (decks comparables), marge 95 %","Changements proposés : choix éditorial","Contenu de fan, non affilié à Supercell"];
   L.forEach((l,i)=>text(l,s.x+s.w/2,s.y+250+i*38,{size:22,weight:600,color:C.dim,align:"center",alpha:p(u,.6+i*.15,1+i*.15),maxW:s.w-60}));
   g.restore();
-  bug();chatte(u>D-2.2?"clin":"neutre",T,u>.4&&u<D-2.4);
+  bug();chatte(u>D-2.6?"salut":"neutre",T,u>.4&&u<D-2.6);
   BUB([K("Abonnez-vous pour la "),V("prochaine consultation"),K(" ! À bientôt.")],p(u,.3,.6));
   lowerThird("LE DIAGNOSTIC DU DR MOUSTACHE","À la mi-saison !","Clash Royale Meta Tracker",1);
   const f=p(u,D-.8,D);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
@@ -253,14 +258,15 @@ function sceneOutro(u,D,T){
 
 // ---- Déroulé (≈ 88 s) ----
 const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
+const SWEEP_BUFF=4.4;
 const sceneNerf=(u,D,T,i)=>patient(NERFS[i],i,"nerf",u,D,T), sceneBuff=(u,D,T,i)=>patient(BUFFS[i],i,"buff",u,D,T);
-add(sceneGenerique,4.5);add(sceneIntro,7);NERFS.forEach((_,i)=>add(sceneNerf,12,i));BUFFS.forEach((_,i)=>add(sceneBuff,12,i));add(sceneOrdonnance,9);add(sceneOutro,7);
+add(sceneGenerique,4.5);add(sceneIntro,7);NERFS.forEach((_,i)=>add(sceneNerf,12,i));BUFFS.forEach((_,i)=>add(sceneBuff,13,i));add(sceneOrdonnance,9);add(sceneOutro,7);
 const T_END=T0;
 const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
   if(n==="sceneGenerique"){CUES.push({t:sc.t0+.2,k:"fanfare"});CUES.push({t:sc.t0+sc.D-1,k:"whoosh"});}
   else CUES.push({t:sc.t0,k:"whoosh"});
   if(n==="sceneNerf"||n==="sceneBuff"){const c=n==="sceneNerf"?NERFS[sc.args[0]]:BUFFS[sc.args[0]];
-    if(c.ecg.filter(v=>v!=null).length>=7) for(let b=0;b<4;b++) CUES.push({t:sc.t0+2.2+b*.8,k:"beep"});
+    if(c.ecg.filter(v=>v!=null).length>=7) for(let b=0;b<4;b++) CUES.push({t:sc.t0+(n==="sceneNerf"?2:SWEEP_BUFF)+.2+b*.8,k:"beep"});
     if(c.antecedents.length) CUES.push({t:sc.t0+4.6,k:"up"});
     CUES.push({t:sc.t0+7.3,k:"stamp"});CUES.push({t:sc.t0+7.4,k:n==="sceneNerf"?"down":"up"});}
   if(n==="sceneIntro") ALL.forEach((_,i)=>CUES.push({t:sc.t0+.8+i*.35,k:"beep"}));
