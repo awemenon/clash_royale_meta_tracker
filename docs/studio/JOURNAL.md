@@ -216,3 +216,4 @@
 | 2026-11-30 | Bizarreries de novembre refaites au nouveau format (D127, 57,5 s) : énigme Chevaucheur de cochon ou Cimetière (réponse : Cimetière, 58,6 % contre 55,7 %) ; surcotée : Flèches (n°6 des plus jouées, 19,9 %, 0,9 pt sous la moyenne) ; secret des pros : Esprit de feu (8,7 % dans le Top 100 contre 4,2 % dans le Top 1000, ×2,0). |
 | 2026-11-30 | Bizarreries de novembre : énigme changée (D128) → Squelette géant (58,1 %) contre Chevaucheur de cochon (55,7 %), vidéo refaite. |
 | 2026-11-30 | Bizarreries de novembre : 3e bizarrerie (Géant évolué, `--evo 26000003`), textes centrés sur l'écran, 69,5 s (D129). |
+| 2026-12-03 | Top 10 du 02/12 (88 s) : Squelettes toujours n°1 (35,4 %) ; entrée de Sorcier de glace (n°9, 15,6 %) ; sortie de Bouliste (11e) ; Chevalier +3,0 pt (n°4) ; 32 194 decks (−6,7 %). |
