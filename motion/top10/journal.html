@@ -104,11 +104,14 @@ function lowerThird(kicker,title,sub,a=1){
   text(title,x+40,y+88,{size:58,weight:900,color:P.ink,font:"Inter Display",maxW:w-70});
   text(sub,x+40,y+126,{size:24,weight:500,color:"#5a7286",maxW:w-70});}
 function bubble(segs,x,y,w,tail,a=1,size=40){
-  if(a<=0)return; segs=segs.map(([s,c])=>[s.replace(/ ([!?;:])/g," $1"),c]);
+  if(a<=0)return; segs=segs.map(([s,c])=>[s.replace(/ ([!?;:])/g," $1").replace(/(\d) (?=\S)/g,"$1\u00a0"),c]);   // « 2 places » jamais coupé
   const words=[];segs.forEach(([s,c])=>s.split(/( +)/).forEach(t=>{if(t)words.push([t,c]);}));
   const lines=[[]];let lw=0;const maxw=w-56;
-  words.forEach(([t,c])=>{const tw=mw(t,size,700);if(/^ +$/.test(t)){if(lw>0){lines[lines.length-1].push([t,c]);lw+=tw;}return;}
-    if(lw+tw>maxw&&lw>0){const L=lines[lines.length-1];while(L.length&&/^ +$/.test(L[L.length-1][0]))L.pop();lines.push([]);lw=0;}
+  const sp=t=>/^ +$/.test(t);
+  words.forEach(([t,c],k)=>{const tw=mw(t,size,700);if(sp(t)){if(lw>0){lines[lines.length-1].push([t,c]);lw+=tw;}return;}
+    const glued=k>0&&!sp(words[k-1][0]);   // collé au mot précédent (ex. « 2 places » puis « . ») : jamais seul à la ligne
+    let tail=0;for(let j=k+1;j<words.length&&!sp(words[j][0]);j++)tail+=mw(words[j][0],size,700);
+    if(!glued&&lw+tw+tail>maxw&&lw>0){const L=lines[lines.length-1];while(L.length&&/^ +$/.test(L[L.length-1][0]))L.pop();lines.push([]);lw=0;}
     lines[lines.length-1].push([t,c]);lw+=tw;});
   const lh=size*1.22,h=lines.length*lh+40,s=eBack(clamp(a)),bx=clamp(tail[0]+30,x+44,x+w-44);
   g.save();g.translate(tail[0],tail[1]);g.scale(s,s);g.translate(-tail[0],-tail[1]);g.globalAlpha*=clamp(a*3);
