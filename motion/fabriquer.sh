@@ -43,7 +43,7 @@ VOIXJS=$DIR/voix_$D.js
 if [ "$EMISSION" = top10 ]; then
   echo "window.VOIX = null;" > "$VOIXJS"
   node motion/outils.js lignes "$DIR/$PAGE?d=$D" > "$TMP/lignes.json"
-  python3 -c "import piper, parselmouth" 2>/dev/null || pip install -q piper-tts praat-parselmouth
+  python3 -c "import piper, parselmouth" 2>/dev/null || pip install -q piper-tts praat-parselmouth   # parselmouth : relief (désactivé, D137)
   python3 motion/voix.py "$TMP/lignes.json" "$VOIXJS" "$TMP/voix"
 fi
 node motion/outils.js apercu "$DIR/$PAGE?d=$D" "$TMP/apercu.jpg"

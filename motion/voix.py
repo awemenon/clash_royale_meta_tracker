@@ -22,7 +22,7 @@ HF = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
 VOIX = {
     # « Jessica » : diction presque naturelle (debit 0,9, rythme régulier), puis tout le son accéléré de 15 % (D135)
     "biche": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
-              "relief": 1.6},   # écarts de hauteur ×1,6 autour de la moyenne : intonation moins plate (D136)
+              "relief": 1.0},   # 1 = intonation d'origine ; ×1,6 essayé puis retiré : nombres et rangs mal dits (D137)
 }
 FPS = 30
 
