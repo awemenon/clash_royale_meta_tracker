@@ -8,6 +8,7 @@
   « 12e » → « douzième », « +0,4 pt » → « plus 0,4 point »…
 - Diction (D135) : la voix parle à un débit presque naturel, puis l'enregistrement entier est accéléré sans changer
   la hauteur (ffmpeg atempo) ; plus de coupe dans les silences internes (effet saccadé), seulement aux deux bouts.
+- Intonation (D136) : les montées et descentes de la voix sont amplifiées (Praat, via praat-parselmouth) avant l'accélération.
 Le modèle de voix (~75 Mo) est téléchargé au premier usage dans motion/voix/modeles/ (non versionné).
 """
 import json, os, re, subprocess, sys, urllib.request, wave, warnings
@@ -20,7 +21,8 @@ HF = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
 # Une voix par présentateur : modèle, locuteur, débit (length_scale < 1 = plus rapide).
 VOIX = {
     # « Jessica » : diction presque naturelle (debit 0,9, rythme régulier), puis tout le son accéléré de 15 % (D135)
-    "biche": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15},
+    "biche": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
+              "relief": 1.6},   # écarts de hauteur ×1,6 autour de la moyenne : intonation moins plate (D136)
 }
 FPS = 30
 
@@ -100,6 +102,22 @@ def rogne(a, sr):
     if not len(idx): return a
     m = int(.03 * sr); return a[max(0, idx[0] - m): idx[-1] + m]
 
+def relief(a, sr, k):
+    """Élargit les écarts de hauteur autour de la hauteur moyenne (k > 1 : intonation moins plate), timbre et débit inchangés."""
+    if k == 1: return a
+    import parselmouth
+    from parselmouth.praat import call
+    s = parselmouth.Sound(a.astype(float) / 32768, sr)
+    m = call(s, "To Manipulation", 0.01, 120, 450); pt = call(m, "Extract pitch tier")
+    f = s.to_pitch(0.01, 120, 450).selected_array["frequency"]; f = f[f > 0]
+    if not len(f): return a
+    mu = np.exp(np.log(f).mean())
+    for i in range(1, int(call(pt, "Get number of points")) + 1):
+        t = call(pt, "Get time from index", i); hz = call(pt, "Get value at index", i)
+        call(pt, "Remove point", i); call(pt, "Add point", t, mu * (hz / mu) ** k)
+    call([pt, m], "Replace pitch tier")
+    return (np.clip(call(m, "Get resynthesis (overlap-add)").values[0], -1, 1) * 32767).astype(np.int16)
+
 def accelere(a, sr, tempo):
     if tempo == 1: return a
     r = subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "s16le", "-ar", str(sr), "-ac", "1", "-i", "-",
@@ -128,7 +146,7 @@ def main():
         sr = chunks[0].sample_rate
         pause = np.zeros(int(.25 * sr), np.int16)                  # entre deux phrases
         a = np.concatenate([np.concatenate([c.audio_int16_array, pause]) for c in chunks])
-        a = accelere(rogne(a, sr), sr, cfg.get("tempo", 1))
+        a = accelere(relief(rogne(a, sr), sr, cfg.get("relief", 1)), sr, cfg.get("tempo", 1))
         with wave.open(os.path.join(dossier, L["id"] + ".wav"), "wb") as w:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(a.tobytes())
         res[L["id"]] = {"d": round(len(a) / sr, 3), "env": enveloppe(a, sr), "oral": texte}

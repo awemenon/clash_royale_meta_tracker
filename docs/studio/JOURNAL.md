@@ -224,3 +224,4 @@
 | 2026-12-04 | Top 10 du 03/12 refait **avec la voix de la Biche** (Piper, Jessica +18 %, D133), 96,2 s. |
 | 2026-12-04 | Top 10 du 03/12 refait : la Biche dit des phrases naturelles, distinctes des bulles (D134), « une place », 104,7 s. |
 | 2026-12-04 | Top 10 du 03/12 refait avec la diction fluide (réglage C, D135), 109,8 s. |
+| 2026-12-04 | Top 10 du 03/12 refait avec l'intonation en relief (D136), 109,4 s. |
