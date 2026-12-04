@@ -265,11 +265,17 @@ window.JOUR = {
  "OUT_OF_TOP": [
   {
    "name": "Sorcier de glace",
-   "rank": 12
+   "rank": 12,
+   "key": "ice-wizard",
+   "prev_rank": 9,
+   "usage": 0.136576
   },
   {
    "name": "Tornade",
-   "rank": 11
+   "rank": 11,
+   "key": "tornado",
+   "prev_rank": 10,
+   "usage": 0.138553
   }
  ]
 };

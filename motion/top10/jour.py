@@ -51,7 +51,9 @@ def main(day):
                     "elixir": api["elixirCost"], "rarity": api["rarity"], "type": m.get("type", "troop"),
                     **fields(c), "prev": {"rank": pr, **fields(pc)}})
     top = {r["id"] for r in out}
-    out_of_top = [{"name": (META.get(str(cid), {}).get("fr") or sp["cards"][str(cid)]["name"]), "rank": rk[cid][0]}
+    out_of_top = [{"name": (META.get(str(cid), {}).get("fr") or sp["cards"][str(cid)]["name"]), "rank": rk[cid][0],
+                   "key": META.get(str(cid), {}).get("key") or slug(sp["cards"][str(cid)]["name"]),
+                   "prev_rank": r, "usage": round(rk[cid][1]["usage"], 6)}
                   for cid, (r, _) in sorted(rkp.items(), key=lambda x: x[1][0]) if r <= 10 and cid not in top]
     cal, calp = s["calibration"]["days"][day], sp["calibration"]["days"][prev]
     data = {"DAY": day, "PREV": prev, "CI_Z": 1.96,
