@@ -18,3 +18,6 @@ data/raw/
 
 # planches d’aperçu des vidéos (motion/fabriquer.sh --apercu)
 motion/*/apercu_*.jpg
+
+# modèles de voix Piper (téléchargés au premier usage par motion/voix.py)
+motion/voix/modeles/

@@ -1,0 +1,120 @@
+"""Voix des présentateurs (synthèse vocale locale et gratuite : Piper, voix françaises de rhasspy/piper-voices).
+
+`python3 motion/voix.py <lignes.json> <sortie voix_<date>.js> <dossier wav>`
+- lignes.json : [{"id": ..., "texte": "...", "voix": "biche"}] (produit par `node motion/outils.js lignes <page>`).
+- Écrit un wav par réplique dans <dossier wav> et `window.VOIX = {lines: {id: {d, env}}}` dans le .js :
+  d = durée en secondes, env = bouche ouverte (« 1 ») ou fermée (« 0 ») à 30 images/s, pour animer la bouche.
+- Le texte affiché dans la bulle est réécrit pour l'oral (oral()) : « Top 10 » → « Top disse », « n°9 » → « numéro 9 »,
+  « 12e » → « douzième », « +0,4 pt » → « plus 0,4 point »…
+- Les petits trous en milieu de phrase (hésitation de la voix avant une consonne) sont raccourcis (D133).
+Le modèle de voix (~75 Mo) est téléchargé au premier usage dans motion/voix/modeles/ (non versionné).
+"""
+import json, os, re, subprocess, sys, urllib.request, wave, warnings
+import numpy as np
+
+warnings.filterwarnings("ignore")
+HERE = os.path.dirname(os.path.abspath(__file__))
+MODELES = os.path.join(HERE, "voix", "modeles")
+HF = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
+# Une voix par présentateur : modèle, locuteur, débit (length_scale < 1 = plus rapide).
+VOIX = {
+    "biche": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 0, "debit": 0.78},  # « Jessica », +18 %
+}
+FPS = 30
+
+def modele(chemin):
+    os.makedirs(MODELES, exist_ok=True)
+    base = os.path.join(MODELES, os.path.basename(chemin))
+    for ext in (".onnx", ".onnx.json"):
+        if not os.path.exists(base + ext):
+            print("téléchargement de la voix :", os.path.basename(chemin) + ext, file=sys.stderr)
+            urllib.request.urlretrieve(HF + chemin + ext, base + ext + ".part"); os.replace(base + ext + ".part", base + ext)
+    return base + ".onnx"
+
+# ---- Texte écrit → texte oral ----
+UNITES = "zéro un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize".split()
+DIZ = {2: "vingt", 3: "trente", 4: "quarante", 5: "cinquante", 6: "soixante", 8: "quatre-vingt"}
+def cardinal(n):
+    if n < 17: return UNITES[n]
+    if n < 20: return "dix-" + UNITES[n - 10]
+    d, u = divmod(n, 10)
+    if d in (7, 9): return (DIZ[d - 1] if d == 7 else "quatre-vingt") + ("-et-" if n == 71 else "-") + cardinal(10 + u)
+    if u == 0: return DIZ[d] + ("s" if d == 8 else "")
+    return DIZ[d] + ("-et-un" if u == 1 and d != 8 else "-" + UNITES[u])
+def ordinal(n):
+    if n == 1: return "premier"
+    c = cardinal(n) if n < 100 else str(n)
+    if c.endswith("cinq"): return c + "uième"
+    if c.endswith("neuf"): return c[:-1] + "vième"
+    if c.endswith("e") or c.endswith("s"): c = c[:-1]
+    return c + "ième"
+
+def oral(s):
+    s = s.replace(" ", " ").replace(" ", " ").replace("−", "-")
+    s = re.sub(r"\b[Tt]op 10\b", "Top disse", s)
+    s = re.sub(r"n°\s*(\d+)", r"numéro \1", s)
+    s = re.sub(r"\((\d+)(?:e|re)\)", lambda m: ", " + ordinal(int(m.group(1))) + ",", s)
+    s = re.sub(r"\b(\d+)(?:e|re)\b", lambda m: ordinal(int(m.group(1))), s)
+    s = re.sub(r"(\d+(?:,\d+)?) pt\b", lambda m: m.group(1) + (" points" if float(m.group(1).replace(",", ".")) >= 2 else " point"), s)
+    s = re.sub(r"(^|\s)\+(\d)", r"\1plus \2", s); s = re.sub(r"(^|\s)-(\d)", r"\1moins \2", s)
+    s = re.sub(r"(\d) (\d{3})\b", r"\1\2", s)                    # 31 103 → 31103 (lu « trente et un mille cent trois »)
+    s = re.sub(r"\s+([,.!?;:])", r"\1", s); s = re.sub(r",\s*,", ",", s); s = re.sub(r",\s*([.!?])", r"\1", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+# ---- Synthèse ----
+def silences(a, sr, seuil):
+    hop = sr // 100; e = np.sqrt(np.convolve(a.astype(float) ** 2, np.ones(hop) / hop, "same"))[::hop]
+    q = e < seuil; out = []; i = 0
+    while i < len(q):
+        if q[i]:
+            j = i
+            while j < len(q) and q[j]: j += 1
+            out.append((i * hop, j * hop)); i = j
+        else: i += 1
+    return out, e
+
+def nettoie(a, sr):
+    """Coupe le silence au début et à la fin ; raccourcit les trous internes : hésitation (< 0,2 s) → 0,05 s, pause de
+    ponctuation (≥ 0,2 s) → 0,22 s au plus."""
+    seuil = 0.03 * np.abs(a).max()
+    sil, _ = silences(a, sr, seuil); parts = []; k = 0
+    for i, j in sil:
+        L = (j - i) / sr
+        if i == 0: k = j; continue
+        if j >= len(a) - sr // 100: break
+        if L < 0.08: continue
+        garde = 0.05 if L < 0.2 else 0.22
+        parts.append(a[k:i + int(garde / 2 * sr)]); k = j - int(garde / 2 * sr)
+    fin = len(a)
+    if sil and sil[-1][1] >= len(a) - sr // 100: fin = sil[-1][0] + int(.03 * sr)
+    parts.append(a[k:fin]); return np.concatenate(parts)
+
+def enveloppe(a, sr):
+    hop = sr // FPS; n = len(a) // hop + 1
+    e = np.array([np.sqrt((a[i * hop:(i + 1) * hop].astype(float) ** 2).mean() if len(a[i * hop:(i + 1) * hop]) else 0) for i in range(n)])
+    o = e > 0.18 * e.max()
+    for i in range(1, len(o) - 1):                                # pas de battement image par image
+        if not o[i] and o[i - 1] and o[i + 1]: o[i] = True
+    return "".join("1" if x else "0" for x in o)
+
+def main():
+    lignes = json.load(open(sys.argv[1])); sortie, dossier = sys.argv[2], sys.argv[3]
+    os.makedirs(dossier, exist_ok=True)
+    from piper import PiperVoice, SynthesisConfig
+    charges = {}; res = {}
+    for L in lignes:
+        cfg = VOIX[L.get("voix", "biche")]
+        if cfg["modele"] not in charges: charges[cfg["modele"]] = PiperVoice.load(modele(cfg["modele"]))
+        v = charges[cfg["modele"]]; texte = oral(L["texte"])
+        chunks = list(v.synthesize(texte, syn_config=SynthesisConfig(speaker_id=cfg["locuteur"], length_scale=cfg["debit"])))
+        sr = chunks[0].sample_rate
+        pause = np.zeros(int(.25 * sr), np.int16)                  # entre deux phrases
+        a = np.concatenate([np.concatenate([nettoie(c.audio_int16_array, sr), pause]) for c in chunks])[: -len(pause)]
+        with wave.open(os.path.join(dossier, L["id"] + ".wav"), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(a.tobytes())
+        res[L["id"]] = {"d": round(len(a) / sr, 3), "env": enveloppe(a, sr), "oral": texte}
+        print(f"{L['id']:>10} {len(a) / sr:5.2f} s  {texte}", file=sys.stderr)
+    open(sortie, "w").write("window.VOIX = " + json.dumps({"lines": res}, ensure_ascii=False, indent=1) + ";\n")
+
+if __name__ == "__main__":
+    main()

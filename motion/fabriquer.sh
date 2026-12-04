@@ -38,10 +38,18 @@ print('cartes :',', '.join(c['name'] for c in cards))
 if en: print('ATTENTION nom français inconnu (ajouter dans motion/cartes.json) :',', '.join(en))
 if bad: print('ERREUR illustration manquante dans motion/portrait/img/ :',', '.join(bad)); sys.exit(1)
 PY
+# Voix (D133) : les répliques de la page sont lues par motion/voix.py (Top 10 seulement pour l'instant)
+VOIXJS=$DIR/voix_$D.js
+if [ "$EMISSION" = top10 ]; then
+  echo "window.VOIX = null;" > "$VOIXJS"
+  node motion/outils.js lignes "$DIR/$PAGE?d=$D" > "$TMP/lignes.json"
+  python3 -c "import piper" 2>/dev/null || pip install -q piper-tts
+  python3 motion/voix.py "$TMP/lignes.json" "$VOIXJS" "$TMP/voix"
+fi
 node motion/outils.js apercu "$DIR/$PAGE?d=$D" "$TMP/apercu.jpg"
 if [ "$APERCU" = 1 ]; then cp "$TMP/apercu.jpg" "$DIR/apercu_$D.jpg"; echo "planche : $DIR/apercu_$D.jpg (à relire, ne pas commiter)"; exit 0; fi
 node motion/outils.js timeline "$DIR/$PAGE?d=$D" > "$TMP/timeline.json"
-python3 "$DIR/audio.py" "$(cat "$TMP/timeline.json")" "$TMP/audio.wav"
+python3 "$DIR/audio.py" "$(cat "$TMP/timeline.json")" "$TMP/audio.wav" "$TMP/voix"
 node motion/portrait/render.js "../${DIR#motion/}/$PAGE?d=$D" "$PWD/$OUT" "$TMP/audio.wav" | tail -1
 ffprobe -v error -show_entries format=duration:stream=width,height -of csv=p=0 "$OUT" | tr '\n' ' '; echo
 echo "vidéo : $OUT"

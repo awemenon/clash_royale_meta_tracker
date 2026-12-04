@@ -5,7 +5,7 @@
 <script>
 // Date des données : ?d=AAAA-MM-JJ (défaut : 2026-11-28) ; charge jour_<date>.js produit par le script de données.
 window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-11-28";
-document.write('<script src="jour_'+window.DATE+'.js"><\/script>');
+document.write('<script src="jour_'+window.DATE+'.js"><\/script><script src="voix_'+window.DATE+'.js"><\/script>');
 </script>
 <script>
 // « Le Top 10 du jour » : le Top 10 quotidien en plateau, présenté par la Biche.
@@ -76,7 +76,8 @@ const SOLO={x:-140,desk:1240,s:.7,mouth:[226,930]};  // tête haute (oreilles) :
 function mouth(t){return Math.sin(t*21)+Math.sin(t*33+1.3)*.8>-.2;}
 function blink(t){return (t%3.7)<.13;}
 function biche(pose,t,talking,x=SOLO.x){
-  let k=pose; if(pose==="neutre"){k=talking&&mouth(t)?"parle":(blink(t)?"cligne":"neutre");}
+  const open=talking==="o"||(talking===true&&mouth(t));
+  let k=pose; if(pose==="neutre"){k=open?"parle":(blink(t)?"cligne":"neutre");}
   if(pose==="salut") k=Math.floor(t*3.2)%2?"salut2":"salut1";  // coucou : la main va et vient
   const im=IMG["biche_"+k],sz=1024*SOLO.s,br=1+.006*Math.sin(t*2.1);
   if(k==="enthousiaste") x+=70;  // bras levés : décalée pour que le poing gauche reste dans l'image
@@ -136,6 +137,14 @@ function poseFor(c){const rm=c.v.rank;
   if(rm.kind==="new") return "surprise"; if(rm.kind==="down"||c.v.usage==="down") return "desolee";
   if(c.rank===1) return "enthousiaste"; if(rm.kind==="up") return "rire"; return "clin";}
 
+// ---- Voix (D133) : répliques lues par motion/voix.py ; durées et bouche (env, 30 im/s) dans window.VOIX ----
+// Sans voix_<date>.js rempli, durées estimées et bouche animée au hasard (comme avant).
+const VX=(window.VOIX&&window.VOIX.lines)||{}, LINES=[];
+const plain=segs=>segs.map(x=>x[0]).join("");
+function line(id,segs){LINES.push({id,texte:plain(segs),voix:"biche"});return segs;}
+const vd=id=>VX[id]?VX[id].d:LINES.find(l=>l.id===id).texte.length*.06;
+function spk(id,u0,u,fb){const v=VX[id];if(!v)return fb;const k=Math.floor((u-u0)*30);return k>=0&&k<v.env.length&&v.env[k]==="1"?"o":"c";}
+
 // =====================================================================================
 // Scène « une carte » (u : temps local, D : durée, T : temps global)
 // =====================================================================================
@@ -178,9 +187,9 @@ function sceneCard(u,D,T,c){
     g.restore();sx+=w+12*k_;});
   g.restore();
   bug();rail(c.rank);
-  const talking=u>=1.9&&u<D-1.2, pose=u<1.9?"montre":(u<D-1.1?"neutre":poseFor(c));
+  const talking=spk("card"+c.rank,CARD_SAY,u,u>=1.9&&u<D-1.2), pose=u<1.9?"montre":(u<D-1.1?"neutre":poseFor(c));
   biche(pose,T,talking);
-  bubble(quote(c),330,990,SAFE_R-330,SOLO.mouth,p(u,1.9,2.2));
+  bubble(L["card"+c.rank],330,990,SAFE_R-330,SOLO.mouth,p(u,1.9,2.2));
   lowerThird(c.rank<=3?"LE PODIUM":"LE TOP 10 DU JOUR",`N°${c.rank} · ${c.name}`,"part des decks du Top 1000 qui contiennent la carte",p(u,.1,.55));
 }
 
@@ -269,8 +278,8 @@ function sceneIntro(u,D,T){
   text("par les 1000 meilleurs joueurs du monde",CX,SCR.y+395,{size:28,weight:500,color:MUTED,align:"center",alpha:p(u,1.3,1.8)});
   g.restore();
   bug();
-  biche(u>D-1.1?"clin":"neutre",T,u>1.2&&u<D-1.2);
-  bubble([K("Bonjour ! Voici le Top 10 des cartes les plus jouées du "),Au(DSHORT(J.DAY)),K(".")],330,990,SAFE_R-330,SOLO.mouth,p(u,1.1,1.4));
+  biche(u>D-1.1?"clin":"neutre",T,spk("intro",INTRO_SAY,u,u>1.2&&u<D-1.2));
+  bubble(L.intro,330,990,SAFE_R-330,SOLO.mouth,p(u,1.1,1.4));
   lowerThird("LE TOP 10 DU JOUR",DLONG(J.DAY),"Top 1000 mondial · Path of Legends",p(u,.4,.9));
 }
 function sceneContext(u,D,T){
@@ -282,15 +291,15 @@ function sceneContext(u,D,T){
   g.save();g.shadowColor="#5d7bff";g.shadowBlur=40;text(nfr(J.BATTLES*eOut(p(u,.3,2))),CX,s.y+152,{size:104,weight:900,align:"center",font:"Inter Display",alpha:a});g.restore();
   text("PARTIES",CX,s.y+194,{size:34,weight:800,color:GOLD,align:"center",spacing:10,alpha:a});
   {const d=J.BATTLES-J.PREV_BATTLES,k=d>0?"up":d<0?"down":"flat";movePill(k,`${dint(d)} · ${d>=0?"+":"−"}${fr(Math.abs(d)/J.PREV_BATTLES*100)} %`,CX,s.y+238,{size:26,alpha:eOut(p(u,1.4,1.8))});}
-  const b=p(u,3.6,4.2);
-  g.save();g.shadowColor=GOLD;g.shadowBlur=40;text(nfr(J.SIDES*eOut(p(u,3.7,5.2))),CX,s.y+352,{size:104,weight:900,color:GOLD,align:"center",font:"Inter Display",alpha:b});g.restore();
+  const c2=CTX2, b=p(u,c2-.2,c2+.4);
+  g.save();g.shadowColor=GOLD;g.shadowBlur=40;text(nfr(J.SIDES*eOut(p(u,c2-.1,c2+1.4))),CX,s.y+352,{size:104,weight:900,color:GOLD,align:"center",font:"Inter Display",alpha:b});g.restore();
   text("DECKS JOUÉS",CX,s.y+394,{size:34,weight:800,align:"center",spacing:8,alpha:b});
-  {const d=J.SIDES-J.PREV_SIDES,k=d>0?"up":d<0?"down":"flat";movePill(k,`${dint(d)} · ${d>=0?"+":"−"}${fr(Math.abs(d)/J.PREV_SIDES*100)} %`,CX,s.y+440,{size:26,alpha:eOut(p(u,5,5.4))});}
+  {const d=J.SIDES-J.PREV_SIDES,k=d>0?"up":d<0?"down":"flat";movePill(k,`${dint(d)} · ${d>=0?"+":"−"}${fr(Math.abs(d)/J.PREV_SIDES*100)} %`,CX,s.y+440,{size:26,alpha:eOut(p(u,c2+1.2,c2+1.6))});}
   g.restore();g.restore();
   bug();
-  biche("neutre",T,(u>.6&&u<3.4)||(u>3.9&&u<D-.6));
-  if(u<3.6) bubble([K(`Le ${DSHORT(J.DAY)}, on a analysé `),Au(`${nfr(J.BATTLES)} parties`),K(" du Top 1000 !")],330,990,SAFE_R-330,SOLO.mouth,p(u,.5,.8));
-  else bubble([K("Entre deux joueurs du Top 1000, une partie compte "),Au("2 decks"),K(" ; contre un autre joueur, 1 seul.")],330,990,SAFE_R-330,SOLO.mouth,p(u,3.8,4.1));
+  biche("neutre",T,u<c2-.2?spk("ctx1",.5,u,u>.6&&u<3.4):spk("ctx2",c2,u,u>c2+.1&&u<D-.6));
+  if(u<c2-.2) bubble(L.ctx1,330,990,SAFE_R-330,SOLO.mouth,p(u,.5,.8));
+  else bubble(L.ctx2,330,990,SAFE_R-330,SOLO.mouth,p(u,c2,c2+.3));
   lowerThird("LES CHIFFRES DU JOUR",`${nfr(J.SIDES)} decks joués`,`évolution par rapport au ${DSHORT(J.PREV)}`,1);
 }
 const OUT_T=7.4;   // début des sorties du Top 10 dans le résumé
@@ -333,36 +342,53 @@ function sceneRecap(u,D,T){
       text(`n°${o.prev_rank} → ${o.rank}e`,cx-44,cy+ch/2+66,{size:22,weight:800,color:MOVE.down.color,alpha:clamp(a)});});}
   g.restore();g.restore();
   bug();
-  const O=J.OUT_OF_TOP, nm=o=>`${o.name} (${o.rank}e)`;
-  biche(u>D-1.4?"clin":(O.length&&u>OUT_T&&u<OUT_T+.6?"desolee":"neutre"),T,(u>.6&&u<2.8)||(u>OUT_T+.6&&u<D-1.6));
-  if(u<3.2) bubble([K("Et voici le "),Au("classement complet"),K(" !")],330,990,SAFE_R-330,SOLO.mouth,p(u,.5,.8));
-  else if(u>=OUT_T) bubble(O.length?[K(O.length>1?"Quittent le Top 10 : ":"Quitte le Top 10 : "),Au(O.slice(0,-1).map(nm).join(", ")+(O.length>1?" et ":"")+nm(O[O.length-1])),K(".")]
-    :[K("Personne ne quitte le Top 10 aujourd'hui !")],330,990,SAFE_R-330,SOLO.mouth,p(u,OUT_T,OUT_T+.3));
+  const O=J.OUT_OF_TOP;
+  biche(u>D-1.4?"clin":(O.length&&u>OUT_T&&u<OUT_T+.6?"desolee":"neutre"),T,u<OUT_T?spk("rec1",.5,u,u>.6&&u<2.8):spk("recout",OUT_T+.6,u,u>OUT_T+.6&&u<D-1.6));
+  if(u<Math.max(3.2,.5+vd("rec1")+.4)) bubble(L.rec1,330,990,SAFE_R-330,SOLO.mouth,p(u,.5,.8));
+  else if(u>=OUT_T) bubble(L.recout,330,990,SAFE_R-330,SOLO.mouth,p(u,OUT_T,OUT_T+.3));
   const outs=J.OUT_OF_TOP.length?`Sortent du Top 10 : ${J.OUT_OF_TOP.map(o=>`${o.name} (${o.rank}e)`).join(", ")}`:"aucune sortie du Top 10";
   lowerThird("LE CLASSEMENT",`Top 10 du ${DSHORT(J.DAY)}`,`places gagnées / perdues depuis le ${DSHORT(J.PREV)} · ${outs}`,p(u,.1,.55));
 }
 function sceneOutro(u,D,T){
   g.drawImage(IMG.plateau,0,0,W,H);screenBase();
   g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,6);g.clip();g.save();wipe(u);
-  const L=SCR.x+50;
-  text("SOURCES & MÉTHODE",L,SCR.y+70,{size:34,weight:900,color:GOLD,spacing:3,font:"Inter Display"});
+  const XL=SCR.x+50;
+  text("SOURCES & MÉTHODE",XL,SCR.y+70,{size:34,weight:900,color:GOLD,spacing:3,font:"Inter Display"});
   ["Données : API officielle Clash Royale",`Top 1000 mondial · Path of Legends · ${DLONG(J.DAY)}`,`${nfr(J.BATTLES)} parties · ${nfr(J.SIDES)} decks joués`,
    "Pourcentages pondérés : un joueur très actif ne pèse pas plus",
    "Gris (●) : variation dans la marge d'incertitude (95 %)","Contenu de fan, non affilié à Supercell ni approuvé par Supercell"]
-   .forEach((l,i)=>text(l,L,SCR.y+130+i*50,{size:25,weight:500,color:i===5?MUTED:TXT,alpha:p(u,.3+i*.12,.6+i*.12),maxW:SAFE_R-L-20}));
+   .forEach((l,i)=>text(l,XL,SCR.y+130+i*50,{size:25,weight:500,color:i===5?MUTED:TXT,alpha:p(u,.3+i*.12,.6+i*.12),maxW:SAFE_R-XL-20}));
   g.restore();g.restore();
   bug();
-  biche(u>D-2.4?"salut":"neutre",T,u>.6&&u<D-2.5);
-  bubble([K("C'est tout pour aujourd'hui ! "),Au("À demain"),K(" pour un nouveau Top 10.")],330,990,SAFE_R-330,SOLO.mouth,p(u,.5,.8));
+  biche(u>D-2.4?"salut":"neutre",T,spk("outro",.5,u,u>.6&&u<D-2.5));
+  bubble(L.outro,330,990,SAFE_R-330,SOLO.mouth,p(u,.5,.8));
   lowerThird("LE TOP 10 DU JOUR","À demain !","Clash Royale Meta Tracker",1);
   const f=p(u,D-.8,D);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
 }
 
+// ---- Répliques (le texte de la bulle est aussi celui de la voix) ----
+const L={}, OUTS=J.OUT_OF_TOP||[], nm=o=>`${o.name} (${o.rank}e)`;
+L.intro=line("intro",[K("Bonjour à tous, et bienvenue au "),Au("Top 10 du jour"),K(" ! Voici les cartes les plus jouées le "),Au(DSHORT(J.DAY)),K(".")]);
+L.ctx1=line("ctx1",[K(`Le ${DSHORT(J.DAY)}, on a analysé `),Au(`${nfr(J.BATTLES)} parties`),K(" du Top 1000 !")]);
+L.ctx2=line("ctx2",[K("Entre deux joueurs du Top 1000, une partie compte "),Au("2 decks"),K(" ; contre un autre joueur, 1 seul.")]);
+for(let r=10;r>=1;r--) L["card"+r]=line("card"+r,quote(CARDS[r-1]));
+L.rec1=line("rec1",[K("Et voici le "),Au("classement complet"),K(" !")]);
+L.recout=line("recout",OUTS.length?[K(OUTS.length>1?"Quittent le Top 10 : ":"Quitte le Top 10 : "),Au(OUTS.slice(0,-1).map(nm).join(", ")+(OUTS.length>1?" et ":"")+nm(OUTS[OUTS.length-1])),K(".")]
+  :[K("Personne ne quitte le Top 10 aujourd'hui !")]);
+L.outro=line("outro",[K("C'est tout pour aujourd'hui ! "),Au("À demain"),K(" pour un nouveau Top 10.")]);
+window.LINES=LINES;
+// Début de chaque réplique dans sa scène ; la scène dure au moins le temps de la réplique.
+const INTRO_SAY=1.1, CARD_SAY=1.9, CTX2=Math.max(3.8,.5+vd("ctx1")+.4);
+
 // ---- Déroulé ----
 const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
-add(sceneGenerique,4);add(sceneIntro,6);add(sceneContext,8);
-for(let r=10;r>=1;r--) add(sceneCard,r<=3?6.5:5,CARDS[r-1]);
-add(sceneRecap,OUT_T+5);add(sceneOutro,6);
+const VOICE=[];const say=(id,u0)=>VOICE.push({id,t:T0+u0});
+say("intro",4+INTRO_SAY);
+add(sceneGenerique,4);add(sceneIntro,Math.max(6,INTRO_SAY+vd("intro")+1.4));
+say("ctx1",.5);say("ctx2",CTX2);add(sceneContext,Math.max(8,CTX2+vd("ctx2")+.8));
+for(let r=10;r>=1;r--){say("card"+r,CARD_SAY);add(sceneCard,Math.max(r<=3?6.5:5,CARD_SAY+vd("card"+r)+1.3),CARDS[r-1]);}
+say("rec1",.5);say("recout",OUT_T+.6);add(sceneRecap,Math.max(OUT_T+5,OUT_T+.6+vd("recout")+1.8));
+say("outro",.5);add(sceneOutro,Math.max(6,.5+vd("outro")+2.6));
 const T_END=T0;
 const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
   if(n==="sceneGenerique"){CUES.push({t:sc.t0+.3,k:"fanfare"});CUES.push({t:sc.t0+1.3,k:"up"});CUES.push({t:sc.t0+sc.D-1.1,k:"whoosh"});}
@@ -372,7 +398,7 @@ const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
     if(c.v.usage!=="flat") CUES.push({t:sc.t0+2.2,k:c.v.usage});
     if(c.rank===1) CUES.push({t:sc.t0+.3,k:"fanfare"});}
   if(n==="sceneRecap"){CUES.push({t:sc.t0+.6,k:"up"});if(J.OUT_OF_TOP.length)CUES.push({t:sc.t0+OUT_T+.5,k:"down"});}});
-window.TIMELINE={T_END,CUES,scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
+window.TIMELINE={T_END,CUES,VOICE:Object.keys(VX).length?VOICE:[],scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
 function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
   const sc=SC.find(s=>T>=s.t0&&T<s.t0+s.D)||SC[SC.length-1];sc.fn(T-sc.t0,sc.D,T,...sc.args);
 }

@@ -221,3 +221,4 @@
 | 2026-12-03 | Diagnostic du Dr Moustache refait : 14 poses de la Docteure (tenue de bloc, tampon, stéthoscope) puis message « notre proposition, pas une annonce de Supercell » rendu explicite partout (D131), 92,5 s. |
 | 2026-12-04 | Top 10 du 03/12 (88 s) : Squelettes toujours n°1 (34,4 %) ; entrées de Mamie sorcière (n°9) et Bouliste (n°10) ; sorties de Sorcier de glace (12e) et Tornade (11e) ; Boule de feu monte n°3 (+2) ; 31 103 decks (−3,4 %). Bulles : la ponctuation ne passe plus seule à la ligne, nombre et mot insécables. |
 | 2026-12-04 | Top 10 : le récapitulatif final dit aussi quelles cartes sortent du Top 10 (panneau « SORTENT DU TOP 10 » avec cartes et « n°X → Ye », bulle de la Biche ; « Aucune sortie » sinon) (D132). Top 10 du 03/12 refait, 90,9 s. |
+| 2026-12-04 | Top 10 du 03/12 refait **avec la voix de la Biche** (Piper, Jessica +18 %, D133), 96,2 s. |

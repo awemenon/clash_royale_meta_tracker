@@ -46,7 +46,7 @@ Le script écrit `motion/<top10|bourse>/apercu_<J>.jpg` (une image par scène ; 
 
 ## 3. Rendu (≈ 3 min), puis contrôle
 ```
-motion/fabriquer.sh top10 <J>        # → motion/top10/top10_du_jour_<J>.mp4 (≈ 93 s)
+motion/fabriquer.sh top10 <J>        # → motion/top10/top10_du_jour_<J>.mp4 (≈ 96 s, avec la voix de la Biche)
 motion/fabriquer.sh flash <J> ...    # → motion/bourse/flash_bourse_<J>.mp4 (≈ 95 s)
 motion/fabriquer.sh labo <dimanche>  # → motion/labo/labo_demolition_<dimanche>.mp4 (≈ 65 s)
 motion/fabriquer.sh curios <J>       # → motion/curios/bizarreries_<J>.mp4 (≈ 64 s)
@@ -55,7 +55,8 @@ motion/fabriquer.sh docteur <J>      # → motion/docteur/diagnostic_dr_moustach
 Extraire 3 ou 4 images (`ffmpeg -ss <t> -i <mp4> -frames:v 1 ...`) et les regarder : générique, une carte, classement.
 
 ## 4. Livrer
-- Commiter le `.js` de données et le `.mp4` (pas l'aperçu), message `motion/<top10|bourse>: vidéo du <J>`.
+- Commiter le `.js` de données et le `.mp4` (pas l'aperçu), message `motion/<top10|bourse>: vidéo du <J>`. Top 10 : commiter aussi `voix_<J>.js`.
+- Voix (Top 10, D133) : `motion/voix.py` lit chaque bulle avec Piper (voix « Jessica », débit +18 %), télécharge le modèle au premier usage depuis huggingface.co (environnement : `huggingface.co` et `*.hf.co` autorisés) ; le texte oral (« Top disse », « numéro », « douzième ») s'affiche dans la sortie du script : le relire.
 - Ajouter une ligne dans `docs/studio/JOURNAL.md` (date, émission, faits marquants : nouvelle n°1, entrées, sorties).
 - Pousser sur la branche de travail ; sur `main` seulement si l'humain l'a demandé.
 - Envoyer la vidéo à l'humain avec un résumé de 3 lignes.

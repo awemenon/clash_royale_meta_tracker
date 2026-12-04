@@ -1,5 +1,6 @@
 // Outils de fabrication des vidéos (appelés par motion/fabriquer.sh).
 //   node motion/outils.js timeline <page.html?d=...>            -> JSON de window.TIMELINE sur la sortie standard
+//   node motion/outils.js lignes <page.html?d=...>              -> JSON de window.LINES (répliques à faire lire par motion/voix.py)
 //   node motion/outils.js apercu <page.html?d=...> <sortie.jpg>  -> planche d'aperçu (une image par scène, à mi-scène)
 const {chromium}=require('playwright');const path=require('path');
 const [cmd,page,out]=process.argv.slice(2);
@@ -10,6 +11,7 @@ const [cmd,page,out]=process.argv.slice(2);
   try{await pg.evaluate(()=>window.ready);}catch(e){console.error('ERREUR de chargement (image ou police manquante ?) :',e.message,errs);process.exit(1);}
   const TL=await pg.evaluate(()=>window.TIMELINE);
   if(cmd==='timeline'){process.stdout.write(JSON.stringify(TL));}
+  else if(cmd==='lignes'){process.stdout.write(JSON.stringify(await pg.evaluate(()=>window.LINES||[])));}
   else if(cmd==='apercu'){ // une capture par scène, assemblées en planche (6 colonnes, 360×640)
     const shots=[];for(const s of TL.scenes){const t=s.t0+s.D*.7;await pg.evaluate(t=>render(t),t);
       shots.push((await pg.screenshot({type:'jpeg',quality:70})).toString('base64'));}
