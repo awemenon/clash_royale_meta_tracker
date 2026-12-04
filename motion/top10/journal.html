@@ -141,7 +141,7 @@ function poseFor(c){const rm=c.v.rank;
 // Sans voix_<date>.js rempli, durées estimées et bouche animée au hasard (comme avant).
 const VX=(window.VOIX&&window.VOIX.lines)||{}, LINES=[];
 const plain=segs=>segs.map(x=>x[0]).join("");
-function line(id,segs){LINES.push({id,texte:plain(segs),voix:"biche"});return segs;}
+function line(id,segs,dit){LINES.push({id,texte:dit||plain(segs),voix:"biche"});return segs;}   // dit : phrase parlée (sinon la bulle)
 const vd=id=>VX[id]?VX[id].d:LINES.find(l=>l.id===id).texte.length*.06;
 function spk(id,u0,u,fb){const v=VX[id];if(!v)return fb;const k=Math.floor((u-u0)*30);return k>=0&&k<v.env.length&&v.env[k]==="1"?"o":"c";}
 
@@ -366,16 +366,41 @@ function sceneOutro(u,D,T){
   const f=p(u,D-.8,D);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
 }
 
-// ---- Répliques (le texte de la bulle est aussi celui de la voix) ----
+// ---- Ce que dit la Biche (D134) : la bulle est faite pour être lue, la voix pour être écoutée ----
+// Phrases plus naturelles que la bulle, avec variantes (choix stable selon le jour et le rang) ; motion/voix.py convertit
+// ensuite « 9e » → « neuvième », « Top 10 » → « Top disse », « 1 place » → « une place ».
+const pick=(a,k)=>a[(k+(+J.DAY.slice(8)))%a.length];
+const environ=x=>{const v=x*100,f=Math.floor(v);return v-f<.5?`un peu plus de ${f} %`:`presque ${f+1} %`;};
+const places=k=>`${k} place${k>1?"s":""}`;
+function dit(c){const rm=c.v.rank,pl=/s$/.test(c.name),n=c.name,V=(a,b)=>pl?b:a,r=c.rank;
+  if(rm.kind==="new") return pick([`Grosse surprise : ${n} ${V("fait","font")} son entrée, directement à la ${r}e place !`,
+    `Ça bouge : ${n} ${V("débarque","débarquent")} dans le Top 10, directement à la ${r}e place !`],r);
+  if(r===1&&rm.kind==="flat") return `Et à la première place, sans surprise, ${n} ${V("garde","gardent")} la couronne, avec ${environ(c.usage)} des decks !`;
+  if(r===1) return `Et à la première place, ${n} ${V("prend","prennent")} la tête du classement, avec ${environ(c.usage)} des decks !`;
+  if(rm.kind==="up") return pick([`${n} ${V("gagne","gagnent")} ${places(rm.d)}, et ${V("passe","passent")} ${r}e.`,
+    `Belle progression pour ${n}, qui ${V("monte","montent")} de ${places(rm.d)} !`],r);
+  if(rm.kind==="down") return pick([`${n} ${V("recule","reculent")} de ${places(-rm.d)}, et ${V("se retrouve","se retrouvent")} ${r}e.`,
+    `Petite baisse pour ${n}, qui ${V("perd","perdent")} ${places(-rm.d)}.`],r);
+  if(c.v.usage!=="flat") return `${n} ne ${V("bouge","bougent")} pas, mais ${V("apparaît","apparaissent")} dans un peu ${c.v.usage==="up"?"plus":"moins"} de decks qu'hier.`;
+  return pick([`${n} ${V("reste","restent")} ${r}e, dans ${environ(c.usage)} des decks.`,`Toujours ${r}e pour ${n}, avec ${environ(c.usage)} des decks.`],r);}
+
+// ---- Répliques : bulle (lue à l'écran) et phrase dite ----
 const L={}, OUTS=J.OUT_OF_TOP||[], nm=o=>`${o.name} (${o.rank}e)`;
-L.intro=line("intro",[K("Bonjour à tous, et bienvenue au "),Au("Top 10 du jour"),K(" ! Voici les cartes les plus jouées le "),Au(DSHORT(J.DAY)),K(".")]);
-L.ctx1=line("ctx1",[K(`Le ${DSHORT(J.DAY)}, on a analysé `),Au(`${nfr(J.BATTLES)} parties`),K(" du Top 1000 !")]);
-L.ctx2=line("ctx2",[K("Entre deux joueurs du Top 1000, une partie compte "),Au("2 decks"),K(" ; contre un autre joueur, 1 seul.")]);
-for(let r=10;r>=1;r--) L["card"+r]=line("card"+r,quote(CARDS[r-1]));
-L.rec1=line("rec1",[K("Et voici le "),Au("classement complet"),K(" !")]);
+L.intro=line("intro",[K("Bonjour à tous, et bienvenue au "),Au("Top 10 du jour"),K(" ! Voici les cartes les plus jouées le "),Au(DSHORT(J.DAY)),K(".")],
+  `Bonjour à tous, et bienvenue au Top 10 du jour ! On regarde ensemble les cartes les plus jouées le ${DSHORT(J.DAY)}.`);
+L.ctx1=line("ctx1",[K(`Le ${DSHORT(J.DAY)}, on a analysé `),Au(`${nfr(J.BATTLES)} parties`),K(" du Top 1000 !")],
+  `Pour ça, on a épluché ${nfr(J.BATTLES)} parties jouées par le Top 1000.`);
+L.ctx2=line("ctx2",[K("Entre deux joueurs du Top 1000, une partie compte "),Au("2 decks"),K(" ; contre un autre joueur, 1 seul.")],
+  `Et quand deux joueurs du Top 1000 s'affrontent, on compte les deux decks : ça fait ${nfr(J.SIDES)} decks au total.`);
+for(let r=10;r>=1;r--) L["card"+r]=line("card"+r,quote(CARDS[r-1]),dit(CARDS[r-1]));
+L.rec1=line("rec1",[K("Et voici le "),Au("classement complet"),K(" !")],"Et maintenant, voici le classement complet !");
+const auRevoir=o=>`${o.name}, qui tombe à la ${o.rank}e place`;
 L.recout=line("recout",OUTS.length?[K(OUTS.length>1?"Quittent le Top 10 : ":"Quitte le Top 10 : "),Au(OUTS.slice(0,-1).map(nm).join(", ")+(OUTS.length>1?" et ":"")+nm(OUTS[OUTS.length-1])),K(".")]
-  :[K("Personne ne quitte le Top 10 aujourd'hui !")]);
-L.outro=line("outro",[K("C'est tout pour aujourd'hui ! "),Au("À demain"),K(" pour un nouveau Top 10.")]);
+  :[K("Personne ne quitte le Top 10 aujourd'hui !")],
+  OUTS.length?`Côté sorties, on dit au revoir à ${OUTS.slice(0,-1).map(auRevoir).join(", à ")}${OUTS.length>1?", et à ":""}${auRevoir(OUTS[OUTS.length-1])}.`
+  :"Et aujourd'hui, personne ne quitte le Top 10 !");
+L.outro=line("outro",[K("C'est tout pour aujourd'hui ! "),Au("À demain"),K(" pour un nouveau Top 10.")],
+  "C'est tout pour aujourd'hui ! On se retrouve demain pour un nouveau Top 10. Salut !");
 window.LINES=LINES;
 // Début de chaque réplique dans sa scène ; la scène dure au moins le temps de la réplique.
 const INTRO_SAY=1.1, CARD_SAY=1.9, CTX2=Math.max(3.8,.5+vd("ctx1")+.4);

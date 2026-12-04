@@ -222,3 +222,4 @@
 | 2026-12-04 | Top 10 du 03/12 (88 s) : Squelettes toujours n°1 (34,4 %) ; entrées de Mamie sorcière (n°9) et Bouliste (n°10) ; sorties de Sorcier de glace (12e) et Tornade (11e) ; Boule de feu monte n°3 (+2) ; 31 103 decks (−3,4 %). Bulles : la ponctuation ne passe plus seule à la ligne, nombre et mot insécables. |
 | 2026-12-04 | Top 10 : le récapitulatif final dit aussi quelles cartes sortent du Top 10 (panneau « SORTENT DU TOP 10 » avec cartes et « n°X → Ye », bulle de la Biche ; « Aucune sortie » sinon) (D132). Top 10 du 03/12 refait, 90,9 s. |
 | 2026-12-04 | Top 10 du 03/12 refait **avec la voix de la Biche** (Piper, Jessica +18 %, D133), 96,2 s. |
+| 2026-12-04 | Top 10 du 03/12 refait : la Biche dit des phrases naturelles, distinctes des bulles (D134), « une place », 104,7 s. |

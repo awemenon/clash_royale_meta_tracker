@@ -46,12 +46,15 @@ def ordinal(n):
     c = cardinal(n) if n < 100 else str(n)
     if c.endswith("cinq"): return c + "uième"
     if c.endswith("neuf"): return c[:-1] + "vième"
-    if c.endswith("e") or c.endswith("s"): c = c[:-1]
+    if c.endswith("e") or c.endswith("vingts"): c = c[:-1]     # quatre → quatrième, quatre-vingts → quatre-vingtième (trois garde son s)
     return c + "ième"
 
 def oral(s):
     s = s.replace(" ", " ").replace(" ", " ").replace("−", "-")
     s = re.sub(r"\b[Tt]op 10\b", "Top disse", s)
+    s = re.sub(r"\b1 (place|partie|carte|fois)\b", r"une \1", s)       # « 1 place » → « une place »
+    s = re.sub(r"\b1re\b", "première", s)
+    s = re.sub(r"\bde (une?)\b", r"d'\1", s)                         # « recule de une place » → « recule d'une place »
     s = re.sub(r"n°\s*(\d+)", r"numéro \1", s)
     s = re.sub(r"\((\d+)(?:e|re)\)", lambda m: ", " + ordinal(int(m.group(1))) + ",", s)
     s = re.sub(r"\b(\d+)(?:e|re)\b", lambda m: ordinal(int(m.group(1))), s)
