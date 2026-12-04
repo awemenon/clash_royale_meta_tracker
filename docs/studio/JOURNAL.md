@@ -223,3 +223,4 @@
 | 2026-12-04 | Top 10 : le récapitulatif final dit aussi quelles cartes sortent du Top 10 (panneau « SORTENT DU TOP 10 » avec cartes et « n°X → Ye », bulle de la Biche ; « Aucune sortie » sinon) (D132). Top 10 du 03/12 refait, 90,9 s. |
 | 2026-12-04 | Top 10 du 03/12 refait **avec la voix de la Biche** (Piper, Jessica +18 %, D133), 96,2 s. |
 | 2026-12-04 | Top 10 du 03/12 refait : la Biche dit des phrases naturelles, distinctes des bulles (D134), « une place », 104,7 s. |
+| 2026-12-04 | Top 10 du 03/12 refait avec la diction fluide (réglage C, D135), 109,8 s. |

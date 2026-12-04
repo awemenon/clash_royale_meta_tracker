@@ -6,7 +6,8 @@
   d = durée en secondes, env = bouche ouverte (« 1 ») ou fermée (« 0 ») à 30 images/s, pour animer la bouche.
 - Le texte affiché dans la bulle est réécrit pour l'oral (oral()) : « Top 10 » → « Top disse », « n°9 » → « numéro 9 »,
   « 12e » → « douzième », « +0,4 pt » → « plus 0,4 point »…
-- Les petits trous en milieu de phrase (hésitation de la voix avant une consonne) sont raccourcis (D133).
+- Diction (D135) : la voix parle à un débit presque naturel, puis l'enregistrement entier est accéléré sans changer
+  la hauteur (ffmpeg atempo) ; plus de coupe dans les silences internes (effet saccadé), seulement aux deux bouts.
 Le modèle de voix (~75 Mo) est téléchargé au premier usage dans motion/voix/modeles/ (non versionné).
 """
 import json, os, re, subprocess, sys, urllib.request, wave, warnings
@@ -18,7 +19,8 @@ MODELES = os.path.join(HERE, "voix", "modeles")
 HF = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
 # Une voix par présentateur : modèle, locuteur, débit (length_scale < 1 = plus rapide).
 VOIX = {
-    "biche": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 0, "debit": 0.78},  # « Jessica », +18 %
+    # « Jessica » : diction presque naturelle (debit 0,9, rythme régulier), puis tout le son accéléré de 15 % (D135)
+    "biche": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15},
 }
 FPS = 30
 
@@ -92,6 +94,18 @@ def nettoie(a, sr):
     if sil and sil[-1][1] >= len(a) - sr // 100: fin = sil[-1][0] + int(.03 * sr)
     parts.append(a[k:fin]); return np.concatenate(parts)
 
+def rogne(a, sr):
+    """Coupe seulement le silence au début et à la fin (garde 30 ms)."""
+    idx = np.nonzero(np.abs(a) > 0.03 * np.abs(a).max())[0]
+    if not len(idx): return a
+    m = int(.03 * sr); return a[max(0, idx[0] - m): idx[-1] + m]
+
+def accelere(a, sr, tempo):
+    if tempo == 1: return a
+    r = subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "s16le", "-ar", str(sr), "-ac", "1", "-i", "-",
+                        "-af", f"atempo={tempo}", "-f", "s16le", "-"], input=a.tobytes(), capture_output=True, check=True)
+    return np.frombuffer(r.stdout, np.int16)
+
 def enveloppe(a, sr):
     hop = sr // FPS; n = len(a) // hop + 1
     e = np.array([np.sqrt((a[i * hop:(i + 1) * hop].astype(float) ** 2).mean() if len(a[i * hop:(i + 1) * hop]) else 0) for i in range(n)])
@@ -109,10 +123,12 @@ def main():
         cfg = VOIX[L.get("voix", "biche")]
         if cfg["modele"] not in charges: charges[cfg["modele"]] = PiperVoice.load(modele(cfg["modele"]))
         v = charges[cfg["modele"]]; texte = oral(L["texte"])
-        chunks = list(v.synthesize(texte, syn_config=SynthesisConfig(speaker_id=cfg["locuteur"], length_scale=cfg["debit"])))
+        chunks = list(v.synthesize(texte, syn_config=SynthesisConfig(speaker_id=cfg["locuteur"], length_scale=cfg["debit"],
+                                                                     noise_w_scale=cfg.get("regularite"))))
         sr = chunks[0].sample_rate
         pause = np.zeros(int(.25 * sr), np.int16)                  # entre deux phrases
-        a = np.concatenate([np.concatenate([nettoie(c.audio_int16_array, sr), pause]) for c in chunks])[: -len(pause)]
+        a = np.concatenate([np.concatenate([c.audio_int16_array, pause]) for c in chunks])
+        a = accelere(rogne(a, sr), sr, cfg.get("tempo", 1))
         with wave.open(os.path.join(dossier, L["id"] + ".wav"), "wb") as w:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(a.tobytes())
         res[L["id"]] = {"d": round(len(a) / sr, 3), "env": enveloppe(a, sr), "oral": texte}
