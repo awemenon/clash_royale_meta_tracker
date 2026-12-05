@@ -113,7 +113,9 @@
 | L66 | Spec v2.9 : M45 « sombre si préférence sombre ou indisponible », ordre clavier de l'en-tête (D80) | game-designer | fait | `docs/GDD.md` v2.9 (complément 2) relu : thème initial et ordre clavier ; aucun texte visible changé |
 | L64 | Spec : bascule de thème dans §10 (textes, comportement, critères) | game-designer | fait | `docs/GDD.md` v2.9 relue : M45, texte S5, critères §10.9 ; D79 |
 | L65 | Texte S5 « Vie privée » (M45), constantes `SITE_THEME_*`, tests « stockage » ajustés, B11 (`SeriesChart` lit `CHART.axis`) | gameplay-developer | fait | `128a5c8` : texte S5 (`PRIVACY_THEME_NOTICE`), constantes `SITE_THEME_*`, contrôle « stockage limité à `theme` après clic » dans `check:dist`, B11 testé ; 96 tests vitest et `check:dist` verts sur HEAD + lot (agent) |
-| L99 | Proposition « bilan de saison » (v0.2.1) : rétention en 3 étages, contenu du bilan, garde de purge, calendrier — en attente de l'avis de l'humain (Q55) | director | proposé | Q55 ; aucun lot lancé |
+| L99 | Proposition « bilan de saison » (v0.2.1) | director | fait | Q55 validée par l'humain → D139 |
+| L100 | Spec v2.16 : bilan de saison (contenu chiffré, règles de comparabilité entre saisons, garde de purge, besoin J21) | game-designer | en cours | D139 |
+| L101 | Étude technique du bilan de saison : calcul par rejeu de l'archive, format, stockage, déplacement des snapshots, garde de purge, mesure du quota — `docs/etudes/BILAN_SAISON_TECHNIQUE.md` | game-architect | en cours | D139 |
 
 ## Prochaines étapes
 1. ~~Ouverture du site public~~ **faite le 2026-11-19** (run `site-data.yml` 44521610919 : 123 cartes, D = 18/11, commit de `data/`, Deploy Hook) ; vérification visuelle par l'humain. Historique : job cron-job.org de 03:50 UTC créé par l'humain (2026-11-18). Le 19/11 : le director vérifie que le 18/11 est valide dans `quality_daily`, l'humain pose `SITE_DATA_ENABLED = true`, le director lance la première exécution de `site-data.yml`.

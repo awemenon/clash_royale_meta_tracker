@@ -228,3 +228,4 @@
 | 2026-12-04 | Top 10 du 03/12 refait sans le relief d'intonation (D137, retour au réglage C). |
 | 2026-12-05 | Top 10 du 04/12 (117,9 s, voix ponctuée D138) : Squelettes toujours n°1 (33,4 %) ; retours de Sorcier de glace (n°10) et Tornade (n°9) ; sorties de Mamie sorcière (12e) et Bouliste (11e) ; Canon +1 (n°6), La bûche −1 (n°7) ; 33 886 decks (+8,9 %). |
 | 2026-12-05 | Demande de l'humain : archivage des saisons. État relevé (purge de novembre le 10/12, archive brute complète, decks non conservés) ; proposition « bilan de saison » soumise (Q55, L99). Aucun lot lancé. |
+| 2026-12-05 | Q55 validée (D139). Lancés en parallèle : L100 (game-designer, spec du bilan de saison) et L101 (game-architect, étude technique). |
