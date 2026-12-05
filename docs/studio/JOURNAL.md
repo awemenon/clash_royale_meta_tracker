@@ -226,3 +226,4 @@
 | 2026-12-04 | Top 10 du 03/12 refait avec la diction fluide (réglage C, D135), 109,8 s. |
 | 2026-12-04 | Top 10 du 03/12 refait avec l'intonation en relief (D136), 109,4 s. |
 | 2026-12-04 | Top 10 du 03/12 refait sans le relief d'intonation (D137, retour au réglage C). |
+| 2026-12-05 | Top 10 du 04/12 (117,9 s, voix ponctuée D138) : Squelettes toujours n°1 (33,4 %) ; retours de Sorcier de glace (n°10) et Tornade (n°9) ; sorties de Mamie sorcière (12e) et Bouliste (11e) ; Canon +1 (n°6), La bûche −1 (n°7) ; 33 886 decks (+8,9 %). |
