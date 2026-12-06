@@ -1638,3 +1638,126 @@ def test_cli_last_run_trop_tot_et_manifeste(cli_world, capsys):
     assert ss.run_compute(origin, season_id="2026-11", archives_dir=out, root=root, now=now,
                           manifest=manifest) == 1
     assert "manifeste" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
+# T67 — calcul automatique : bilan dû (M59, ARCHITECTURE §12.6)
+# ---------------------------------------------------------------------------
+
+
+def test_bilan_du_decembre_le_7_janvier_a_3h50():
+    """2026-12 (gardée) : dû le 2027-01-07 03:50 (analyse de D = 06/01 = d_R + 2 : garde de gel levée),
+    pas le 06/01 (D = 05/01) ; plus dû une fois le témoin écrit ; toujours dû les jours suivants sans
+    témoin (la purge est différée par la garde de bilan : chaque exécution réessaie)."""
+    jan7 = datetime(2027, 1, 7, 3, 50, tzinfo=UTC)
+    jan6 = datetime(2027, 1, 6, 3, 50, tzinfo=UTC)
+    assert ss.freeze_lift_day(jan7) == date(2027, 1, 6)
+    assert ss.season_summary_due(jan7, True, date(2027, 1, 6), False) == "2026-12"
+    assert ss.season_summary_due(jan6, True, date(2027, 1, 5), False) is None
+    assert ss.season_summary_due(jan7, True, date(2027, 1, 6), True) is None
+    # sans ligne de la saison en cours, ou garde non levée : pas dû
+    assert ss.season_summary_due(jan7, True, None, False) is None
+    assert ss.season_summary_due(jan7, True, date(2027, 1, 5), False) is None
+    # sans ligne card_daily_totals de 2026-12 : rien à figer, pas dû
+    assert ss.season_summary_due(jan7, False, date(2027, 1, 6), False) is None
+    # après 08:00 et des jours plus tard : toujours dû tant qu'aucun témoin (saison ≥ SEASON_SUMMARY_GUARD_FROM)
+    for t in (datetime(2027, 1, 7, 8, 17, tzinfo=UTC), datetime(2027, 1, 20, 3, 50, tzinfo=UTC),
+              datetime(2027, 1, 31, 23, 59, tzinfo=UTC)):
+        assert ss.season_summary_due(t, True, t.date() - timedelta(days=1), False) == "2026-12", t
+    # avant le reset du 2027-01-04 08:00, la saison en cours est 2026-12 : on parle de 2026-11
+    before_reset = datetime(2027, 1, 4, 7, 59, tzinfo=UTC)
+    assert ss.season_summary_due(before_reset, True, date(2027, 1, 3), False) is None
+
+
+def test_bilan_du_novembre_seulement_le_10_decembre_avant_8h():
+    """2026-11 (hors garde, D143 (2)) : dû le 2026-12-10 avant 08:00 (garde de gel levée par D = 09/12),
+    plus dû à 08:00 (purge de 08:17) ni ensuite ; pas dû le 09/12 (D = 08/12)."""
+    assert config.SEASON_SUMMARY_GUARD_FROM == "2026-12"
+    dec9 = date(2026, 12, 9)
+    assert ss.season_summary_due(datetime(2026, 12, 10, 3, 50, tzinfo=UTC), True, dec9, False) == "2026-11"
+    assert ss.season_summary_due(datetime(2026, 12, 10, 7, 59, 59, tzinfo=UTC), True, dec9, False) == "2026-11"
+    assert ss.season_summary_due(datetime(2026, 12, 10, 8, 0, tzinfo=UTC), True, dec9, False) is None
+    assert ss.season_summary_due(datetime(2026, 12, 11, 3, 50, tzinfo=UTC), True, date(2026, 12, 10), False) is None
+    assert ss.season_summary_due(datetime(2026, 12, 9, 3, 50, tzinfo=UTC), True, date(2026, 12, 8), False) is None
+    assert ss.season_summary_due(datetime(2026, 12, 10, 3, 50, tzinfo=UTC), True, dec9, True) is None
+
+
+def test_bilan_du_refuse_un_datetime_naif():
+    with pytest.raises(ValueError):
+        ss.season_summary_due(datetime(2027, 1, 7, 3, 50), True, date(2027, 1, 6), False)
+
+
+class DueStorage:
+    """Stockage simulé : derniers jours `card_daily_totals` par saison et témoins ; lectures journalisées."""
+
+    def __init__(self, last_days: dict[str, date], witnesses: set[str] = frozenset()):
+        self.last_days, self.witnesses, self.reads = last_days, set(witnesses), []
+
+    def card_totals_last_day(self, season_id: str) -> date | None:
+        self.reads.append(("card_totals_last_day", season_id))
+        return self.last_days.get(season_id)
+
+    def get_season_summary(self, season_id: str) -> dict | None:
+        self.reads.append(("get_season_summary", season_id))
+        return {"season_id": season_id} if season_id in self.witnesses else None
+
+    def __getattr__(self, name):
+        raise AssertionError(f"lecture inattendue : {name}")  # ni battles, ni archives, ni écriture
+
+    def close(self) -> None:
+        pass
+
+
+def test_due_lectures_et_sortie(capsys):
+    """CLI `due` : `season=AAAA-MM` seul sur la sortie standard quand c'est dû, rien sinon (explication sur
+    la sortie d'erreur) ; lectures minimales (s'arrête sans ligne de s − 1 ou de s)."""
+    now = datetime(2027, 1, 7, 3, 50, tzinfo=UTC)
+    store = DueStorage({"2026-12": date(2027, 1, 3), "2027-01": date(2027, 1, 6)})
+    assert ss.run_due(store, now=now) == 0
+    out, err = capsys.readouterr()
+    assert out == "season=2026-12\n" and "2026-12" in err
+    assert store.reads == [("card_totals_last_day", "2026-12"), ("card_totals_last_day", "2027-01"),
+                           ("get_season_summary", "2026-12")]
+    store.witnesses.add("2026-12")
+    assert ss.run_due(store, now=now) == 0
+    out, err = capsys.readouterr()
+    assert out == "" and "témoin" in err
+    store = DueStorage({"2026-12": date(2027, 1, 3), "2027-01": date(2027, 1, 5)})
+    assert ss.run_due(store, now=datetime(2027, 1, 6, 3, 50, tzinfo=UTC)) == 0
+    out, err = capsys.readouterr()
+    assert out == "" and "garde de gel" in err
+    store = DueStorage({})
+    assert ss.run_due(store, now=now) == 0
+    assert capsys.readouterr().out == "" and store.reads == [("card_totals_last_day", "2026-12")]
+    store = DueStorage({"2026-12": date(2027, 1, 3)})
+    assert ss.run_due(store, now=now) == 0
+    assert capsys.readouterr().out == "" and len(store.reads) == 2
+    store = DueStorage({"2026-11": date(2026, 12, 6), "2026-12": date(2026, 12, 10)})
+    assert ss.run_due(store, now=datetime(2026, 12, 11, 3, 50, tzinfo=UTC)) == 0
+    out, err = capsys.readouterr()
+    assert out == "" and "purgée" in err
+
+
+def test_cli_due_stockage_fichiers(tmp_path, capsys):
+    """`python -m tracker.season_summary due --storage files` sur un vrai FileStorage : pas dû le 06/01 (dernière
+    ligne de 2027-01 au 05/01), dû le 07/01 après l'analyse de D = 06/01 ; aucune option `--season`."""
+    from tracker.storage.files import FileStorage
+
+    def analysed(d: date) -> None:
+        store = FileStorage(tmp_path / "db")
+        g = datetime(d.year, d.month, d.day, tzinfo=UTC) + timedelta(days=1, hours=4)
+        stats, totals = analyze.daily_rows(analyze.compute_daily(day_battles(d, [DECK_A, DECK_B])),
+                                           config.config_hash(), g)
+        store.upsert_card_daily([d], [r for r in stats if r["day"] == d], [r for r in totals if r["day"] == d])
+        store.close()
+
+    base = ["due", "--storage", "files", "--data-dir", str(tmp_path / "db"), "--now"]
+    analysed(date(2027, 1, 3))  # saison 2026-12 (reset du 2027-01-04 08:00)
+    analysed(date(2027, 1, 5))  # saison 2027-01
+    assert ss.main(base + ["2027-01-06T03:50:00Z"]) == 0
+    assert capsys.readouterr().out == ""
+    analysed(date(2027, 1, 6))
+    assert ss.main(base + ["2027-01-07T03:50:00Z"]) == 0
+    assert capsys.readouterr().out == "season=2026-12\n"
+    with pytest.raises(SystemExit):
+        ss.main(["due", "--season", "2026-12", "--storage", "postgres"])

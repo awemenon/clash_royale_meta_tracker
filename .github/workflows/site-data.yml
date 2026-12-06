@@ -7,6 +7,9 @@
 # Activation : variable de dépôt SITE_DATA_ENABLED=true (T36). Sans elle, ou hors de main, le job
 # est sauté : elle coupe le workflow sans commit, pour cron-job.org comme pour un lancement manuel.
 # Secrets : chacun n'est exposé qu'à l'étape qui en a besoin, jamais au job entier.
+# v0.2.1 (T67, M59, ARCHITECTURE §12.6) : après la publication, l'étape `due` dit si le bilan de la saison
+# précédente est dû ; le job `season-summary` appelle alors season-archive.yml (dry_run: false). Ni l'étape
+# `due` (continue-on-error) ni ce job (needs: publish) ne peuvent empêcher la publication du jour.
 name: Site data
 
 on:
@@ -24,6 +27,8 @@ jobs:
     if: vars.SITE_DATA_ENABLED == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      season_summary_due: ${{ steps.due.outputs.season }}  # AAAA-MM ou vide (T67)
     steps:
       - uses: actions/checkout@v7
         with:
@@ -54,6 +59,7 @@ jobs:
       # M41 : tables card_daily_stats / card_daily_totals pour D − 2 … D, puis data/snapshots/<D>.json
       # et data/site/series-<saison>.json, réécrits seulement si un champ autre que `computed_at` change.
       - name: Agrégats de cartes (tracker.analyze)
+        id: analyze
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: python -m tracker.analyze --storage postgres --root . --git-sha "$CODE_SHA"
@@ -91,3 +97,39 @@ jobs:
           curl -X POST "$VERCEL_DEPLOY_HOOK_URL" --fail --silent --show-error --output /dev/null \
             --max-time 30 --retry 3
           echo "déploiement de production demandé"
+
+      # T67, M59, §12.6 : bilan de la saison précédente dû ? (aucun témoin, garde de gel levée par l'analyse
+      # ci-dessus, saison gardée ou pas encore purgée). Dernière étape, après le commit et le Deploy Hook :
+      # la publication du jour est déjà faite. Lancée même si le commit ou le déploiement a échoué (le bilan
+      # ne dépend que de la base et des archives), jamais si l'analyse a échoué (garde de gel non relue).
+      # continue-on-error : un échec (base injoignable) n'est qu'une annotation, sans sortie, donc sans
+      # bilan ; l'exécution du lendemain réessaie tant que c'est dû.
+      - name: Bilan de saison dû (tracker.season_summary due)
+        id: due
+        if: ${{ !cancelled() && steps.analyze.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          python -m tracker.season_summary due --storage postgres | tee "$RUNNER_TEMP/due.txt"
+          season=$(sed -n 's/^season=\([0-9]\{4\}-[0-9]\{2\}\)$/\1/p' "$RUNNER_TEMP/due.txt" | head -n 1)
+          if [ -n "$season" ]; then
+            echo "season=$season" >> "$GITHUB_OUTPUT"
+            echo "bilan de saison $season dû : job season-summary lancé" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "aucun bilan de saison dû"
+          fi
+
+  # T67, §12.6 : bilan de saison par rejeu de l'archive, commit de data/seasons/ et témoin. needs: publish
+  # seulement pour lire la sortie `due` : son échec n'annule rien de la publication du jour (déjà commitée et
+  # déployée). Garde main redite ici (season-archive.yml la refait). Seul secret transmis : SUPABASE_DB_URL.
+  season-summary:
+    needs: publish
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.publish.outputs.season_summary_due != '' }}
+    uses: ./.github/workflows/season-archive.yml
+    with:
+      season_id: ${{ needs.publish.outputs.season_summary_due }}
+      dry_run: false
+      called: true
+    secrets:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}

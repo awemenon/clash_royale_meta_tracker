@@ -46,7 +46,12 @@ T63 (M58–M60, ARCHITECTURE §12.3–§12.5) :
   (4b) informatif sur l'état final.
 - **M50, M60** (`content_sha256`, `finalize`, `write_summary`) : empreinte sans `computed_at`,
   `inputs.source` ni `content_sha256` ; fichier de même empreinte non réécrit (D143 (3)).
-- **CLI** `compute` / `witness` (effets : stockage, archives, fichier) ; `due` relève de T67.
+- **CLI** `compute` / `witness` (effets : stockage, archives, fichier).
+
+T67 (M59, ARCHITECTURE §12.6) :
+
+- **Calcul automatique** (`season_summary_due`, pure ; `due_inputs`, `run_due`) : saison `s − 1` dont le
+  bilan est dû à l'instant `now` ; CLI `due`, lancée par `site-data.yml` après la publication du jour.
 
 Exclusion des jours invalides (M50) : elle vaut pour **toutes** les grandeurs (comptes entiers compris),
 sauf les fenêtres de 7 jours de M52 qui suivent M35. Aucun tag n'est écrit : les ensembles de tags ne
@@ -2066,14 +2071,86 @@ def run_witness(storage: Any, *, season_id: str, root: Path, git_commit: str, no
     return 0
 
 
+# ---------------------------------------------------------------------------
+# M59 — calcul automatique : bilan dû (T67, ARCHITECTURE §12.6)
+# ---------------------------------------------------------------------------
+
+
+def freeze_lift_day(now: datetime) -> date:
+    """`d_R + CARD_STATS_RECOMPUTE_DAYS` de la saison qui contient `now` : une ligne `card_daily_totals`
+    de cette saison à ce jour ou après lève la garde de gel (ARCHITECTURE §5.3)."""
+    return config.season_of(now)[0].date() + timedelta(days=config.CARD_STATS_RECOMPUTE_DAYS)
+
+
+def season_summary_due(now: datetime, prev_has_totals: bool, current_last_day: date | None,
+                       prev_has_summary: bool) -> str | None:
+    """Partie pure : `season_id` de `s − 1` si son bilan est dû à l'instant `now`, sinon `None`.
+
+    `s` = saison qui contient `now`, `d_R` = jour de son reset. Dû si **aucun témoin**
+    (`prev_has_summary` faux), des lignes `card_daily_totals` de `s − 1` existent (`prev_has_totals`), la
+    garde de gel est levée (`current_last_day`, dernier jour des lignes de `s`, ≥ `d_R +
+    CARD_STATS_RECOMPUTE_DAYS`, même lecture que la garde de gel) **et** `s − 1` est soumise à la garde de
+    bilan (`≥ SEASON_SUMMARY_GUARD_FROM`) ou n'est pas encore purgée (`now < debut(s) +
+    SEASON_PURGE_GRACE_DAYS`, D143 (2)). Tant que c'est dû, chaque exécution réessaie."""
+    if now.tzinfo is None:
+        raise ValueError("datetime naïf refusé : le stockage est en UTC")
+    start, _ = config.season_of(now)
+    previous = previous_season_id(analyze.season_id_of(now))
+    if prev_has_summary or not prev_has_totals:
+        return None
+    if current_last_day is None or current_last_day < freeze_lift_day(now):
+        return None
+    purged = now >= start + timedelta(days=config.SEASON_PURGE_GRACE_DAYS)
+    if previous < config.SEASON_SUMMARY_GUARD_FROM and purged:
+        return None
+    return previous
+
+
+def due_inputs(storage: Any, now: datetime) -> tuple[bool, date | None, bool]:
+    """Lectures de `season_summary_due` : `card_totals_last_day` de `s − 1`, puis de `s`, puis le témoin
+    de `s − 1` (clé primaire) ; on s'arrête dès qu'une lecture suffit à conclure."""
+    current = analyze.season_id_of(now)
+    previous = previous_season_id(current)
+    if storage.card_totals_last_day(previous) is None:
+        return False, None, False
+    current_last_day = storage.card_totals_last_day(current)
+    if current_last_day is None:
+        return True, None, False
+    return True, current_last_day, storage.get_season_summary(previous) is not None
+
+
+def run_due(storage: Any, *, now: datetime) -> int:
+    """`due` : imprime `season=AAAA-MM` sur la sortie standard si le bilan de `s − 1` est dû, sinon rien ;
+    l'explication va sur la sortie d'erreur (la sortie standard est lue par le workflow)."""
+    prev_has_totals, current_last_day, prev_has_summary = due_inputs(storage, now)
+    previous = previous_season_id(analyze.season_id_of(now))
+    due = season_summary_due(now, prev_has_totals, current_last_day, prev_has_summary)
+    if due is not None:
+        print(f"season={due}")
+        print(f"tracker.season_summary due : bilan {due} dû à {iso_time(now)}", file=sys.stderr)
+        return 0
+    if prev_has_summary:
+        reason = "témoin déjà écrit"
+    elif not prev_has_totals:
+        reason = "aucune ligne card_daily_totals"
+    elif current_last_day is None or current_last_day < freeze_lift_day(now):
+        reason = f"garde de gel non levée (dernier jour de la saison en cours : {current_last_day})"
+    else:
+        reason = "saison hors garde déjà purgée"
+    print(f"tracker.season_summary due : bilan {previous} non dû ({reason})", file=sys.stderr)
+    return 0
+
+
 def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     parser = cli.base_parser("tracker.season_summary", "Bilan de saison (M49–M60) : calcul, validation, témoin.")
     sub = parser.add_subparsers(dest="command")
     for name, help_text in (("compute", "rejeu, bilan, contrôles M59 (1)–(5), fichier"),
-                            ("witness", "témoin season_summary du fichier commité (M59 (7))")):
+                            ("witness", "témoin season_summary du fichier commité (M59 (7))"),
+                            ("due", "imprime season=AAAA-MM si le bilan de s − 1 est dû, sinon rien (§12.6)")):
         p = sub.add_parser(name, help=help_text)
-        p.add_argument("--season", required=True, help="saison AAAA-MM")
-        p.add_argument("--root", default=".", help="racine du dépôt (data/seasons, data/cards, docs)")
+        if name != "due":
+            p.add_argument("--season", required=True, help="saison AAAA-MM")
+            p.add_argument("--root", default=".", help="racine du dépôt (data/seasons, data/cards, docs)")
         p.add_argument("--storage", choices=["files", "postgres"], default="postgres")
         p.add_argument("--data-dir", help="répertoire du stockage fichiers")
         p.add_argument("--now", help="instant ISO 8601 (défaut : maintenant)")
@@ -2087,19 +2164,22 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     args = parser.parse_args(argv)
     if args.check:
         return cli.run_check(parser.prog)
-    if args.command not in ("compute", "witness"):
-        parser.error("commande attendue : compute ou witness")
+    if args.command not in ("compute", "witness", "due"):
+        parser.error("commande attendue : compute, witness ou due")
     if args.storage == "files" and not args.data_dir:
         parser.error("--storage files exige --data-dir")
     try:
         current = now or (_parse_time(args.now) if args.now else datetime.now(timezone.utc))
-        analyze.season_bounds(args.season)
+        if args.command != "due":
+            analyze.season_bounds(args.season)
     except ValueError as exc:
         parser.error(str(exc))
     from tracker.storage import open_storage
 
     storage = open_storage(args.storage, args.data_dir)
     try:
+        if args.command == "due":
+            return run_due(storage, now=current)
         if args.command == "compute":
             return run_compute(storage, season_id=args.season, archives_dir=Path(args.archives), root=Path(args.root),
                                now=current, manifest=Path(args.manifest) if args.manifest else None,

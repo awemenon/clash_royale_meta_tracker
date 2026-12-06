@@ -366,10 +366,13 @@ def test_workflow_action_versions():
 
 
 def _steps(workflow: str) -> list[str]:
-    """Blocs d'étapes du workflow (lecture texte : pas de dépendance YAML)."""
+    """Blocs d'étapes du workflow (lecture texte : pas de dépendance YAML). Un bloc s'arrête à l'en-tête
+    du job suivant (`  nom:` à 2 espaces) : la dernière étape d'un job n'emporte pas le job qui suit."""
+    import re
+
     text = (WORKFLOWS / workflow).read_text()
     parts = text.split("\n      - ")[1:]
-    return ["- " + part for part in parts]
+    return ["- " + re.split(r"\n(?:\s*\n)*(?:  # [^\n]*\n)*  [A-Za-z0-9_-]+:\s*\n", part)[0] for part in parts]
 
 
 def test_collect_steps_after_collection_skip_on_honoured_slot():
@@ -445,6 +448,15 @@ SITE_DATA_SECRETS = {
     "SUPABASE_DB_URL": "Agrégats de cartes (tracker.analyze)",
     "VERCEL_DEPLOY_HOOK_URL": "Déploiement Vercel (Deploy Hook)",
 }
+SITE_DATA_DUE_STEP = "Bilan de saison dû (tracker.season_summary due)"  # T67, §12.6
+# secret → toutes les étapes qui le lisent (T67 : `due` lit aussi la base) ; le job `season-summary`
+# transmet en plus SUPABASE_DB_URL à season-archive.yml (seul secret transmis).
+SITE_DATA_STEP_SECRETS = {
+    "CR_API_TOKEN": (SITE_DATA_SECRETS["CR_API_TOKEN"],),
+    "SUPABASE_DB_URL": (SITE_DATA_SECRETS["SUPABASE_DB_URL"], SITE_DATA_DUE_STEP),
+    "VERCEL_DEPLOY_HOOK_URL": (SITE_DATA_SECRETS["VERCEL_DEPLOY_HOOK_URL"],),
+}
+SITE_DATA_SUMMARY_JOB = "season-summary"
 BOT_NAME = "github-actions[bot]"
 BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
 
@@ -496,13 +508,17 @@ def test_site_data_dispatch_only_no_schedule():
 
 
 def test_site_data_guard_timeout_concurrency_permissions():
-    """T35 : garde `vars.SITE_DATA_ENABLED` sur le seul job, sans contournement (pas de `||`) ;
-    `timeout-minutes: 20` ; concurrence `site-data` sans annulation ; `contents: write` seul."""
+    """T35 : garde `vars.SITE_DATA_ENABLED` sur le job `publish`, sans contournement (pas de `||`) ;
+    `timeout-minutes: 20` ; concurrence `site-data` sans annulation ; `contents: write` seul. T67 : le job
+    `season-summary` (sans timeout propre : celui de season-archive.yml s'applique) dépend de `publish`,
+    donc de sa garde, et redit la garde `main`."""
     code = "\n".join(_code_lines(SITE_DATA))
     assert _job_timeouts(SITE_DATA) == {"publish": SITE_DATA_TIMEOUT_MIN}
     guards = [line for line in code.splitlines() if line.startswith("    if:")]
-    assert len(guards) == 1
+    assert len(guards) == 2
     assert "vars.SITE_DATA_ENABLED == 'true'" in guards[0] and "||" not in guards[0]
+    assert "github.ref == 'refs/heads/main'" in guards[1] and "||" not in guards[1]
+    assert code.index(f"\n  {SITE_DATA_SUMMARY_JOB}:\n") < code.index(guards[1])
     assert "github.ref == 'refs/heads/main'" in guards[0]  # §11.1 : data/ est commité sur main
     assert code.index("\n  publish:\n") < code.index(guards[0]) < code.index("\n    steps:\n")
     assert "\nconcurrency:\n  group: site-data\n  cancel-in-progress: false\n" in code
@@ -519,7 +535,7 @@ def test_site_data_step_order_and_commands():
     cards, analyze_, commit, deploy = SITE_DATA_SECRETS["CR_API_TOKEN"], SITE_DATA_SECRETS["SUPABASE_DB_URL"], \
         "Commit de data/", SITE_DATA_SECRETS["VERCEL_DEPLOY_HOOK_URL"]
     assert names.index(cards) < names.index(analyze_) < names.index(commit) < names.index(deploy)
-    assert names[-1] == deploy
+    assert names[-1] == SITE_DATA_DUE_STEP and names[-2] == deploy  # T67 : `due` après la publication
     assert _run_script(steps[cards]).strip() == "python -m tracker.cards"
     script = _run_script(steps[analyze_]).strip()
     assert script == 'python -m tracker.analyze --storage postgres --root . --git-sha "$CODE_SHA"'
@@ -532,30 +548,42 @@ def test_site_data_step_order_and_commands():
     assert commit_script.index("git diff --cached --quiet") < commit_script.index("git commit")
     assert "if: steps.commit.outputs.pushed == 'true'" in steps[deploy]
     assert 'curl -X POST "$VERCEL_DEPLOY_HOOK_URL"' in _run_script(steps[deploy])
-    # aucune étape ne tourne sur un échec précédent : un calcul en échec ne commite ni ne déploie
-    assert "always()" not in "\n".join(_code_lines(SITE_DATA))
-    assert "continue-on-error" not in "\n".join(_code_lines(SITE_DATA))
+    # aucune étape de publication ne tourne sur un échec précédent : un calcul en échec ne commite ni ne
+    # déploie ; seule l'étape `due` (T67), après la publication, porte une fonction d'état et
+    # `continue-on-error`
+    code = "\n".join(_code_lines(SITE_DATA))
+    assert "always()" not in code
+    for name, step in _steps_without_comments(SITE_DATA).items():
+        if name != SITE_DATA_DUE_STEP:
+            assert "continue-on-error" not in step and "cancelled()" not in step, name
 
 
 def test_site_data_each_secret_only_in_its_step():
-    """T35 : chaque secret est lu une seule fois, dans le bloc `env:` de son étape ; aucun secret
-    au niveau du job ou du workflow, ni dans une commande (`run:`), ni dans une autre étape."""
+    """T35 : chaque secret est lu dans le bloc `env:` de ses seules étapes (T67 : `SUPABASE_DB_URL` dans
+    `analyze` et `due`) ; aucun secret au niveau du job ou du workflow, ni dans une commande (`run:`), ni
+    dans une autre étape ; le job `season-summary` ne transmet que `SUPABASE_DB_URL` (jamais
+    `secrets: inherit`)."""
     import re
 
     code_lines = _code_lines(SITE_DATA)
     code = "\n".join(code_lines)
-    assert sorted(re.findall(r"secrets\.([A-Za-z0-9_]+)", code)) == sorted(SITE_DATA_SECRETS)
+    expected = sorted([s for s, owners in SITE_DATA_STEP_SECRETS.items() for _ in owners] + ["SUPABASE_DB_URL"])
+    assert sorted(re.findall(r"secrets\.([A-Za-z0-9_]+)", code)) == expected
     assert "github.token" not in code and "GITHUB_TOKEN" not in code and "toJSON(secrets" not in code
+    assert "secrets: inherit" not in code
     # pas de bloc `env:` au niveau du workflow (0 espace) ni du job (4 espaces)
     assert not [line for line in code_lines if re.match(r"^( {0}| {4})env:", line)]
     steps = _named_steps(SITE_DATA)
-    for secret, owner in SITE_DATA_SECRETS.items():
+    for secret, owners in SITE_DATA_STEP_SECRETS.items():
         for name, step in _steps_without_comments(SITE_DATA).items():
-            if name == owner:
-                assert f"          {secret}: ${{{{ secrets.{secret} }}}}" in step.splitlines(), secret
+            if name in owners:
+                assert f"          {secret}: ${{{{ secrets.{secret} }}}}" in step.splitlines(), (secret, name)
             else:
                 assert secret not in step, (secret, name)
-        assert owner in steps
+        assert all(owner in steps for owner in owners)
+    job = code[code.index(f"\n  {SITE_DATA_SUMMARY_JOB}:\n"):]
+    assert "\n    secrets:\n      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}\n" in job + "\n"
+    assert re.findall(r"secrets\.([A-Za-z0-9_]+)", job) == ["SUPABASE_DB_URL"]
 
 
 def _steps_without_comments(workflow: str) -> dict[str, str]:
@@ -679,6 +707,122 @@ def test_site_data_second_run_writes_nothing(tmp_path):
     assert again["written"] == [] and {p: p.read_bytes() for p in root.rglob("*.json")} == before
     changed = analyze.run_collect(store, utc(2026, 11, 16, 3, 58), root, "autre-sha")
     assert [Path(p).name for p in changed["written"]] == ["2026-11-15.json"]
+
+
+def _site_data_job(name: str) -> str:
+    """Bloc d'un job de site-data.yml sans commentaires (de son en-tête au job suivant ou à la fin)."""
+    import re
+
+    code = "\n".join(_code_lines(SITE_DATA)) + "\n"
+    start = code.index(f"\n  {name}:\n") + 1
+    m = re.search(r"\n  [A-Za-z0-9_-]+:\n", code[start + 1:])
+    return code[start:start + 1 + m.start() + 1] if m else code[start:]
+
+
+def test_site_data_season_summary_job_t67():
+    """T67, §12.6 : job `season-summary` après `publish` (`needs`), lancé seulement si l'étape `due` a
+    donné une saison, qui appelle season-archive.yml avec `dry_run: false`, `called: true` et la saison
+    lue dans la sortie de `publish`. Entrées conformes au `workflow_call` du workflow appelé."""
+    job = _site_data_job(SITE_DATA_SUMMARY_JOB)
+    assert job.splitlines() == [
+        f"  {SITE_DATA_SUMMARY_JOB}:",
+        "    needs: publish",
+        "    if: ${{ !cancelled() && github.ref == 'refs/heads/main' "
+        "&& needs.publish.outputs.season_summary_due != '' }}",
+        "    uses: ./.github/workflows/season-archive.yml",
+        "    with:",
+        "      season_id: ${{ needs.publish.outputs.season_summary_due }}",
+        "      dry_run: false",
+        "      called: true",
+        "    secrets:",
+        "      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}",
+    ]
+    called = _workflow_on_block(SEASON_ARCHIVE)
+    called = called[called.index("  workflow_call:\n"):]
+    for name in ("season_id", "dry_run", "called"):
+        assert f"\n      {name}:\n" in called, name
+    assert "\n      SUPABASE_DB_URL:\n        required: true" in called
+    publish = _site_data_job("publish")
+    assert "\n    outputs:\n      season_summary_due: ${{ steps.due.outputs.season }}\n" in publish
+    # le job de bilan n'est dans les `needs` de personne : rien n'attend son résultat
+    code = "\n".join(_code_lines(SITE_DATA))
+    assert code.count("needs:") == 1 and "needs: publish" in job
+
+
+def test_site_data_publication_independent_of_season_summary_t67():
+    """T67 : un échec du bilan n'empêche jamais la publication du jour. L'étape `due` est la dernière de
+    `publish`, après le commit et le Deploy Hook, en `continue-on-error`, et seulement si l'analyse a réussi ;
+    le commit et le déploiement ne lisent rien de `due` ; le bilan tourne dans un autre job (needs: publish)."""
+    steps = _steps_without_comments(SITE_DATA)
+    names = list(steps)
+    due = steps[SITE_DATA_DUE_STEP]
+    assert names.index(SITE_DATA_DUE_STEP) > names.index("Commit de data/")
+    assert names.index(SITE_DATA_DUE_STEP) > names.index(SITE_DATA_SECRETS["VERCEL_DEPLOY_HOOK_URL"])
+    lines = due.splitlines()
+    assert "        id: due" in lines and "        continue-on-error: true" in lines
+    assert "        if: ${{ !cancelled() && steps.analyze.outcome == 'success' }}" in lines
+    assert "        id: analyze" in steps[SITE_DATA_SECRETS["SUPABASE_DB_URL"]].splitlines()
+    for name in names[:-1]:
+        assert "steps.due" not in steps[name], name
+    script = _run_script(_named_steps(SITE_DATA)[SITE_DATA_DUE_STEP])
+    assert "python -m tracker.season_summary due --storage postgres" in script
+    assert "git " not in script and "curl" not in script
+
+
+_PYTHON_STUB = """#!/usr/bin/env bash
+# Faux `python` : imprime $STUB_OUT et sort avec $STUB_CODE ; arguments journalisés.
+printf '%s\\n' "$*" >> "$STUB_LOG"
+printf '%b' "$STUB_OUT"
+exit "${STUB_CODE:-0}"
+"""
+
+
+def _run_site_data_due(tmp_path, out: str, code: int = 0):
+    """Script de l'étape `due` tel quel (bash -e -o pipefail comme le runner), avec un faux `python`."""
+    import os
+    import shutil
+    import subprocess
+
+    if not all(shutil.which(t) for t in ("bash", "sed", "tee", "head")):
+        pytest.skip("bash, sed, tee et head requis")
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    stub = tmp_path / "stub"
+    stub.mkdir(exist_ok=True)
+    (stub / "python").write_text(_PYTHON_STUB)
+    (stub / "python").chmod(0o755)
+    runner = tmp_path / "runner"
+    runner.mkdir(exist_ok=True)
+    output, summary, log = tmp_path / "github_output", tmp_path / "summary.md", tmp_path / "python.log"
+    for f in (output, summary, log):
+        f.write_text("")
+    env = {"PATH": os.pathsep.join([str(stub), os.environ["PATH"]]), "RUNNER_TEMP": str(runner),
+           "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary), "STUB_LOG": str(log),
+           "STUB_OUT": out, "STUB_CODE": str(code), "SUPABASE_DB_URL": "postgresql://secret@host/db"}
+    script = _run_script(_named_steps(SITE_DATA)[SITE_DATA_DUE_STEP])
+    result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], cwd=tmp_path, env=env,
+                            capture_output=True, text=True)
+    return result.returncode, output.read_text(), summary.read_text(), log.read_text(), result.stdout + result.stderr
+
+
+def test_site_data_due_step_script(tmp_path):
+    """T67 : la sortie `season` ne reçoit qu'une ligne `season=AAAA-MM` validée ; rien si rien n'est dû ou si
+    la sortie est mal formée ; un échec de `due` fait échouer l'étape (code non nul, aucune sortie : pas de
+    bilan) ; le secret n'est jamais affiché."""
+    code, output, summary, log, out = _run_site_data_due(tmp_path / "a", "season=2026-12\n")
+    assert code == 0 and output == "season=2026-12\n" and "2026-12" in summary
+    assert log.strip() == "-m tracker.season_summary due --storage postgres"
+    code, output, summary, _, out = _run_site_data_due(tmp_path / "b", "")
+    assert code == 0 and output == "" and summary == "" and "aucun bilan" in out
+    for bad in ("season=2026-12\\nDRY_RUN=true\\n", "season=2026-1\\n", "season=2026-12; rm -rf /\\n",
+                "x season=2026-12\\n"):
+        code, output, _, _, _ = _run_site_data_due(tmp_path / f"c{abs(hash(bad))}", bad)
+        if bad.startswith("season=2026-12\\n"):
+            assert code == 0 and output == "season=2026-12\n", bad  # seule la ligne valide passe
+        else:
+            assert code == 0 and output == "", bad
+    code, output, _, _, out = _run_site_data_due(tmp_path / "d", "::error::base injoignable\\n", code=1)
+    assert code != 0 and output == "" and "::error::base injoignable" in out
+    assert "secret@host" not in out
 
 
 def test_weighting_keys_v2_14():
