@@ -174,6 +174,9 @@ class SegmentSides:
     elixir_weight: Fraction = Fraction(0)  # Σw des côtés d'élixir défini (au moins une carte de coût connu)
     elixir_sum: Fraction = Fraction(0)  # Σ w × élixir moyen du deck
     elixir_partial: Fraction = Fraction(0)  # Σw des côtés avec au moins une carte sans coût
+    # T63 (M59 (3)) : nombre de termes arrondis sommés — (deck, jour) et (classe de partition, jour).
+    deck_terms: int = 0
+    partition_terms: int = 0
 
 
 def deck_elixir(deck: Sequence[int], catalog: Mapping[int, Mapping[str, Any]]) -> tuple[Fraction | None, bool]:
@@ -387,6 +390,7 @@ def _accumulate_day(
         agg = segments[bound]
         value = analyze.round_weight(sum((count * w for w, count in by_w.items()), Fraction(0)))
         agg.deck_appearances[h] = agg.deck_appearances.get(h, Decimal(0)) + value
+        agg.deck_terms += 1
     for (bound, cost, partial), by_w in day_elixir.items():
         _add_elixir(segments[bound], sum((count * w for w, count in by_w.items()), Fraction(0)), cost, partial)
     for (bound, h, opp_key), by_w in day_atoms.items():
@@ -396,6 +400,7 @@ def _accumulate_day(
     for (bound, part), by_w in day_partition.items():
         agg = segments[bound]
         agg.partition[part] = agg.partition.get(part, 0) + _micro(sum((c * w for w, c in by_w.items()), Fraction(0)))
+        agg.partition_terms += 1
     return sum(1 for r in kept if start <= r.battle_time < end)
 
 
