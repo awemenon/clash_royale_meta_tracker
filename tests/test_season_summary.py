@@ -425,3 +425,26 @@ def test_structure_blocs_reserves(trend_summary):
     assert set(s["global"]) == {"100", "500", "1000", "battles_season"}
     assert [c["id"] for c in s["card_ref"]] == sorted({X, Y, *SHARED})
     assert "#" not in analyze.dump_json(s)  # aucun tag écrit
+
+
+def test_entree_quality_daily_between_indexee_par_date():
+    """Forme rendue par `Storage.quality_daily_between` (T64) : `{date: ligne}`, même résultat."""
+    _, rows, q = _partial_fixture()
+    by_day = {date.fromisoformat(r["day"]): {**r, "day": r["day"]} for r in q}
+    assert ss.day_status(by_day) == ss.day_status(q)
+    assert ss.day_status(by_day)[date(2026, 11, 17)] == ["runs < 10"]
+    assert analyze.dump_json(summarize("2026-11", rows, by_day)) == analyze.dump_json(summarize("2026-11", rows, q))
+
+
+def test_entree_season_battles_du_rejeu():
+    """`summarize` lit `SeasonBattles.battles()` (T60) ; un combat hors des jours de la saison, gardé
+    dans `rows` pour la fusion M11, n'entre pas."""
+    from tracker.season_replay import SeasonBattles, first_day, last_day, season_window
+
+    _, rows, q = _partial_fixture()
+    start, end = season_window("2026-11")
+    after = datetime(2026, 12, 8, 0, 0, 3, tzinfo=UTC)
+    extra = mk(after, (tag(900001), 1, D1), (tag(900002), 2, D2))
+    sb = SeasonBattles("2026-11", start, end, first_day("2026-11"), last_day("2026-11"),
+                       rows={r.battle_id: r for r in [*rows, extra]})
+    assert analyze.dump_json(ss.summarize(sb, q, catalog={})) == analyze.dump_json(summarize("2026-11", rows, q))

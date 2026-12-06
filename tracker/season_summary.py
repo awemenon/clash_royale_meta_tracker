@@ -86,12 +86,18 @@ def _as_date(value: date | str) -> date:
     return value if isinstance(value, date) else date.fromisoformat(str(value)[:10])
 
 
-def day_status(quality_rows: Iterable[Mapping[str, Any]]) -> dict[date, list[str]]:
-    """Lignes `quality_daily` (clés `day`, `is_valid`, `reasons`) → statut des jours au format de
-    `analyze.CardData.status` (`[]` : valide ; motifs sinon). Un jour absent reste invalide (M49)."""
+QualityInput = Mapping[date, Mapping[str, Any]] | Iterable[Mapping[str, Any]]
+
+
+def day_status(quality_rows: QualityInput) -> dict[date, list[str]]:
+    """Lignes `quality_daily` → statut des jours au format de `analyze.CardData.status` (`[]` : valide ;
+    motifs sinon). Un jour absent reste invalide (M49). Entrée : le résultat de
+    `Storage.quality_daily_between` (`{date: ligne}`, T64) ou une suite de lignes à clé `day`."""
+    pairs = (((d, q) for d, q in quality_rows.items()) if isinstance(quality_rows, Mapping)
+             else ((q["day"], q) for q in quality_rows))
     status: dict[date, list[str]] = {}
-    for q in quality_rows:
-        d = _as_date(q["day"])
+    for day, q in pairs:
+        d = _as_date(day)
         status[d] = [] if q.get("is_valid") else [str(r) for r in (q.get("reasons") or ["is_valid = false"])]
     return status
 
@@ -245,7 +251,7 @@ class SeasonComputation:
 
 
 def compute_season(
-    season_id: str, battles: Iterable[BattleRow], quality_rows: Iterable[Mapping[str, Any]], *,
+    season_id: str, battles: Iterable[BattleRow], quality_rows: QualityInput, *,
     catalog: Mapping[int, Mapping[str, Any]], bounds: Sequence[int] = config.SEGMENT_BOUNDS,
 ) -> SeasonComputation:
     """Calcul jour par jour (M50) : combats des jours `date(debut(s))` … `d_R'` (les autres sont
@@ -531,7 +537,7 @@ def summary_blocks(comp: SeasonComputation) -> dict[str, Any]:
 
 
 def summarize(
-    season_battles: Any, quality_rows: Iterable[Mapping[str, Any]], *,
+    season_battles: Any, quality_rows: QualityInput, *,
     catalog: Mapping[int, Mapping[str, Any]], bounds: Sequence[int] = config.SEGMENT_BOUNDS,
 ) -> dict[str, Any]:
     """Bilan (blocs calculés) depuis le rejeu (`season_replay.SeasonBattles` : `season_id`,
