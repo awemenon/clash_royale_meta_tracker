@@ -3,7 +3,7 @@
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** MVP — Collecte fiable (collecte en service depuis le 2026-11-17) ; **site v1 public depuis le 2026-11-19**
 - **Phase :** site v1 prêt pour l'ouverture (design system v1.3 sur `main`) ; nouvel accueil (variante C) en spécification ; étude decks (v0.3/v0.4) en cours
-- **Version de la spec (`docs/GDD.md`) :** v2.18
+- **Version de la spec (`docs/GDD.md`) :** v2.19
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; site : `cd site && npm ci && SITE_ALLOW_FIXTURE=1 npm run build && npm run preview`
 - **Dernière mise à jour :** 2026-11-18 UTC (L78 spec v2.11 et L82 étude decks en cours)
@@ -124,7 +124,7 @@
 | L107 | T61 bilan : jours, cartes, rangs, tendance, méta global (`tracker/season_summary.py`) | gameplay-developer | fait | `d8e80b5` : 1 030 tests verts (relancés par le director, 0 échec), exemples §10 bis.5 exacts ; D145 |
 | L109 | T62 bilan : decks, archétypes, familles de win conditions, paires | gameplay-developer | fait | `ff75468` : 1 045 tests verts (relancés par le director, 0 échec), exemples §10 bis.5 exacts, recalcul indépendant ; D146 |
 | L110 | T63 bilan : comparabilité, `vs_previous`, validation (1)–(5) avec 4a/4b, schéma, empreinte, archives lues | gameplay-developer | en cours | D141–D146 |
-| L111 | Spec v2.19 : alignements D144–D146 (`last_run_started_at`, `SEASON_TOP_DECKS_SHARE_N`, champs de tendance, arrondi des decks, Q58–Q60 fermées) | game-designer | en cours | D144–D146 |
+| L111 | Spec v2.19 : alignements D144–D146 (`last_run_started_at`, `SEASON_TOP_DECKS_SHARE_N`, champs de tendance, arrondi des decks, Q58–Q60 fermées) | game-designer | fait | `docs/GDD.md` v2.19 relue : alignements D144–D146, Q58–Q60 fermées ; Q61, Q62, Q65 restent ouvertes |
 | L112 | Maintenance architecte : `SEASON_TOP_DECKS_SHARE_N` dans config, ARCHITECTURE D144–D146, cocher T60, T61, T62, T64, T70 (code) dans TASKS | game-architect | en cours | D144–D146 |
 | L108 | T64 témoin `season_summary` dans les stockages (contrat, deux stockages) | gameplay-developer | fait | `4db7c8b` : 1 005 tests sans base (relancés par le director, 0 échec), 1 135 avec Postgres 16 migré 1–5 (agent) ; GDD §5.1 à aligner (`last_run_started_at`, à grouper avec la prochaine mise à jour de spec) |
 
