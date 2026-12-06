@@ -689,3 +689,49 @@ def test_weighting_keys_v2_14():
     assert set(config.WILSON_N_MODES) == {"sum_w", "kish"}
     assert config.SIGNAL_READINESS_HORIZON_DAYS == 35
     assert config.ANALYZE_TIME_UTC == "03:50" and "02:20" <= config.ANALYZE_TIME_UTC < "08:00"
+
+
+# --------------------------------------------------------------------------- v0.2.1, bilan de saison
+
+SPEC_V2_16_SEASON = {
+    "SEASON_PUBLISH_MIN_VALID_DAYS": 7, "SEASON_TREND_WINDOW_DAYS": 7,
+    "DECK_PUBLISH_MIN_PLAYERS": 5, "DECK_PUBLISH_MIN_SIDES": 30, "SEASON_DECKS_MAX": 150,
+    "SEASON_ARCHETYPE_METHOD": "season_pivot_v1", "ARCH_MAX_DISTANCE": 2, "SEASON_ARCH_PIVOT_MIN_SIDES": 200,
+    "ARCH_PIVOT_MIN_PLAYERS": 5, "ARCH_CORE_MIN_SHARE": 0.90, "ARCH_FLEX_MIN_SHARE": 0.20, "ARCH_NAME_CARDS": 3,
+    "SEASON_ARCHETYPES_MAX": 60, "WIN_CONDITIONS_FILE": "data/cards/win_conditions.json",
+    "PAIR_MIN_N_A": 200, "PAIR_MIN_N_AB": 30, "SEASON_PAIRS_PER_CARD": 5,
+    "SEASON_COMPARE_MIN_VALID_DAYS": 14, "SEASON_SUMMARY_GUARD_FROM": "2026-12",
+    "SEASON_SUMMARY_SCHEMA": "season_summary/1",
+    "SEASON_SUMMARY_MAX_BYTES": 1_500_000,  # D141 (2) (1 000 000 en v2.16)
+    "SIGNAL_HISTORY_DAYS": 14,
+}
+
+
+def test_season_summary_keys_v2_16():
+    """Spec v2.16 §10 bis (M49–M60) avec les arbitrages de D141 ; clés d'architecture du bilan."""
+    values = config.config_values()
+    for key, expected in SPEC_V2_16_SEASON.items():
+        assert values.get(key) == expected, key
+    assert config.SEASON_COMPARABILITY_KEYS == (
+        "CARD_STATS_METHOD", "WILSON_N_MODE", "CARD_STATS_BATTLE_TYPES", "SEGMENT_BOUNDS", "RANKING_TARGET_SIZE",
+        "PER_PLAYER_DAILY_CAP", "PER_PLAYER_DAILY_CAP_ENABLED", "CARD_WINRATE_EXCLUDES_MIRRORS",
+        "CARD_WINRATE_EXCLUDES_DRAWS", "CARD_WR_REFERENCE", "CI_Z", "COLLECT_INTERVAL_H",
+    )
+    # chaque clé de comparabilité existe ; aucun seuil [CAL] d'affichage ni plafond [PROV] n'y entre (M58)
+    assert all(key in values for key in config.SEASON_COMPARABILITY_KEYS)
+    assert not {"USAGE_MIN_DECKS", "WINRATE_MIN_GAMES", "SEASON_DECKS_MAX", "SEASON_PAIRS_PER_CARD",
+                "DECK_PUBLISH_MIN_PLAYERS"} & set(config.SEASON_COMPARABILITY_KEYS)
+    assert set(config.CARD_STATS_METHOD_LABELS) == {"recent_cap_v1", config.CARD_STATS_METHOD}
+    # M54 : noyau au-dessus des flexibles ; un pivot est publiable en Top 1000 (seuils de M53)
+    assert 0 < config.ARCH_FLEX_MIN_SHARE < config.ARCH_CORE_MIN_SHARE <= 1
+    assert config.ARCH_MAX_DISTANCE < config.DECK_SIZE
+    assert config.SEASON_ARCH_PIVOT_MIN_SIDES >= config.DECK_PUBLISH_MIN_SIDES
+    assert config.ARCH_PIVOT_MIN_PLAYERS >= config.DECK_PUBLISH_MIN_PLAYERS
+    assert config.PAIR_MIN_N_A >= config.PAIR_MIN_N_AB
+    # M52 : la fenêtre de rang est une fenêtre M35 (jours invalides tolérés définis)
+    assert config.SEASON_TREND_WINDOW_DAYS in config.WINDOW_MAX_INVALID_DAYS
+    # M59 : la garde commence à la saison qui suit novembre 2026 (hors garde, D139)
+    assert "2026-11" < config.SEASON_SUMMARY_GUARD_FROM <= "2026-12"
+    assert not hasattr(config, "SEASON_DAILY_GAP_MAX")  # retirée par la spec v2.17 (D142) : contrôle (4a) strict
+    assert config.DATA_SEASONS_DIR == "data/seasons"
+    assert config.SNAPSHOTS_ARCHIVE_ASSET.format(season_id="2026-11") == "snapshots-2026-11.tar.gz"
