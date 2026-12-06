@@ -1,0 +1,79 @@
+# Taille de la base par table (T70, lot L105 ; ARCHITECTURE §12.9, BILAN_SAISON_TECHNIQUE §5).
+# Mesure pg_database_size et, pour chaque table du schéma public, pg_total_relation_size décomposé en
+# table (pg_relation_size), index (pg_indexes_size) et TOAST (le reste), avec le pourcentage du quota
+# (config.DB_QUOTA_BYTES) et le nombre de lignes estimé (pg_class.reltuples, -1 = jamais analysée).
+# Le tableau Markdown est écrit dans le résumé du job ($GITHUB_STEP_SUMMARY) ; aucun commit.
+# Lecture seule stricte : transaction `read only`, terminée par un rollback.
+# Usage : le 09/12 et le 11/12 (avant et après la purge de novembre) pour confirmer S_jour et Q14.
+# Lancement à la main SEULEMENT (onglet Actions, branche main) ; aucune planification (D36).
+# Secret : SUPABASE_DB_URL n'est exposé qu'à l'étape de mesure, jamais affiché.
+name: DB size
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-size
+  cancel-in-progress: false
+
+jobs:
+  db-size:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Quota (tracker.config)
+        run: echo "DB_QUOTA_BYTES=$(python -c 'from tracker import config; print(config.DB_QUOTA_BYTES)')" >> "$GITHUB_ENV"
+
+      - name: Mesure (psql, lecture seule)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          psql "$SUPABASE_DB_URL" -X -q -A -t -v ON_ERROR_STOP=1 -v quota="$DB_QUOTA_BYTES" \
+            -f - <<'SQL' >> "$GITHUB_STEP_SUMMARY"
+          begin transaction isolation level repeatable read read only;
+          select '## Taille de la base (' || to_char(now() at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC)';
+          select '';
+          select format('Base : **%s Mo** (`pg_database_size`), soit **%s %%** du quota de %s Mo.',
+                        round(pg_database_size(current_database()) / 1e6, 2),
+                        round(100.0 * pg_database_size(current_database()) / :quota, 2),
+                        round(:quota / 1e6));
+          select '';
+          select '| Table | Total (Mo) | % quota | Table (Mo) | Index (Mo) | TOAST (Mo) | Lignes (estim.) |';
+          select '|---|---:|---:|---:|---:|---:|---:|';
+          with t as (
+            select c.relname,
+                   pg_total_relation_size(c.oid) as total_bytes,
+                   pg_relation_size(c.oid)       as heap_bytes,
+                   pg_indexes_size(c.oid)        as index_bytes,
+                   pg_total_relation_size(c.oid) - pg_relation_size(c.oid) - pg_indexes_size(c.oid) as toast_bytes,
+                   c.reltuples::bigint           as approx_rows
+            from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'public' and c.relkind = 'r'
+          ), r as (
+            select 0 as rank, relname::text as label, total_bytes, heap_bytes, index_bytes, toast_bytes,
+                   case when approx_rows < 0 then 'n/d' else approx_rows::text end as approx_rows
+            from t
+            union all
+            select 1, '**Total `public`**', coalesce(sum(total_bytes), 0), coalesce(sum(heap_bytes), 0),
+                   coalesce(sum(index_bytes), 0), coalesce(sum(toast_bytes), 0),
+                   coalesce(sum(greatest(approx_rows, 0)), 0)::text
+            from t
+          )
+          select format('| %s | %s | %s | %s | %s | %s | %s |',
+                        case when rank = 0 then '`' || label || '`' else label end,
+                        round(total_bytes / 1e6, 3), round(100.0 * total_bytes / :quota, 3),
+                        round(heap_bytes / 1e6, 3), round(index_bytes / 1e6, 3), round(toast_bytes / 1e6, 3),
+                        approx_rows)
+          from r
+          order by rank, total_bytes desc, label;
+          rollback;
+          SQL
