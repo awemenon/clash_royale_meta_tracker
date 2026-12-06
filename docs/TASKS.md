@@ -1,7 +1,7 @@
 # Tâches — J0 (Faisabilité) puis MVP (Collecte fiable)
 
 > Propriétaire : **game-architect**. Exécutant : **gameplay-developer** (sauf mention humain / director).
-> Références : `docs/GDD.md` (spec v2.8 au lot L59b, v2.13 pour T50–T59 ; règles M…, critères §9.2, §9.3, §10.9), `docs/ARCHITECTURE.md`.
+> Références : `docs/GDD.md` (spec v2.8 au lot L59b, v2.13 pour T50–T59, **v2.17 pour T60–T70** ; règles M…, critères §9.2, §9.3, §10.9), `docs/ARCHITECTURE.md`.
 > Chaque tâche fait au plus une demi-journée. « Fin » = commande ou test vérifiable.
 > Tous les tests sont hors réseau et sans secret, sauf T10, T12, T19b, T20, T35 (exécution) et T36
 > (exécutions réelles). Mise en service : liste ordonnée des actions humaines en ARCHITECTURE §11.9.
@@ -29,6 +29,7 @@ agents différents. Une vague commence quand ses dépendances sont faites.
 | 10 | **T19** → **T19b** → **T20** ; **T21** (fait) | après le rapport J0 ; T20 attend T22–T26, T26b, T16c |
 | 11 (site v1) | **T28**, **T29**, **T32**, **T33** en parallèle ; puis **T30**, **T31**, **T34** ; puis **T35** → **T36** → **T37** | migration · analyze.py · cards.py · site/ ; voir « Site v1 » |
 | 12 (D108, pondération) | **T50** → **T51**, **T52** (en série : analyze.py) → **T53** ; **T54**, **T55** après T52 ; **T56** (site), **T57** (motion) en parallèle dès la spec v2.13 ; puis **T58** (bascule) → **T59** (QA) | analyze.py · storage/ · demo_aggregates + fixtures · repair_variants.py · site/ · motion/ ; voir « Pondération M30 » |
+| 13 (v0.2.1, bilan de saison) | **T70** et **T60** d'abord ; puis **T61** → **T62** → **T63** (en série : season_summary.py) en parallèle de **T64** → **T65** ; puis **T66** (novembre), **T67** ; **T68**, **T69** ensuite | db-size.yml · season_replay.py + collect.py · season_summary.py · storage/ · season_cutoff.py + retention.py · season-archive.yml · site-data.yml · site/ ; voir « Bilan de saison » |
 
 Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en vague 1 ; T11 avant la fin de T12).
 
@@ -704,3 +705,145 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Fin : recomptage pondéré indépendant (3 cartes × 3 segments × 1 jour : `decks`, `A`, `wins`,
     `losses`, `draws`, `Mi`, `games_wr_w2`…) ; mesures de calibration (`weight_removed_share`, `n_eff`
     contre `sides_raw`, pour Q53) transmises au director.
+
+## Bilan de saison — v0.2.1 « Archivage de saison » (D139–D142, spec v2.17 §10 bis, ARCHITECTURE §5.2, §5.5, §6.3, §12)
+
+> Le bilan ne se calcule **que** par rejeu de l'archive brute (D141 (3)) ; il ne lit jamais `battles`, seulement
+> `quality_daily`, `card_daily_totals`, `collection_runs` (D142 (1)). Mesures et scripts : étude L101
+> (`docs/etudes/BILAN_SAISON_TECHNIQUE.md`, `docs/etudes/scripts/bilan_saison/`).
+>
+> **Échéance dure** : la garde « season_summary » (T65), le calcul automatique (T67) et la migration 5
+> doivent être **en production avant le 2027-01-07 03:50 UTC** (première saison gardée `2026-12`, purge prévue
+> à 08:17). Garde sans calcul automatique = purge différée chaque jour (≈ 1,6 pt de quota par jour, ≈ 10 jours
+> de marge). Ordre de fusion : T64 + T65 + T67 dans la même PR, ou T67 avant T65 ; **jamais T65 seule**.
+>
+> **Ordre de lancement recommandé** : T70 et T60 (tout de suite, en parallèle) → T61 → T62 → T63 (série,
+> même fichier) ‖ T64 → T65 → T66 (novembre, dès que T63 est fait ; données disponibles depuis le 10/12
+> 03:00) → T67 → PR relue, migration 5 par l'humain, fusion **au plus tard ≈ 2026-12-31** (une semaine de
+> marge) → T68 → T69.
+
+- [ ] **T70 — Mesure de la taille par table : `db-size.yml`** · M25, §5.2 (Q14) · ARCHITECTURE §12.9
+  - Fichiers : `.github/workflows/db-size.yml`, `tests/test_config.py` (garde `main`, `contents: read`,
+    secret dans une seule étape, aucun `cron:`, timeout 10)
+  - Dépend de : —
+  - Fin : tests verts ; après fusion sur `main` (accord de l'humain, D141), lancé le **09/12** et le **11/12** :
+    tableau par table dans le résumé du job, transmis au director (`S_jour`, effet de la purge du 10/12, Q14).
+  - Code fait (L105, `6938098`) : workflow manuel, garde `main`, lecture seule, tests de config verts.
+    **Reste** : fusion sur `main` (accord de l'humain) puis lancements des 09/12 et 11/12 — case laissée
+    ouverte jusque-là.
+
+- [x] **T60 — Rejeu de saison en flux, horloge du passage** · M50, M10, M11, M16 · ARCHITECTURE §5.2, §12.2
+  - Fichiers : `tracker/season_replay.py` (`asset_names_in_range`, `select_archives`, `replay_season`,
+    `SeasonBattles` avec `seen_at`, `rank_a_at`, `rank_b_at`, liste des archives avec SHA-256 ;
+    `python -m tracker.season_replay assets …`), `tracker/collect.py` (`--replay --passage-clock` ; refus
+    avec `--storage postgres` ; avertissement du mode sans l'option), `tests/test_season_replay.py`,
+    `tests/test_replay.py`
+  - Dépend de : —
+  - Détail : une archive à la fois ; ids rattachés et `_shifted_ids` ; fusion M10 en mémoire ; coupure
+    `season_purge_cutoff(meta.started_at)` ; combats de jour > `d_R'` jetés ; `meta.started_at` = horodatage
+    du nom, sinon erreur ; purge différée à l'époque → `::warning::`.
+  - Fin : (a) **équivalence** : sur archives de test (dont fusion ±2 s et rang rempli plus tard),
+    `replay_season` = `collect --replay --passage-clock` sur `FileStorage` vide (mêmes lignes, champ par
+    champ) ; (b) rejeu « après la purge » simulé (horloge réelle au 2026-12-11) : aucune observation de la
+    saison écartée (`retention_skipped` = 0 par passage) ; sans `--passage-clock`, la même situation donne
+    l'avertissement ; (c) état « au gel `g` » : un combat vu après `g` ou un rang rempli après `g` est absent
+    au gel ; (d) sur données réelles (poste du dev ou QA, `docs/etudes/scripts/bilan_saison/compare.py`) :
+    au gel, 90 lignes jour × segment sur 90 égales à `series-2026-11.json`.
+  - Fait (L106, `08da285`, D144) : (a)(b)(c) ; (d) partiel sur 3 archives réelles (5 100 lignes identiques),
+    90/90 à faire en T66. Contrôles ajoutés : `meta.run_id` = nom de l'archive, `--passage-clock` refusé sur
+    un stockage non vide ; avertissement sans l'option limité aux observations que l'époque aurait gardées.
+
+- [x] **T61 — Bilan : jours, cartes, rangs, tendance, méta global** · M49, M51, M52, M57 · ARCHITECTURE §12.3
+  - Fichiers : `tracker/season_summary.py` (partie pure), `tests/test_season_summary.py`
+  - Dépend de : T60 (forme de `SeasonBattles`)
+  - Détail : jour avec données = jour valide, `days_with_battles` informatif (v2.17) ; calcul jour par jour par
+    `analyze.compute_daily` / `daily_rows`, sommes sans jours invalides ; `players`, `decks_distinct`
+    entiers ; diversité, élixir, références de saison.
+  - Fin : exemples §10 bis.5 « Bornes », « Saison partielle » (v2.17), « Rangs », « Pic », « Tendance up /
+    none / non calculable », « Diversité », « Élixir » exacts à 6 décimales ; critère « Seuils (P3) » pour les
+    cartes ; déterminisme (combats permutés → même sortie).
+  - Fait (L107, `d8e80b5`, D145) : exemples §10 bis.5 exacts ; decks arrondis chaque jour, élixir exact ;
+    champs de tendance en minuscules. `SEASON_TOP_DECKS_SHARE_N` créée en config (L112) : la constante de
+    module `TOP_DECKS_SHARE_N` est remplacée en T63.
+
+- [x] **T62 — Bilan : decks, archétypes, familles, paires** · M53, M54, M55, M56 · ARCHITECTURE §12.3
+  - Fichiers : `tracker/season_summary.py`, `data/cards/win_conditions.json` (familles de D121 converties en
+    ids par `catalog.json`, Q58), `tests/test_season_summary.py`
+  - Dépend de : T61 (même fichier)
+  - Fin : exemples §10 bis.5 « Seuil de deck » (deck à 4 joueurs absent, `deck_hash` en chaîne),
+    « Archétypes » (X1 = 1 000, X3 = 1 020, hors archétype 150), « Familles », « Paire » (Wilson
+    [0,2724 ; 0,3291], 5 compagnons sur 7) ; aucune entité sous seuil ; plafonds 150 / 60 / 5.
+  - Fait (L109, `ff75468`, D146) : exemples exacts, recalcul indépendant ; atomes de deck en une passe,
+    pivots sur le Top 1000 ; Q58–Q60 fermées.
+
+- [ ] **T63 — Comparabilité, validation, fichier, CLI** · M50, M58, M59, M60 · ARCHITECTURE §12.3–§12.5
+  - Fichiers : `tracker/season_summary.py` (`comparability`, `vs_previous`, contrôles (1)–(5), écriture,
+    empreinte, CLI `due` / `compute` / `witness`), `docs/season_summary.schema.json`,
+    `tests/test_season_summary.py`
+  - Dépend de : T62 ; interface `Storage` de T64 (faite)
+  - Aussi : remplacer la constante de module `TOP_DECKS_SHARE_N` par `config.SEASON_TOP_DECKS_SHARE_N`
+    (D145 (1)) ; schéma avec les noms fixés par D145 (3) et D146 (3) (ARCHITECTURE §12.4).
+  - Détail : liste des archives lues (release, asset, `run_id`, `started_at`, octets, SHA-256) dans
+    `comparability.inputs.archives` et dans l'empreinte ; archive absente ou de SHA-256 différent d'un bilan
+    existant → refus ; fichier de même empreinte non réécrit ; (4a) strict : couple d'un seul côté = échec,
+    autre méthode comptée (`daily_rows_other_method`) ; (4b) informatif.
+  - Fin : critères « Comparabilité », « Déterminisme », « Validation » de §10 bis.7 v2.17 : fichier de
+    1 500 001 octets, `last_run` démarré le 2026-12-10 à 01:59, une ligne (4a) décalée de `sides_raw` + 1,
+    un couple présent d'un seul côté, un motif de tag → non validé, rien écrit, `::error::` ; écart final de
+    3 % → validé, écart écrit en (4b) ; `content_sha256` exclut `computed_at`, `inputs.source`,
+    `content_sha256` ; fichier valide contre le schéma.
+
+- [x] **T64 — Témoin `season_summary` dans les stockages** · M59 · ARCHITECTURE §5, §6.3
+  - Fichiers : `tracker/storage/base.py`, `files.py`, `postgres.py` (`get_season_summary`,
+    `upsert_season_summary`, `get_card_totals`, `quality_daily_between`), `tests/test_storage_contract.py`
+    (dont `TRUNCATE … season_summary`, `ANON_FORBIDDEN` + `season_summary`)
+  - Dépend de : migration 5 (faite, L103)
+  - Fin : contrat vert sur les deux stockages et sur PostgreSQL 16 migré 1–5 (`ci.yml` inchangé) : aller-retour
+    du témoin, `upsert` qui remplace, ligne invalide refusée par les deux (mêmes contraintes que la
+    migration) ; `anon` sans lecture de `season_summary`. **Humain** : migration 5 dans le SQL Editor avant la
+    fusion (mode d'emploi en tête du fichier).
+  - Fait (L108, `4db7c8b`) : contrat vert sans base et sur PostgreSQL 16 migré 1–5.
+
+- [ ] **T65 — Garde de purge « season_summary »** · M27, M59 · ARCHITECTURE §5.5
+  - Fichiers : `tracker/season_cutoff.py` (`resolve`, `Cutoff.reason`, `effective_cutoff`),
+    `tracker/retention.py` (`deferred = reason`, `already_done`, avertissement), `tests/test_retention.py`
+  - Dépend de : T64
+  - Fin : critère « Garde » de §10 bis.7 (2026-12 sans témoin → `deferred = "season_summary"` à chaque passage,
+    témoin → purge au passage suivant ; gel actif → `"freeze"` ; 2026-11 purgée le 2026-12-10 08:17) ; cas
+    « Garde » de §10 bis.5 (2027-01-07T08:17Z) ; tests de gel existants inchangés et verts ; aucune lecture de
+    `season_summary` hors période de garde.
+
+- [ ] **T66 — `season-archive.yml` et bilan de novembre 2026** · M50, M59, M60 · ARCHITECTURE §12.6
+  - Fichiers : `.github/workflows/season-archive.yml`, `tests/test_config.py` (garde `main`, concurrence,
+    secrets par étape, timeout 30, `dry_run` par défaut à `true`)
+  - Dépend de : T63, T64 (fusion sur `main` + migration 5)
+  - Fin : `dry_run` puis exécution réelle **après le 2026-12-10 03:00** : `data/seasons/2026-11.json` validé
+    sur `main`, témoin écrit (`content_sha256` égal à celui du fichier) ; taille, archives lues, decks /
+    archétypes / paires publiés, (4a) 0 écart, (4b) rapporté, durée → director (Q56, Q57 confirmées) ;
+    2e exécution : aucun commit.
+
+- [ ] **T67 — Calcul automatique : job `season-summary` de `site-data.yml`** · M59 · ARCHITECTURE §12.6
+  - Fichiers : `.github/workflows/site-data.yml` (étape `due`, sortie, job appelant `season-archive.yml`),
+    `tracker/season_summary.py` (`season_summary_due`), `tests/test_config.py` (secrets par étape mis à jour),
+    `tests/test_season_summary.py`
+  - Dépend de : T66 (workflow appelé), T65 (même PR ou avant)
+  - Fin : `season_summary_due` testée (dû le 2027-01-07 03:50 pour 2026-12, pas le 06/01, plus dû avec témoin ;
+    2026-11 dû seulement le 2026-12-10 avant 08:00) ; un échec du job n'empêche pas la publication du jour ;
+    répétition à blanc sur `main` (`season-archive.yml` en `dry_run` sur 2026-11) ; **en production avant le
+    2027-01-07 03:50**.
+
+- [ ] **T68 — Snapshots d'une saison close vers la release : job `snapshots-archive`** · M60 · ARCHITECTURE §12.8
+  - Fichiers : `.github/workflows/site-data.yml`, `tracker/season_summary.py` (`snapshots_due`),
+    `tests/test_config.py`, `tests/test_season_summary.py`
+  - Dépend de : T67 (étape `due`), T66 (témoin de 2026-11)
+  - Fin : critère « Snapshots » de §10 bis.7 : cas de §10 bis.5 (déplacement par l'exécution du 21/12) ; tar
+    déterministe (deux SHA-256 égaux) ; asset relu avant `git rm` ; échec de téléversement ou SHA-256 différent
+    → rien retiré ; `historyNoData` du site inchangé le jour du déplacement.
+
+- [ ] **T69 — Site : page « Saisons », comparaison sur la fiche carte, H3** · J21, J32–J34, B1–B6 · *ui-designer
+  pour la forme, gameplay-developer pour les données*
+  - Fichiers : `site/src/lib/data.ts` (`seasonSummaries(dir)`), pages et composants (forme : `docs/design/`),
+    fixtures `site/test/fixtures/seasons/`
+  - Dépend de : T63 (schéma) ; données réelles après T66
+  - Fin : build sans Supabase ; textes B1–B6 et H3 mot pour mot ; aucun écart coloré ; tout nombre affiché se
+    retrouve dans `data/seasons/AAAA-MM.json` ; besoins J21, J32–J34 servis (PARCOURS).

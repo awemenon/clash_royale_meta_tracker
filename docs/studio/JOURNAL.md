@@ -227,3 +227,22 @@
 | 2026-12-04 | Top 10 du 03/12 refait avec l'intonation en relief (D136), 109,4 s. |
 | 2026-12-04 | Top 10 du 03/12 refait sans le relief d'intonation (D137, retour au réglage C). |
 | 2026-12-05 | Top 10 du 04/12 (117,9 s, voix ponctuée D138) : Squelettes toujours n°1 (33,4 %) ; retours de Sorcier de glace (n°10) et Tornade (n°9) ; sorties de Mamie sorcière (12e) et Bouliste (11e) ; Canon +1 (n°6), La bûche −1 (n°7) ; 33 886 decks (+8,9 %). |
+| 2026-12-05 | Demande de l'humain : archivage des saisons. État relevé (purge de novembre le 10/12, archive brute complète, decks non conservés) ; proposition « bilan de saison » soumise (Q55, L99). Aucun lot lancé. |
+| 2026-12-05 | Q55 validée (D139). Lancés en parallèle : L100 (game-designer, spec du bilan de saison) et L101 (game-architect, étude technique). |
+| 2026-12-05 | L100 terminé : spec v2.16 (§10 bis bilan de saison, M49–M60). Relue ; écarts tranchés D140. L101 toujours en cours. |
+| 2026-12-06 | L101 coupé le 05/12 par la limite hebdomadaire d'API (rien d'écrit) ; relancé le 06/12 après la remise à zéro, avec la spec v2.16 et D140. |
+| 2026-12-06 | Contrôle de l'archive brute de la saison 2026-11 avant la purge du 10/12 : 230 passages (run-1 à run-230) dans `archive-2026-11` (164) et `archive-2026-12` (66), aucun numéro manquant, aucun écart > 3 h entre passages ; 12 passages/jour sauf le 17/11 (début, 8) et le 06/12 (en cours). Purge sans risque pour le rejeu. |
+| 2026-12-06 | L101 terminé (étude technique, mesures réelles). Arbitrages D141. Lancés en parallèle : L102 (game-designer, spec v2.17) et L103 (game-architect, architecture, TASKS, migration 5). |
+| 2026-12-06 | L102 terminé : spec v2.17 relue, arbitrages D142. L103 (architecte) en cours. |
+| 2026-12-06 | L103 terminé (architecture, T60–T70, migration 5) ; D143. Lancés en parallèle : L104 (spec v2.18), L105 (T70), L106 (T60). |
+| 2026-12-06 | L104 terminé : spec v2.18 relue (D143 reporté). L105 (T70) et L106 (T60) en cours. |
+| 2026-12-06 | L105 terminé (T70, `db-size.yml`). En attente de l'accord de l'humain pour une PR vers `main`. L106 (T60) en cours. |
+| 2026-12-06 | L106 terminé (T60) ; D144. Lancés en parallèle : L107 (T61) et L108 (T64). PR vers `main` en attente de l'accord de l'humain. |
+| 2026-12-06 | L108 terminé (T64). T65 (garde) non lancé tant que la PR de T70 n'est pas décidée : la branche ne doit jamais porter T65 sans T67 vers `main`. |
+| 2026-12-06 | L107 terminé (T61) ; D145. Lancé : L109 (T62). |
+| 2026-12-06 | L109 terminé (T62) ; D146. Lancés en parallèle : L110 (T63), L111 (spec v2.19), L112 (maintenance architecte). |
+| 2026-12-06 | L111 terminé : spec v2.19 relue. L110 (T63) et L112 (architecte) en cours. |
+| 2026-12-06 | L112 terminé (maintenance d'architecture). T63 prévenu de la clé de config. |
+| 2026-12-06 | L110 (T63) coupé par la limite d'API de 5 h ; reprise de l'agent prévue après 16:00 UTC. |
+| 2026-12-06 | L110 terminé (T63) ; D147. Reste : correctif D147 (2), T65+T67 (ensemble), T66 (novembre, après le 10/12), T68, T69. PR vers `main` toujours en attente de l'humain. |
+| 2026-12-06 | Accord de l'humain : PR #18 ouverte vers `main` (bilan de saison 1/2). |

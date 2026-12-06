@@ -1,0 +1,81 @@
+{
+ "_doc": "Référentiel des familles de win conditions (spec M55, Q58 ; D121). Repris des familles éditoriales de motion/labo/familles.json, noms convertis en ids par data/cards/catalog.json. Une carte appartient à au plus une famille ; une carte absente n'appartient à aucune famille. card_names est informatif (lecture humaine) ; seul card_ids est lu par le code.",
+ "families": [
+  {
+   "id": "bulldozers",
+   "label": "Bulldozers",
+   "card_ids": [
+    26000003,
+    26000009,
+    26000020,
+    26000024,
+    26000028,
+    26000029,
+    26000060,
+    26000067,
+    26000085,
+    26000101
+   ],
+   "card_names": [
+    "Giant",
+    "Golem",
+    "Giant Skeleton",
+    "Royal Giant",
+    "Three Musketeers",
+    "Lava Hound",
+    "Goblin Giant",
+    "Elixir Golem",
+    "Electro Giant",
+    "Rune Giant"
+   ]
+  },
+  {
+   "id": "beliers",
+   "label": "Béliers",
+   "card_ids": [
+    26000006,
+    26000021,
+    26000036,
+    26000051,
+    26000058,
+    26000059,
+    26000096,
+    26000097,
+    26000103
+   ],
+   "card_names": [
+    "Balloon",
+    "Hog Rider",
+    "Battle Ram",
+    "Ram Rider",
+    "Wall Breakers",
+    "Royal Hogs",
+    "Goblin Machine",
+    "Suspicious Bush",
+    "Boss Bandit"
+   ]
+  },
+  {
+   "id": "artificiers",
+   "label": "Artificiers",
+   "card_ids": [
+    26000032,
+    26000056,
+    27000002,
+    27000008,
+    27000013,
+    28000004,
+    28000010
+   ],
+   "card_names": [
+    "Miner",
+    "Skeleton Barrel",
+    "Mortar",
+    "X-Bow",
+    "Goblin Drill",
+    "Goblin Barrel",
+    "Graveyard"
+   ]
+  }
+ ]
+}

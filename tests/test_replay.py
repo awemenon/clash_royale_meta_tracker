@@ -511,3 +511,53 @@ def test_replay_then_analyze_gives_same_weighted_rows(two_runs, tmp_path):
     rebuilt.upsert_card_daily(days, *replayed)
     stats, totals = rebuilt.get_card_daily(days[0], days[-1] + timedelta(days=1))
     assert [r["decks"] for r in totals] == [r["decks"] for r in direct[1]]
+
+
+# ---------------------------------------------------------------------------
+# T60 : horloge du passage (ARCHITECTURE §5.2, D143 (1))
+# ---------------------------------------------------------------------------
+
+AFTER_NOV_PURGE = datetime(2026, 12, 11, 9, 0, tzinfo=timezone.utc)  # novembre purgé (10/12 08:00)
+
+
+def test_replay_passage_clock_rebuilds_purged_season(two_runs, tmp_path):
+    """Heure réelle après la purge de novembre : `passage_clock=True` reconstruit la base d'origine à
+    l'identique (coupure de l'époque de chaque passage) ; sans l'option, la coupure actuelle écarte
+    tout et chaque passage le signale en nommant `--passage-clock`."""
+    orig, out, first, second = two_runs
+    clock_db = FileStorage(tmp_path / "clock")
+    outcomes = []
+    for i, archived in enumerate(collect.find_archives([out])):
+        clock = FakeClock(AFTER_NOV_PURGE + timedelta(minutes=i))
+        outcomes.append(asyncio.run(collect.run_replay(clock_db, archived, {}, now=clock.utc, env={},
+                                                       passage_clock=True)))
+    assert clock_db.all_battles() == orig.all_battles()
+    for outcome in outcomes:
+        notes = outcome.metrics.notes
+        assert notes["retention_skipped"] == 0 and collect.NOTE_SKIPPED_REAL_CLOCK not in notes
+        assert notes[collect.NOTE_PASSAGE_CLOCK] == "2026-11-02T08:00:00Z"
+        assert outcome.metrics.started_at >= AFTER_NOV_PURGE  # la ligne garde l'heure réelle
+        assert not any("--passage-clock" in w for w in outcome.warnings)
+
+    real_db = FileStorage(tmp_path / "real")
+    real = replay(real_db, out, at=AFTER_NOV_PURGE)
+    assert real_db.all_battles() == []
+    for outcome, original in zip(real, (first, second), strict=True):
+        notes = outcome.metrics.notes
+        assert notes["retention_skipped"] == notes[collect.NOTE_SKIPPED_REAL_CLOCK] > 0
+        assert any("--passage-clock" in w for w in outcome.warnings)
+        assert "calendar_warnings" not in notes or not any("M27" in w for w in notes["calendar_warnings"])
+        assert collect.NOTE_PASSAGE_CLOCK not in notes
+
+
+def test_replay_without_passage_clock_before_purge_unchanged(two_runs, tmp_path):
+    """Mode de réparation (T17) avant toute purge : aucune observation écartée, aucun avertissement."""
+    orig, out, first, second = two_runs
+    rebuilt = FileStorage(tmp_path / "rebuilt")
+    outcomes = replay(rebuilt, out)
+    assert rebuilt.all_battles() == orig.all_battles()
+    for outcome in outcomes:
+        assert outcome.metrics.notes["retention_skipped"] == 0
+        assert collect.NOTE_SKIPPED_REAL_CLOCK not in outcome.metrics.notes
+        assert collect.NOTE_PASSAGE_CLOCK not in outcome.metrics.notes
+        assert outcome.warnings == []

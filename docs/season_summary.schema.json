@@ -1,0 +1,1664 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "season_summary/1",
+ "title": "Bilan de saison (data/seasons/AAAA-MM.json)",
+ "description": "Produit par python -m tracker.season_summary compute (spec v2.19 §10 bis, M49–M60 ; ARCHITECTURE §12.4). JSON compact, clés triées, UTF-8. Taux, intervalles et écarts en fractions (0,12 = 12 % ; 0,03 = 3 points), arrondis à 6 décimales ; comptes pondérés à 6 décimales ; deck_hash et archetype_id en chaînes décimales ; valeur sous seuil à null avec son n (P3). Saison non publiable : global, cards, decks, archetypes, win_conditions, pairs vides. Noms de champs fixés par le code (D145 (3), D146 (3)) : tendance en minuscules, archetypes.<seg>.other = {count, appearances}, archetypes.<seg>.none = {decks_distinct, appearances}.",
+ "type": "object",
+ "required": [
+  "schema",
+  "season_id",
+  "computed_at",
+  "content_sha256",
+  "season",
+  "comparability",
+  "validation",
+  "card_ref",
+  "global",
+  "cards",
+  "decks",
+  "archetypes",
+  "win_conditions",
+  "pairs",
+  "vs_previous"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {
+   "const": "season_summary/1"
+  },
+  "season_id": {
+   "type": "string",
+   "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+  },
+  "computed_at": {
+   "$ref": "#/$defs/time"
+  },
+  "content_sha256": {
+   "$ref": "#/$defs/sha256"
+  },
+  "season": {
+   "type": "object",
+   "required": [
+    "coverage",
+    "days_total",
+    "days_valid",
+    "days_with_battles",
+    "debut",
+    "fin",
+    "first_data_day",
+    "invalid_days_with_battles",
+    "last_data_day",
+    "no_data_ranges",
+    "publishable"
+   ],
+   "properties": {
+    "debut": {
+     "$ref": "#/$defs/time"
+    },
+    "fin": {
+     "$ref": "#/$defs/time"
+    },
+    "days_total": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "days_valid": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "days_with_battles": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "first_data_day": {
+     "$ref": "#/$defs/day_or_null"
+    },
+    "last_data_day": {
+     "$ref": "#/$defs/day_or_null"
+    },
+    "coverage": {
+     "enum": [
+      "complete",
+      "partial"
+     ]
+    },
+    "invalid_days_with_battles": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/day"
+     }
+    },
+    "no_data_ranges": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/day"
+      },
+      "minItems": 2,
+      "maxItems": 2
+     }
+    },
+    "publishable": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "comparability": {
+   "type": "object",
+   "required": [
+    "archetype_params",
+    "card_stats_method",
+    "catalog_sha256",
+    "computed_at",
+    "config_hash",
+    "git_sha",
+    "inputs",
+    "keys",
+    "schema",
+    "season_archetype_method",
+    "win_conditions_sha256"
+   ],
+   "properties": {
+    "schema": {
+     "const": "season_summary/1"
+    },
+    "card_stats_method": {
+     "type": "string"
+    },
+    "config_hash": {
+     "type": "string"
+    },
+    "git_sha": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "computed_at": {
+     "$ref": "#/$defs/time"
+    },
+    "inputs": {
+     "type": "object",
+     "required": [
+      "archives",
+      "first_run_started_at",
+      "last_run_id",
+      "last_run_started_at",
+      "runs_read",
+      "source"
+     ],
+     "properties": {
+      "source": {
+       "const": "archive_replay"
+      },
+      "last_run_id": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "last_run_started_at": {
+       "$ref": "#/$defs/time"
+      },
+      "first_run_started_at": {
+       "$ref": "#/$defs/time_or_null"
+      },
+      "runs_read": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "archives": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "required": [
+         "asset",
+         "bytes",
+         "release",
+         "run_id",
+         "sha256",
+         "started_at"
+        ],
+        "properties": {
+         "release": {
+          "type": "string"
+         },
+         "asset": {
+          "type": "string",
+          "pattern": "^run-[0-9]+-[0-9]{8}T[0-9]{6}Z\\.jsonl\\.gz$"
+         },
+         "run_id": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "started_at": {
+          "$ref": "#/$defs/time"
+         },
+         "bytes": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "sha256": {
+          "$ref": "#/$defs/sha256"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     },
+     "additionalProperties": false
+    },
+    "keys": {
+     "type": "object",
+     "description": "valeurs des clés de SEASON_COMPARABILITY_KEYS (M58)"
+    },
+    "season_archetype_method": {
+     "type": "string"
+    },
+    "archetype_params": {
+     "type": "object",
+     "description": "paramètres de M54"
+    },
+    "catalog_sha256": {
+     "$ref": "#/$defs/sha256_or_null"
+    },
+    "win_conditions_sha256": {
+     "$ref": "#/$defs/sha256"
+    }
+   },
+   "additionalProperties": false
+  },
+  "validation": {
+   "type": "object",
+   "required": [
+    "checks",
+    "daily_rows_compared",
+    "daily_rows_gap_over_1pct",
+    "daily_rows_other_method",
+    "max_daily_decks_gap"
+   ],
+   "properties": {
+    "checks": {
+     "type": "object",
+     "required": [
+      "daily_at_freeze",
+      "invariants",
+      "last_run",
+      "privacy",
+      "schema"
+     ],
+     "properties": {
+      "schema": {
+       "type": "boolean"
+      },
+      "last_run": {
+       "type": "boolean"
+      },
+      "invariants": {
+       "type": "boolean"
+      },
+      "daily_at_freeze": {
+       "type": "boolean"
+      },
+      "privacy": {
+       "type": "boolean"
+      }
+     },
+     "additionalProperties": false
+    },
+    "daily_rows_compared": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "daily_rows_other_method": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "daily_rows_gap_over_1pct": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "max_daily_decks_gap": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "object",
+       "required": [
+        "day",
+        "segment",
+        "value"
+       ],
+       "properties": {
+        "value": {
+         "type": "number"
+        },
+        "day": {
+         "$ref": "#/$defs/day"
+        },
+        "segment": {
+         "type": "integer",
+         "minimum": 0
+        }
+       },
+       "additionalProperties": false
+      }
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "card_ref": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "elixirCost",
+     "icon",
+     "id",
+     "name"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/card_id"
+     },
+     "name": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "icon": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "elixirCost": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "global": {
+   "type": "object",
+   "patternProperties": {
+    "^[0-9]+$": {
+     "type": "object",
+     "required": [
+      "battles",
+      "card_diversity",
+      "days_used",
+      "deck_diversity",
+      "decks",
+      "decks_distinct",
+      "decks_w2",
+      "draws",
+      "elixir_avg",
+      "elixir_partial_share",
+      "games_opp_out_w2",
+      "games_w2",
+      "losses",
+      "losses_opp_out",
+      "players",
+      "ref_wr",
+      "ref_wr_ci",
+      "ref_wr_in",
+      "ref_wr_in_ci",
+      "ref_wr_in_n",
+      "ref_wr_n",
+      "ref_wr_out",
+      "ref_wr_out_ci",
+      "ref_wr_out_n",
+      "sides_raw",
+      "sides_unranked",
+      "stratified",
+      "top10_deck_share",
+      "unranked_share",
+      "variant_known",
+      "weight_removed_share",
+      "wins",
+      "wins_opp_out"
+     ],
+     "properties": {
+      "decks": {
+       "$ref": "#/$defs/count"
+      },
+      "sides_unranked": {
+       "$ref": "#/$defs/count"
+      },
+      "wins": {
+       "$ref": "#/$defs/count"
+      },
+      "losses": {
+       "$ref": "#/$defs/count"
+      },
+      "draws": {
+       "$ref": "#/$defs/count"
+      },
+      "wins_opp_out": {
+       "$ref": "#/$defs/count"
+      },
+      "losses_opp_out": {
+       "$ref": "#/$defs/count"
+      },
+      "variant_known": {
+       "$ref": "#/$defs/count"
+      },
+      "decks_w2": {
+       "$ref": "#/$defs/count"
+      },
+      "games_w2": {
+       "$ref": "#/$defs/count"
+      },
+      "games_opp_out_w2": {
+       "$ref": "#/$defs/count"
+      },
+      "sides_raw": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "days_used": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "battles": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "players": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "decks_distinct": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "weight_removed_share": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "unranked_share": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "deck_diversity": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "card_diversity": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "top10_deck_share": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "elixir_avg": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "elixir_partial_share": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "ref_wr": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "ref_wr_n": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "ref_wr_in": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "ref_wr_in_n": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "ref_wr_out": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "ref_wr_out_n": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "ref_wr_ci": {
+       "$ref": "#/$defs/ci"
+      },
+      "ref_wr_in_ci": {
+       "$ref": "#/$defs/ci"
+      },
+      "ref_wr_out_ci": {
+       "$ref": "#/$defs/ci"
+      },
+      "stratified": {
+       "type": [
+        "boolean",
+        "null"
+       ]
+      }
+     },
+     "additionalProperties": false
+    }
+   },
+   "additionalProperties": false,
+   "properties": {
+    "battles_season": {
+     "type": "integer",
+     "minimum": 0
+    }
+   }
+  },
+  "cards": {
+   "type": "object",
+   "patternProperties": {
+    "^[0-9]+$": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "appearances",
+       "card_id",
+       "days_present",
+       "decks",
+       "draws",
+       "evo_appearances",
+       "evo_share",
+       "g_in",
+       "games_wr",
+       "hero_appearances",
+       "hero_share",
+       "losses",
+       "losses_opp_out",
+       "low_confidence",
+       "mirror_appearances",
+       "mirror_rate",
+       "rank_end",
+       "rank_end_day",
+       "rank_peak",
+       "rank_peak_day",
+       "rank_start",
+       "rank_start_day",
+       "ref_c",
+       "ref_stratified",
+       "trend_status",
+       "usage",
+       "usage_ci",
+       "variant_known",
+       "winrate",
+       "winrate_ci",
+       "winrate_in",
+       "winrate_in_ci",
+       "wins",
+       "wins_opp_out",
+       "wr_rel",
+       "wr_rel_ci"
+      ],
+      "properties": {
+       "appearances": {
+        "$ref": "#/$defs/count"
+       },
+       "mirror_appearances": {
+        "$ref": "#/$defs/count"
+       },
+       "wins": {
+        "$ref": "#/$defs/count"
+       },
+       "losses": {
+        "$ref": "#/$defs/count"
+       },
+       "draws": {
+        "$ref": "#/$defs/count"
+       },
+       "wins_opp_out": {
+        "$ref": "#/$defs/count"
+       },
+       "losses_opp_out": {
+        "$ref": "#/$defs/count"
+       },
+       "evo_appearances": {
+        "$ref": "#/$defs/count"
+       },
+       "hero_appearances": {
+        "$ref": "#/$defs/count"
+       },
+       "variant_known": {
+        "$ref": "#/$defs/count"
+       },
+       "decks": {
+        "$ref": "#/$defs/count"
+       },
+       "games_wr": {
+        "$ref": "#/$defs/count"
+       },
+       "g_in": {
+        "$ref": "#/$defs/count"
+       },
+       "card_id": {
+        "$ref": "#/$defs/card_id"
+       },
+       "days_present": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "low_confidence": {
+        "type": "boolean"
+       },
+       "usage": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "winrate": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "ref_c": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "wr_rel": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "winrate_in": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "mirror_rate": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "evo_share": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "hero_share": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "usage_ci": {
+        "$ref": "#/$defs/ci"
+       },
+       "winrate_ci": {
+        "$ref": "#/$defs/ci"
+       },
+       "wr_rel_ci": {
+        "$ref": "#/$defs/ci"
+       },
+       "winrate_in_ci": {
+        "$ref": "#/$defs/ci"
+       },
+       "ref_stratified": {
+        "type": [
+         "boolean",
+         "null"
+        ]
+       },
+       "rank_start": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "rank_end": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "rank_peak": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "rank_start_day": {
+        "$ref": "#/$defs/day_or_null"
+       },
+       "rank_end_day": {
+        "$ref": "#/$defs/day_or_null"
+       },
+       "rank_peak_day": {
+        "$ref": "#/$defs/day_or_null"
+       },
+       "trend_status": {
+        "enum": [
+         "up",
+         "down",
+         "none",
+         "not_computable"
+        ]
+       },
+       "trend": {
+        "type": "object",
+        "required": [
+         "a0",
+         "a1",
+         "delta",
+         "end_window",
+         "n0",
+         "n1",
+         "rel_delta",
+         "start_window",
+         "u0",
+         "u1",
+         "z"
+        ],
+        "properties": {
+         "u0": {
+          "type": "number"
+         },
+         "u1": {
+          "type": "number"
+         },
+         "delta": {
+          "type": "number"
+         },
+         "z": {
+          "type": "number"
+         },
+         "a0": {
+          "type": "number"
+         },
+         "n0": {
+          "type": "number"
+         },
+         "a1": {
+          "type": "number"
+         },
+         "n1": {
+          "type": "number"
+         },
+         "rel_delta": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "start_window": {
+          "type": "array",
+          "items": {
+           "$ref": "#/$defs/day"
+          },
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "end_window": {
+          "type": "array",
+          "items": {
+           "$ref": "#/$defs/day"
+          },
+          "minItems": 2,
+          "maxItems": 2
+         }
+        },
+        "additionalProperties": false
+       }
+      },
+      "additionalProperties": false,
+      "if": {
+       "properties": {
+        "trend_status": {
+         "enum": [
+          "up",
+          "down"
+         ]
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "trend"
+       ]
+      },
+      "else": {
+       "not": {
+        "required": [
+         "trend"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "decks": {
+   "type": "object",
+   "patternProperties": {
+    "^[0-9]+$": {
+     "type": "object",
+     "required": [
+      "items",
+      "other_decks"
+     ],
+     "properties": {
+      "items": {
+       "type": "array",
+       "items": {
+        "allOf": [
+         {
+          "$ref": "#/$defs/entity_winrate"
+         }
+        ],
+        "type": "object",
+        "required": [
+         "appearances",
+         "archetype_id",
+         "card_ids",
+         "deck_hash",
+         "elixir_avg",
+         "players",
+         "usage"
+        ],
+        "properties": {
+         "deck_hash": {
+          "$ref": "#/$defs/decimal_id"
+         },
+         "card_ids": {
+          "type": "array",
+          "items": {
+           "$ref": "#/$defs/card_id"
+          },
+          "minItems": 8,
+          "maxItems": 8
+         },
+         "appearances": {
+          "$ref": "#/$defs/count"
+         },
+         "usage": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "players": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "elixir_avg": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "archetype_id": {
+          "oneOf": [
+           {
+            "type": "null"
+           },
+           {
+            "$ref": "#/$defs/decimal_id"
+           }
+          ]
+         },
+         "games_wr": {},
+         "low_confidence": {},
+         "mirror_rate": {},
+         "ref_c": {},
+         "ref_stratified": {},
+         "winrate": {},
+         "winrate_ci": {},
+         "wr_rel": {},
+         "wr_rel_ci": {}
+        },
+        "additionalProperties": false
+       }
+      },
+      "other_decks": {
+       "type": "object",
+       "required": [
+        "appearances",
+        "count"
+       ],
+       "properties": {
+        "count": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "appearances": {
+         "$ref": "#/$defs/count"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "additionalProperties": false
+    }
+   },
+   "additionalProperties": false
+  },
+  "archetypes": {
+   "type": "object",
+   "patternProperties": {
+    "^[0-9]+$": {
+     "type": "object",
+     "required": [
+      "items",
+      "none",
+      "other"
+     ],
+     "properties": {
+      "items": {
+       "type": "array",
+       "items": {
+        "allOf": [
+         {
+          "$ref": "#/$defs/entity_winrate"
+         }
+        ],
+        "type": "object",
+        "required": [
+         "appearances",
+         "archetype_id",
+         "core",
+         "decks_distinct",
+         "elixir_avg",
+         "flex",
+         "name_card_ids",
+         "pivot_card_ids",
+         "players",
+         "usage"
+        ],
+        "properties": {
+         "archetype_id": {
+          "$ref": "#/$defs/decimal_id"
+         },
+         "pivot_card_ids": {
+          "type": "array",
+          "items": {
+           "$ref": "#/$defs/card_id"
+          },
+          "minItems": 8,
+          "maxItems": 8
+         },
+         "name_card_ids": {
+          "type": "array",
+          "items": {
+           "$ref": "#/$defs/card_id"
+          }
+         },
+         "appearances": {
+          "$ref": "#/$defs/count"
+         },
+         "usage": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "players": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "decks_distinct": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "core": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "card_id",
+            "share"
+           ],
+           "properties": {
+            "card_id": {
+             "$ref": "#/$defs/card_id"
+            },
+            "share": {
+             "type": "number"
+            }
+           },
+           "additionalProperties": false
+          }
+         },
+         "flex": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "card_id",
+            "share"
+           ],
+           "properties": {
+            "card_id": {
+             "$ref": "#/$defs/card_id"
+            },
+            "share": {
+             "type": "number"
+            }
+           },
+           "additionalProperties": false
+          }
+         },
+         "elixir_avg": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "games_wr": {},
+         "low_confidence": {},
+         "mirror_rate": {},
+         "ref_c": {},
+         "ref_stratified": {},
+         "winrate": {},
+         "winrate_ci": {},
+         "wr_rel": {},
+         "wr_rel_ci": {}
+        },
+        "additionalProperties": false
+       }
+      },
+      "other": {
+       "type": "object",
+       "required": [
+        "appearances",
+        "count"
+       ],
+       "properties": {
+        "count": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "appearances": {
+         "$ref": "#/$defs/count"
+        }
+       },
+       "additionalProperties": false
+      },
+      "none": {
+       "type": "object",
+       "required": [
+        "appearances",
+        "decks_distinct"
+       ],
+       "properties": {
+        "decks_distinct": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "appearances": {
+         "$ref": "#/$defs/count"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "additionalProperties": false
+    }
+   },
+   "additionalProperties": false
+  },
+  "win_conditions": {
+   "type": "object",
+   "patternProperties": {
+    "^[0-9]+$": {
+     "type": "object",
+     "required": [
+      "families",
+      "partition"
+     ],
+     "properties": {
+      "families": {
+       "type": "object",
+       "additionalProperties": {
+        "allOf": [
+         {
+          "$ref": "#/$defs/entity_winrate"
+         }
+        ],
+        "type": "object",
+        "required": [
+         "appearances",
+         "card_ids",
+         "label",
+         "share"
+        ],
+        "properties": {
+         "label": {
+          "type": "string"
+         },
+         "card_ids": {
+          "type": "array",
+          "items": {
+           "$ref": "#/$defs/card_id"
+          }
+         },
+         "appearances": {
+          "$ref": "#/$defs/count"
+         },
+         "share": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "games_wr": {},
+         "low_confidence": {},
+         "mirror_rate": {},
+         "ref_c": {},
+         "ref_stratified": {},
+         "winrate": {},
+         "winrate_ci": {},
+         "wr_rel": {},
+         "wr_rel_ci": {}
+        },
+        "additionalProperties": false
+       }
+      },
+      "partition": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "object",
+        "required": [
+         "appearances",
+         "share"
+        ],
+        "properties": {
+         "appearances": {
+          "$ref": "#/$defs/count"
+         },
+         "share": {
+          "type": [
+           "number",
+           "null"
+          ]
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     },
+     "additionalProperties": false
+    }
+   },
+   "additionalProperties": false
+  },
+  "pairs": {
+   "type": "object",
+   "patternProperties": {
+    "^[0-9]+$": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "a",
+       "b",
+       "lift",
+       "n_a",
+       "n_ab",
+       "p_b_given_a",
+       "p_ci"
+      ],
+      "properties": {
+       "a": {
+        "$ref": "#/$defs/card_id"
+       },
+       "b": {
+        "$ref": "#/$defs/card_id"
+       },
+       "n_a": {
+        "$ref": "#/$defs/count"
+       },
+       "n_ab": {
+        "$ref": "#/$defs/count"
+       },
+       "p_b_given_a": {
+        "type": "number"
+       },
+       "p_ci": {
+        "$ref": "#/$defs/ci"
+       },
+       "lift": {
+        "type": "number"
+       }
+      },
+      "additionalProperties": false
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "vs_previous": {
+   "oneOf": [
+    {
+     "type": "null"
+    },
+    {
+     "type": "object",
+     "required": [
+      "previous_season_id",
+      "comparable",
+      "reasons",
+      "warnings"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "previous_season_id": {
+       "type": "string",
+       "pattern": "^\\d{4}-\\d{2}$"
+      },
+      "comparable": {
+       "type": "boolean"
+      },
+      "reasons": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "warnings": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "cards": {
+       "type": "object",
+       "patternProperties": {
+        "^[0-9]+$": {
+         "type": "object",
+         "required": [
+          "appeared",
+          "changes",
+          "disappeared"
+         ],
+         "properties": {
+          "changes": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "card_id",
+             "d_rank_end",
+             "d_usage",
+             "d_wr_rel",
+             "notable",
+             "rel_d_usage",
+             "z"
+            ],
+            "properties": {
+             "card_id": {
+              "$ref": "#/$defs/card_id"
+             },
+             "d_usage": {
+              "type": [
+               "number",
+               "null"
+              ]
+             },
+             "rel_d_usage": {
+              "type": [
+               "number",
+               "null"
+              ]
+             },
+             "z": {
+              "type": [
+               "number",
+               "null"
+              ]
+             },
+             "notable": {
+              "type": "boolean"
+             },
+             "d_wr_rel": {
+              "type": [
+               "number",
+               "null"
+              ]
+             },
+             "d_rank_end": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             }
+            },
+            "additionalProperties": false
+           }
+          },
+          "appeared": {
+           "type": "array",
+           "items": {
+            "$ref": "#/$defs/card_id"
+           }
+          },
+          "disappeared": {
+           "type": "array",
+           "items": {
+            "$ref": "#/$defs/card_id"
+           }
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "additionalProperties": false
+      },
+      "global": {
+       "type": "object",
+       "additionalProperties": {
+        "oneOf": [
+         {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         {
+          "type": "object",
+          "additionalProperties": {
+           "type": [
+            "number",
+            "null"
+           ]
+          }
+         }
+        ]
+       }
+      },
+      "win_conditions": {
+       "type": "object",
+       "patternProperties": {
+        "^[0-9]+$": {
+         "type": "object",
+         "required": [
+          "families",
+          "not_compared"
+         ],
+         "properties": {
+          "families": {
+           "type": "object",
+           "additionalProperties": {
+            "type": "object",
+            "required": [
+             "d_share"
+            ],
+            "properties": {
+             "d_share": {
+              "type": [
+               "number",
+               "null"
+              ]
+             }
+            },
+            "additionalProperties": false
+           }
+          },
+          "not_compared": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "additionalProperties": false
+      },
+      "archetypes": {
+       "type": "object",
+       "required": [
+        "comparable",
+        "reasons",
+        "segments"
+       ],
+       "properties": {
+        "comparable": {
+         "type": "boolean"
+        },
+        "reasons": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "segments": {
+         "type": "object",
+         "patternProperties": {
+          "^[0-9]+$": {
+           "type": "object",
+           "required": [
+            "absent",
+            "items"
+           ],
+           "properties": {
+            "items": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "required": [
+               "archetype_id",
+               "d_usage",
+               "previous_archetype_id",
+               "status"
+              ],
+              "properties": {
+               "archetype_id": {
+                "$ref": "#/$defs/decimal_id"
+               },
+               "previous_archetype_id": {
+                "oneOf": [
+                 {
+                  "type": "null"
+                 },
+                 {
+                  "$ref": "#/$defs/decimal_id"
+                 }
+                ]
+               },
+               "status": {
+                "enum": [
+                 "matched",
+                 "new"
+                ]
+               },
+               "d_usage": {
+                "type": [
+                 "number",
+                 "null"
+                ]
+               }
+              },
+              "additionalProperties": false
+             }
+            },
+            "absent": {
+             "type": "array",
+             "items": {
+              "$ref": "#/$defs/decimal_id"
+             }
+            }
+           },
+           "additionalProperties": false
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "if": {
+      "properties": {
+       "comparable": {
+        "const": false
+       }
+      }
+     },
+     "then": {
+      "not": {
+       "anyOf": [
+        {
+         "required": [
+          "cards"
+         ]
+        },
+        {
+         "required": [
+          "global"
+         ]
+        },
+        {
+         "required": [
+          "win_conditions"
+         ]
+        },
+        {
+         "required": [
+          "archetypes"
+         ]
+        }
+       ]
+      }
+     },
+     "else": {
+      "required": [
+       "cards",
+       "global",
+       "win_conditions",
+       "archetypes"
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "$defs": {
+  "day": {
+   "type": "string",
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+  },
+  "day_or_null": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+  },
+  "time": {
+   "type": "string",
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+  },
+  "time_or_null": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+  },
+  "sha256": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{64}$"
+  },
+  "sha256_or_null": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "pattern": "^[0-9a-f]{64}$"
+  },
+  "decimal_id": {
+   "type": "string",
+   "pattern": "^-?[0-9]+$"
+  },
+  "ci": {
+   "oneOf": [
+    {
+     "type": "null"
+    },
+    {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 2,
+     "maxItems": 2
+    }
+   ]
+  },
+  "card_id": {
+   "type": "integer"
+  },
+  "count": {
+   "type": "number",
+   "minimum": 0,
+   "description": "compte pondéré Σw, 6 décimales"
+  },
+  "entity_winrate": {
+   "description": "M51 appliqué à une entité (deck, archétype, famille) : winrate, ref_c, wr_rel et intervalles à null sous WINRATE_MIN_GAMES (P3), games_wr toujours écrit.",
+   "type": "object",
+   "required": [
+    "games_wr",
+    "low_confidence",
+    "mirror_rate",
+    "ref_c",
+    "ref_stratified",
+    "winrate",
+    "winrate_ci",
+    "wr_rel",
+    "wr_rel_ci"
+   ],
+   "properties": {
+    "games_wr": {
+     "$ref": "#/$defs/count"
+    },
+    "low_confidence": {
+     "type": "boolean"
+    },
+    "mirror_rate": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "ref_c": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "ref_stratified": {
+     "type": [
+      "boolean",
+      "null"
+     ]
+    },
+    "winrate": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "winrate_ci": {
+     "$ref": "#/$defs/ci"
+    },
+    "wr_rel": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "wr_rel_ci": {
+     "$ref": "#/$defs/ci"
+    }
+   }
+  }
+ }
+}

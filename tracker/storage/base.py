@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Protocol
 
@@ -171,6 +171,65 @@ def quality_daily_data(row: dict[str, object]) -> dict[str, object]:
     return data
 
 
+# Témoin de bilan de saison (M59, migration 5 `*_season_summary.sql`, ARCHITECTURE §6.3) : colonnes dans
+# l'ordre du schéma, vérifiées contre `supabase/migrations/` par `tests/test_storage_contract.py`.
+SEASON_SUMMARY_COLUMNS: tuple[str, ...] = (
+    "season_id", "schema", "content_sha256", "bytes", "source", "last_run_id",
+    "last_run_started_at", "validated_at", "git_commit",
+)
+SEASON_SUMMARY_SOURCE = "archive_replay"  # seule valeur admise par la migration 5 (D141 (3))
+SEASON_SUMMARY_TIMESTAMPS: tuple[str, ...] = ("last_run_started_at", "validated_at")
+# Contraintes `check` de la migration 5, recopiées telles quelles (même refus sur les deux stockages, D25) ;
+# appliquées par `re.fullmatch` (le `$` de Python accepterait un saut de ligne final).
+_SEASON_SUMMARY_PATTERNS: dict[str, re.Pattern[str]] = {
+    "season_id": re.compile(r"[0-9]{4}-(0[1-9]|1[0-2])"),
+    "schema": re.compile(r"season_summary/[0-9]+"),
+    "content_sha256": re.compile(r"[0-9a-f]{64}"),
+    "git_commit": re.compile(r"[0-9a-f]{40}"),
+}
+_PG_INTEGER_MAX = 2**31 - 1  # `integer` (colonne `bytes`) : au-delà, Postgres refuse la valeur
+_PG_BIGINT_MAX = 2**63 - 1  # `bigint` (colonne `last_run_id`)
+
+
+def _aware_utc(value: Any, name: str) -> datetime:
+    """Horodatage du témoin : `datetime` aware ou chaîne ISO 8601 avec fuseau, ramené en UTC."""
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value)
+        except ValueError:
+            raise ValueError(f"season_summary.{name} : horodatage illisible {value!r}") from None
+    if not isinstance(value, datetime):
+        raise ValueError(f"season_summary.{name} : horodatage attendu, reçu {value!r}")
+    if value.tzinfo is None:
+        raise ValueError(f"season_summary.{name} : datetime naïf refusé (le stockage est en UTC)")
+    return value.astimezone(timezone.utc)
+
+
+def season_summary_row(row: dict[str, Any]) -> dict[str, Any]:
+    """Validation commune de `upsert_season_summary`, avant toute écriture : colonnes exactes
+    (`SEASON_SUMMARY_COLUMNS`) et contraintes de la migration 5 (formats `season_id`, `schema`,
+    `content_sha256`, `git_commit` ; `bytes > 0` ; `source = 'archive_replay'` ; `last_run_id > 0` ;
+    horodatages non nuls et aware). Renvoie la ligne normalisée (horodatages en `datetime` UTC) ;
+    `ValueError` sinon (rien n'est écrit). Le plafond `SEASON_SUMMARY_MAX_BYTES` est contrôlé par
+    `tracker.season_summary`, pas ici (comme dans le schéma, ARCHITECTURE §6.3)."""
+    if set(row) != set(SEASON_SUMMARY_COLUMNS):
+        raise ValueError(f"season_summary : colonnes inattendues {sorted(set(row) ^ set(SEASON_SUMMARY_COLUMNS))}")
+    errors = [name for name, pattern in _SEASON_SUMMARY_PATTERNS.items()
+              if not isinstance(row[name], str) or not pattern.fullmatch(row[name])]
+    for name, top in (("bytes", _PG_INTEGER_MAX), ("last_run_id", _PG_BIGINT_MAX)):
+        value = row[name]
+        if not isinstance(value, int) or isinstance(value, bool) or not 0 < value <= top:
+            errors.append(name)
+    if row["source"] != SEASON_SUMMARY_SOURCE:
+        errors.append("source")
+    if errors:
+        raise ValueError(f"season_summary {row.get('season_id')!r} : contraintes violées {errors}")
+    out = {name: row[name] for name in SEASON_SUMMARY_COLUMNS}
+    for name in SEASON_SUMMARY_TIMESTAMPS:
+        out[name] = _aware_utc(row[name], name)
+    return out
+
+
 class Storage(Protocol):
     # --- cycle de vie d'un passage (M21) ---------------------------------
     def begin_run(self, metrics: RunMetrics) -> int:
@@ -287,6 +346,12 @@ class Storage(Protocol):
         `None`) ; ensemble vide sans ligne."""
         ...
 
+    def get_card_totals(self, season_id: str) -> list[dict[str, Any]]:
+        """M59 (4a) : toutes les lignes `card_daily_totals` de la saison `season_id` (`AAAA-MM`), triées par
+        (`day`, `segment`), au format de `get_card_daily` (`day` et `computed_at` en ISO 8601, comptes en
+        `Decimal`, `method` compris) ; liste vide sans ligne. Ne lit jamais `card_daily_stats`."""
+        ...
+
     # --- quota (M25) ------------------------------------------------------
     def db_size_bytes(self) -> int | None:
         """Taille de la base ; `None` pour un stockage sans quota (fichiers)."""
@@ -304,6 +369,24 @@ class Storage(Protocol):
         écrites par `upsert_quality_daily` ; Postgres y ajoute les autres colonnes du
         schéma avec leur valeur par défaut (`computed_at`, `reasons`…). Les colonnes
         `real` relues de Postgres sont en simple précision."""
+        ...
+
+    def quality_daily_between(self, since: date, until: date) -> dict[date, dict[str, Any]]:
+        """M49 : lignes `quality_daily` des jours `day` ∈ [since, until), indexées par `date`, au format de
+        `get_quality_daily` ; un jour sans ligne est simplement absent."""
+        ...
+
+    # --- bilan de saison (M59, migration 5, ARCHITECTURE §6.3) -----------
+    def upsert_season_summary(self, row: dict[str, Any]) -> None:
+        """M59 (7) : écrit le témoin de la saison `row["season_id"]`, en remplaçant toute ligne existante
+        (remplacement d'un bilan validé, décision `D…`). Colonnes exactes `SEASON_SUMMARY_COLUMNS`,
+        horodatages aware (`datetime` ou ISO 8601). `ValueError`, sans rien écrire, si une colonne manque
+        ou est inconnue, ou si une contrainte de la migration 5 est violée (`season_summary_row`)."""
+        ...
+
+    def get_season_summary(self, season_id: str) -> dict[str, Any] | None:
+        """Témoin de la saison `season_id`, `None` s'il n'existe pas (garde M27/M59, une lecture par clé
+        primaire). Toutes les colonnes de `SEASON_SUMMARY_COLUMNS` ; horodatages en ISO 8601 UTC."""
         ...
 
     def close(self) -> None: ...

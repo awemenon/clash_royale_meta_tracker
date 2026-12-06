@@ -34,6 +34,7 @@ from tracker.storage.base import (
     CARD_DAILY_STATS_COLUMNS,
     CARD_DAILY_TOTALS_COLUMNS,
     QUALITY_DAILY_COLUMNS,
+    SEASON_SUMMARY_COLUMNS,
     Storage,
 )
 from tracker.storage.files import FileStorage
@@ -62,7 +63,7 @@ def _postgres_storage(tmp_path: Path) -> Storage:
     with psycopg.connect(url, autocommit=True) as conn:
         conn.execute(
             "TRUNCATE collection_runs, players, player_rankings, battles, quality_daily, "
-            "card_daily_stats, card_daily_totals RESTART IDENTITY CASCADE"
+            "card_daily_stats, card_daily_totals, season_summary RESTART IDENTITY CASCADE"
         )
     return PostgresStorage(url)
 
@@ -1011,7 +1012,7 @@ def _migration_columns(table: str) -> list[str]:
     for line in bodies[0].splitlines():
         line = line.split("--", 1)[0].strip()
         if line and line.split()[0].strip('",').lower() not in _CONSTRAINT_WORDS and not line.startswith(")"):
-            if re.match(r"^[a-z_]+\s+(text|date|smallint|integer|boolean|timestamptz)\b", line):
+            if re.match(r"^[a-z_][a-z_0-9]*\s+(text|date|smallint|integer|bigint|boolean|timestamptz)\b", line):
                 columns.append(line.split()[0])
     alter = re.compile(
         rf"alter\s+table\s+(?:public\.)?{table}\s+(add|drop)\s+column\s+(?:if\s+(?:not\s+)?exists\s+)?([a-z_0-9]+)",
@@ -1049,7 +1050,7 @@ def test_card_daily_sides_capped_dropped_by_migration_4():
 
 
 ANON_READABLE = ("card_daily_stats", "card_daily_totals", "quality_daily")
-ANON_FORBIDDEN = ("battles", "players", "player_rankings", "collection_runs")
+ANON_FORBIDDEN = ("battles", "players", "player_rankings", "collection_runs", "season_summary")
 
 
 def test_anon_reads_only_aggregates():
@@ -1077,9 +1078,190 @@ def test_anon_reads_only_aggregates():
                 "DELETE FROM quality_daily",
                 "INSERT INTO battles (battle_id) VALUES (1)",
                 "TRUNCATE card_daily_stats",
+                "INSERT INTO season_summary (season_id) VALUES ('2026-12')",
+                "DELETE FROM season_summary",
             ]
             for sql in writes:
                 with pytest.raises(psycopg.errors.InsufficientPrivilege):
                     conn.execute(sql)
         finally:
             conn.execute("RESET ROLE")
+
+
+# --------------------------------------------------------------------------- T64 : bilan de saison (M49, M59)
+
+
+def test_get_card_totals_one_season_sorted(storage):
+    """M59 (4a) : lignes `card_daily_totals` d'une seule saison, triées par (`day`, `segment`), au format de
+    `get_card_daily` (`computed_at`, `method` et `sides_raw` compris) ; `card_daily_stats` n'est pas lue."""
+    assert storage.get_card_totals("2026-11") == []
+    d1, d2 = date(2026, 11, 13), date(2026, 11, 14)
+    s2, t2a = _card_rows(d2, segment=500)
+    _, t2b = _card_rows(d2, segment=100, method="recent_cap_v1")
+    s1, t1 = _card_rows(d1, segment=1000)
+    other = [{**r, "season_id": "2026-12", "day": date(2026, 12, 8)} for r in _card_rows(d1)[1]]
+    storage.upsert_card_daily([d1, d2, date(2026, 12, 8)], s1 + s2, t2a + t1 + t2b + other)
+    storage.upsert_card_daily([date(2026, 11, 15)], _card_rows(date(2026, 11, 15))[0], [])  # stats seules
+    got = storage.get_card_totals("2026-11")
+    assert [(r["day"], r["segment"]) for r in got] == [("2026-11-13", 1000), ("2026-11-14", 100),
+                                                       ("2026-11-14", 500)]
+    assert got == [r for r in storage.get_card_daily(d1, date(2026, 11, 16))[1]
+                   if r["season_id"] == "2026-11"]
+    assert set(got[0]) == set(CARD_DAILY_TOTALS_COLUMNS)
+    assert [r["method"] for r in got] == [config.CARD_STATS_METHOD, "recent_cap_v1", config.CARD_STATS_METHOD]
+    assert datetime.fromisoformat(got[0]["computed_at"]) == T0 and got[0]["sides_raw"] == 3
+    assert [r["day"] for r in storage.get_card_totals("2026-12")] == ["2026-12-08"]
+    assert storage.get_card_totals("2026-10") == []
+
+
+def test_quality_daily_between_half_open(storage):
+    """M49 : lignes `quality_daily` de [since, until), indexées par `date`, comme `get_quality_daily`."""
+    days = [date(2026, 11, 1), date(2026, 11, 2), date(2026, 11, 4), date(2026, 11, 5)]
+    assert storage.quality_daily_between(days[0], days[-1]) == {}
+    for i, day in enumerate(days):
+        storage.upsert_quality_daily(day, quality_row(is_valid=bool(i % 2), reasons=[f"r{i}"]))
+    got = storage.quality_daily_between(days[1], days[3])
+    assert list(got) == [days[1], days[2]]  # 03/11 sans ligne : absent ; 05/11 = borne haute exclue
+    for day, row in got.items():
+        assert row == storage.get_quality_daily(day)
+    assert got[days[2]]["is_valid"] is False and got[days[2]]["reasons"] == ["r2"]
+    assert storage.quality_daily_between(days[3], days[3]) == {}
+
+
+def season_summary(**kw) -> dict[str, object]:
+    """Témoin valide (migration 5) ; horodatages aware, relus en ISO 8601 UTC."""
+    row: dict[str, object] = {
+        "season_id": "2026-12",
+        "schema": config.SEASON_SUMMARY_SCHEMA,
+        "content_sha256": "0123456789abcdef" * 4,
+        "bytes": 812_345,
+        "source": "archive_replay",
+        "last_run_id": 4321,
+        "last_run_started_at": datetime(2027, 1, 7, 2, 17, 5, 123456, tzinfo=timezone.utc),
+        "validated_at": datetime(2027, 1, 7, 4, 1, 30, tzinfo=timezone(timedelta(hours=1))),
+        "git_commit": "89abcdef" * 5,
+    }
+    row.update(kw)
+    return row
+
+
+def _iso(row: dict[str, object]) -> dict[str, object]:
+    out = dict(row)
+    for name in ("last_run_started_at", "validated_at"):
+        value = out[name]
+        if isinstance(value, datetime):
+            out[name] = value.astimezone(timezone.utc).isoformat()
+    return out
+
+
+def test_season_summary_roundtrip(storage):
+    """M59 (7), ARCHITECTURE §6.3 : aller-retour du témoin, toutes colonnes, horodatages en ISO 8601 UTC."""
+    assert storage.get_season_summary("2026-12") is None
+    row = season_summary()
+    storage.upsert_season_summary(row)
+    got = storage.get_season_summary("2026-12")
+    assert got == _iso(row)
+    assert set(got) == set(SEASON_SUMMARY_COLUMNS)
+    assert got["validated_at"] == "2027-01-07T03:01:30+00:00"
+    assert type(got["bytes"]) is int and type(got["last_run_id"]) is int
+    assert storage.get_season_summary("2026-11") is None
+    # Une ligne relue se réécrit telle quelle (horodatages ISO acceptés).
+    storage.upsert_season_summary(got)
+    assert storage.get_season_summary("2026-12") == got
+
+
+def test_season_summary_upsert_replaces(storage):
+    """Remplacement d'un bilan validé (décision `D…`) : la ligne de la saison est remplacée, les autres
+    saisons ne bougent pas."""
+    first = season_summary(season_id="2026-11", last_run_id=10)
+    storage.upsert_season_summary(first)
+    storage.upsert_season_summary(season_summary())
+    new = season_summary(content_sha256="f" * 64, bytes=900_000, last_run_id=4400, git_commit="1" * 40,
+                         validated_at=datetime(2027, 1, 9, 4, 0, tzinfo=timezone.utc),
+                         last_run_started_at="2027-01-08T02:17:00+00:00", schema="season_summary/2")
+    storage.upsert_season_summary(new)
+    assert storage.get_season_summary("2026-12") == _iso(new)
+    assert storage.get_season_summary("2026-11") == _iso(first)
+
+
+# Lignes refusées : chaque contrainte `check` de la migration 5 (et les colonnes exactes). Les mêmes
+# valeurs sont refusées par Postgres lui-même (`test_season_summary_checks_match_migration`).
+SEASON_SUMMARY_BAD = {
+    "season_13": {"season_id": "2026-13"},
+    "season_00": {"season_id": "2026-00"},
+    "season_short": {"season_id": "2026-1"},
+    "season_newline": {"season_id": "2026-12\n"},
+    "schema_other": {"schema": "season-summary/1"},
+    "schema_no_version": {"schema": "season_summary/"},
+    "sha_upper": {"content_sha256": "0123456789ABCDEF" * 4},
+    "sha_short": {"content_sha256": "0" * 63},
+    "sha_not_hex": {"content_sha256": "g" * 64},
+    "bytes_zero": {"bytes": 0},
+    "bytes_negative": {"bytes": -1},
+    "bytes_overflow": {"bytes": 2**31},
+    "source_db": {"source": "db"},
+    "run_zero": {"last_run_id": 0},
+    "commit_short": {"git_commit": "a" * 39},
+    "commit_upper": {"git_commit": "A" * 40},
+    "started_null": {"last_run_started_at": None},
+    "validated_null": {"validated_at": None},
+}
+SEASON_SUMMARY_PY_ONLY = {  # refusés par le code seulement (types et colonnes, pas des `check` SQL)
+    "naive": {"validated_at": datetime(2027, 1, 7, 4, 0)},
+    "naive_iso": {"last_run_started_at": "2027-01-07T02:17:00"},
+    "bytes_bool": {"bytes": True},
+    "bytes_str": {"bytes": "812345"},
+    "unknown_column": {"computed_at": T0},
+    "missing_column": None,
+}
+
+
+@pytest.mark.parametrize("bad", sorted(SEASON_SUMMARY_BAD) + sorted(SEASON_SUMMARY_PY_ONLY))
+def test_upsert_season_summary_rejects_bad_rows(storage, bad):
+    """Mêmes refus que la migration 5 sur les deux stockages, sans rien écrire (D25) : ni ligne créée, ni
+    témoin existant remplacé."""
+    if bad == "missing_column":
+        row = season_summary()
+        del row["git_commit"]
+    else:
+        row = season_summary(**{**SEASON_SUMMARY_BAD, **SEASON_SUMMARY_PY_ONLY}[bad])
+    with pytest.raises(ValueError, match="season_summary"):
+        storage.upsert_season_summary(row)
+    assert storage.get_season_summary(row.get("season_id", "2026-12")) is None
+    good = season_summary(season_id="2026-11")
+    storage.upsert_season_summary(good)
+    with pytest.raises(ValueError, match="season_summary"):
+        storage.upsert_season_summary({**row, "season_id": "2026-11"} if "season_id" not in
+                                      SEASON_SUMMARY_BAD.get(bad, {}) else row)
+    assert storage.get_season_summary("2026-11") == _iso(good)
+
+
+@pytest.mark.parametrize("bad", sorted(SEASON_SUMMARY_BAD))
+def test_season_summary_checks_match_migration(bad):
+    """Les refus du code sont ceux de la base : la même ligne, insérée en SQL sans passer par le code, est
+    refusée par Postgres (contrainte `check`, `not null` ou dépassement d'`integer`) ; la ligne valide passe."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL absent : contraintes SQL de season_summary non vérifiées")
+    import psycopg
+
+    cols = ", ".join(SEASON_SUMMARY_COLUMNS)
+    sql = f"INSERT INTO season_summary ({cols}) VALUES ({', '.join(['%s'] * len(SEASON_SUMMARY_COLUMNS))})"
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute("TRUNCATE season_summary")
+        row = season_summary(**SEASON_SUMMARY_BAD[bad])
+        with pytest.raises((psycopg.IntegrityError, psycopg.DataError)):
+            conn.execute(sql, tuple(row[c] for c in SEASON_SUMMARY_COLUMNS))
+        good = season_summary()
+        conn.execute(sql, tuple(good[c] for c in SEASON_SUMMARY_COLUMNS))
+        conn.execute("TRUNCATE season_summary")
+
+
+def test_season_summary_columns_match_migration():
+    """Colonnes du témoin = celles de la migration 5, dans l'ordre du schéma ; table créée par une seule
+    migration ; la valeur `source` admise par le code est celle du `check` SQL."""
+    from tracker.storage.base import SEASON_SUMMARY_SOURCE
+
+    assert tuple(_migration_columns("season_summary")) == SEASON_SUMMARY_COLUMNS
+    text = (MIGRATIONS / "20261206000000_season_summary.sql").read_text()
+    assert f"check (source = '{SEASON_SUMMARY_SOURCE}')" in text

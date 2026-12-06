@@ -3,7 +3,7 @@
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** MVP — Collecte fiable (collecte en service depuis le 2026-11-17) ; **site v1 public depuis le 2026-11-19**
 - **Phase :** site v1 prêt pour l'ouverture (design system v1.3 sur `main`) ; nouvel accueil (variante C) en spécification ; étude decks (v0.3/v0.4) en cours
-- **Version de la spec (`docs/GDD.md`) :** v2.15
+- **Version de la spec (`docs/GDD.md`) :** v2.19
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; site : `cd site && npm ci && SITE_ALLOW_FIXTURE=1 npm run build && npm run preview`
 - **Dernière mise à jour :** 2026-11-18 UTC (L78 spec v2.11 et L82 étude decks en cours)
@@ -113,6 +113,21 @@
 | L66 | Spec v2.9 : M45 « sombre si préférence sombre ou indisponible », ordre clavier de l'en-tête (D80) | game-designer | fait | `docs/GDD.md` v2.9 (complément 2) relu : thème initial et ordre clavier ; aucun texte visible changé |
 | L64 | Spec : bascule de thème dans §10 (textes, comportement, critères) | game-designer | fait | `docs/GDD.md` v2.9 relue : M45, texte S5, critères §10.9 ; D79 |
 | L65 | Texte S5 « Vie privée » (M45), constantes `SITE_THEME_*`, tests « stockage » ajustés, B11 (`SeriesChart` lit `CHART.axis`) | gameplay-developer | fait | `128a5c8` : texte S5 (`PRIVACY_THEME_NOTICE`), constantes `SITE_THEME_*`, contrôle « stockage limité à `theme` après clic » dans `check:dist`, B11 testé ; 96 tests vitest et `check:dist` verts sur HEAD + lot (agent) |
+| L99 | Proposition « bilan de saison » (v0.2.1) | director | fait | Q55 validée par l'humain → D139 |
+| L100 | Spec v2.16 : bilan de saison (contenu chiffré, règles de comparabilité entre saisons, garde de purge, besoin J21) | game-designer | fait | `docs/GDD.md` v2.16 relue : §10 bis, M49–M60, J32–J34, Q56–Q63 ; écarts tranchés D140 |
+| L101 | Étude technique du bilan de saison : calcul par rejeu de l'archive, format, stockage, déplacement des snapshots, garde de purge, mesure du quota — `docs/etudes/BILAN_SAISON_TECHNIQUE.md` | game-architect | fait | `docs/etudes/BILAN_SAISON_TECHNIQUE.md` : rejeu mesuré (216 archives, 3–4 min, 0,9 Go), fidélité 90/90 à l'heure de gel, prototype 0,80 Mo, tâches T60–T70 proposées ; scripts versés dans `docs/etudes/scripts/bilan_saison/` ; arbitrages D141 |
+| L102 | Spec v2.17 : D141 (M59 4a/4b, 1,5 Mo, rejeu seul chemin, jour avec données = jour valide, rejeu en flux, SHA-256 des archives) | game-designer | fait | `docs/GDD.md` v2.17 relue : Q56, Q57, Q63, Q64 fermées ; Q58–Q61 ouvertes (hypothèses de la spec), Q62 fermée et Q65 en attente de mesure (D142) |
+| L103 | ARCHITECTURE (règle d'horloge du rejeu §5.2, §11.1, pipeline v0.2.1), TASKS T60–T70, migration 5 `season_summary`, constantes de config | game-architect | fait | ARCHITECTURE §5.5, §6.3, §12 ; TASKS vague 13 ; migration 5 testée sur Postgres 16 local (agent) ; suite verte relancée par le director, 0 échec ; D143 |
+| L104 | Spec v2.18 : D143 (1)–(3) | game-designer | fait | `docs/GDD.md` v2.18 relue : M16 (deux modes de `--replay`), M50, M59 ; aucun chiffre publié changé |
+| L105 | T70 `db-size.yml` | gameplay-developer | fait (code) | `6938098` : workflow manuel, garde `main`, lecture seule ; tests de config verts (relancés par le director), essai sur Postgres 16 local ; reste : fusion sur `main` (accord de l'humain) puis lancements des 09/12 et 11/12 |
+| L106 | T60 rejeu de saison en flux, `--passage-clock` | gameplay-developer | fait | `08da285` : 976 tests verts (relancés par le director, 0 échec) ; critères (a)(b)(c) ; (d) partiel sur 3 archives réelles (5 100 lignes identiques), 90/90 à faire en T66 ; D144 |
+| L107 | T61 bilan : jours, cartes, rangs, tendance, méta global (`tracker/season_summary.py`) | gameplay-developer | fait | `d8e80b5` : 1 030 tests verts (relancés par le director, 0 échec), exemples §10 bis.5 exacts ; D145 |
+| L109 | T62 bilan : decks, archétypes, familles de win conditions, paires | gameplay-developer | fait | `ff75468` : 1 045 tests verts (relancés par le director, 0 échec), exemples §10 bis.5 exacts, recalcul indépendant ; D146 |
+| L110 | T63 bilan : comparabilité, `vs_previous`, validation (1)–(5) avec 4a/4b, schéma, empreinte, archives lues | gameplay-developer | fait | `496fe2a` : 71 tests du bilan, suite complète verte (relancée par le director, 0 échec), schéma JSON, CLI `compute` et `witness` ; D147 (correctif (2) à faire avec T65/T67) |
+| L111 | Spec v2.19 : alignements D144–D146 (`last_run_started_at`, `SEASON_TOP_DECKS_SHARE_N`, champs de tendance, arrondi des decks, Q58–Q60 fermées) | game-designer | fait | `docs/GDD.md` v2.19 relue : alignements D144–D146, Q58–Q60 fermées ; Q61, Q62, Q65 restent ouvertes |
+| L112 | Maintenance architecte : `SEASON_TOP_DECKS_SHARE_N` dans config, ARCHITECTURE D144–D146, cocher T60, T61, T62, T64, T70 (code) dans TASKS | game-architect | fait | `6ca02e2` : clé `SEASON_TOP_DECKS_SHARE_N`, ARCHITECTURE §5.2, §12.2–§12.5, TASKS cochées ; 1 046 tests verts (agent), tests de config relancés par le director |
+| L108 | T64 témoin `season_summary` dans les stockages (contrat, deux stockages) | gameplay-developer | fait | `4db7c8b` : 1 005 tests sans base (relancés par le director, 0 échec), 1 135 avec Postgres 16 migré 1–5 (agent) ; GDD §5.1 à aligner (`last_run_started_at`, à grouper avec la prochaine mise à jour de spec) |
+| L113 | PR #18 vers `main` : bilan de saison (1/2) — T70, T60–T64, migration 5 versionnée (non appliquée), spec v2.19 | director + humain | en cours | accord de l'humain (« Go sur main ») ; CI à suivre ; fusion par l'humain |
 
 ## Prochaines étapes
 1. ~~Ouverture du site public~~ **faite le 2026-11-19** (run `site-data.yml` 44521610919 : 123 cartes, D = 18/11, commit de `data/`, Deploy Hook) ; vérification visuelle par l'humain. Historique : job cron-job.org de 03:50 UTC créé par l'humain (2026-11-18). Le 19/11 : le director vérifie que le 18/11 est valide dans `quality_daily`, l'humain pose `SITE_DATA_ENABLED = true`, le director lance la première exécution de `site-data.yml`.
