@@ -249,3 +249,4 @@
 | 2026-12-06 | PR #18 fusionnée (`949d1b0`) sur accord de l'humain. Branche repartie de `main`. Lancé : L114 (T66 workflow, D147 (2), jsonschema). T65+T67 ensuite, dans une PR séparée. |
 | 2026-12-06 | L114 terminé ; D148. En attente de l'accord de l'humain pour la PR 2 (workflow du bilan, sans T65). |
 | 2026-12-06 | Migration 5 (`season_summary`) appliquée par l'humain sur Supabase ; contrôle : 9 colonnes, RLS activée, 0 politique, `anon` sans lecture. |
+| 2026-12-06 | PR #19 fusionnée (`acf890c`). Prochaines étapes : DB size les 09 et 11/12 (humain), bilan de novembre à partir du 10/12 03:00, PR T65+T67 avant le 31/12. |
