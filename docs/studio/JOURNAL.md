@@ -233,3 +233,4 @@
 | 2026-12-06 | L101 coupé le 05/12 par la limite hebdomadaire d'API (rien d'écrit) ; relancé le 06/12 après la remise à zéro, avec la spec v2.16 et D140. |
 | 2026-12-06 | Contrôle de l'archive brute de la saison 2026-11 avant la purge du 10/12 : 230 passages (run-1 à run-230) dans `archive-2026-11` (164) et `archive-2026-12` (66), aucun numéro manquant, aucun écart > 3 h entre passages ; 12 passages/jour sauf le 17/11 (début, 8) et le 06/12 (en cours). Purge sans risque pour le rejeu. |
 | 2026-12-06 | L101 terminé (étude technique, mesures réelles). Arbitrages D141. Lancés en parallèle : L102 (game-designer, spec v2.17) et L103 (game-architect, architecture, TASKS, migration 5). |
+| 2026-12-06 | L102 terminé : spec v2.17 relue, arbitrages D142. L103 (architecte) en cours. |
