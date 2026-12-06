@@ -223,7 +223,7 @@ class SeasonBattles:
     arrivals: dict[int, Arrival] = field(default_factory=dict)
     archives: list[ArchiveRead] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
-    dropped_after_last_day: int = 0  # lignes de combat jetées (jour > d_R')
+    dropped_after_last_day: int = 0  # lignes de passage jetées (jour > d_R'), sommées sur les passages
 
     @property
     def retention_skipped(self) -> int:

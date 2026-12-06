@@ -36,6 +36,13 @@ l'archive (pages de classement relues par `fetch_ranking`, statuts des manifeste
 de fusion intra-passage relus dans `meta` (D35 (2)) ; archive antérieure sans ces champs :
 compteurs correspondants à `null` (jamais 0, D45 (2)), champs absents listés dans
 `notes.replay_meta_missing`. Les lignes de rejeu sont ignorées par M22 et M26 (D35 (1)).
+Coupure M27 du rejeu (ARCHITECTURE §5.2, D143 (1)) : par défaut, la coupure effective de la base à
+l'heure réelle (réparation de la base de production, un combat purgé ne revient pas) ; une
+observation que la coupure de l'époque aurait gardée est signalée (`::warning::`,
+`notes.retention_skipped_real_clock`). `--replay --passage-clock` (T60) : coupure calendaire de
+l'époque de chaque passage, `season_purge_cutoff(meta.started_at)`, sur un stockage fichiers **vide**
+seulement (refusé avec `--storage postgres`, code 1, rien d'écrit) ; même résultat que
+`tracker.season_replay`.
 
 `--finalize-job` (D20, M23) : appelé par l'étape finale `if: always()` du workflow, n'appelle pas
 l'API. Écrit `collection_runs.job_finished_at` sur la ligne du passage identifiée par
@@ -46,7 +53,7 @@ Secrets : `CR_API_TOKEN`, `SUPABASE_DB_URL` et son mot de passe sont retirés de
 affiché ou écrit dans `notes` (`_scrub`). Aucune trace d'exception n'est imprimée.
 
 Implémenté : T15, T17 (rejeu), T22 (M11), T23 (`calendar_check`), T24 (étape 0), T25, T26 (observations
-antérieures à la coupure M27 ignorées, `notes.retention_skipped`).
+antérieures à la coupure M27 ignorées, `notes.retention_skipped`), T60 (`--passage-clock`).
 """
 
 from __future__ import annotations
@@ -111,6 +118,11 @@ HTTP_NOTE_REQUESTS_FAILED = "requests_failed"
 META_HTTP = "http"
 META_MERGE_CONFLICTS = "merge_conflicts_intra_run"
 REPLAY_META_MISSING = "replay_meta_missing"  # note : champs absents d'une archive antérieure à D35
+# T60 (ARCHITECTURE §5.2, D143 (1)) : rejeu `--passage-clock` → coupure de l'époque écrite dans
+# `notes.passage_clock_cutoff` ; rejeu sans l'option → observations perdues par la coupure de
+# l'heure réelle dans `notes.retention_skipped_real_clock` (avec `::warning::`).
+NOTE_PASSAGE_CLOCK = "passage_clock_cutoff"
+NOTE_SKIPPED_REAL_CLOCK = "retention_skipped_real_clock"
 
 # Étape 0 (D45 (3), D48) : annotation et sortie d'étape GitHub (`$GITHUB_OUTPUT`) d'un passage arrêté.
 NOTICE_SLOT_HONOURED = "slot_already_honoured"
@@ -485,6 +497,24 @@ def skip_before_cutoff(processed: Processed, cutoff: datetime) -> int:
         dropped = {id(o) for o in old}
         processed.groups = group_observations(o for o in processed.observations if id(o) not in dropped)
     return len(old)
+
+
+def skipped_by_real_clock(processed: Processed, origin: datetime, cutoff: datetime) -> int:
+    """Rejeu sans `--passage-clock` (pur) : observations écartées par la coupure `cutoff` de l'heure
+    réelle que la coupure de l'époque du passage (`season_purge_cutoff(origin)`) aurait gardées,
+    c.-à-d. d'une saison déjà purgée depuis (ARCHITECTURE §5.2, D143 (1))."""
+    epoch = config.season_purge_cutoff(origin)
+    return sum(
+        1 for o in processed.observations if o.row is not None and epoch <= o.row.battle_time < cutoff
+    )
+
+
+def real_clock_warning(lost: int, origin: datetime, cutoff: datetime) -> str:
+    return (
+        f"M27 rejeu : {lost} observation(s) du passage du {_iso(origin)} écartée(s) par la coupure "
+        f"actuelle {_iso(cutoff)} (saison purgée depuis) ; pour reconstruire une saison sur une base "
+        f"vide, utiliser --replay --passage-clock (notes.{NOTE_SKIPPED_REAL_CLOCK})"
+    )
 
 
 def process_fetch(fetch: FetchResult, run_id: int | None) -> Processed:
@@ -885,12 +915,15 @@ async def _run_pass(
     secrets: tuple[str, ...],
     pre_fatal: tuple[str, str] | None = None,
     notes: Mapping[str, Any] | None = None,
+    passage_clock: datetime | None = None,
 ) -> CollectOutcome:
     """Étapes 1 à 10, communes au passage normal et au rejeu (T17).
 
     `read` remplace l'étape 3 (API, ou archive au rejeu) ; `process` les étapes 4–5
     (`process_fetch`, ou `process_archive`). `archive_dir` à `None` : pas d'archive ni de
     fichier de référence (rejeu). `notes` : entrées ajoutées aux `notes` dès la ligne `running`.
+    `passage_clock` (rejeu `--passage-clock`, T60, ARCHITECTURE §5.2) : horloge de la coupure M27,
+    `season_purge_cutoff(passage_clock)` au lieu de la coupure effective de la base à l'heure réelle.
     """
     env = os.environ if env is None else env
     t0 = monotonic()
@@ -909,6 +942,7 @@ async def _run_pass(
     fatal: str | None = None
     fatal_detail: str | None = None
     warnings: list[str] = []
+    retention_warnings: list[str] = []
 
     def check_deadline(step: str) -> None:
         nonlocal fatal, fatal_detail
@@ -955,9 +989,21 @@ async def _run_pass(
             # 4–5. classement des entrées, normalisation, regroupement M11 (étape 1)
             processed = process(fetch, run_id)
             # M27 : observations antérieures à la coupure ni insérées ni fusionnées (comptées)
-            # (coupure effective C, garde de gel comprise : season_cutoff.effective_cutoff)
-            skipped = skip_before_cutoff(processed, effective_cutoff(storage, started_at).effective)
+            # (coupure effective C, garde de gel comprise : season_cutoff.effective_cutoff ;
+            # rejeu `--passage-clock` : coupure calendaire de l'époque du passage, §5.2)
+            if passage_clock is not None:
+                cutoff = config.season_purge_cutoff(passage_clock)
+                m.notes[NOTE_PASSAGE_CLOCK] = _iso(cutoff)
+            else:
+                cutoff = effective_cutoff(storage, started_at).effective
+            skipped = skip_before_cutoff(processed, cutoff)
             m.notes["retention_skipped"] = skipped
+            origin = _replay_origin(m)
+            if skipped and passage_clock is None and origin is not None:
+                lost = skipped_by_real_clock(processed, origin, cutoff)
+                if lost:
+                    m.notes[NOTE_SKIPPED_REAL_CLOCK] = lost
+                    retention_warnings.append(real_clock_warning(lost, origin, cutoff))
             # 5. M11 étapes 2–3 : une seule lecture des identifiants candidats, avant toute écriture
             ids = candidate_ids(processed.groups)
             existing = storage.get_battles(ids) if ids else {}
@@ -1028,7 +1074,7 @@ async def _run_pass(
         m.notes["calendar_warnings"] = warnings
     m.notes = _scrub(m.notes, secrets)
     storage.finish_run(m)
-    return CollectOutcome(m, status, crossed, warnings)
+    return CollectOutcome(m, status, crossed, warnings + retention_warnings)
 
 
 def write_step_output(env: Mapping[str, str], name: str, value: str) -> None:
@@ -1353,12 +1399,15 @@ async def run_replay(
     monotonic: Callable[[], float] = time.monotonic,
     env: Mapping[str, str] | None = None,
     secrets: tuple[str, ...] = (),
+    passage_clock: bool = False,
 ) -> CollectOutcome:
     """Rejoue une archive comme un passage `manual` (aucun appel API, pas de nouvelle archive).
 
     `raw_cache` : JSON des combats des archives déjà rejouées dans la même session, complété
     par celle-ci (un combat n'est archivé qu'au passage qui le crée, M16). La ligne de
     passage porte `notes.replay_of` (run_id, horodatage, déclencheur et archive d'origine).
+    `passage_clock` (T60) : coupure M27 de l'époque du passage (`meta.started_at`) ; la ligne
+    `collection_runs` garde l'heure réelle.
     """
     cache = {} if raw_cache is None else raw_cache
     for battle_id, sources in run.battles.items():
@@ -1400,10 +1449,21 @@ async def run_replay(
     return await _run_pass(
         storage, read, process, None, trigger="manual", now=now or _utcnow, monotonic=monotonic,
         env=env, secrets=secrets, notes={REPLAY_NOTE_KEY: replay_of},
+        passage_clock=run.started_at if passage_clock else None,
     )
 
 
+_FAR_PAST = datetime(1970, 1, 1, tzinfo=timezone.utc)
+_FAR_FUTURE = datetime(9999, 1, 1, tzinfo=timezone.utc)
+
+
 def _replay_main(args: Any, env: Mapping[str, str], secrets: tuple[str, ...]) -> int:
+    passage_clock = bool(getattr(args, "passage_clock", False))
+    if passage_clock and args.storage == "postgres":
+        # D143 (1) : reconstruction sur une base vide seulement, jamais la base de production
+        cli.gh_error("tracker.collect --replay --passage-clock : refusé avec --storage postgres "
+                     "(reconstruction sur un stockage fichiers vide seulement)")
+        return 1
     try:
         runs = find_archives(args.replay)
     except Exception as exc:  # noqa: BLE001 — archive illisible : rien n'est écrit
@@ -1419,9 +1479,14 @@ def _replay_main(args: Any, env: Mapping[str, str], secrets: tuple[str, ...]) ->
         return 1
     codes: list[int] = []
     try:
+        if passage_clock and storage.list_runs(_FAR_PAST, _FAR_FUTURE, include_replays=True):
+            cli.gh_error("tracker.collect --replay --passage-clock : le stockage n'est pas vide "
+                         "(reconstruction sur une base vide seulement)")
+            return 1
         cache: dict[int, list[tuple[str, Any]]] = {}
         for run in runs:
-            outcome = asyncio.run(run_replay(storage, run, cache, env=env, secrets=secrets))
+            outcome = asyncio.run(run_replay(storage, run, cache, env=env, secrets=secrets,
+                                             passage_clock=passage_clock))
             print(f"tracker.collect --replay: {run.path.name} (run_id d'origine {run.run_id})"
                   f" → run_id={outcome.metrics.run_id}")
             codes.append(report(outcome, secrets))
@@ -1520,6 +1585,11 @@ def main(argv: list[str] | None = None) -> int:
         help="archive(s) jsonl.gz ou dossier(s) à rejouer dans l'ordre chronologique (aucun appel API, T17)",
     )
     parser.add_argument(
+        "--passage-clock", action="store_true",
+        help="avec --replay, sur un stockage fichiers vide : coupure M27 de l'époque de chaque passage "
+             "(meta.started_at) au lieu de l'heure réelle (T60) ; refusé avec --storage postgres",
+    )
+    parser.add_argument(
         "--finalize-job",
         action="store_true",
         help="étape finale du workflow : écrit job_finished_at (D20), aucun appel API",
@@ -1531,6 +1601,8 @@ def main(argv: list[str] | None = None) -> int:
         return cli.run_check(parser.prog)
     if args.storage == "files" and not args.data_dir:
         parser.error("--storage files exige --data-dir")
+    if args.passage_clock and not args.replay:
+        parser.error("--passage-clock exige --replay")
     env = dict(os.environ)
     secrets = secrets_from_env(env)
     if args.finalize_job:
