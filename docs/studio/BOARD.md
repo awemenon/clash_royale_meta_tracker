@@ -125,7 +125,7 @@
 | L109 | T62 bilan : decks, archétypes, familles de win conditions, paires | gameplay-developer | fait | `ff75468` : 1 045 tests verts (relancés par le director, 0 échec), exemples §10 bis.5 exacts, recalcul indépendant ; D146 |
 | L110 | T63 bilan : comparabilité, `vs_previous`, validation (1)–(5) avec 4a/4b, schéma, empreinte, archives lues | gameplay-developer | en cours | D141–D146 |
 | L111 | Spec v2.19 : alignements D144–D146 (`last_run_started_at`, `SEASON_TOP_DECKS_SHARE_N`, champs de tendance, arrondi des decks, Q58–Q60 fermées) | game-designer | fait | `docs/GDD.md` v2.19 relue : alignements D144–D146, Q58–Q60 fermées ; Q61, Q62, Q65 restent ouvertes |
-| L112 | Maintenance architecte : `SEASON_TOP_DECKS_SHARE_N` dans config, ARCHITECTURE D144–D146, cocher T60, T61, T62, T64, T70 (code) dans TASKS | game-architect | en cours | D144–D146 |
+| L112 | Maintenance architecte : `SEASON_TOP_DECKS_SHARE_N` dans config, ARCHITECTURE D144–D146, cocher T60, T61, T62, T64, T70 (code) dans TASKS | game-architect | fait | `6ca02e2` : clé `SEASON_TOP_DECKS_SHARE_N`, ARCHITECTURE §5.2, §12.2–§12.5, TASKS cochées ; 1 046 tests verts (agent), tests de config relancés par le director |
 | L108 | T64 témoin `season_summary` dans les stockages (contrat, deux stockages) | gameplay-developer | fait | `4db7c8b` : 1 005 tests sans base (relancés par le director, 0 échec), 1 135 avec Postgres 16 migré 1–5 (agent) ; GDD §5.1 à aligner (`last_run_started_at`, à grouper avec la prochaine mise à jour de spec) |
 
 ## Prochaines étapes
