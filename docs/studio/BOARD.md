@@ -131,7 +131,7 @@
 | L114 | T66 (workflow `season-archive.yml`, `dry_run` par défaut) + correctif D147 (2) + `jsonschema` disponible en production | gameplay-developer | fait | `4c786f6` : `season-archive.yml` (manuel + `workflow_call`, `dry_run` par défaut), D147 (2), `jsonschema` dans l'extra `postgres` ; 1 089 tests verts (agent), suite relancée par le director ; D148 ; PR 2 à ouvrir avec l'accord de l'humain |
 | L115 | Migration 5 `season_summary` sur Supabase | humain | fait | contrôle 2026-12-06 : 9 colonnes, RLS, 0 politique, `anon` sans droit |
 | L116 | PR #19 vers `main` : `season-archive.yml`, D147/D148, `jsonschema` en production | director | fait | fusionnée (`acf890c`) sur accord de l'humain, CI verte |
-| L117 | T65 garde de purge « season_summary » | gameplay-developer | en cours | D139–D148 |
+| L117 | T65 garde de purge « season_summary » | gameplay-developer | fait (code) | `026297d` (version finale malgré le message) ; suite verte relancée par le director, 1 248 avec Postgres (agent) ; D150 ; fusion avec T67 après le bilan manuel de novembre |
 | L118 | T67 calcul automatique (`due`, job `season-summary` de `site-data.yml`) | gameplay-developer | fait (code) | `f6b5d47` ; D149 ; fusion avec T65, après le bilan manuel de novembre |
 
 ## Prochaines étapes

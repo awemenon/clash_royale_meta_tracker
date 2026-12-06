@@ -251,3 +251,4 @@
 | 2026-12-06 | Migration 5 (`season_summary`) appliquée par l'humain sur Supabase ; contrôle : 9 colonnes, RLS activée, 0 politique, `anon` sans lecture. |
 | 2026-12-06 | PR #19 fusionnée (`acf890c`). Prochaines étapes : DB size les 09 et 11/12 (humain), bilan de novembre à partir du 10/12 03:00, PR T65+T67 avant le 31/12. |
 | 2026-12-06 | L118 terminé (T67, code) ; D149. L117 (T65) en cours. |
+| 2026-12-06 | L117 terminé (T65) ; D150. T65+T67 prêts sur la branche, non fusionnés (D149). |
