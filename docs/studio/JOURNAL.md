@@ -237,3 +237,4 @@
 | 2026-12-06 | L103 terminé (architecture, T60–T70, migration 5) ; D143. Lancés en parallèle : L104 (spec v2.18), L105 (T70), L106 (T60). |
 | 2026-12-06 | L104 terminé : spec v2.18 relue (D143 reporté). L105 (T70) et L106 (T60) en cours. |
 | 2026-12-06 | L105 terminé (T70, `db-size.yml`). En attente de l'accord de l'humain pour une PR vers `main`. L106 (T60) en cours. |
+| 2026-12-06 | L106 terminé (T60) ; D144. Lancés en parallèle : L107 (T61) et L108 (T64). PR vers `main` en attente de l'accord de l'humain. |
