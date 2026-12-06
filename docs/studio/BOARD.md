@@ -129,6 +129,7 @@
 | L108 | T64 témoin `season_summary` dans les stockages (contrat, deux stockages) | gameplay-developer | fait | `4db7c8b` : 1 005 tests sans base (relancés par le director, 0 échec), 1 135 avec Postgres 16 migré 1–5 (agent) ; GDD §5.1 à aligner (`last_run_started_at`, à grouper avec la prochaine mise à jour de spec) |
 | L113 | PR #18 vers `main` : bilan de saison (1/2) — T70, T60–T64, migration 5 versionnée (non appliquée), spec v2.19 | director + humain | fait | fusionnée (`949d1b0`) sur accord de l'humain, CI verte (test, postgres, site, Vercel) |
 | L114 | T66 (workflow `season-archive.yml`, `dry_run` par défaut) + correctif D147 (2) + `jsonschema` disponible en production | gameplay-developer | fait | `4c786f6` : `season-archive.yml` (manuel + `workflow_call`, `dry_run` par défaut), D147 (2), `jsonschema` dans l'extra `postgres` ; 1 089 tests verts (agent), suite relancée par le director ; D148 ; PR 2 à ouvrir avec l'accord de l'humain |
+| L115 | Migration 5 `season_summary` sur Supabase | humain | fait | contrôle 2026-12-06 : 9 colonnes, RLS, 0 politique, `anon` sans droit |
 
 ## Prochaines étapes
 1. ~~Ouverture du site public~~ **faite le 2026-11-19** (run `site-data.yml` 44521610919 : 123 cartes, D = 18/11, commit de `data/`, Deploy Hook) ; vérification visuelle par l'humain. Historique : job cron-job.org de 03:50 UTC créé par l'humain (2026-11-18). Le 19/11 : le director vérifie que le 18/11 est valide dans `quality_daily`, l'humain pose `SITE_DATA_ENABLED = true`, le director lance la première exécution de `site-data.yml`.
