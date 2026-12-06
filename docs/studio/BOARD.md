@@ -122,7 +122,7 @@
 | L105 | T70 `db-size.yml` | gameplay-developer | fait (code) | `6938098` : workflow manuel, garde `main`, lecture seule ; tests de config verts (relancés par le director), essai sur Postgres 16 local ; reste : fusion sur `main` (accord de l'humain) puis lancements des 09/12 et 11/12 |
 | L106 | T60 rejeu de saison en flux, `--passage-clock` | gameplay-developer | fait | `08da285` : 976 tests verts (relancés par le director, 0 échec) ; critères (a)(b)(c) ; (d) partiel sur 3 archives réelles (5 100 lignes identiques), 90/90 à faire en T66 ; D144 |
 | L107 | T61 bilan : jours, cartes, rangs, tendance, méta global (`tracker/season_summary.py`) | gameplay-developer | en cours | D141–D144 |
-| L108 | T64 témoin `season_summary` dans les stockages (contrat, deux stockages) | gameplay-developer | en cours | D141, D143 |
+| L108 | T64 témoin `season_summary` dans les stockages (contrat, deux stockages) | gameplay-developer | fait | `4db7c8b` : 1 005 tests sans base (relancés par le director, 0 échec), 1 135 avec Postgres 16 migré 1–5 (agent) ; GDD §5.1 à aligner (`last_run_started_at`, à grouper avec la prochaine mise à jour de spec) |
 
 ## Prochaines étapes
 1. ~~Ouverture du site public~~ **faite le 2026-11-19** (run `site-data.yml` 44521610919 : 123 cartes, D = 18/11, commit de `data/`, Deploy Hook) ; vérification visuelle par l'humain. Historique : job cron-job.org de 03:50 UTC créé par l'humain (2026-11-18). Le 19/11 : le director vérifie que le 18/11 est valide dans `quality_daily`, l'humain pose `SITE_DATA_ENABLED = true`, le director lance la première exécution de `site-data.yml`.
