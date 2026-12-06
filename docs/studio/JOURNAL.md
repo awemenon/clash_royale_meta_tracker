@@ -246,3 +246,4 @@
 | 2026-12-06 | L110 (T63) coupé par la limite d'API de 5 h ; reprise de l'agent prévue après 16:00 UTC. |
 | 2026-12-06 | L110 terminé (T63) ; D147. Reste : correctif D147 (2), T65+T67 (ensemble), T66 (novembre, après le 10/12), T68, T69. PR vers `main` toujours en attente de l'humain. |
 | 2026-12-06 | Accord de l'humain : PR #18 ouverte vers `main` (bilan de saison 1/2). |
+| 2026-12-06 | PR #18 fusionnée (`949d1b0`) sur accord de l'humain. Branche repartie de `main`. Lancé : L114 (T66 workflow, D147 (2), jsonschema). T65+T67 ensuite, dans une PR séparée. |
