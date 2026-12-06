@@ -41,6 +41,7 @@ from tracker.storage.base import (
     card_daily_check,
     card_decimal,
     quality_daily_data,
+    season_summary_row,
 )
 
 T = TypeVar("T")
@@ -52,6 +53,7 @@ _BATTLES = "battles"
 _QUALITY = "quality_daily"
 _CARD_STATS = "card_daily_stats"
 _CARD_TOTALS = "card_daily_totals"
+_SEASON_SUMMARY = "season_summary"
 
 _CARD_DECIMALS = {_CARD_STATS: CARD_DAILY_STATS_DECIMALS, _CARD_TOTALS: CARD_DAILY_TOTALS_DECIMALS}
 
@@ -408,6 +410,10 @@ class FileStorage:
         return {r["method"] for table in (_CARD_STATS, _CARD_TOTALS) for r in self._table(table)
                 if r["season_id"] == season_id and r["day"] >= lo}
 
+    def get_card_totals(self, season_id: str) -> list[dict[str, Any]]:
+        rows = [dict(r) for r in self._table(_CARD_TOTALS) if r["season_id"] == season_id]
+        return sorted(rows, key=lambda r: (r["day"], r["segment"]))
+
     # ----------------------------------------------------------------- M25, M26
 
     def db_size_bytes(self) -> int | None:
@@ -422,6 +428,23 @@ class FileStorage:
     def get_quality_daily(self, day: date) -> dict[str, Any] | None:
         """Ligne `quality_daily` d'un jour, valeurs JSON (seules les clés écrites)."""
         return self._table(_QUALITY).get(day.isoformat())
+
+    def quality_daily_between(self, since: date, until: date) -> dict[date, dict[str, Any]]:
+        lo, hi = since.isoformat(), until.isoformat()
+        table: dict[str, dict[str, Any]] = self._table(_QUALITY)
+        return {date.fromisoformat(day): dict(row) for day, row in sorted(table.items()) if lo <= day < hi}
+
+    # ----------------------------------------------------------------- M59 (témoin, migration 5)
+
+    def upsert_season_summary(self, row: dict[str, Any]) -> None:
+        data = season_summary_row(row)  # contraintes de la migration 5 avant toute écriture (D25)
+        table: dict[str, dict[str, Any]] = self._table(_SEASON_SUMMARY)
+        table[data["season_id"]] = _to_json(data)
+        self._flush(_SEASON_SUMMARY)
+
+    def get_season_summary(self, season_id: str) -> dict[str, Any] | None:
+        row = self._table(_SEASON_SUMMARY).get(season_id)
+        return None if row is None else dict(row)
 
     def close(self) -> None:
         self._tables.clear()

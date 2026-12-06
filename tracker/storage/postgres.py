@@ -47,8 +47,10 @@ from tracker.storage.base import (
     CARD_DAILY_STATS_KEY,
     CARD_DAILY_TOTALS_COLUMNS,
     CARD_DAILY_TOTALS_KEY,
+    SEASON_SUMMARY_COLUMNS,
     card_daily_check,
     quality_daily_data,
+    season_summary_row,
 )
 
 _MASK = "<masqué>"
@@ -528,6 +530,15 @@ class PostgresStorage:
         ).fetchall()
         return {r["method"] for r in rows}
 
+    def get_card_totals(self, season_id: str) -> list[dict[str, Any]]:
+        """Une requête sur la clé primaire (`season_id`, `day`, `segment`) ; `card_daily_stats` n'est pas lue."""
+        rows = self._connection().execute(
+            f"SELECT {', '.join(CARD_DAILY_TOTALS_COLUMNS)} FROM card_daily_totals "
+            "WHERE season_id = %s ORDER BY day, segment",
+            (season_id,),
+        ).fetchall()
+        return [{k: _json_value(v) for k, v in r.items()} for r in rows]
+
     # ----------------------------------------------------------------- M25, M26
 
     def db_size_bytes(self) -> int | None:
@@ -561,6 +572,34 @@ class PostgresStorage:
         if row is None:
             return None
         return {k: _json_value(v) for k, v in row.items()}
+
+    def quality_daily_between(self, since: date, until: date) -> dict[date, dict[str, Any]]:
+        rows = self._connection().execute(
+            "SELECT * FROM quality_daily WHERE day >= %s AND day < %s ORDER BY day", (since, until)
+        ).fetchall()
+        return {r["day"]: {k: _json_value(v) for k, v in r.items()} for r in rows}
+
+    # ----------------------------------------------------------------- M59 (témoin, migration 5)
+
+    def upsert_season_summary(self, row: dict[str, Any]) -> None:
+        """`INSERT … ON CONFLICT (season_id) DO UPDATE` de toutes les colonnes : la ligne est remplacée."""
+        data = season_summary_row(row)  # mêmes refus que FileStorage, avant toute écriture (D25)
+        cols = ", ".join(SEASON_SUMMARY_COLUMNS)
+        marks = ", ".join(["%s"] * len(SEASON_SUMMARY_COLUMNS))
+        updates = ", ".join(f"{c} = excluded.{c}" for c in SEASON_SUMMARY_COLUMNS if c != "season_id")
+        conn = self._connection()
+        with conn.transaction():
+            conn.execute(
+                f"INSERT INTO season_summary ({cols}) VALUES ({marks}) "
+                f"ON CONFLICT (season_id) DO UPDATE SET {updates}",
+                tuple(data[c] for c in SEASON_SUMMARY_COLUMNS),
+            )
+
+    def get_season_summary(self, season_id: str) -> dict[str, Any] | None:
+        row = self._connection().execute(
+            f"SELECT {', '.join(SEASON_SUMMARY_COLUMNS)} FROM season_summary WHERE season_id = %s", (season_id,)
+        ).fetchone()
+        return None if row is None else {k: _json_value(v) for k, v in row.items()}
 
     def close(self) -> None:
         if self._conn is not None:
