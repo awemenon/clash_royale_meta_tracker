@@ -933,13 +933,18 @@ def test_saison_non_publiable_blocs_t62_vides():
 
 # =========================================================================== T63 : M58–M60, validation M59
 
-import gzip  # noqa: E402
-import shutil  # noqa: E402
+import gzip
+import shutil
 
-import jsonschema  # noqa: E402
+import jsonschema
 
-from tracker.models import RunMetrics, RunStatus  # noqa: E402
-from tracker.season_replay import ArchiveRead, Arrival, SeasonBattles, season_window  # noqa: E402
+from tracker.models import RunMetrics, RunStatus
+from tracker.season_replay import (
+    ArchiveRead,
+    Arrival,
+    SeasonBattles,
+    season_window,
+)
 
 SCHEMA = json.loads((ROOT / "docs" / "season_summary.schema.json").read_text(encoding="utf-8"))
 S12 = "2026-12"
@@ -1027,7 +1032,7 @@ def t63():
 
 
 def test_bilan_complet_valide_contre_le_schema(t63):
-    _, _, totals, days, res = t63
+    _, _, totals, _, res = t63
     assert res.validated, res.errors
     doc = res.doc
     jsonschema.validate(doc, SCHEMA)
@@ -1174,8 +1179,9 @@ def test_last_run_0159_bilan_non_valide(t63):
 
 
 def test_invariants_ecart_injecte_de_1e_5(t63):
+    """Écart de 10⁻⁵ sur un `wins` : détecté pour une carte dont la somme compte peu de termes arrondis
+    (`t` = 5 × `days_present` = 5, tolérance 5·10⁻⁶ ; voir l'écart signalé au director)."""
     _, _, _, _, res = t63
-    sb_terms = None
     doc = json.loads(res.text)
     comp_terms = {seg: {"deck_terms": 10**6, "partition_terms": 10**6} for seg in doc["cards"]}
     assert ss.invariant_errors(doc, comp_terms) == []
@@ -1186,11 +1192,10 @@ def test_invariants_ecart_injecte_de_1e_5(t63):
     rare["wins"] = float(Decimal(str(rare["wins"])) + sign * Decimal("1e-5"))
     errors = ss.invariant_errors(doc, comp_terms)
     assert errors and f"carte {RARE[0]}" in errors[0]
-    assert sb_terms is None
 
 
 def test_invariants_sommes_de_segment_et_emboitement(t63):
-    sb, q, totals, _, res = t63
+    sb, q, _, _, res = t63
     comp = ss.compute_season(S12, sb.battles(), q, catalog={}, win_conditions=ss.load_win_conditions())
     terms = ss.segment_terms(comp)
     assert all(t["deck_terms"] > 0 and t["partition_terms"] > 0 for t in terms.values())
@@ -1216,8 +1221,8 @@ def test_validation_4a_exemple_chiffre():
     assert ss.daily_gate(26410, Decimal("8253.0"), 26411, Decimal("8253.000000"))
     assert ss.daily_gate(26410, Decimal("8253.0"), 26410, Decimal("8253.5"))
     # tolérance WEIGHT_TOL_PER_TERM × 2 : un millionième d'écart passe, trois non
-    assert ss.daily_gate(1, Decimal("1.000001"), 1, Decimal("1")) == []
-    assert ss.daily_gate(1, Decimal("1.000003"), 1, Decimal("1"))
+    assert ss.daily_gate(1, Decimal("1.000001"), 1, Decimal(1)) == []
+    assert ss.daily_gate(1, Decimal("1.000003"), 1, Decimal(1))
     gap = ss.decks_gap(Decimal("8558.4"), Decimal("8253.0"))
     assert round(float(gap) * 100, 2) == 3.70 and gap > ss.DAILY_GAP_REPORT_SHARE
     assert ss.decks_gap(5, 0) is None
@@ -1267,9 +1272,9 @@ def test_4a_couple_present_d_un_seul_cote(t63):
     ghost = dict(totals[0], day=ss.season_days(S12)[20].isoformat(), sides_raw=3, decks=Decimal(3))
     check = _daily(t63, [*totals, ghost])
     assert check.errors and "sans côté compté au gel" in check.errors[0]
-    # jour sans aucune ligne en base mais avec des côtés comptés
+    # jour sans aucune ligne en base (aucun gel) : signalé, pas un échec de (4a)
     check = _daily(t63, [t for t in totals if t["day"] != days[6].isoformat()])
-    assert len(check.errors) == 3 and all("aucune ligne card_daily_totals" in e for e in check.errors)
+    assert check.errors == [] and check.days_without_rows == [days[6].isoformat()]
 
 
 def test_4a_autre_methode_comptee_non_comparee(t63):
@@ -1528,9 +1533,10 @@ def test_cli_compute_puis_witness(cli_world, capsys, monkeypatch):
     assert inputs["last_run_started_at"] == "2026-12-10T02:17:30Z" and inputs["runs_read"] == 6
     assert [a["asset"] for a in inputs["archives"]] == sorted(a["asset"] for a in inputs["archives"])
     assert doc["validation"]["daily_rows_compared"] > 0
-    # (4b) : le combat du 06/12 arrivé avec last_run est après le gel du 06/12
-    assert doc["validation"]["max_daily_decks_gap"]["day"] == "2026-12-06"
-    assert "Bilan de saison 2026-11" in summary.read_text(encoding="utf-8")
+    # (4b) : le seul combat du 06/12 est arrivé avec last_run, après le gel du 06/12 : aucune ligne ce
+    # jour-là en base, signalé dans le résumé, sans bloquer
+    report = summary.read_text(encoding="utf-8")
+    assert "Bilan de saison 2026-11" in report and "jours sans ligne en base : ['2026-12-06']" in report
     text = path.read_text(encoding="utf-8")
     # second calcul : même empreinte, fichier inchangé (même computed_at)
     assert ss.run_compute(origin, now=now + timedelta(hours=3), **common) == 0

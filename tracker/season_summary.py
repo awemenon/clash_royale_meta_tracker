@@ -67,7 +67,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from fractions import Fraction
-from itertools import combinations
+from itertools import combinations, pairwise
 from pathlib import Path
 from typing import Any
 
@@ -1509,7 +1509,7 @@ def invariant_errors(doc: Mapping[str, Any], terms: Mapping[str, Mapping[str, in
         if not _within(total, decks, terms.get(seg, {}).get("partition_terms", 0) + days):
             errors.append(f"Top {seg} : partition M55 = {total} ≠ decks = {decks}")
     segs = sorted(doc["cards"], key=int)
-    for lo, hi in zip(segs, segs[1:]):
+    for lo, hi in pairwise(segs):
         a, b = doc["global"][lo], doc["global"][hi]
         if _d(a["decks"]) > _d(b["decks"]) + _TOL * (int(a["days_used"]) + int(b["days_used"])):
             errors.append(f"emboîtement : decks Top {lo} = {a['decks']} > Top {hi} = {b['decks']}")
@@ -1533,6 +1533,9 @@ class DailyCheck:
     errors: list[str] = field(default_factory=list)
     max_gap: dict[str, Any] | None = None  # {value, day, segment}
     over_1pct: int = 0
+    # (4b), informatif, résumé du job seulement : jours à côtés comptés dans l'état final sans aucune ligne
+    # en base (aucun gel n'existe pour eux : tous leurs combats sont arrivés après l'analyse du jour).
+    days_without_rows: list[str] = field(default_factory=list)
 
     def block(self) -> dict[str, Any]:
         return {"daily_rows_compared": self.compared, "daily_rows_other_method": self.other_method,
@@ -1577,10 +1580,11 @@ def daily_check(season_battles: Any, card_totals: Iterable[Mapping[str, Any]], c
     son `computed_at` ; `sides_raw` et `decks` du couple (jour, segment) recalculés par
     `analyze.compute_daily` / `daily_rows` sur l'état au gel `g` des combats **de ce jour** (une passe
     par valeur distincte de `g`). Échecs : écart (`daily_gate`) ; couple sans ligne en base mais avec des
-    côtés comptés au gel (gel du jour = plus grand `computed_at` de ses lignes) ; jour sans aucune ligne
-    en base mais avec des côtés comptés dans l'état final (aucun gel n'existe pour lui). Lignes d'une
-    autre méthode : comptées seulement.
-    (4b) : écart relatif de `decks` entre l'état final (`comp`) et la base, sur les lignes comparées."""
+    côtés comptés au gel (gel du jour = plus grand `computed_at` de ses lignes) ; ligne en base sans
+    côté au gel. Lignes d'une autre méthode : comptées seulement.
+    (4b) : écart relatif de `decks` entre l'état final (`comp`) et la base, sur les lignes comparées ; un
+    jour sans aucune ligne en base mais avec des côtés dans l'état final n'a pas de gel : il est seulement
+    signalé (`days_without_rows`, résumé du job)."""
     s = comp.season_id
     out = DailyCheck()
     rows_m: dict[tuple[date, int], Mapping[str, Any]] = {}
@@ -1626,13 +1630,9 @@ def daily_check(season_battles: Any, card_totals: Iterable[Mapping[str, Any]], c
                     out.errors.append(f"(4a) {d.isoformat()} Top {b} (gel {iso_time(g)}) : {got['sides_raw']} "
                                       "côtés comptés au gel, aucune ligne en base")
     for d in comp.days:
-        if d in days_with_rows:
-            continue
-        for b in comp.bounds:
-            t = comp.data.totals.get((s, d, b))
-            if t is not None and t["sides_raw"] > 0:
-                out.errors.append(f"(4a) {d.isoformat()} Top {b} : {t['sides_raw']} côtés comptés, aucune ligne "
-                                  "card_daily_totals ce jour")
+        if d not in days_with_rows and any((t := comp.data.totals.get((s, d, b))) is not None and t["sides_raw"] > 0
+                                           for b in comp.bounds):
+            out.days_without_rows.append(d.isoformat())
     best: tuple[Fraction, date, int] | None = None
     for (d, b), db in sorted(rows_m.items()):
         final = comp.data.totals.get((s, d, b))
@@ -1910,7 +1910,7 @@ def compute_report(result: SummaryResult, *, written: bool, path: Path, duration
         "published": {seg: {"decks": len(doc["decks"][seg]["items"]),
                             "archetypes": len(doc["archetypes"][seg]["items"]),
                             "pairs": len(doc["pairs"].get(seg, []))} for seg in sorted(doc["decks"], key=int)},
-        **result.daily.block(),
+        **result.daily.block(), "days_without_rows": result.daily.days_without_rows,
         "errors": {k: v for k, v in result.errors.items() if v},
     }
 
@@ -1925,13 +1925,14 @@ def _step_summary(lines: Sequence[str]) -> None:
 def _print_report(report: Mapping[str, Any]) -> None:
     lines = [f"### Bilan de saison {report['season_id']}",
              f"- validé : {report['validated']} ; écrit : {report['written']} ({report['path']})",
-             f"- taille : {report['bytes']} octets (plafond {config.SEASON_SUMMARY_MAX_BYTES}) ; durée : "
-             f"{report['duration_s']} s",
+             (f"- taille : {report['bytes']} octets (plafond {config.SEASON_SUMMARY_MAX_BYTES}) ; durée : "
+              f"{report['duration_s']} s"),
              f"- archives lues : {report['archives']} ; combats rejoués : {report['battles']}",
-             f"- (4a) lignes comparées : {report['daily_rows_compared']} ; autre méthode : "
-             f"{report['daily_rows_other_method']}",
-             f"- (4b) max_daily_decks_gap : {report['max_daily_decks_gap']} ; lignes > 1 % : "
-             f"{report['daily_rows_gap_over_1pct']}"]
+             (f"- (4a) lignes comparées : {report['daily_rows_compared']} ; autre méthode : "
+              f"{report['daily_rows_other_method']}"),
+             (f"- (4b) max_daily_decks_gap : {report['max_daily_decks_gap']} ; lignes > 1 % : "
+              f"{report['daily_rows_gap_over_1pct']} ; jours sans ligne en base : "
+              f"{report['days_without_rows'] or 'aucun'}")]
     lines += [f"- Top {seg} publiés : {v['decks']} decks, {v['archetypes']} archétypes, {v['pairs']} paires"
               for seg, v in report["published"].items()]
     for name, errs in report["errors"].items():
@@ -1950,7 +1951,13 @@ def run_compute(
     `quality_daily`, `card_daily_totals` ; jamais `battles`."""
     import time as time_module
 
-    from tracker.season_replay import SeasonReplayError, first_day, last_day, replay_season, select_archives
+    from tracker.season_replay import (
+        SeasonReplayError,
+        first_day,
+        last_day,
+        replay_season,
+        select_archives,
+    )
 
     started = time_module.monotonic()
     since = analyze.day_start(first_day(season_id))
