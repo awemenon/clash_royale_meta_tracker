@@ -737,6 +737,15 @@ def test_season_summary_keys_v2_17():
     assert config.SNAPSHOTS_ARCHIVE_ASSET.format(season_id="2026-11") == "snapshots-2026-11.tar.gz"
 
 
+def test_season_top_decks_share_n_d145():
+    """M57, D145 (1) : nombre de decks de `top10_deck_share`, clé de config (remplace la constante de module)."""
+    assert config.config_values()["SEASON_TOP_DECKS_SHARE_N"] == 10
+    assert isinstance(config.SEASON_TOP_DECKS_SHARE_N, int) and not isinstance(config.SEASON_TOP_DECKS_SHARE_N, bool)
+    # le nom du champ publié (`top10_deck_share`) suppose N = 10 ; N ne dépasse pas le plafond de decks publiés
+    assert 0 < config.SEASON_TOP_DECKS_SHARE_N <= config.SEASON_DECKS_MAX
+    assert "SEASON_TOP_DECKS_SHARE_N" not in config.SEASON_COMPARABILITY_KEYS
+
+
 # --------------------------------------------------------------------------- db-size.yml (T70)
 
 DB_SIZE = "db-size.yml"

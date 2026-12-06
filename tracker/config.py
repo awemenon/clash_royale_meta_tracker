@@ -251,6 +251,7 @@ WIN_CONDITIONS_FILE = "data/cards/win_conditions.json"  # M55 (Q58), relatif à 
 PAIR_MIN_N_A = 200  # [CAL] M56
 PAIR_MIN_N_AB = 30  # [CAL] M56
 SEASON_PAIRS_PER_CARD = 5  # M56, D141 (2)
+SEASON_TOP_DECKS_SHARE_N = 10  # M57 : `top10_deck_share`, part des N decks les plus joués (D145 (1))
 # M58 : clés dont l'égalité rend deux bilans comparables (ni seuils [CAL] ni plafonds n'y entrent).
 SEASON_COMPARABILITY_KEYS = (
     "CARD_STATS_METHOD", "WILSON_N_MODE", "CARD_STATS_BATTLE_TYPES", "SEGMENT_BOUNDS", "RANKING_TARGET_SIZE",

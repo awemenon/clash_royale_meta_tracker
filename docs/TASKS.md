@@ -728,8 +728,11 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Dépend de : —
   - Fin : tests verts ; après fusion sur `main` (accord de l'humain, D141), lancé le **09/12** et le **11/12** :
     tableau par table dans le résumé du job, transmis au director (`S_jour`, effet de la purge du 10/12, Q14).
+  - Code fait (L105, `6938098`) : workflow manuel, garde `main`, lecture seule, tests de config verts.
+    **Reste** : fusion sur `main` (accord de l'humain) puis lancements des 09/12 et 11/12 — case laissée
+    ouverte jusque-là.
 
-- [ ] **T60 — Rejeu de saison en flux, horloge du passage** · M50, M10, M11, M16 · ARCHITECTURE §5.2, §12.2
+- [x] **T60 — Rejeu de saison en flux, horloge du passage** · M50, M10, M11, M16 · ARCHITECTURE §5.2, §12.2
   - Fichiers : `tracker/season_replay.py` (`asset_names_in_range`, `select_archives`, `replay_season`,
     `SeasonBattles` avec `seen_at`, `rank_a_at`, `rank_b_at`, liste des archives avec SHA-256 ;
     `python -m tracker.season_replay assets …`), `tracker/collect.py` (`--replay --passage-clock` ; refus
@@ -746,8 +749,11 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     l'avertissement ; (c) état « au gel `g` » : un combat vu après `g` ou un rang rempli après `g` est absent
     au gel ; (d) sur données réelles (poste du dev ou QA, `docs/etudes/scripts/bilan_saison/compare.py`) :
     au gel, 90 lignes jour × segment sur 90 égales à `series-2026-11.json`.
+  - Fait (L106, `08da285`, D144) : (a)(b)(c) ; (d) partiel sur 3 archives réelles (5 100 lignes identiques),
+    90/90 à faire en T66. Contrôles ajoutés : `meta.run_id` = nom de l'archive, `--passage-clock` refusé sur
+    un stockage non vide ; avertissement sans l'option limité aux observations que l'époque aurait gardées.
 
-- [ ] **T61 — Bilan : jours, cartes, rangs, tendance, méta global** · M49, M51, M52, M57 · ARCHITECTURE §12.3
+- [x] **T61 — Bilan : jours, cartes, rangs, tendance, méta global** · M49, M51, M52, M57 · ARCHITECTURE §12.3
   - Fichiers : `tracker/season_summary.py` (partie pure), `tests/test_season_summary.py`
   - Dépend de : T60 (forme de `SeasonBattles`)
   - Détail : jour avec données = jour valide, `days_with_battles` informatif (v2.17) ; calcul jour par jour par
@@ -756,20 +762,27 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
   - Fin : exemples §10 bis.5 « Bornes », « Saison partielle » (v2.17), « Rangs », « Pic », « Tendance up /
     none / non calculable », « Diversité », « Élixir » exacts à 6 décimales ; critère « Seuils (P3) » pour les
     cartes ; déterminisme (combats permutés → même sortie).
+  - Fait (L107, `d8e80b5`, D145) : exemples §10 bis.5 exacts ; decks arrondis chaque jour, élixir exact ;
+    champs de tendance en minuscules. `SEASON_TOP_DECKS_SHARE_N` créée en config (L112) : la constante de
+    module `TOP_DECKS_SHARE_N` est remplacée en T63.
 
-- [ ] **T62 — Bilan : decks, archétypes, familles, paires** · M53, M54, M55, M56 · ARCHITECTURE §12.3
+- [x] **T62 — Bilan : decks, archétypes, familles, paires** · M53, M54, M55, M56 · ARCHITECTURE §12.3
   - Fichiers : `tracker/season_summary.py`, `data/cards/win_conditions.json` (familles de D121 converties en
     ids par `catalog.json`, Q58), `tests/test_season_summary.py`
   - Dépend de : T61 (même fichier)
   - Fin : exemples §10 bis.5 « Seuil de deck » (deck à 4 joueurs absent, `deck_hash` en chaîne),
     « Archétypes » (X1 = 1 000, X3 = 1 020, hors archétype 150), « Familles », « Paire » (Wilson
     [0,2724 ; 0,3291], 5 compagnons sur 7) ; aucune entité sous seuil ; plafonds 150 / 60 / 5.
+  - Fait (L109, `ff75468`, D146) : exemples exacts, recalcul indépendant ; atomes de deck en une passe,
+    pivots sur le Top 1000 ; Q58–Q60 fermées.
 
 - [ ] **T63 — Comparabilité, validation, fichier, CLI** · M50, M58, M59, M60 · ARCHITECTURE §12.3–§12.5
   - Fichiers : `tracker/season_summary.py` (`comparability`, `vs_previous`, contrôles (1)–(5), écriture,
     empreinte, CLI `due` / `compute` / `witness`), `docs/season_summary.schema.json`,
     `tests/test_season_summary.py`
-  - Dépend de : T62 ; interface `Storage` de T64 (sinon faux stockage dans les tests en attendant)
+  - Dépend de : T62 ; interface `Storage` de T64 (faite)
+  - Aussi : remplacer la constante de module `TOP_DECKS_SHARE_N` par `config.SEASON_TOP_DECKS_SHARE_N`
+    (D145 (1)) ; schéma avec les noms fixés par D145 (3) et D146 (3) (ARCHITECTURE §12.4).
   - Détail : liste des archives lues (release, asset, `run_id`, `started_at`, octets, SHA-256) dans
     `comparability.inputs.archives` et dans l'empreinte ; archive absente ou de SHA-256 différent d'un bilan
     existant → refus ; fichier de même empreinte non réécrit ; (4a) strict : couple d'un seul côté = échec,
@@ -780,7 +793,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     3 % → validé, écart écrit en (4b) ; `content_sha256` exclut `computed_at`, `inputs.source`,
     `content_sha256` ; fichier valide contre le schéma.
 
-- [ ] **T64 — Témoin `season_summary` dans les stockages** · M59 · ARCHITECTURE §5, §6.3
+- [x] **T64 — Témoin `season_summary` dans les stockages** · M59 · ARCHITECTURE §5, §6.3
   - Fichiers : `tracker/storage/base.py`, `files.py`, `postgres.py` (`get_season_summary`,
     `upsert_season_summary`, `get_card_totals`, `quality_daily_between`), `tests/test_storage_contract.py`
     (dont `TRUNCATE … season_summary`, `ANON_FORBIDDEN` + `season_summary`)
@@ -789,6 +802,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     du témoin, `upsert` qui remplace, ligne invalide refusée par les deux (mêmes contraintes que la
     migration) ; `anon` sans lecture de `season_summary`. **Humain** : migration 5 dans le SQL Editor avant la
     fusion (mode d'emploi en tête du fichier).
+  - Fait (L108, `4db7c8b`) : contrat vert sans base et sur PostgreSQL 16 migré 1–5.
 
 - [ ] **T65 — Garde de purge « season_summary »** · M27, M59 · ARCHITECTURE §5.5
   - Fichiers : `tracker/season_cutoff.py` (`resolve`, `Cutoff.reason`, `effective_cutoff`),

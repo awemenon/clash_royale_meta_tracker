@@ -35,6 +35,14 @@
 > `season-archive.yml`, `db-size.yml`, jobs `season-summary` et `snapshots-archive` de `site-data.yml` (§7,
 > §12.6–§12.8) ; §11.1 corrigé (séries ≈ 7,9 Mo ; le matériau de l'archivage est l'archive brute). Mesures :
 > `docs/etudes/BILAN_SAISON_TECHNIQUE.md` (L101). TASKS T60–T70.
+>
+> **Lot L112 (v0.2.1, maintenance après T60–T62 et T64, D144–D146)** : avertissement du rejeu sans
+> `--passage-clock` limité aux observations que la coupure de l'époque aurait gardées, contrôles
+> `meta.run_id` et stockage non vide (§5.2, §12.2) ; `SeasonBattles.battles()` et marge de 8 s (§12.2) ;
+> arrondi des decks, élixir exact, champs de tendance en minuscules, atomes de deck, pivots sur le Top 1000,
+> forme des blocs `decks` / `archetypes` / `win_conditions` / `pairs` (§12.3, §12.4) ; tolérance des
+> invariants (§12.5) ; clé `SEASON_TOP_DECKS_SHARE_N = 10` (M57, D145 (1)) ; lectures `get_card_totals` et
+> `quality_daily_between` livrées (T64, §5).
 
 ## 1. Stack et commandes
 
@@ -233,7 +241,7 @@ notes)` (§5.2). Ajouts du site v1 [T29] : `battles_between(start, end)`, `upser
 `get_card_daily(since, until)`. Garde de gel [L57] : `card_totals_last_day(season_id) -> date | None`,
 plus grand `day` des lignes `card_daily_totals` de la saison `AAAA-MM`, `None` sans ligne (une requête
 `max(day)` sur la clé primaire ; §5.3).
-Ajouts du bilan de saison [T64] (tables jamais purgées seulement ; le bilan ne lit **jamais** `battles`,
+Ajouts du bilan de saison [T64, livrés `4db7c8b`] (tables jamais purgées seulement ; le bilan ne lit **jamais** `battles`,
 D141 (3), D142 (1)) : `get_season_summary(season_id) -> dict | None` et `upsert_season_summary(row)`
 (table témoin, §6.3 ; lue aussi par la garde, §5.5) ; `get_card_totals(season_id) -> list[dict]` (lignes
 `card_daily_totals` de la saison, `computed_at` et `method` compris, sans `card_daily_stats` : contrôle
@@ -328,8 +336,13 @@ sinon (passages espacés d'avant le protocole horaire, créneau manqué) il ne f
   `collect --replay` **sans** `--passage-clock` garde la coupure effective de la base à l'heure réelle
   (§5.3) : c'est le mode de réparation de la base de production (T17, §11.8), qui ne doit pas réinsérer
   des combats purgés ; si ce mode écarte des observations d'une saison autre que celle de l'heure réelle,
-  il le signale (`::warning::`, `notes.retention_skipped`) en nommant `--passage-clock`.
-  `--passage-clock` est refusé avec `--storage postgres` (code 1, rien d'écrit).
+  il le signale (`::warning::`, `notes.retention_skipped_real_clock`) en nommant `--passage-clock`.
+  L'avertissement ne compte **que** les observations que la coupure de l'époque du passage
+  (`season_purge_cutoff(meta.started_at)`) aurait gardées, c.-à-d. `epoch ≤ battle_time < coupure
+  actuelle` (`collect.skipped_by_real_clock`, D144 (1)) : une observation que l'époque écartait déjà ne
+  fait pas d'avertissement parasite à chaque réparation.
+  `--passage-clock` est refusé avec `--storage postgres` (code 1, rien d'écrit) et sur un stockage
+  **non vide** (au moins une ligne `collection_runs`, rejeux compris : code 1, rien d'écrit, D144 (3)).
 
 ### 5.3 Coupure effective et garde de gel (M27, M41, D65 (1), D70, D71 (1)) [L57]
 
@@ -1388,7 +1401,8 @@ règle de normalisation ou de fusion).
 1. `select_archives(paths, season_start, last_run_started_at) -> list[Path]` : fichiers
    `run-<run_id>-<AAAAMMJJTHHMMSSZ>.jsonl.gz` dont l'horodatage du nom est dans
    `[date(debut(s)) 00:00 UTC ; last_run_started_at]`, triés par (`started_at`, `run_id`). Chaque archive
-   ouverte est contrôlée : `meta.started_at` égal à l'horodatage du nom (à la seconde), sinon erreur.
+   ouverte est contrôlée : `meta.started_at` égal à l'horodatage du nom (à la seconde) et `meta.run_id`
+   égal au `run_id` du nom (D144 (3)), sinon erreur (`SeasonReplayError`, aucun bilan).
    Fonction d'aide `asset_names_in_range(names, …)` partagée avec le workflow (filtre **avant**
    téléchargement : ≈ 70 assets de `archive-{mois de debut(s+1)}` sur ≈ 372).
 2. `replay_season(paths, season) -> SeasonBattles` : pour chaque archive, **une à la fois** (on n'appelle
@@ -1405,8 +1419,13 @@ règle de normalisation ou de fusion).
    `g` » s'en déduit sans relecture : combat présent si `seen_at < g`, rang gardé si `rank_*_at < g`
    (le `COALESCE` garde le premier rang connu : avant `g`, c'est soit le même, soit aucun). Trois
    horodatages par combat suffisent au contrôle (4a) (§12.5).
-5. **Mémoire bornée** : les combats de jour UTC `> d_R'` sont jetés à la lecture ; mesuré ≈ 0,9–1,2 Go
-   pour une saison de 36 jours, ≈ 2 Go pour 35 jours pleins.
+5. **Mémoire bornée** : les combats de jour UTC `> d_R'` sont jetés à la lecture, avec une marge de
+   **8 s** après la fin de `d_R'` (`4 × DEDUP_TIME_TOLERANCE_S`) : elle ne sert qu'au rattachement ±2 s
+   (M11) d'un combat de `d_R'`, jamais aux comptes (D144 (2)) ; mesuré ≈ 0,9–1,2 Go pour une saison de
+   36 jours, ≈ 2 Go pour 35 jours pleins. `SeasonBattles.battles()` rend les combats des jours
+   `date(debut(s))` … `d_R'` **entiers**, donc aussi 00:00–08:00 du premier jour (avant le reset) et
+   08:00–24:00 de `d_R'` : ils ne servent qu'au poids M30 des jours partiels (D144 (2)) ;
+   `in_season()` = `B(s)` de M49 (`[debut(s), debut(s + 1))`) ; `as_of(g)` = état au gel.
 6. `SeasonBattles` porte aussi, par archive lue, `release`, `asset`, `run_id`, `started_at`, `bytes`,
    `sha256` (liste écrite dans le bilan, M50 v2.17), et les compteurs d'observations écartées.
 7. **Avertissements** : purge différée à l'époque (`notes.retention.deferred` du passage d'origine, lue
@@ -1436,6 +1455,22 @@ du rejeu gardent l'heure réelle (`started_at` du rejeu, `notes.replay_of`) : se
   tendance par la règle de M39 ; decks (M53) et paires (M56) avec joueurs distincts **entiers** (ensembles
   de tags en mémoire, jamais écrits) ; archétypes `season_pivot_v1` (M54) ; familles (M55,
   `WIN_CONDITIONS_FILE`) ; méta global (M57). Sommes regroupées par valeur de `n` comme `compute_daily`.
+- Arrondis (D145 (2), D146 (1)) : les `appearances` d'un **deck exact** sont arrondies (6 décimales)
+  **chaque jour**, puis sommées sur la saison ; les sommes d'archétypes, `other_decks`, `none` et `n_AB` des
+  paires se font sur ces valeurs arrondies (pas d'arrondi par archétype ni par paire). L'élixir moyen
+  (M57) est une `Fraction` exacte sur toute la saison, arrondie une fois. `n_A`, `n_B` des paires =
+  `appearances` de M51 (D146 (2)). `top10_deck_share` (M57) prend ses N decks dans
+  `SEASON_TOP_DECKS_SHARE_N = 10` (config, D145 (1) ; T63 remplace la constante de module).
+- Decks, archétypes, familles (D146) : une **seule passe** jour par jour remplit, en plus des comptes de
+  `compute_daily`, des comptes par **atome** `(deck_hash, deck adverse)`, le deck adverse n'étant gardé que
+  s'il est à au plus `2 × ARCH_MAX_DISTANCE` = 4 cartes d'écart (sinon `None`) : c'est ce qui permet de
+  reconnaître après coup un miroir d'archétype (M54 (3)) sans relire les combats. Les **pivots**
+  `season_pivot_v1` sont choisis sur le segment Top 1000 (`max(SEGMENT_BOUNDS)`) et appliqués aux trois
+  segments (D146 (4)). Familles de win conditions : `data/cards/win_conditions.json` (26 cartes, tirées de
+  `motion/labo/familles.json`, ids par `catalog.json`, Q58 fermée), seuils de M53 (5 joueurs / 30
+  apparitions, Q60 fermée).
+- Tendance (M52, D145 (3)) : champs en **minuscules** comme `trend_signal` (`u0, u1, delta, rel_delta, z,
+  a0, n0, a1, n1`, plages) ; `rank_*_day` vaut `null` quand le rang correspondant est absent.
 - M58 : bloc `comparability` (clés de `SEASON_COMPARABILITY_KEYS` lues dans `config`), règle
   « comparable » contre le bilan `data/seasons/{s − 1}.json` s'il existe, `vs_previous`.
 - M59 (1), (3), (4a), (4b), (5) : §12.5.
@@ -1486,16 +1521,22 @@ Forme physique (noms de champs de la spec ; clés triées à l'écriture, listes
   "global":        { "100": {..}, "500": {..}, "1000": {..}, "battles_season": n },
   "cards":         { "<seg>": [ { card_id, days_present, appearances, decks?, usage, usage_ci, games_wr, … ,
                                   rank_start, rank_start_day, rank_end, rank_end_day, rank_peak, rank_peak_day,
-                                  trend_status, trend? } ] },
+                                  trend_status, trend? { u0, u1, delta, rel_delta, z, a0, n0, a1, n1, … } } ] },
   "decks":         { "<seg>": { items: [ { deck_hash: "…", card_ids: [8], … } ], other_decks: { count, appearances } } },
-  "archetypes":    { "<seg>": { items: [..], other: {..}, none: {..} } },
+  "archetypes":    { "<seg>": { items: [ { archetype_id: "…", …, mirror_rate, … } ],
+                                other: { count, appearances }, none: { decks_distinct, appearances } } },
   "win_conditions":{ "<seg>": { families: {..}, partition: {..} } },
-  "pairs":         { "<seg>": [ { a, b, n_a, n_ab, p_b_given_a, p_ci, lift } ] },
+  "pairs":         { "<seg>": [ { a, b, n_a, n_ab, p_b_given_a, p_ci, lift, … } ] },
   "vs_previous":   null | { previous_season_id, comparable, reasons, warnings, cards: {..}, global: {..}, … } }
 ```
 
 - `deck_hash` et `archetype_id` en chaînes décimales (M53) ; intervalles en `[bas, haut]` ; champs sous
   seuil à `null` avec leur `n` (P3) ; nombres à 6 décimales.
+- Noms fixés par le code (D145 (3), D146 (3)), que le schéma (T63) et la spec v2.19 suivent : champs de
+  tendance en minuscules ; `archetypes.<seg>.other = {count, appearances}`, `archetypes.<seg>.none =
+  {decks_distinct, appearances}` ; champs `ref_stratified`, `low_confidence`, `mirror_rate`. La forme exacte
+  des éléments est celle de `tracker/season_summary.py` (`decks_block`, `archetypes_block`,
+  `win_conditions_block`, `pairs_block`).
 - Schéma JSON `docs/season_summary.schema.json` (T63, sur le modèle de `docs/snapshot.schema.json`) : sert
   au contrôle (1) et aux tests du site. Taille mesurée sur un prototype de novembre : 0,80 Mo (178 Ko gzip) ;
   plafond `SEASON_SUMMARY_MAX_BYTES = 1 500 000` (D141 (2)) ; la liste des archives ajoute ≈ 20 Ko.
@@ -1510,7 +1551,8 @@ Dans l'ordre ; le premier échec arrête (`::error::`, raison dans le résumé, 
 2. `last_run` : démarré à `d_R' + 3 j` 00:00 + `CARD_DAY_CLOSE_LAG_H` (02:00) ou plus tard, statut `ok`
    ou `degraded`, non rejoué ; pour un bilan automatique, avant la purge de `s − 1` (garantie par la
    garde pour les saisons ≥ `SEASON_SUMMARY_GUARD_FROM`) ;
-3. invariants de saison à la tolérance M33 (3) (`WEIGHT_TOL_PER_TERM × t`), liste de M59 (3) ;
+3. invariants de saison à la tolérance M33 (3) (`WEIGHT_TOL_PER_TERM × t`, `t` = nombre de termes
+   (deck exact, jour) arrondis entrant dans la somme, D146), liste de M59 (3) ;
 4. **(4a) bloquant, au gel** : pour chaque ligne `card_daily_totals` de la saison `s` et de la méthode
    `CARD_STATS_METHOD`, `g = computed_at` de la ligne ; on recalcule `sides_raw` et `decks` du couple
    (jour, segment) sur l'état « au gel `g` » de `SeasonBattles` (§12.2, 4.) par `compute_daily` /
