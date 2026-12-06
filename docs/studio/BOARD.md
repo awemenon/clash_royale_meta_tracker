@@ -121,7 +121,8 @@
 | L104 | Spec v2.18 : D143 (1)–(3) | game-designer | fait | `docs/GDD.md` v2.18 relue : M16 (deux modes de `--replay`), M50, M59 ; aucun chiffre publié changé |
 | L105 | T70 `db-size.yml` | gameplay-developer | fait (code) | `6938098` : workflow manuel, garde `main`, lecture seule ; tests de config verts (relancés par le director), essai sur Postgres 16 local ; reste : fusion sur `main` (accord de l'humain) puis lancements des 09/12 et 11/12 |
 | L106 | T60 rejeu de saison en flux, `--passage-clock` | gameplay-developer | fait | `08da285` : 976 tests verts (relancés par le director, 0 échec) ; critères (a)(b)(c) ; (d) partiel sur 3 archives réelles (5 100 lignes identiques), 90/90 à faire en T66 ; D144 |
-| L107 | T61 bilan : jours, cartes, rangs, tendance, méta global (`tracker/season_summary.py`) | gameplay-developer | en cours | D141–D144 |
+| L107 | T61 bilan : jours, cartes, rangs, tendance, méta global (`tracker/season_summary.py`) | gameplay-developer | fait | `d8e80b5` : 1 030 tests verts (relancés par le director, 0 échec), exemples §10 bis.5 exacts ; D145 |
+| L109 | T62 bilan : decks, archétypes, familles de win conditions, paires | gameplay-developer | en cours | D141, D145 |
 | L108 | T64 témoin `season_summary` dans les stockages (contrat, deux stockages) | gameplay-developer | fait | `4db7c8b` : 1 005 tests sans base (relancés par le director, 0 échec), 1 135 avec Postgres 16 migré 1–5 (agent) ; GDD §5.1 à aligner (`last_run_started_at`, à grouper avec la prochaine mise à jour de spec) |
 
 ## Prochaines étapes

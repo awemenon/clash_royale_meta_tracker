@@ -239,3 +239,4 @@
 | 2026-12-06 | L105 terminé (T70, `db-size.yml`). En attente de l'accord de l'humain pour une PR vers `main`. L106 (T60) en cours. |
 | 2026-12-06 | L106 terminé (T60) ; D144. Lancés en parallèle : L107 (T61) et L108 (T64). PR vers `main` en attente de l'accord de l'humain. |
 | 2026-12-06 | L108 terminé (T64). T65 (garde) non lancé tant que la PR de T70 n'est pas décidée : la branche ne doit jamais porter T65 sans T67 vers `main`. |
+| 2026-12-06 | L107 terminé (T61) ; D145. Lancé : L109 (T62). |
