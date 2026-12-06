@@ -1272,9 +1272,38 @@ def test_4a_couple_present_d_un_seul_cote(t63):
     ghost = dict(totals[0], day=ss.season_days(S12)[20].isoformat(), sides_raw=3, decks=Decimal(3))
     check = _daily(t63, [*totals, ghost])
     assert check.errors and "sans côté compté au gel" in check.errors[0]
-    # jour sans aucune ligne en base (aucun gel) : signalé, pas un échec de (4a)
+
+
+def test_4a_jour_valide_sans_ligne_bloquant_jour_invalide_mentionne(t63):
+    """D147 (2) : un jour **valide** sans aucune ligne en base est un échec bloquant de (4a) ; un jour
+    **invalide** sans ligne est seulement mentionné dans le résumé (`days_without_rows`)."""
+    sb, q, totals, days, _ = t63
+    valid = {date.fromisoformat(r["day"]) for r in q if r["is_valid"]}
+    assert days[6] in valid and days[4] not in valid
+    # jour valide sans ligne : échec, nommé, pas de simple mention
     check = _daily(t63, [t for t in totals if t["day"] != days[6].isoformat()])
-    assert check.errors == [] and check.days_without_rows == [days[6].isoformat()]
+    assert len(check.errors) == 1 and check.days_without_rows == []
+    assert days[6].isoformat() in check.errors[0] and "jour valide sans aucune ligne" in check.errors[0]
+    res = build(sb, q, [t for t in totals if t["day"] != days[6].isoformat()])
+    assert not res.validated and res.first_error()[0] == "daily_at_freeze"
+    assert res.doc["validation"]["checks"]["daily_at_freeze"] is False
+    # jour invalide sans ligne : mention seulement, (4a) passe
+    check = _daily(t63, [t for t in totals if t["day"] != days[4].isoformat()])
+    assert check.errors == [] and check.days_without_rows == [days[4].isoformat()]
+    # jours invalides sans combat ni ligne (fin de saison hors fixture) : ni échec ni mention
+    assert ss.season_days(S12)[20] not in valid
+    assert _daily(t63, totals).errors == [] and _daily(t63, totals).days_without_rows == []
+
+
+def test_4a_jour_valide_sans_combat_ni_ligne_ignore(t63):
+    """Jour valide sans aucun côté compté (ni au gel ni à la fin) et sans ligne : rien à comparer, ni échec
+    ni mention (seul un jour à côtés comptés sans ligne trahit une publication manquante)."""
+    sb, q, totals, _, _ = t63
+    extra = ss.season_days(S12)[20]
+    comp = ss.compute_season(S12, sb.battles(), [*q, {"day": extra.isoformat(), "is_valid": True}], catalog={},
+                             win_conditions=ss.load_win_conditions())
+    check = ss.daily_check(sb, totals, comp)
+    assert check.errors == [] and check.days_without_rows == []
 
 
 def test_4a_autre_methode_comptee_non_comparee(t63):
@@ -1481,6 +1510,9 @@ def test_vs_previous_comparable_valide_contre_le_schema(t63):
 # --------------------------------------------------------------------------- CLI compute / witness (stockage fichiers)
 
 
+LATE_ONLY_DAY = date(2026, 12, 6)
+
+
 @pytest.fixture
 def cli_world(tmp_path):
     """Archives réelles de T60 (`make_archives`), stockage d'origine (passages, `archive_ref`) complété des
@@ -1492,7 +1524,9 @@ def cli_world(tmp_path):
     out, origin = make_archives(tmp_path)
     sb = season_replay.replay_season(season_replay.select_archives([out], "2026-11", LAST_RUN), "2026-11")
     for d in ss.season_days("2026-11"):
-        origin.upsert_quality_daily(d, {"is_valid": True})
+        # le 06/12 (d_R') : seul combat arrivé après son gel, aucune ligne en base ; invalide ici pour que
+        # le bilan passe (D147 (2) : valide, ce serait un échec de (4a), voir le test qui suit)
+        origin.upsert_quality_daily(d, {"is_valid": d != LATE_ONLY_DAY})
     for d in sorted({r.battle_time.date() for r in sb.battles()}):
         g = gel(d)
         rows = [r for r in sb.as_of(g) if r.battle_time.date() == d]
@@ -1533,10 +1567,10 @@ def test_cli_compute_puis_witness(cli_world, capsys, monkeypatch):
     assert inputs["last_run_started_at"] == "2026-12-10T02:17:30Z" and inputs["runs_read"] == 6
     assert [a["asset"] for a in inputs["archives"]] == sorted(a["asset"] for a in inputs["archives"])
     assert doc["validation"]["daily_rows_compared"] > 0
-    # (4b) : le seul combat du 06/12 est arrivé avec last_run, après le gel du 06/12 : aucune ligne ce
-    # jour-là en base, signalé dans le résumé, sans bloquer
+    # le seul combat du 06/12 (jour invalide) est arrivé avec last_run, après le gel du 06/12 : aucune
+    # ligne ce jour-là en base, mentionné dans le résumé, sans bloquer (D147 (2))
     report = summary.read_text(encoding="utf-8")
-    assert "Bilan de saison 2026-11" in report and "jours sans ligne en base : ['2026-12-06']" in report
+    assert "Bilan de saison 2026-11" in report and "jours invalides sans ligne en base : ['2026-12-06']" in report
     text = path.read_text(encoding="utf-8")
     # second calcul : même empreinte, fichier inchangé (même computed_at)
     assert ss.run_compute(origin, now=now + timedelta(hours=3), **common) == 0
@@ -1551,6 +1585,19 @@ def test_cli_compute_puis_witness(cli_world, capsys, monkeypatch):
     assert w["last_run_started_at"].startswith("2026-12-10T02:17:30") and w["git_commit"] == "d" * 40
     assert ss.run_witness(origin, season_id="2026-11", root=root, git_commit="e" * 40, now=now) == 0
     assert origin.get_season_summary("2026-11")["git_commit"] == "d" * 40  # même empreinte : pas réécrit
+
+
+def test_cli_jour_valide_sans_ligne_refus(cli_world, capsys):
+    """D147 (2) : le même 06/12 marqué valide (côtés comptés, aucune ligne en base) : (4a) échoue, code 1,
+    rien d'écrit, motif dans le résumé."""
+    out, origin, root, _ = cli_world
+    origin.upsert_quality_daily(LATE_ONLY_DAY, {"is_valid": True})
+    now = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
+    assert ss.run_compute(origin, season_id="2026-11", archives_dir=out, root=root, now=now, git_sha="c" * 40) == 1
+    assert not ss.summary_path(root, "2026-11").exists()
+    printed = capsys.readouterr().out
+    assert "::error::" in printed and "daily_at_freeze" in printed
+    assert "2026-12-06 : jour valide sans aucune ligne card_daily_totals en base" in printed
 
 
 def test_cli_archive_modifiee_ou_absente_refus(cli_world, capsys):
