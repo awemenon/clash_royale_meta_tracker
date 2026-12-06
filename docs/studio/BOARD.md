@@ -3,7 +3,7 @@
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** MVP — Collecte fiable (collecte en service depuis le 2026-11-17) ; **site v1 public depuis le 2026-11-19**
 - **Phase :** site v1 prêt pour l'ouverture (design system v1.3 sur `main`) ; nouvel accueil (variante C) en spécification ; étude decks (v0.3/v0.4) en cours
-- **Version de la spec (`docs/GDD.md`) :** v2.17
+- **Version de la spec (`docs/GDD.md`) :** v2.18
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; site : `cd site && npm ci && SITE_ALLOW_FIXTURE=1 npm run build && npm run preview`
 - **Dernière mise à jour :** 2026-11-18 UTC (L78 spec v2.11 et L82 étude decks en cours)
@@ -118,7 +118,7 @@
 | L101 | Étude technique du bilan de saison : calcul par rejeu de l'archive, format, stockage, déplacement des snapshots, garde de purge, mesure du quota — `docs/etudes/BILAN_SAISON_TECHNIQUE.md` | game-architect | fait | `docs/etudes/BILAN_SAISON_TECHNIQUE.md` : rejeu mesuré (216 archives, 3–4 min, 0,9 Go), fidélité 90/90 à l'heure de gel, prototype 0,80 Mo, tâches T60–T70 proposées ; scripts versés dans `docs/etudes/scripts/bilan_saison/` ; arbitrages D141 |
 | L102 | Spec v2.17 : D141 (M59 4a/4b, 1,5 Mo, rejeu seul chemin, jour avec données = jour valide, rejeu en flux, SHA-256 des archives) | game-designer | fait | `docs/GDD.md` v2.17 relue : Q56, Q57, Q63, Q64 fermées ; Q58–Q61 ouvertes (hypothèses de la spec), Q62 fermée et Q65 en attente de mesure (D142) |
 | L103 | ARCHITECTURE (règle d'horloge du rejeu §5.2, §11.1, pipeline v0.2.1), TASKS T60–T70, migration 5 `season_summary`, constantes de config | game-architect | fait | ARCHITECTURE §5.5, §6.3, §12 ; TASKS vague 13 ; migration 5 testée sur Postgres 16 local (agent) ; suite verte relancée par le director, 0 échec ; D143 |
-| L104 | Spec v2.18 : D143 (1)–(3) | game-designer | en cours | D143 |
+| L104 | Spec v2.18 : D143 (1)–(3) | game-designer | fait | `docs/GDD.md` v2.18 relue : M16 (deux modes de `--replay`), M50, M59 ; aucun chiffre publié changé |
 | L105 | T70 `db-size.yml` | gameplay-developer | en cours | D141, D143 |
 | L106 | T60 rejeu de saison en flux, `--passage-clock` | gameplay-developer | en cours | D140, D143 |
 

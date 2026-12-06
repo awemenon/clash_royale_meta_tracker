@@ -235,3 +235,4 @@
 | 2026-12-06 | L101 terminé (étude technique, mesures réelles). Arbitrages D141. Lancés en parallèle : L102 (game-designer, spec v2.17) et L103 (game-architect, architecture, TASKS, migration 5). |
 | 2026-12-06 | L102 terminé : spec v2.17 relue, arbitrages D142. L103 (architecte) en cours. |
 | 2026-12-06 | L103 terminé (architecture, T60–T70, migration 5) ; D143. Lancés en parallèle : L104 (spec v2.18), L105 (T70), L106 (T60). |
+| 2026-12-06 | L104 terminé : spec v2.18 relue (D143 reporté). L105 (T70) et L106 (T60) en cours. |
