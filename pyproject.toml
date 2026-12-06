@@ -12,8 +12,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# MVP seulement : la sonde J0 n'en a pas besoin.
-postgres = ["psycopg[binary]>=3.2,<4"]
+# MVP seulement : la sonde J0 n'en a pas besoin. jsonschema : contrôle M59 (1) du bilan de saison
+# (`tracker.season_summary`, docs/season_summary.schema.json) en production (D147 (5)).
+postgres = ["psycopg[binary]>=3.2,<4", "jsonschema>=4.18,<5"]
 # jsonschema : validation des JSON publiés contre docs/snapshot.schema.json (T31).
 dev = ["pytest>=8", "psycopg[binary]>=3.2,<4", "jsonschema>=4.18,<5"]
 

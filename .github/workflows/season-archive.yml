@@ -1,0 +1,223 @@
+# Bilan de saison par rejeu de l'archive (T66 ; M50, M59, M60 ; ARCHITECTURE §12.6, §12.3, §12.5).
+# Releases archive-{mois de debut(s)} et archive-{mois de debut(s+1)} (D140 (1)) → assets filtrés par
+# l'horodatage de leur nom (tracker.season_replay assets, même fonction que le code) → téléchargement →
+# tracker.season_summary compute (contrôles M59 (1)–(5)) → commit de data/seasons/<s>.json (hors dry_run,
+# seulement si l'empreinte change) → témoin season_summary (tracker.season_summary witness, M59 (7)).
+# Déclenchement : workflow_dispatch (à la main, branche main ; dry_run = true par défaut) et workflow_call
+# (job `season-summary` de site-data.yml, T67, qui passe dry_run: false et called: true). Aucune
+# planification GitHub dans ce fichier (D36).
+# Concurrence : lancé à la main, il attend `site-data` (même groupe) ; appelé, il est déjà dans
+# l'exécution de site-data.yml qui tient ce groupe : groupe propre au run (sinon blocage).
+# Secret : SUPABASE_DB_URL n'est exposé qu'aux deux étapes qui lisent ou écrivent la base (compute,
+# witness), jamais au job ni au workflow. Le GITHUB_TOKEN ne sert qu'à lire les releases et à pousser.
+name: Season archive
+
+on:
+  workflow_dispatch:
+    inputs:
+      season_id:
+        description: "Saison AAAA-MM (ex. 2026-11)"
+        required: true
+        type: string
+      last_run_id:
+        description: "Passage last_run (facultatif ; défaut : règle M50)"
+        required: false
+        type: string
+        default: ""
+      dry_run:
+        description: "Calcul et contrôles seulement : aucun fichier, aucun commit, aucun témoin"
+        required: false
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      season_id:
+        required: true
+        type: string
+      last_run_id:
+        required: false
+        type: string
+        default: ""
+      dry_run:
+        required: false
+        type: boolean
+        default: true
+      called:
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      SUPABASE_DB_URL:
+        required: true
+
+permissions:
+  contents: write  # push de data/seasons/ sur main ; lecture des releases archive-AAAA-MM
+
+concurrency:
+  group: ${{ inputs.called && format('season-summary-{0}', github.run_id) || 'site-data' }}
+  cancel-in-progress: false
+
+jobs:
+  season-archive:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # commit du code (hors data/), rebase avant le push, commit du fichier pour le témoin
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      # extra postgres : psycopg et jsonschema (contrôle M59 (1), D147 (5))
+      - name: Installer
+        run: pip install ".[postgres]"
+
+      # Entrées relues avant tout usage (jamais interpolées dans un script) ; releases de la saison.
+      - name: Entrées et releases
+        env:
+          IN_SEASON_ID: ${{ inputs.season_id }}
+          IN_LAST_RUN_ID: ${{ inputs.last_run_id }}
+          IN_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          python - <<'PY' >> "$GITHUB_ENV"
+          import os
+          import re
+          import sys
+
+          from tracker.archive import release_tag_for
+          from tracker.season_replay import season_window
+
+          season = os.environ["IN_SEASON_ID"].strip()
+          last_run = os.environ.get("IN_LAST_RUN_ID", "").strip()
+          dry_run = os.environ.get("IN_DRY_RUN", "true").strip().lower()
+          if not re.fullmatch(r"\d{4}-\d{2}", season):
+              sys.exit(f"::error::season_id {season!r} : AAAA-MM attendu")
+          if last_run and not re.fullmatch(r"\d+", last_run):
+              sys.exit(f"::error::last_run_id {last_run!r} : entier attendu")
+          if dry_run not in ("true", "false"):
+              sys.exit(f"::error::dry_run {dry_run!r} : true ou false attendu")
+          try:
+              start, end = season_window(season)  # [debut(s), debut(s + 1)), D140 (1)
+          except ValueError as exc:
+              sys.exit(f"::error::season_id : {exc}")
+          print(f"SEASON={season}")
+          print(f"LAST_RUN_ID={last_run}")
+          print(f"DRY_RUN={dry_run}")
+          print(f"RELEASE_START={release_tag_for(start)}")
+          print(f"RELEASE_NEXT={release_tag_for(end)}")
+          PY
+          echo "ARCHIVES_DIR=$RUNNER_TEMP/archives" >> "$GITHUB_ENV"
+          echo "MANIFEST=$RUNNER_TEMP/assets.json" >> "$GITHUB_ENV"
+
+      # M58 : `git_sha` = dernier commit hors data/ (avec GITHUB_SHA, un commit de données changerait
+      # l'empreinte à lui seul et une 2e exécution recommiterait le bilan).
+      - name: Commit du code (hors data/)
+        run: |
+          CODE_SHA=$(git log -1 --format=%H -- . ':(exclude)data')
+          echo "CODE_SHA=${CODE_SHA:-$GITHUB_SHA}" >> "$GITHUB_ENV"
+
+      # §12.6 (1) : liste paginée des assets des deux releases, filtre par l'horodatage du nom (borne :
+      # started_at de last_run s'il est donné, sinon borne M50), téléchargement, manifeste assets.json
+      # ({release, asset, bytes}) ; le SHA-256 est calculé par tracker.season_summary sur les fichiers.
+      - name: Archives de la saison (releases)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$ARCHIVES_DIR"
+          listing="$RUNNER_TEMP/listing.tsv"
+          : > "$listing"
+          for tag in "$RELEASE_START" "$RELEASE_NEXT"; do
+            if ! id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .id); then
+              echo "::error::release $tag introuvable : la saison $SEASON se lit dans $RELEASE_START et $RELEASE_NEXT (D140 (1))"
+              exit 1
+            fi
+            TAG="$tag" gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$id/assets?per_page=100" \
+              --jq '.[] | [env.TAG, .name, (.size | tostring)] | @tsv' >> "$listing"
+          done
+          until_args=()
+          if [ -n "$LAST_RUN_ID" ]; then
+            stamp=$(cut -f2 "$listing" | sed -n "s/^run-${LAST_RUN_ID}-\([0-9]\{8\}T[0-9]\{6\}Z\)\.jsonl\.gz$/\1/p" | head -n 1)
+            if [ -z "$stamp" ]; then
+              echo "::error::archive du passage $LAST_RUN_ID absente de $RELEASE_START et $RELEASE_NEXT"
+              exit 1
+            fi
+            until_args=(--until "${stamp:0:4}-${stamp:4:2}-${stamp:6:2}T${stamp:9:2}:${stamp:11:2}:${stamp:13:2}Z")
+          fi
+          cut -f2 "$listing" | python -m tracker.season_replay assets --season "$SEASON" "${until_args[@]}" \
+            > "$RUNNER_TEMP/names.txt"
+          awk -F'\t' 'NR == FNR { keep[$1] = 1; next } ($2 in keep)' "$RUNNER_TEMP/names.txt" "$listing" \
+            > "$RUNNER_TEMP/selected.tsv"
+          wanted=$(wc -l < "$RUNNER_TEMP/names.txt")
+          found=$(wc -l < "$RUNNER_TEMP/selected.tsv")
+          if [ "$wanted" -eq 0 ] || [ "$wanted" -ne "$found" ]; then
+            echo "::error::assets de la saison $SEASON : $wanted retenus, $found dans les releases (aucun ou en double)"
+            exit 1
+          fi
+          jq -R -s 'split("\n") | map(select(length > 0) | split("\t")
+                    | {release: .[0], asset: .[1], bytes: (.[2] | tonumber)})' \
+            "$RUNNER_TEMP/selected.tsv" > "$MANIFEST"
+          for tag in "$RELEASE_START" "$RELEASE_NEXT"; do
+            patterns=()
+            while IFS=$'\t' read -r release name _; do
+              if [ "$release" = "$tag" ]; then patterns+=(--pattern "$name"); fi
+            done < "$RUNNER_TEMP/selected.tsv"
+            if [ "${#patterns[@]}" -gt 0 ]; then
+              gh release download "$tag" -R "$GITHUB_REPOSITORY" -D "$ARCHIVES_DIR" "${patterns[@]}"
+            fi
+          done
+          {
+            echo "### Archives de la saison $SEASON"
+            echo "- releases : $RELEASE_START, $RELEASE_NEXT ; dry_run : $DRY_RUN ; last_run_id : ${LAST_RUN_ID:-règle M50}"
+            for tag in "$RELEASE_START" "$RELEASE_NEXT"; do
+              awk -F'\t' -v t="$tag" '$1 == t { n++; b += $3 } END { printf "- %s : %d assets, %.1f Mo\n", t, n, b / 1e6 }' \
+                "$RUNNER_TEMP/selected.tsv"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # §12.6 (2), §12.3 : bilan, contrôles M59 (1)–(5) ; code non nul = bilan non validé, rien d'écrit.
+      # En dry_run : tout le calcul et les contrôles, aucun fichier (résumé seul).
+      - name: Bilan (tracker.season_summary compute)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          args=(compute --season "$SEASON" --archives "$ARCHIVES_DIR" --manifest "$MANIFEST" --storage postgres --root . --git-sha "$CODE_SHA")
+          if [ -n "$LAST_RUN_ID" ]; then args+=(--last-run-id "$LAST_RUN_ID"); fi
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          python -m tracker.season_summary "${args[@]}"
+
+      # §12.6 (3), M59 (6) : commit du seul fichier de la saison, seulement s'il a changé (fichier de même
+      # empreinte non réécrit par compute) ; push avec jusqu'à trois `pull --rebase` (comme site-data.yml).
+      # Le commit qui contient le fichier (nouveau ou existant) est transmis au témoin.
+      - name: Commit de data/seasons/
+        if: env.DRY_RUN == 'false'
+        run: |
+          path="data/seasons/$SEASON.json"
+          if [ ! -f "$path" ]; then echo "::error::$path absent après compute"; exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "$path"
+          if git diff --cached --quiet; then
+            echo "bilan $SEASON inchangé (même content_sha256) : aucun commit" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            git commit -q -m "data: bilan de saison $SEASON (run $GITHUB_RUN_ID)"
+            pushed=false
+            for i in 1 2 3; do
+              if git push -q origin "HEAD:$GITHUB_REF_NAME"; then pushed=true; break; fi
+              git pull -q --rebase origin "$GITHUB_REF_NAME"
+            done
+            if [ "$pushed" != "true" ]; then echo "::error::push du bilan $SEASON impossible"; exit 1; fi
+            echo "bilan $SEASON commité et poussé" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "SUMMARY_COMMIT=$(git log -1 --format=%H -- "$path")" >> "$GITHUB_ENV"
+
+      # §12.6 (4), M59 (7) : témoin season_summary du fichier tel que commité.
+      - name: Témoin (tracker.season_summary witness)
+        if: env.DRY_RUN == 'false'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          python -m tracker.season_summary witness --season "$SEASON" --root . --git-commit "$SUMMARY_COMMIT" --storage postgres
+          echo "témoin season_summary $SEASON : commit $SUMMARY_COMMIT" >> "$GITHUB_STEP_SUMMARY"

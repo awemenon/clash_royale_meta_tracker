@@ -909,3 +909,336 @@ def test_db_size_transaction_refuses_writes(tmp_path):
     check, _ = _run_db_size(tmp_path, url, 'psql "$SUPABASE_DB_URL" -X -A -t -c '
                                            '"select to_regclass(\'public.db_size_probe\') is null"')
     assert check.stdout.strip() == "t"
+
+
+# --------------------------------------------------------------------------- season-archive.yml (T66)
+
+SEASON_ARCHIVE = "season-archive.yml"
+SEASON_ARCHIVE_TIMEOUT_MIN = 30  # T66, ARCHITECTURE §12.6, §12.7
+SEASON_ARCHIVE_INPUTS_STEP = "Entrées et releases"
+SEASON_ARCHIVE_ASSETS_STEP = "Archives de la saison (releases)"
+SEASON_ARCHIVE_COMPUTE_STEP = "Bilan (tracker.season_summary compute)"
+SEASON_ARCHIVE_COMMIT_STEP = "Commit de data/seasons/"
+SEASON_ARCHIVE_WITNESS_STEP = "Témoin (tracker.season_summary witness)"
+# SUPABASE_DB_URL n'est lu que par les deux étapes qui touchent la base (§12.6 (2), (4))
+SEASON_ARCHIVE_DB_STEPS = (SEASON_ARCHIVE_COMPUTE_STEP, SEASON_ARCHIVE_WITNESS_STEP)
+
+
+def _workflow_on_block(workflow: str) -> str:
+    """Bloc `on:` du workflow, sans commentaires (lecture texte : pas de dépendance YAML en CI)."""
+    code = "\n".join(_code_lines(workflow))
+    return code[code.index("\non:\n") + 1:code.index("\npermissions:")].strip() + "\n"
+
+
+def test_season_archive_triggers_and_inputs():
+    """T66 (§12.6) : `workflow_dispatch` (entrées `season_id`, `last_run_id`, `dry_run` à `true` par
+    défaut) et `workflow_call` (mêmes entrées, plus `called`, jamais exposée à la main, et le secret
+    `SUPABASE_DB_URL`) ; aucune planification, pas même en commentaire."""
+    import re
+
+    text = (WORKFLOWS / SEASON_ARCHIVE).read_text()
+    assert "cron:" not in text
+    code = "\n".join(_code_lines(SEASON_ARCHIVE))
+    assert not re.search(r"^\s*-?\s*schedule\b", code, flags=re.MULTILINE)
+    on = [line for line in _workflow_on_block(SEASON_ARCHIVE).splitlines()
+          if not re.match(r"^\s+description:", line)]
+    common = ["      season_id:", "        required: true", "        type: string",
+              "      last_run_id:", "        required: false", "        type: string", '        default: ""',
+              "      dry_run:", "        required: false", "        type: boolean", "        default: true"]
+    assert on == ["on:", "  workflow_dispatch:", "    inputs:", *common,
+                  "  workflow_call:", "    inputs:", *common,
+                  "      called:", "        required: false", "        type: boolean", "        default: false",
+                  "    secrets:", "      SUPABASE_DB_URL:", "        required: true"]
+
+
+def test_season_archive_guard_timeout_concurrency_permissions():
+    """T66 : garde `main` sur le seul job, sans contournement ; `timeout-minutes: 30` ; concurrence
+    `site-data` à la main, groupe propre au run quand il est appelé (sinon blocage dans site-data.yml),
+    sans annulation ; `contents: write` seul ; versions d'actions du dépôt."""
+    import re
+
+    code = "\n".join(_code_lines(SEASON_ARCHIVE))
+    assert _job_timeouts(SEASON_ARCHIVE) == {"season-archive": SEASON_ARCHIVE_TIMEOUT_MIN}
+    guards = [line for line in code.splitlines() if re.match(r"^    if:", line)]
+    assert guards == ["    if: github.ref == 'refs/heads/main'"]
+    assert code.index("\n  season-archive:\n") < code.index(guards[0]) < code.index("\n    steps:\n")
+    assert ("\nconcurrency:\n  group: ${{ inputs.called && format('season-summary-{0}', github.run_id) "
+            "|| 'site-data' }}\n  cancel-in-progress: false\n") in code
+    assert "\npermissions:\n  contents: write\n\n" in code and code.count("permissions:") == 1
+    assert "actions/checkout@v7" in code and "actions/setup-python@v7" in code
+    assert "fetch-depth: 0" in code
+    assert "always()" not in code and "continue-on-error" not in code
+
+
+def test_season_archive_secret_only_in_db_steps():
+    """T66 : `SUPABASE_DB_URL` lu dans le bloc `env:` des seules étapes compute et witness ; aucun `env:`
+    de workflow ou de job ; aucune expression `${{ … }}` dans un script ; aucune trace shell ni `echo`
+    du secret ; le jeton GitHub ne sert qu'à l'étape des releases."""
+    import re
+
+    code_lines = _code_lines(SEASON_ARCHIVE)
+    code = "\n".join(code_lines)
+    assert re.findall(r"secrets\.([A-Za-z0-9_]+)", code) == ["SUPABASE_DB_URL"] * 2
+    assert "toJSON(secrets" not in code and "secrets: inherit" not in code
+    assert not [line for line in code_lines if re.match(r"^( {0}| {4})env:", line)]
+    steps = _steps_without_comments(SEASON_ARCHIVE)
+    for name, step in steps.items():
+        if name in SEASON_ARCHIVE_DB_STEPS:
+            assert "          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}" in step.splitlines(), name
+        else:
+            assert "SUPABASE_DB_URL" not in step, name
+        assert ("github.token" in step) == (name == SEASON_ARCHIVE_ASSETS_STEP), name
+    for name, step in _named_steps(SEASON_ARCHIVE).items():
+        script = _run_script(step)
+        assert "${{" not in script, name
+        assert "set -x" not in script and "xtrace" not in script and "printenv" not in script, name
+        assert not re.search(r"^\s*env\s*$", script, flags=re.MULTILINE), name
+        for line in script.splitlines():
+            if re.match(r"\s*(echo|printf)\b", line):
+                assert "SUPABASE_DB_URL" not in line and "GH_TOKEN" not in line, (name, line)
+
+
+def test_season_archive_step_order_and_dry_run():
+    """T66 (§12.6) : installation avec l'extra `postgres` (jsonschema, D147 (5)) → entrées → releases →
+    compute (`--dry-run` si `dry_run`, `git_sha` = commit hors data/) → commit puis témoin, ces deux
+    derniers seulement hors `dry_run`."""
+    steps = _named_steps(SEASON_ARCHIVE)
+    names = list(steps)
+    order = ["Installer", SEASON_ARCHIVE_INPUTS_STEP, "Commit du code (hors data/)", SEASON_ARCHIVE_ASSETS_STEP,
+             SEASON_ARCHIVE_COMPUTE_STEP, SEASON_ARCHIVE_COMMIT_STEP, SEASON_ARCHIVE_WITNESS_STEP]
+    assert names == order
+    assert _run_script(steps["Installer"]).strip() == 'pip install ".[postgres]"'
+    compute = _run_script(steps[SEASON_ARCHIVE_COMPUTE_STEP])
+    assert "python -m tracker.season_summary" in compute and "args=(compute --season \"$SEASON\"" in compute
+    for flag in ('--archives "$ARCHIVES_DIR"', '--manifest "$MANIFEST"', "--storage postgres", "--root .",
+                 '--git-sha "$CODE_SHA"'):
+        assert flag in compute, flag
+    assert 'if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi' in compute
+    assert 'args+=(--last-run-id "$LAST_RUN_ID")' in compute
+    for name in (SEASON_ARCHIVE_COMMIT_STEP, SEASON_ARCHIVE_WITNESS_STEP):
+        assert "        if: env.DRY_RUN == 'false'" in steps[name].splitlines(), name
+    for name in names[:5]:
+        assert "if:" not in "\n".join(line for line in steps[name].splitlines()[:3]), name
+    witness = _run_script(steps[SEASON_ARCHIVE_WITNESS_STEP])
+    assert ('python -m tracker.season_summary witness --season "$SEASON" --root . --git-commit '
+            '"$SUMMARY_COMMIT" --storage postgres') in witness
+    assert "$GITHUB_STEP_SUMMARY" in _run_script(steps[SEASON_ARCHIVE_ASSETS_STEP])
+    commit = _run_script(steps[SEASON_ARCHIVE_COMMIT_STEP])
+    assert 'git add -- "$path"' in commit and "git add data" not in commit
+    assert commit.index("git diff --cached --quiet") < commit.index("git commit")
+
+
+def _season_archive_env(tmp_path, season: str, last_run_id: str = "", dry_run: str = "true"):
+    """Lance l'étape « Entrées et releases » comme le runner ; rend (code, GITHUB_ENV lu, stderr)."""
+    import os
+    import subprocess
+    import sys
+
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    env_file = tmp_path / "github_env"
+    env_file.write_text("")
+    runner_temp = tmp_path / "runner"
+    runner_temp.mkdir(exist_ok=True)
+    env = {"PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}", "GITHUB_ENV": str(env_file),
+           "RUNNER_TEMP": str(runner_temp), "IN_SEASON_ID": season, "IN_LAST_RUN_ID": last_run_id,
+           "IN_DRY_RUN": dry_run}
+    script = _run_script(_named_steps(SEASON_ARCHIVE)[SEASON_ARCHIVE_INPUTS_STEP])
+    result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], cwd=Path(__file__).resolve().parent.parent,
+                            env=env, capture_output=True, text=True)
+    values = dict(line.split("=", 1) for line in env_file.read_text().splitlines())
+    return result.returncode, values, result.stdout + result.stderr
+
+
+def test_season_archive_inputs_step(tmp_path):
+    """D140 (1) : novembre 2026 se lit dans `archive-2026-11` et `archive-2026-12` ; entrées refusées si
+    mal formées (jamais écrites dans GITHUB_ENV telles quelles)."""
+    import shutil
+
+    if not shutil.which("bash"):
+        pytest.skip("bash requis")
+    code, values, _ = _season_archive_env(tmp_path, "2026-11")
+    assert code == 0
+    assert {k: values[k] for k in ("SEASON", "LAST_RUN_ID", "DRY_RUN", "RELEASE_START", "RELEASE_NEXT")} == {
+        "SEASON": "2026-11", "LAST_RUN_ID": "", "DRY_RUN": "true", "RELEASE_START": "archive-2026-11",
+        "RELEASE_NEXT": "archive-2026-12"}
+    assert values["ARCHIVES_DIR"].endswith("/archives") and values["MANIFEST"].endswith("/assets.json")
+    code, values, _ = _season_archive_env(tmp_path, "2026-12", "4242", "false")
+    assert code == 0 and (values["RELEASE_START"], values["RELEASE_NEXT"]) == ("archive-2026-12", "archive-2027-01")
+    assert (values["LAST_RUN_ID"], values["DRY_RUN"]) == ("4242", "false")
+    for bad in (("2026-11\nDRY_RUN=false", "", "true"), ("2026-13", "", "true"), ("2026-11", "12; rm", "true"),
+                ("2026-11", "", "maybe")):
+        code, values, out = _season_archive_env(tmp_path, *bad)
+        assert code != 0 and "SEASON" not in values and "::error::" in out, bad
+
+
+# Assets des deux releases (nom, octets) : seuls ceux de [date(debut(2026-11)) 00:00 ; borne M50) sont
+# téléchargés ; le snapshot et les passages hors fenêtre sont ignorés.
+_SEASON_ARCHIVE_RELEASES = {
+    "archive-2026-11": [("run-1-20261101T201700Z.jsonl.gz", 11), ("run-2-20261102T001700Z.jsonl.gz", 12),
+                        ("run-3-20261130T231700Z.jsonl.gz", 13), ("notes.txt", 5)],
+    "archive-2026-12": [("run-4-20261201T001700Z.jsonl.gz", 14), ("run-5-20261210T021730Z.jsonl.gz", 15),
+                        ("run-6-20261210T101700Z.jsonl.gz", 16), ("run-7-20261220T001700Z.jsonl.gz", 17)],
+}
+
+_GH_STUB = r"""#!/usr/bin/env bash
+# Faux `gh` : releases lues dans $STUB_DIR/<tag>.tsv (nom<TAB>octets), appels journalisés.
+set -e
+printf '%s\n' "$*" >> "$STUB_LOG"
+if [ "$1" = api ]; then
+  shift
+  [ "$1" = --paginate ] && shift
+  url=$1
+  case "$url" in
+    */releases/tags/*) tag=${url##*/}; [ -f "$STUB_DIR/$tag.tsv" ] || { echo "HTTP 404" >&2; exit 1; }; echo "$tag" ;;
+    */assets*) id=${url%/assets*}; id=${id##*/}; awk -F'\t' -v t="$TAG" '{ print t "\t" $1 "\t" $2 }' "$STUB_DIR/$id.tsv" ;;
+    *) exit 2 ;;
+  esac
+elif [ "$1" = release ] && [ "$2" = download ]; then
+  tag=$3; shift 3
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -D) dir=$2; shift 2 ;;
+      -R) shift 2 ;;
+      --pattern) size=$(awk -F'\t' -v n="$2" '$1 == n { print $2 }' "$STUB_DIR/$tag.tsv")
+                 head -c "$size" /dev/zero > "$dir/$2"; shift 2 ;;
+      *) exit 3 ;;
+    esac
+  done
+else
+  exit 4
+fi
+"""
+
+
+def _run_season_archive_assets(tmp_path, last_run_id: str = "", releases=None):
+    """Étapes « Entrées » puis « Archives » avec un faux `gh` ; rend (code, manifeste, fichiers, journal)."""
+    import json
+    import os
+    import shutil
+    import subprocess
+    import sys
+
+    if not all(shutil.which(t) for t in ("bash", "jq", "awk")):
+        pytest.skip("bash, jq et awk requis")
+    code, values, out = _season_archive_env(tmp_path, "2026-11", last_run_id)
+    assert code == 0, out
+    stub = tmp_path / "stub"
+    stub.mkdir()
+    (stub / "gh").write_text(_GH_STUB)
+    (stub / "gh").chmod(0o755)
+    for tag, assets in (releases or _SEASON_ARCHIVE_RELEASES).items():
+        (stub / f"{tag}.tsv").write_text("".join(f"{n}\t{b}\n" for n, b in assets))
+    log, summary = tmp_path / "gh.log", tmp_path / "summary.md"
+    env = {**values, "PATH": os.pathsep.join([str(stub), str(Path(sys.executable).parent), os.environ["PATH"]]),
+           "RUNNER_TEMP": str(tmp_path / "runner"), "GITHUB_REPOSITORY": "owner/repo",
+           "GITHUB_STEP_SUMMARY": str(summary), "STUB_DIR": str(stub), "STUB_LOG": str(log), "GH_TOKEN": "x"}
+    script = _run_script(_named_steps(SEASON_ARCHIVE)[SEASON_ARCHIVE_ASSETS_STEP])
+    result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], cwd=Path(__file__).resolve().parent.parent,
+                            env=env, capture_output=True, text=True)
+    manifest = Path(values["MANIFEST"])
+    archives = Path(values["ARCHIVES_DIR"])
+    files = {p.name: p.stat().st_size for p in archives.iterdir()} if archives.is_dir() else {}
+    return (result.returncode, json.loads(manifest.read_text()) if manifest.is_file() else None, files,
+            log.read_text() if log.is_file() else "", result.stdout + result.stderr,
+            summary.read_text() if summary.is_file() else "")
+
+
+def test_season_archive_assets_step_default_bound(tmp_path):
+    """§12.6 (1) : assets des deux releases filtrés par `tracker.season_replay assets` (borne M50 exclue :
+    passage de 02:17 du 10/12 gardé, celui de 10:17 non), un téléchargement par release, manifeste
+    `{release, asset, bytes}` dans l'ordre du rejeu, résumé du job."""
+    code, manifest, files, log, out, summary = _run_season_archive_assets(tmp_path)
+    assert code == 0, out
+    assert manifest == [
+        {"release": "archive-2026-11", "asset": "run-2-20261102T001700Z.jsonl.gz", "bytes": 12},
+        {"release": "archive-2026-11", "asset": "run-3-20261130T231700Z.jsonl.gz", "bytes": 13},
+        {"release": "archive-2026-12", "asset": "run-4-20261201T001700Z.jsonl.gz", "bytes": 14},
+        {"release": "archive-2026-12", "asset": "run-5-20261210T021730Z.jsonl.gz", "bytes": 15}]
+    assert files == {m["asset"]: m["bytes"] for m in manifest}
+    downloads = [line for line in log.splitlines() if line.startswith("release download")]
+    assert len(downloads) == 2 and downloads[0].startswith("release download archive-2026-11 ")
+    assert "--paginate repos/owner/repo/releases/archive-2026-12/assets?per_page=100" in log
+    assert "### Archives de la saison 2026-11" in summary and "archive-2026-12 : 2 assets" in summary
+
+
+def test_season_archive_assets_step_last_run_and_errors(tmp_path):
+    """`last_run_id` donné : borne = horodatage de son asset (incluse) ; passage inconnu ou release
+    manquante (D140 (1)) : échec, rien téléchargé."""
+    code, manifest, files, _, out, _ = _run_season_archive_assets(tmp_path / "a", "4")
+    assert code == 0, out
+    assert [m["asset"] for m in manifest] == ["run-2-20261102T001700Z.jsonl.gz", "run-3-20261130T231700Z.jsonl.gz",
+                                              "run-4-20261201T001700Z.jsonl.gz"]
+    code, manifest, files, _, out, _ = _run_season_archive_assets(tmp_path / "b", "99")
+    assert code != 0 and "::error::archive du passage 99" in out and files == {} and manifest is None
+    only_nov = {"archive-2026-11": _SEASON_ARCHIVE_RELEASES["archive-2026-11"]}
+    code, manifest, files, _, out, _ = _run_season_archive_assets(tmp_path / "c", releases=only_nov)
+    assert code != 0 and "::error::release archive-2026-12 introuvable" in out and files == {}
+
+
+def test_season_archive_commit_script_is_idempotent(tmp_path):
+    """M59 (6) : le script de commit, lancé tel quel dans un dépôt jetable, pousse **seulement**
+    `data/seasons/<s>.json` (un autre fichier de data/ n'est pas embarqué), aucun commit à la 2e
+    exécution ; le commit transmis au témoin est celui qui contient le fichier ; fichier absent : échec."""
+    import os
+    import shutil
+    import subprocess
+
+    if not (shutil.which("git") and shutil.which("bash")):
+        pytest.skip("git et bash requis")
+    script = _run_script(_named_steps(SEASON_ARCHIVE)[SEASON_ARCHIVE_COMMIT_STEP])
+    home = tmp_path / "home"
+    home.mkdir()
+    env = {"PATH": os.environ["PATH"], "HOME": str(home), "GIT_CONFIG_GLOBAL": os.devnull,
+           "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
+    author = {"GIT_AUTHOR_NAME": "dev", "GIT_AUTHOR_EMAIL": "dev@example.invalid",
+              "GIT_COMMITTER_NAME": "dev", "GIT_COMMITTER_EMAIL": "dev@example.invalid"}
+    remote, repo = tmp_path / "remote.git", tmp_path / "repo"
+    _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(remote), env=env)
+    _git(tmp_path, "init", "-q", "-b", "main", str(repo), env=env)
+    (repo / "tracker.txt").write_text("code\n")
+    _git(repo, "add", ".", env=env)
+    _git(repo, "commit", "-q", "-m", "code", env={**env, **author})
+    _git(repo, "remote", "add", "origin", str(remote), env=env)
+    _git(repo, "push", "-q", "origin", "main", env=env)
+
+    def run() -> tuple[int, dict[str, str]]:
+        files = {"GITHUB_ENV": tmp_path / "env", "GITHUB_STEP_SUMMARY": tmp_path / "summary"}
+        for path in files.values():
+            path.write_text("")
+        step_env = {**env, **{k: str(v) for k, v in files.items()}, "GITHUB_REF_NAME": "main",
+                    "GITHUB_RUN_ID": "42", "SEASON": "2026-11"}
+        result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], cwd=repo, env=step_env,
+                                capture_output=True, text=True)
+        return result.returncode, dict(line.split("=", 1) for line in files["GITHUB_ENV"].read_text().splitlines())
+
+    def remote_log() -> list[str]:
+        return _git(remote, "log", "--format=%an <%ae>|%s", "main", env=env).splitlines()
+
+    code, values = run()
+    assert code != 0 and values == {} and len(remote_log()) == 1  # compute n'a rien écrit
+    (repo / "data" / "seasons").mkdir(parents=True)
+    (repo / "data" / "seasons" / "2026-11.json").write_text("{}\n")
+    (repo / "data" / "snapshots").mkdir()
+    (repo / "data" / "snapshots" / "2026-12-06.json").write_text("{}\n")
+    code, values = run()
+    log = remote_log()
+    assert code == 0 and len(log) == 2
+    assert log[0] == f"{BOT_NAME} <{BOT_EMAIL}>|data: bilan de saison 2026-11 (run 42)"
+    assert _git(remote, "show", "--stat", "--format=", "main", env=env).split()[0] == "data/seasons/2026-11.json"
+    head = _git(remote, "rev-parse", "main", env=env).strip()
+    assert values == {"SUMMARY_COMMIT": head}
+    # 2e exécution : fichier inchangé → aucun commit ; le témoin reçoit le commit qui contient le fichier
+    code, values = run()
+    assert code == 0 and remote_log() == log and values == {"SUMMARY_COMMIT": head}
+
+
+def test_postgres_extra_has_jsonschema():
+    """D147 (5) : le contrôle M59 (1) exige `jsonschema` en production ; l'extra `postgres` (installée par
+    les workflows qui lisent la base, dont season-archive.yml) le fournit, comme l'extra `dev` (CI)."""
+    import tomllib
+
+    pyproject = tomllib.loads((WORKFLOWS.parent.parent / "pyproject.toml").read_text())
+    extras = pyproject["project"]["optional-dependencies"]
+    for extra in ("postgres", "dev"):
+        assert any(dep.startswith("jsonschema") for dep in extras[extra]), extra
+    assert 'pip install ".[postgres]"' in (WORKFLOWS / SEASON_ARCHIVE).read_text()

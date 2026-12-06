@@ -1533,8 +1533,8 @@ class DailyCheck:
     errors: list[str] = field(default_factory=list)
     max_gap: dict[str, Any] | None = None  # {value, day, segment}
     over_1pct: int = 0
-    # (4b), informatif, résumé du job seulement : jours à côtés comptés dans l'état final sans aucune ligne
-    # en base (aucun gel n'existe pour eux : tous leurs combats sont arrivés après l'analyse du jour).
+    # Informatif, résumé du job seulement : jours **invalides** à côtés comptés dans l'état final sans
+    # aucune ligne en base (D147 (2) ; un jour valide sans ligne est un échec de (4a), dans `errors`).
     days_without_rows: list[str] = field(default_factory=list)
 
     def block(self) -> dict[str, Any]:
@@ -1581,10 +1581,11 @@ def daily_check(season_battles: Any, card_totals: Iterable[Mapping[str, Any]], c
     `analyze.compute_daily` / `daily_rows` sur l'état au gel `g` des combats **de ce jour** (une passe
     par valeur distincte de `g`). Échecs : écart (`daily_gate`) ; couple sans ligne en base mais avec des
     côtés comptés au gel (gel du jour = plus grand `computed_at` de ses lignes) ; ligne en base sans
-    côté au gel. Lignes d'une autre méthode : comptées seulement.
-    (4b) : écart relatif de `decks` entre l'état final (`comp`) et la base, sur les lignes comparées ; un
-    jour sans aucune ligne en base mais avec des côtés dans l'état final n'a pas de gel : il est seulement
-    signalé (`days_without_rows`, résumé du job)."""
+    côté au gel ; jour **valide** à côtés comptés dans l'état final sans aucune ligne en base (D147 (2) :
+    un jour valide doit avoir ses lignes, P1). Lignes d'une autre méthode : comptées seulement.
+    (4b) : écart relatif de `decks` entre l'état final (`comp`) et la base, sur les lignes comparées. Un
+    jour **invalide** sans aucune ligne en base mais avec des côtés dans l'état final n'a pas de gel : il
+    est seulement signalé (`days_without_rows`, résumé du job)."""
     s = comp.season_id
     out = DailyCheck()
     rows_m: dict[tuple[date, int], Mapping[str, Any]] = {}
@@ -1630,8 +1631,16 @@ def daily_check(season_battles: Any, card_totals: Iterable[Mapping[str, Any]], c
                     out.errors.append(f"(4a) {d.isoformat()} Top {b} (gel {iso_time(g)}) : {got['sides_raw']} "
                                       "côtés comptés au gel, aucune ligne en base")
     for d in comp.days:
-        if d not in days_with_rows and any((t := comp.data.totals.get((s, d, b))) is not None and t["sides_raw"] > 0
-                                           for b in comp.bounds):
+        if d in days_with_rows:
+            continue
+        sides = sum(int(t["sides_raw"]) for b in comp.bounds if (t := comp.data.totals.get((s, d, b))) is not None)
+        if sides == 0:
+            continue  # ni côté compté ni ligne : rien à comparer
+        if comp.valid(d):
+            # D147 (2) : un jour valide doit avoir ses lignes publiées (P1) ; sans ligne, échec bloquant.
+            out.errors.append(f"(4a) {d.isoformat()} : jour valide sans aucune ligne card_daily_totals en base "
+                              f"({sides} côtés comptés dans l'état final)")
+        else:
             out.days_without_rows.append(d.isoformat())
     best: tuple[Fraction, date, int] | None = None
     for (d, b), db in sorted(rows_m.items()):
@@ -1710,7 +1719,7 @@ def schema_errors(doc: Mapping[str, Any], nbytes: int, schema: Mapping[str, Any]
     try:
         import jsonschema
     except ImportError:
-        return [*errors, "jsonschema absent : schéma non vérifié (installer l'extra dev du paquet)"]
+        return [*errors, "jsonschema absent : schéma non vérifié (installer l'extra postgres du paquet)"]
     validator = jsonschema.Draft202012Validator(schema if schema is not None else load_schema())
     for e in sorted(validator.iter_errors(doc), key=lambda e: list(map(str, e.absolute_path)))[:20]:
         errors.append(f"schéma : /{'/'.join(map(str, e.absolute_path))} : {e.message[:200]}")
@@ -1931,7 +1940,7 @@ def _print_report(report: Mapping[str, Any]) -> None:
              (f"- (4a) lignes comparées : {report['daily_rows_compared']} ; autre méthode : "
               f"{report['daily_rows_other_method']}"),
              (f"- (4b) max_daily_decks_gap : {report['max_daily_decks_gap']} ; lignes > 1 % : "
-              f"{report['daily_rows_gap_over_1pct']} ; jours sans ligne en base : "
+              f"{report['daily_rows_gap_over_1pct']} ; jours invalides sans ligne en base : "
               f"{report['days_without_rows'] or 'aucun'}")]
     lines += [f"- Top {seg} publiés : {v['decks']} decks, {v['archetypes']} archétypes, {v['pairs']} paires"
               for seg, v in report["published"].items()]
