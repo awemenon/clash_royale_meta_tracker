@@ -243,3 +243,4 @@
 | 2026-12-06 | L109 terminé (T62) ; D146. Lancés en parallèle : L110 (T63), L111 (spec v2.19), L112 (maintenance architecte). |
 | 2026-12-06 | L111 terminé : spec v2.19 relue. L110 (T63) et L112 (architecte) en cours. |
 | 2026-12-06 | L112 terminé (maintenance d'architecture). T63 prévenu de la clé de config. |
+| 2026-12-06 | L110 (T63) coupé par la limite d'API de 5 h ; reprise de l'agent prévue après 16:00 UTC. |
