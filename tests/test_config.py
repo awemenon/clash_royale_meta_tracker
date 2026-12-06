@@ -735,3 +735,168 @@ def test_season_summary_keys_v2_17():
     assert not hasattr(config, "SEASON_DAILY_GAP_MAX")  # retirée en v2.17 (D141 (1)) : contrôle (4a) strict
     assert config.DATA_SEASONS_DIR == "data/seasons"
     assert config.SNAPSHOTS_ARCHIVE_ASSET.format(season_id="2026-11") == "snapshots-2026-11.tar.gz"
+
+
+# --------------------------------------------------------------------------- db-size.yml (T70)
+
+DB_SIZE = "db-size.yml"
+DB_SIZE_TIMEOUT_MIN = 10  # T70, ARCHITECTURE §12.9
+DB_SIZE_MEASURE_STEP = "Mesure (psql, lecture seule)"
+DB_SIZE_QUOTA_STEP = "Quota (tracker.config)"
+DB_SIZE_TABLES = ("collection_runs", "players", "player_rankings", "battles", "quality_daily",
+                  "card_daily_stats", "card_daily_totals", "season_summary")  # migrations 1–5
+
+
+def test_db_size_dispatch_only_guard_permissions_timeout():
+    """T70 (§12.9, D36) : `workflow_dispatch` seul sans entrée, aucune planification (pas même en
+    commentaire) ; garde `main` sur le seul job ; `contents: read` seul ; concurrence `db-size` sans
+    annulation ; `timeout-minutes: 10` ; aucun commit, aucune écriture git."""
+    import re
+
+    text = (WORKFLOWS / DB_SIZE).read_text()
+    assert "cron:" not in text
+    code = "\n".join(_code_lines(DB_SIZE))
+    assert "schedule" not in code and "inputs:" not in code and "workflow_call" not in code
+    on_block = code[code.index("\non:\n"):code.index("\npermissions:")]
+    assert [line.strip() for line in on_block.splitlines() if line.strip()] == ["on:", "workflow_dispatch:"]
+    assert "\npermissions:\n  contents: read\n\n" in code
+    assert code.count("permissions:") == 1 and "write" not in code
+    assert "\nconcurrency:\n  group: db-size\n  cancel-in-progress: false\n" in code
+    assert _job_timeouts(DB_SIZE) == {"db-size": DB_SIZE_TIMEOUT_MIN}
+    guards = [line for line in code.splitlines() if re.match(r"^\s+if:", line)]
+    assert guards == ["    if: github.ref == 'refs/heads/main'"]
+    assert code.index("\n  db-size:\n") < code.index(guards[0]) < code.index("\n    steps:\n")
+    assert "git commit" not in code and "git push" not in code
+    assert "actions/checkout@v7" in code and "actions/setup-python@v7" in code
+    assert "always()" not in code and "continue-on-error" not in code
+
+
+def test_db_size_secret_only_in_measure_step_never_printed():
+    """T70 : SUPABASE_DB_URL est le seul secret, lu une fois dans le bloc `env:` de l'étape de mesure ;
+    aucun `env:` de workflow ou de job ; aucune trace shell, aucun `echo` du secret, aucune expression
+    `${{ … }}` dans un script ; la sortie de psql ne va que dans le résumé du job."""
+    import re
+
+    code_lines = _code_lines(DB_SIZE)
+    code = "\n".join(code_lines)
+    assert re.findall(r"secrets\.([A-Za-z0-9_]+)", code) == ["SUPABASE_DB_URL"]
+    assert "github.token" not in code and "GITHUB_TOKEN" not in code and "toJSON(secrets" not in code
+    assert not [line for line in code_lines if re.match(r"^( {0}| {4})env:", line)]
+    for name, step in _steps_without_comments(DB_SIZE).items():
+        if name == DB_SIZE_MEASURE_STEP:
+            assert "          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}" in step.splitlines()
+        else:
+            assert "SUPABASE_DB_URL" not in step, name
+    for name, step in _named_steps(DB_SIZE).items():
+        script = _run_script(step)
+        assert "${{" not in script, name
+        assert "set -x" not in script and "xtrace" not in script and "printenv" not in script, name
+        assert not re.search(r"^\s*env\s*$", script, flags=re.MULTILINE), name
+        for line in script.splitlines():
+            if re.match(r"\s*(echo|printf)\b", line):
+                assert "SUPABASE_DB_URL" not in line, (name, line)
+    measure = _run_script(_named_steps(DB_SIZE)[DB_SIZE_MEASURE_STEP])
+    assert '>> "$GITHUB_STEP_SUMMARY"' in measure and "-v ON_ERROR_STOP=1" in measure
+
+
+def _db_size_sql() -> str:
+    script = _run_script(_named_steps(DB_SIZE)[DB_SIZE_MEASURE_STEP])
+    return script[script.index("<<'SQL'"):].split("\n", 1)[1].rsplit("\nSQL", 1)[0]
+
+
+def test_db_size_query_is_read_only_and_complete():
+    """T70 : transaction `read only` ouverte en premier, `rollback` en dernier, aucune écriture ;
+    mesures de §12.9 (pg_database_size, pg_total_relation_size, table, index, TOAST, reltuples) ;
+    quota lu dans config.DB_QUOTA_BYTES (aucun 500 Mo en dur)."""
+    import re
+
+    sql = _db_size_sql()
+    statements = [s.strip() for s in sql.split(";") if s.strip()]
+    assert re.fullmatch(r"begin transaction( isolation level repeatable read)? read only", statements[0])
+    assert statements[-1] == "rollback"
+    assert "commit" not in sql.lower()
+    assert not re.search(r"\b(insert|update|delete|truncate|create|drop|alter|grant|vacuum|analyze)\b", sql,
+                         flags=re.IGNORECASE)
+    for fn in ("pg_database_size(current_database())", "pg_total_relation_size(c.oid)",
+               "pg_relation_size(c.oid)", "pg_indexes_size(c.oid)", "c.reltuples::bigint"):
+        assert fn in sql, fn
+    assert "n.nspname = 'public' and c.relkind = 'r'" in sql
+    assert ":quota" in sql and "500" not in sql
+    quota_step = _run_script(_named_steps(DB_SIZE)[DB_SIZE_QUOTA_STEP])
+    assert "config.DB_QUOTA_BYTES" in quota_step and '>> "$GITHUB_ENV"' in quota_step
+    assert list(_named_steps(DB_SIZE)).index(DB_SIZE_QUOTA_STEP) < \
+        list(_named_steps(DB_SIZE)).index(DB_SIZE_MEASURE_STEP)
+
+
+def _run_db_size(tmp_path, url: str, script: str | None = None):
+    """Lance les étapes Quota puis Mesure telles quelles (bash), sur `url` à la place du secret."""
+    import os
+    import subprocess
+
+    steps = _named_steps(DB_SIZE)
+    root = WORKFLOWS.parent.parent
+    env_file, summary = tmp_path / "github_env", tmp_path / "summary.md"
+    env = {**os.environ, "GITHUB_ENV": str(env_file), "GITHUB_STEP_SUMMARY": str(summary)}
+    subprocess.run(["bash", "-e", "-c", _run_script(steps[DB_SIZE_QUOTA_STEP])], cwd=root, env=env, check=True)
+    env.update(line.split("=", 1) for line in env_file.read_text().splitlines())
+    env["SUPABASE_DB_URL"] = url
+    result = subprocess.run(["bash", "-e", "-c", script or _run_script(steps[DB_SIZE_MEASURE_STEP])],
+                            cwd=root, env=env, capture_output=True, text=True)
+    return result, summary
+
+
+def _db_size_database_url() -> str:
+    import os
+    import shutil
+
+    url = os.environ.get("TEST_DATABASE_URL", "").strip()
+    if not url:
+        pytest.skip("TEST_DATABASE_URL absent : requête db-size.yml non exécutée")
+    if not shutil.which("psql"):
+        pytest.skip("psql absent : requête db-size.yml non exécutée")
+    return url
+
+
+def test_db_size_step_on_migrated_database(tmp_path):
+    """T70 : l'étape de mesure, lancée telle quelle sur la base migrée 1–5, écrit dans le résumé un
+    tableau Markdown avec une ligne par table publique, une ligne de total et le % du quota ; la
+    sortie standard reste vide (rien dans le journal)."""
+    url = _db_size_database_url()
+    result, summary = _run_db_size(tmp_path, url)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+    text = summary.read_text()
+    lines = text.splitlines()
+    assert lines[0].startswith("## Taille de la base (") and lines[0].endswith(" UTC)")
+    assert f"du quota de {config.DB_QUOTA_BYTES // 1_000_000} Mo." in text
+    header = "| Table | Total (Mo) | % quota | Table (Mo) | Index (Mo) | TOAST + FSM/VM (Mo) | Lignes (estim.) |"
+    rows = lines[lines.index(header) + 2:]
+    assert lines[lines.index(header) + 1] == "|---|---:|---:|---:|---:|---:|---:|"
+    assert all(row.startswith("| ") and row.endswith(" |") and row.count("|") == 8 for row in rows)
+    names = [row.split("|")[1].strip().strip("`") for row in rows]
+    assert set(DB_SIZE_TABLES) <= set(names[:-1])
+    assert names[-1] == "**Total `public`**"
+    totals = [float(row.split("|")[2]) for row in rows[:-1]]
+    assert totals == sorted(totals, reverse=True)
+    assert abs(sum(totals) - float(rows[-1].split("|")[2])) < 0.001 * len(totals) + 1e-9
+    for row in rows:
+        cells = [c.strip() for c in row.split("|")[2:8]]
+        total, pct, heap, index, toast = (float(c) for c in cells[:5])
+        assert abs(total - (heap + index + toast)) <= 0.0015 + 1e-9, row
+        assert abs(pct - 100 * total * 1e6 / config.DB_QUOTA_BYTES) <= 0.01, row
+        assert cells[5] == "n/d" or int(cells[5]) >= 0, row
+
+
+def test_db_size_transaction_refuses_writes(tmp_path):
+    """T70 : la transaction de la mesure est en lecture seule ; une écriture glissée dedans échoue
+    (ON_ERROR_STOP) et ne laisse aucune trace."""
+    url = _db_size_database_url()
+    script = _run_script(_named_steps(DB_SIZE)[DB_SIZE_MEASURE_STEP])
+    injected = script.replace("\nrollback;\n", "\ncreate table public.db_size_probe (x int);\nrollback;\n")
+    assert injected != script
+    result, _ = _run_db_size(tmp_path, url, injected)
+    assert result.returncode != 0
+    assert "read-only transaction" in result.stderr
+    check, _ = _run_db_size(tmp_path, url, 'psql "$SUPABASE_DB_URL" -X -A -t -c '
+                                           '"select to_regclass(\'public.db_size_probe\') is null"')
+    assert check.stdout.strip() == "t"

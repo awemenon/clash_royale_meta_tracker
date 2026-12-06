@@ -1,6 +1,7 @@
 # Taille de la base par table (T70, lot L105 ; ARCHITECTURE §12.9, BILAN_SAISON_TECHNIQUE §5).
 # Mesure pg_database_size et, pour chaque table du schéma public, pg_total_relation_size décomposé en
-# table (pg_relation_size), index (pg_indexes_size) et TOAST (le reste), avec le pourcentage du quota
+# table (pg_relation_size, fork principal), index (pg_indexes_size) et TOAST (le reste, qui compte aussi
+# les petites cartes FSM/VM de la table), avec le pourcentage du quota
 # (config.DB_QUOTA_BYTES) et le nombre de lignes estimé (pg_class.reltuples, -1 = jamais analysée).
 # Le tableau Markdown est écrit dans le résumé du job ($GITHUB_STEP_SUMMARY) ; aucun commit.
 # Lecture seule stricte : transaction `read only`, terminée par un rollback.
@@ -47,7 +48,7 @@ jobs:
                         round(100.0 * pg_database_size(current_database()) / :quota, 2),
                         round(:quota / 1e6));
           select '';
-          select '| Table | Total (Mo) | % quota | Table (Mo) | Index (Mo) | TOAST (Mo) | Lignes (estim.) |';
+          select '| Table | Total (Mo) | % quota | Table (Mo) | Index (Mo) | TOAST + FSM/VM (Mo) | Lignes (estim.) |';
           select '|---|---:|---:|---:|---:|---:|---:|';
           with t as (
             select c.relname,
