@@ -231,14 +231,14 @@ SITE_DEFAULT_SEGMENT = 1000
 SITE_DEFAULT_WINDOW = 7
 
 # ---------------------------------------------------------------------------
-# v0.2.1 — Bilan de saison (spec v2.16 §10 bis, M49–M60 ; D139, D140, D141), lu par `tracker.season_summary`
+# v0.2.1 — Bilan de saison (spec v2.17 §10 bis, M49–M60 ; D139, D140, D141), lu par `tracker.season_summary`
 # et la garde de purge (`tracker.season_cutoff`). Noms et valeurs de la spec, sauf mention.
 # ---------------------------------------------------------------------------
 SEASON_PUBLISH_MIN_VALID_DAYS = 7  # [CAL] M49 : saison publiable
 SEASON_TREND_WINDOW_DAYS = 7  # M52 (fixée)
 DECK_PUBLISH_MIN_PLAYERS = 5  # [CAL] M53 (vie privée), aussi M54 (publication) et M56 (`players_AB`)
 DECK_PUBLISH_MIN_SIDES = 30  # [CAL] M53 (Q43)
-SEASON_DECKS_MAX = 150  # [PROV] M53, gardé par D141 (2)
+SEASON_DECKS_MAX = 150  # M53, D141 (2)
 SEASON_ARCHETYPE_METHOD = "season_pivot_v1"  # M54
 ARCH_MAX_DISTANCE = 2  # [CAL] M54 : d(X, Y) = 8 − |X ∩ Y|
 SEASON_ARCH_PIVOT_MIN_SIDES = 200  # [CAL] M54
@@ -246,12 +246,12 @@ ARCH_PIVOT_MIN_PLAYERS = 5  # M54
 ARCH_CORE_MIN_SHARE = 0.90  # M54
 ARCH_FLEX_MIN_SHARE = 0.20  # M54
 ARCH_NAME_CARDS = 3  # M54
-SEASON_ARCHETYPES_MAX = 60  # [PROV] M54, gardé par D141 (2)
+SEASON_ARCHETYPES_MAX = 60  # M54, D141 (2)
 WIN_CONDITIONS_FILE = "data/cards/win_conditions.json"  # M55 (Q58), relatif à la racine du dépôt
 PAIR_MIN_N_A = 200  # [CAL] M56
 PAIR_MIN_N_AB = 30  # [CAL] M56
-SEASON_PAIRS_PER_CARD = 5  # [PROV] M56, gardé par D141 (2)
-# M58 : clés dont l'égalité rend deux bilans comparables (les seuils [CAL] et plafonds [PROV] n'y sont pas).
+SEASON_PAIRS_PER_CARD = 5  # M56, D141 (2)
+# M58 : clés dont l'égalité rend deux bilans comparables (ni seuils [CAL] ni plafonds n'y entrent).
 SEASON_COMPARABILITY_KEYS = (
     "CARD_STATS_METHOD", "WILSON_N_MODE", "CARD_STATS_BATTLE_TYPES", "SEGMENT_BOUNDS", "RANKING_TARGET_SIZE",
     "PER_PLAYER_DAILY_CAP", "PER_PLAYER_DAILY_CAP_ENABLED", "CARD_WINRATE_EXCLUDES_MIRRORS",
@@ -266,8 +266,9 @@ CARD_STATS_METHOD_LABELS = {
 # M59 : garde de purge « season_summary » pour les saisons `s − 1` de season_id ≥ cette valeur (comparaison
 # de chaînes AAAA-MM). Fixée (D139) : la saison 2026-11 est hors garde.
 SEASON_SUMMARY_GUARD_FROM = "2026-12"
+# M59 (4a) : tolérance WEIGHT_TOL_PER_TERM (M33) ; SEASON_DAILY_GAP_MAX retirée en v2.17 (D141 (1)).
 SEASON_SUMMARY_SCHEMA = "season_summary/1"  # M60 (fixée)
-SEASON_SUMMARY_MAX_BYTES = 1_500_000  # [PROV] M60, D141 (2) (1 000 000 en v2.16 ; mesure L101 : 0,80–0,95 Mo)
+SEASON_SUMMARY_MAX_BYTES = 1_500_000  # M60, D141 (2) (mesure L101 : 0,80–0,95 Mo)
 # M60 / S3 : jours d'historique des signaux du site (`site/src/lib/data.ts`), borne du déplacement des snapshots.
 SIGNAL_HISTORY_DAYS = 14
 # Clés d'architecture (hors spec) du bilan de saison.

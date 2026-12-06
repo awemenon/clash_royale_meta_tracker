@@ -693,7 +693,7 @@ def test_weighting_keys_v2_14():
 
 # --------------------------------------------------------------------------- v0.2.1, bilan de saison
 
-SPEC_V2_16_SEASON = {
+SPEC_V2_17_SEASON = {
     "SEASON_PUBLISH_MIN_VALID_DAYS": 7, "SEASON_TREND_WINDOW_DAYS": 7,
     "DECK_PUBLISH_MIN_PLAYERS": 5, "DECK_PUBLISH_MIN_SIDES": 30, "SEASON_DECKS_MAX": 150,
     "SEASON_ARCHETYPE_METHOD": "season_pivot_v1", "ARCH_MAX_DISTANCE": 2, "SEASON_ARCH_PIVOT_MIN_SIDES": 200,
@@ -702,15 +702,15 @@ SPEC_V2_16_SEASON = {
     "PAIR_MIN_N_A": 200, "PAIR_MIN_N_AB": 30, "SEASON_PAIRS_PER_CARD": 5,
     "SEASON_COMPARE_MIN_VALID_DAYS": 14, "SEASON_SUMMARY_GUARD_FROM": "2026-12",
     "SEASON_SUMMARY_SCHEMA": "season_summary/1",
-    "SEASON_SUMMARY_MAX_BYTES": 1_500_000,  # D141 (2) (1 000 000 en v2.16)
+    "SEASON_SUMMARY_MAX_BYTES": 1_500_000,  # D141 (2)
     "SIGNAL_HISTORY_DAYS": 14,
 }
 
 
-def test_season_summary_keys_v2_16():
-    """Spec v2.16 §10 bis (M49–M60) avec les arbitrages de D141 ; clés d'architecture du bilan."""
+def test_season_summary_keys_v2_17():
+    """Spec v2.17 §10 bis (M49–M60, D141) ; clés d'architecture du bilan."""
     values = config.config_values()
-    for key, expected in SPEC_V2_16_SEASON.items():
+    for key, expected in SPEC_V2_17_SEASON.items():
         assert values.get(key) == expected, key
     assert config.SEASON_COMPARABILITY_KEYS == (
         "CARD_STATS_METHOD", "WILSON_N_MODE", "CARD_STATS_BATTLE_TYPES", "SEGMENT_BOUNDS", "RANKING_TARGET_SIZE",
@@ -732,6 +732,6 @@ def test_season_summary_keys_v2_16():
     assert config.SEASON_TREND_WINDOW_DAYS in config.WINDOW_MAX_INVALID_DAYS
     # M59 : la garde commence à la saison qui suit novembre 2026 (hors garde, D139)
     assert "2026-11" < config.SEASON_SUMMARY_GUARD_FROM <= "2026-12"
-    assert not hasattr(config, "SEASON_DAILY_GAP_MAX")  # retirée par la spec v2.17 (D142) : contrôle (4a) strict
+    assert not hasattr(config, "SEASON_DAILY_GAP_MAX")  # retirée en v2.17 (D141 (1)) : contrôle (4a) strict
     assert config.DATA_SEASONS_DIR == "data/seasons"
     assert config.SNAPSHOTS_ARCHIVE_ASSET.format(season_id="2026-11") == "snapshots-2026-11.tar.gz"

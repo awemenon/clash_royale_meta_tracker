@@ -27,6 +27,14 @@
 > `method` (migration 4, §6.2), stockages et calcul exact (§5.4), snapshot `card_snapshot/2` et séries
 > `card_series/2` (§11.7), bascule et recalcul de toute la saison 2026-11 (§11.10, workflow d'aperçu
 > `analyze-preview.yml`). TASKS T50–T59.
+>
+> **Lot L103 (v0.2.1 « Archivage de saison », spec v2.17 §10 bis M49–M60, D139–D142)** : bilan de saison
+> calculé **uniquement par rejeu de l'archive brute** (§12), en flux et en mémoire (`tracker/season_replay.py`,
+> `tracker/season_summary.py`) ; horloge du rejeu = `started_at` du passage (§5.2) ; garde de purge
+> « season_summary » (§5.5) et table témoin `season_summary` (migration 5, §6.3) ; workflows
+> `season-archive.yml`, `db-size.yml`, jobs `season-summary` et `snapshots-archive` de `site-data.yml` (§7,
+> §12.6–§12.8) ; §11.1 corrigé (séries ≈ 7,9 Mo ; le matériau de l'archivage est l'archive brute). Mesures :
+> `docs/etudes/BILAN_SAISON_TECHNIQUE.md` (L101). TASKS T60–T70.
 
 ## 1. Stack et commandes
 
@@ -79,6 +87,8 @@ tracker/
   demo_aggregates.py           comptes bruts par carte depuis les archives J0 (site v1, §11)        [L45]
   collect.py                   `python -m tracker.collect` (MVP)                                    [T15, T17]
   analyze.py, cards.py         agrégats de cartes, snapshot, séries ; référentiel /cards (§11)      [T29–T32]
+  season_replay.py             rejeu de saison en flux, en mémoire, sans stockage (M50, §12.2)      [T60]
+  season_summary.py            bilan de saison M49–M60 (pur), validation M59, fichier, témoin, CLI (§12) [T61–T63]
   cli.py                       --check, annotations ::warning:: / ::error::
   storage/
     base.py                    Protocol `Storage` (interface)
@@ -88,9 +98,15 @@ tests/
   conftest.py, test_ids.py, test_config.py, test_skeleton.py
   fixtures/                    classement paginé, 3 battlelogs, corps d'erreur ; voir fixtures/README.md
 supabase/migrations/          20261112000000_mvp_schema.sql, 20261114000000_card_stats.sql,
-                               20261115000000_quality_daily_runs_degraded_m20.sql (ordre des noms, §6)
+                               20261115000000_quality_daily_runs_degraded_m20.sql,
+                               20261119000000_card_counts_weighted_d108.sql (migration 4),
+                               20261206000000_season_summary.sql (migration 5) (ordre des noms, §6)
+data/seasons/                  bilans de saison AAAA-MM.json (M60, §12.4), écrits par tracker.season_summary
+data/cards/win_conditions.json familles de win conditions (M55, Q58)                           [T62]
+docs/season_summary.schema.json schéma JSON `season_summary/1` (§12.4)                          [T63]
 site/                          site Astro statique (§11.2, §11.4)
-.github/workflows/ci.yml, collect.yml, j0-aggregates.yml (§11.6), site-data.yml (§11.1) ; probe.yml supprimé (T21)
+.github/workflows/ci.yml, collect.yml, j0-aggregates.yml (§11.6), site-data.yml (§11.1, §12.6), repair-variants.yml,
+                  analyze-preview.yml, season-archive.yml (§12.6), db-size.yml (§12.9) ; probe.yml supprimé (T21)
 ```
 
 ## 3. Flux de données
@@ -217,6 +233,12 @@ notes)` (§5.2). Ajouts du site v1 [T29] : `battles_between(start, end)`, `upser
 `get_card_daily(since, until)`. Garde de gel [L57] : `card_totals_last_day(season_id) -> date | None`,
 plus grand `day` des lignes `card_daily_totals` de la saison `AAAA-MM`, `None` sans ligne (une requête
 `max(day)` sur la clé primaire ; §5.3).
+Ajouts du bilan de saison [T64] (tables jamais purgées seulement ; le bilan ne lit **jamais** `battles`,
+D141 (3), D142 (1)) : `get_season_summary(season_id) -> dict | None` et `upsert_season_summary(row)`
+(table témoin, §6.3 ; lue aussi par la garde, §5.5) ; `get_card_totals(season_id) -> list[dict]` (lignes
+`card_daily_totals` de la saison, `computed_at` et `method` compris, sans `card_daily_stats` : contrôle
+M59 (4a)) ; `quality_daily_between(since, until) -> dict[date, dict]` (M49). Les passages se lisent par
+`list_runs(…, include_replays=False)` (statut de `last_run`, `archive_ref`, `notes.retention`).
 
 | Implémentation | Usage | Détail |
 |---|---|---|
@@ -296,8 +318,18 @@ sinon (passages espacés d'avant le protocole horaire, créneau manqué) il ne f
   jour du reset compris puisque ses combats de 00:00 à 08:00 sont purgés (ligne figée, M26, D51 (1)) ;
   `--day` sur un tel jour → message et code 0 sans écriture. `days_to_warn` est vide si la croissance est
   ≤ 0 (M25). FileStorage implémente la même sémantique pour les tests de contrat.
-- **Rejeu** : un rejeu local ne purge pas ; il applique la coupure de son `now` (horloge injectable,
-  comme aujourd'hui pour les tests).
+- **Rejeu** (M50 v2.17, D140 (2)) : un rejeu ne purge jamais. Chaque passage rejoué prend pour horloge
+  son propre `started_at` (`meta.started_at` de l'archive) : la coupure appliquée aux observations est la
+  coupure calendaire M27 de l'époque du passage, `season_purge_cutoff(started_at)`, et non celle du jour
+  du rejeu. La garde de gel et la garde de bilan ne sont pas rejouées ; une purge différée à l'époque
+  (`notes.retention.deferred` du passage d'origine, lu dans `collection_runs` quand la base est
+  disponible) est signalée par un `::warning::`. S'applique au rejeu de saison (`tracker.season_replay`,
+  toujours) et à `collect --replay --passage-clock` (reconstruction sur une base **vide**, T60).
+  `collect --replay` **sans** `--passage-clock` garde la coupure effective de la base à l'heure réelle
+  (§5.3) : c'est le mode de réparation de la base de production (T17, §11.8), qui ne doit pas réinsérer
+  des combats purgés ; si ce mode écarte des observations d'une saison autre que celle de l'heure réelle,
+  il le signale (`::warning::`, `notes.retention_skipped`) en nommant `--passage-clock`.
+  `--passage-clock` est refusé avec `--storage postgres` (code 1, rien d'écrit).
 
 ### 5.3 Coupure effective et garde de gel (M27, M41, D65 (1), D70, D71 (1)) [L57]
 
@@ -385,6 +417,41 @@ Module `tracker/season_cutoff.py`. Soit `s` la saison qui contient `now`, `d_R` 
   dans les deux stockages, avec des poids non dyadiques (10/12, 10/7), et refus d'une ligne qui viole un
   invariant par les deux stockages.
 
+### 5.5 Garde de bilan de saison (M27, M59 v2.17, D139, D141 (7)) [T65]
+
+Seconde garde de `tracker/season_cutoff.py`, évaluée **après** la garde de gel (§5.3) et dans la même
+période de lecture. Mêmes notations : `s` = saison qui contient `now`, `s − 1` = la précédente.
+
+- **Règle** (`resolve`, pure ; nouveau paramètre `previous_has_summary: bool | None`) : on calcule
+  d'abord la garde de gel, inchangée. Si elle ne diffère pas la purge, que `C_cal = début(s)`, que
+  `season_id(s − 1) ≥ SEASON_SUMMARY_GUARD_FROM` (comparaison de chaînes `AAAA-MM`) et que
+  `previous_has_summary` est faux, alors `C = début(s − 1)`. `Cutoff` gagne un champ
+  `reason ∈ {None, "freeze", "season_summary"}` ; `deferred` vaut `reason is not None` (au lieu de
+  `C ≠ C_cal` aujourd'hui ; valeur identique pour la garde de gel).
+- **Lecture** (`effective_cutoff`) : `storage.get_season_summary(season_id(s − 1))` seulement si les
+  trois premières conditions tiennent (période `C_cal = début(s)`, garde de gel levée, saison ≥
+  `SEASON_SUMMARY_GUARD_FROM`) : une requête par clé primaire, aucune lecture le reste du mois.
+  Le témoin suffit : sa présence signifie fichier poussé sur `main` (M59 (6) avant (7)).
+- **`tracker.retention`** : `notes.retention.deferred = cutoff.reason` (`"freeze"` ou
+  `"season_summary"`), `cutoff_calendar` comme aujourd'hui ; `already_done` compare aussi la raison
+  (un report « freeze » levé puis aussitôt suivi d'un report « season_summary » le même jour est tracé
+  deux fois). À **chaque** passage d'un report « season_summary » : `::warning::M27 purge de {s − 1}
+  différée : bilan de saison non validé (aucun témoin season_summary)`. Aucun délai maximal automatique.
+- **Garde P1 `archive_ref`** (`purge_before`, `kept_no_archive`) : inchangée, indépendante de la coupure.
+- **Effets de bord** (identiques à ceux d'un report « freeze ») : `pending_reset_day` reste actif, donc
+  `analyze` recalcule `d_R … D` (sans danger), `quality` ne fige pas le jour du reset, `collect` accepte
+  encore des combats tardifs de `s − 1`. Le bilan n'en dépend pas : il est figé sur `last_run` (M50).
+  Chaque jour de report ajoute ≈ un `S_jour` (≈ 7,9 Mo, ≈ 1,6 pt de quota) ; une saison de 28 jours laisse
+  ≈ 10 jours de marge avant `DB_SIZE_WARN_RATIO` (étude L101 §4.3).
+- **Calendrier** : `2026-11` est hors garde (purge du 2026-12-10 08:17 maintenue, D139). Première
+  saison gardée : `2026-12`, purge prévue le **2027-01-07 08:17** ; la garde, le calcul automatique
+  (§12.6) et la migration 5 doivent être en production **avant le 2027-01-07 03:50** (TASKS, ordre
+  critique).
+- **Tests** (critère « Garde » de §10 bis.7) : `tests/test_retention.py` sur stockage simulé : `2026-12`
+  sans témoin → `deferred = "season_summary"`, avertissement à chaque passage ; témoin écrit → purge au
+  passage suivant ; garde de gel active et bilan absent → `deferred = "freeze"` ; `2026-11` sans témoin
+  → purgée le 2026-12-10 à 08:17. Les tests de gel existants restent inchangés.
+
 ## 6. Schéma SQL du MVP
 
 Migrations, appliquées **dans l'ordre des noms** (SQL Editor de Supabase, ou `psql -v ON_ERROR_STOP=1 -f`
@@ -396,6 +463,7 @@ comme le job `postgres` de `ci.yml`), une seule fois chacune :
 | `20261114000000_card_stats.sql` | `card_daily_stats`, `card_daily_totals` (§11.1), RLS ; `anon` ne lit plus que les agrégats | **à appliquer** (T19b) |
 | `20261115000000_quality_daily_runs_degraded_m20.sql` | colonne `quality_daily.runs_degraded_m20` (§6.1) | **à appliquer** (T19b), après la précédente |
 | `20261119000000_card_counts_weighted_d108.sql` (migration 4) | comptes pondérés de `card_daily_*` en `numeric(14, 6)`, colonnes Σw², `sides_raw` à la place de `sides_capped`, `method`, invariants avec tolérance (§6.2, D108) | **à appliquer à la main** par l'humain pendant la bascule (§11.10, T58), **avant** la fusion du code pondéré |
+| `20261206000000_season_summary.sql` (migration 5) | table témoin `season_summary`, une ligne par bilan validé ; RLS sans politique, aucun droit `anon` (§6.3) | **à appliquer à la main** par l'humain (SQL Editor), **avant** la fusion de T64/T65 |
 
 Les trois premières s'appliquent sur un PostgreSQL 16 local (création, contraintes, RLS, droits de `anon`) et la
 suite complète passe dessus (contrat Postgres compris, L59b). Chaque fichier est une transaction
@@ -412,6 +480,7 @@ en cas d'écart (§6.2).
 | `battles` | `battle_id` bigint | `battle_time` | `tag_a`, `tag_b` en `COLLATE "C"` ; decks `integer[]` avec `CHECK cardinality = 8` ; `CHECK tag_a < tag_b` ; `CHECK` winner ↔ couronnes ; `battle_type text` (valeur brute de l'API). |
 | `quality_daily` | `day` | — | Agrégat M26, **table** écrite par `tracker.quality` (créneaux manqués et `days_to_warn` se calculent en Python). `runs_degraded_m20` (migration 20261115, §6.1). |
 | `card_daily_stats`, `card_daily_totals` | `(season_id, day, segment[, card_id])` | `day` | Agrégats de cartes (migration 20261114, §11.1), écrits par `tracker.analyze`, jamais purgés. |
+| `season_summary` | `season_id` | — | Témoin de bilan de saison validé (migration 5, §6.3), écrit par `tracker.season_summary`, lu par la garde (§5.5), jamais purgé. |
 
 - **Ordre des tags (D19, M8)** : toutes les colonnes de tag joueur (`battles.tag_a`, `battles.tag_b`,
   `players.tag`, `player_rankings.tag`) sont déclarées `COLLATE "C"`. Avec `"C"`, Postgres compare les octets
@@ -426,7 +495,7 @@ en cas d'écart (§6.2).
   joint sur les tags dans cette fenêtre de quelques jours. Chaque index coûte ≈ 50 o/combat sur le quota.
 - **Mesure locale** : 20 000 lignes synthétiques `battles` = **≈ 343 o/combat** (tas 260 o/ligne + 2 index),
   contre ≈ 300 o estimés au §5.2. À reprendre en J0-10 avec le volume réel.
-- **RLS** : activée sur les 7 tables. Après la migration 20261114, `anon` n'a que `SELECT` sur
+- **RLS** : activée sur les 8 tables (`season_summary` : migration 5, sans politique ni droit `anon`). Après la migration 20261114, `anon` n'a que `SELECT` sur
   `card_daily_stats`, `card_daily_totals` et `quality_daily` ; aucun droit sur `battles`,
   `player_rankings`, `collection_runs`, `players` (Q20, `test_anon_reads_only_aggregates`). Aucune politique d'écriture. Les écritures
   passent par `SUPABASE_DB_URL` (rôle propriétaire `postgres`, non soumis à la RLS).
@@ -497,6 +566,42 @@ Fichier `supabase/migrations/20261119000000_card_counts_weighted_d108.sql`, une 
   migration mentionne `card_daily_stats`) devient « une seule migration **crée** `card_daily_stats` » ;
   `test_card_daily_columns_match_migration` lit aussi les `add column` / `drop column` de la migration 4.
 
+### 6.3 Migration 5 : témoin `season_summary` (M59 v2.17, D141 (7), Q63 fermée) [L103]
+
+Fichier `supabase/migrations/20261206000000_season_summary.sql`, une transaction, **idempotente**
+(`create table if not exists`, droits rejoués), bloc de vérification final qui annule tout en cas d'écart.
+Le contenu du bilan reste dans le fichier versionné `data/seasons/AAAA-MM.json` (le site ne lit jamais la
+base, §11.1) ; la table ne garde que la trace qui sert à la garde de purge (§5.5).
+
+| Colonne | Type | Contrainte | Rôle |
+|---|---|---|---|
+| `season_id` | `text` | clé primaire, `^[0-9]{4}-(0[1-9]\|1[0-2])$` | saison `AAAA-MM` (M32) |
+| `schema` | `text` | `^season_summary/[0-9]+$` | `SEASON_SUMMARY_SCHEMA` du fichier |
+| `content_sha256` | `text` | 64 hex minuscules | empreinte M50 du fichier |
+| `bytes` | `integer` | `> 0` | taille du fichier commité (le plafond `SEASON_SUMMARY_MAX_BYTES` est contrôlé par le code : une valeur de config ne s'écrit pas en dur dans le schéma) |
+| `source` | `text` | `= 'archive_replay'` | seul chemin de calcul (D141 (3)) ; une autre source exigerait une migration, voulue |
+| `last_run_id` | `bigint` | `> 0` | `run_id` d'origine de `last_run` ; **pas de clé étrangère** (la ligne reste valable si les passages sont rejoués ailleurs) |
+| `last_run_started_at` | `timestamptz` | non nul | contrôle M59 (2) relisible sans jointure |
+| `validated_at` | `timestamptz` | non nul | écriture du témoin, après le push |
+| `git_commit` | `text` | 40 hex | commit de `main` qui contient le fichier validé |
+
+- **Droits** : RLS activée, **aucune politique** ; `revoke all … from anon, authenticated` (Supabase
+  leur accorde par défaut les tables nouvelles de `public`). Écriture par `SUPABASE_DB_URL` (propriétaire).
+- **Remplacement** d'un bilan validé (décision `D…`, M59) : `upsert` par clé primaire.
+- **Coût** : ≈ 24 Ko (une page de table, deux pages d'index), stable pendant des années (étude L101 §5).
+- **Ordre de mise en service** : la migration est appliquée par l'humain dans le SQL Editor **avant** la
+  fusion de T64/T65 (le code de la garde lit la table ; sans elle, `tracker.retention` échoue sans rien
+  purger, sens prudent, mais en échec). La session Claude n'a aucun accès à Supabase.
+- **Testé** sur PostgreSQL 16 local (`initdb -E UTF8 --no-locale`, rôles `anon` et `authenticated`, migrations
+  1–5 dans l'ordre des noms comme `ci.yml`, puis la migration 5 une 2e fois : sans effet) ; avec
+  `alter default privileges … grant all on tables to anon, authenticated` (comportement de Supabase), `anon`
+  et `authenticated` n'ont aucun droit après la migration ; `upsert` accepté ; refusés : `season_id`
+  `2026-13`, `source = 'db'`, empreinte non hexadécimale, `bytes = 0`, `schema` d'un autre format,
+  `git_commit` court ; `set role anon` → `permission denied`. Suite complète verte sur la base migrée 1–5
+  (`TEST_DATABASE_URL`, 1 033 tests).
+- **CI** : `ci.yml` applique déjà toutes les migrations dans l'ordre des noms ; `TRUNCATE` du contrat
+  Postgres à compléter par `season_summary` (T64).
+
 ## 7. Workflows GitHub Actions
 
 | Fichier | Déclencheurs | Concurrence | Rôle |
@@ -504,10 +609,12 @@ Fichier `supabase/migrations/20261119000000_card_counts_weighted_d108.sql`, une 
 | `ci.yml` | push, pull_request, manuel | — | `pip install -e .[dev]`, `pytest`, `--check` des entrées. Aucun secret. |
 | ~~`probe.yml`~~ (supprimé, T21) | — | — | Ancienne sonde J0 (D10), retirée après la revue J0 (D62). Aucun workflow ne lance plus `tracker.probe run`. |
 | `collect.yml` | `workflow_dispatch` (entrée `trigger`, cron-job.org **toutes les 2 h** = `COLLECT_CRON`, D38, D62) + cron GitHub `17 */6 * * *` (= `COLLECT_BACKUP_CRON`, secours, D45 (3)) | `collect`, sans annulation | Collecte MVP, archive, `tracker.quality`, puis `tracker.retention` (M27, §5.2). Passages planifiés actifs seulement si `COLLECT_ENABLED = true`. Timeout du job 40 min (< `COLLECT_INTERVAL_H × 60` = 120). |
-| `site-data.yml` | `workflow_dispatch` seul (cron-job.org, 03:50 UTC, §11.1) | `site-data`, sans annulation | `tracker.cards`, `tracker.analyze --storage postgres`, commit de `data/`, Deploy Hook seulement si un commit a été poussé (T35). Garde `SITE_DATA_ENABLED == 'true'` **et** `main`, lancement manuel compris (D61 (2)). |
+| `site-data.yml` | `workflow_dispatch` seul (cron-job.org, 03:50 UTC, §11.1) | `site-data`, sans annulation | `tracker.cards`, `tracker.analyze --storage postgres`, commit de `data/`, Deploy Hook seulement si un commit a été poussé (T35). **v0.2.1** : jobs `season-summary` (appel de `season-archive.yml` quand un bilan est dû, T67) et `snapshots-archive` (T68), après `publish`, sans effet sur la publication du jour (§12.6, §12.8). Garde `SITE_DATA_ENABLED == 'true'` **et** `main`, lancement manuel compris (D61 (2)). |
 | `j0-aggregates.yml` | `workflow_dispatch` seul | `j0-probe`, sans annulation | Agrégats de démonstration sur les archives J0 (§11.6). |
 | `repair-variants.yml` | `workflow_dispatch` seul (entrées `dry_run`, `releases`) | `site-data`, sans annulation | Réparation D99 des variantes depuis les archives M16, puis `card_daily_*` (D101). Garde `main`. |
 | `analyze-preview.yml` | `workflow_dispatch` seul, sans entrée | `site-data`, sans annulation | **Simulation** de la publication : `tracker.analyze --storage postgres --root . --dry-run`, rien n'est écrit (ni base, ni `data/`), `contents: read`, aucun commit ni déploiement (§11.10, D108). Garde `main` seulement (il tourne pendant que `SITE_DATA_ENABLED` est coupée). Timeout 30 min. |
+| `season-archive.yml` [T66] | `workflow_dispatch` (entrées `season_id`, `last_run` facultatif, `dry_run` = `true` par défaut) **et** `workflow_call` (appelé par `site-data.yml`, entrée `called: true`) | `site-data` en lancement manuel ; groupe propre au run quand il est appelé (§12.6) | Bilan de saison par rejeu de l'archive (§12) : téléchargement filtré des assets des deux releases, `tracker.season_summary`, commit de `data/seasons/`, témoin. Garde `main`. Timeout 30 min. |
+| `db-size.yml` [T70] | `workflow_dispatch` seul, sans entrée | `db-size`, sans annulation | Taille par table (`pg_total_relation_size`) dans le résumé du job, sans commit, `contents: read` (§12.9). Garde `main`. Timeout 10 min. |
 
 - **Grille ou ligne cron ?** `config.COLLECT_CRON` (`17 */2 * * *`, D62) est la **grille de référence**
   des créneaux : `scheduled_at`, `cron_delay_s`, créneaux manqués et écarts (M22, M26) en dérivent. La
@@ -674,10 +781,9 @@ produit par `site-data.yml` (§11), dans le repo et sans secret (D7). Il porte d
 jour (`day_valid`, `reasons`, issus de `quality_daily`) pour que le rapport puisse avertir quand les
 données sont incomplètes. Rien de la tâche Claude elle-même n'est construit.
 
-**Évolution prévue (v0.2.1, non spécifiée ici)** : un archivage de fin de saison (résumé compact des
-résultats de chaque saison CR, D44, D47). La purge alignée sur les saisons (M27) laisse 3 jours (D62) après la
-fin d'une saison pour qu'il tourne avant la suppression de ses combats ; l'archive brute M16 permet de toute façon de le recalculer après coup.
-Rien n'est construit au MVP.
+**v0.2.1 (spécifiée, spec v2.17 §10 bis)** : le bilan de chaque saison CR, `data/seasons/AAAA-MM.json`,
+calculé par rejeu de l'archive brute M16 (§12). La tâche Claude pourra le citer, avec les mêmes règles que
+pour le snapshot.
 
 ## 11. Site v1 et agrégats de cartes (D53, spec v2.4 §10, lot L45)
 
@@ -731,12 +837,15 @@ déjà en place.
 | `card_daily_stats` (Supabase) | Une ligne par `(season_id, day, segment, card_id)` (M33) : `appearances`, `mirror_appearances`, `wins`, `losses`, `draws`, `wins_opp_out`, `losses_opp_out` (v2.5 : victoires et défaites non miroirs face à un adversaire hors segment), `evo_appearances`, `hero_appearances`, `variant_known`, `partial_day`, `hours`, `config_hash`, `computed_at` ; **v2.13 (D108)** : comptes pondérés `numeric(14, 6)`, `games_wr_w2`, `games_opp_out_w2`, `method` (§5.4). Contraintes (tolérance §6.2) : `wins + losses + draws + mirror_appearances = appearances`, `wins_opp_out ≤ wins`, `losses_opp_out ≤ losses`, bornes Σw². | ≈ 15 Mo/an | `analyze` (fenêtres), le QA |
 | `card_daily_totals` (Supabase) | Une ligne par `(season_id, day, segment)`, même à `decks = 0` dès qu'un combat retenu existe ce jour-là : `decks`, `sides_raw` (v2.13, à la place de `sides_capped`), `sides_unranked` (v2.5 : côtés comptés de `S` face à un adversaire sans rang stocké ≤ `S`, égalités comprises, non emboîté), `wins`, `losses`, `draws` (tous les decks comptés, sans exclusion de miroir), `wins_opp_out`, `losses_opp_out` (comptes des références M43), `variant_known` (decks avec `variants_x` renseigné, mesure de calibration §10.9), `partial_day`, `hours`, `config_hash`, `computed_at` ; **v2.13** : `decks_w2`, `games_w2`, `games_opp_out_w2`, `method`, comptes pondérés (§5.4). Contraintes : `wins + losses + draws = decks`, `decks ≤ sides_raw`, `sides_unranked ≤ decks`, `wins_opp_out + losses_opp_out ≤ sides_unranked`. La spec parle de « ligne de totaux » : une table séparée évite les colonnes vides. | négligeable | idem |
 | `data/snapshots/AAAA-MM-JJ.json` | Contenu minimal de M41 : jour de référence `D`, horodatages, `source`, `day_valid`, fenêtres 1/3/7/14/saison par segment et par carte, signaux, seuils, référentiel des cartes. JSON compact, sans indentation. | ≈ 250 Ko (≈ 50 Ko gzip) | site (S1, S2, S4), tâche Claude (§10) |
-| `data/site/series-<season_id>.json` | Copie des lignes de `card_daily_stats` et `card_daily_totals` d'une saison, avec les intervalles de Wilson quotidiens et l'usage sur 7 j glissants déjà calculés (M37, M35). Réécrit chaque jour pour la saison en cours, figé ensuite. | ≈ 1 Mo par saison | site (S3 : courbes et choix de la saison) |
+| `data/site/series-<season_id>.json` | Copie des lignes de `card_daily_stats` et `card_daily_totals` d'une saison, avec les intervalles de Wilson quotidiens et l'usage sur 7 j glissants déjà calculés (M37, M35). Réécrit chaque jour pour la saison en cours, figé ensuite. | ≈ 7,9 Mo par saison (1,3 Mo en gzip, mesuré sur `series-2026-11.json`, L101) ; reste dans git (D140 (4), D142 (3)) | site (S3 : courbes et choix de la saison, pages de saison passée) |
 | `data/cards/catalog.json` | Référentiel `/cards` (§11.3) | ≈ 30 Ko | `analyze` |
 
-Pour une saison close, `series-<season_id>.json` est aussi la matière de l'archivage v0.2.1. Les
-snapshots datés pèsent ≈ 20 Mo/an dans l'historique git une fois compressés. Si cela devient gênant,
-on pourra ne garder que le dernier snapshot de chaque saison.
+**Archivage d'une saison close (v0.2.1, §12)** : sa matière est l'**archive brute M16** (releases
+`archive-AAAA-MM`, gardées indéfiniment, D139), et non `series-<season_id>.json` : les séries ne portent ni
+decks, ni joueurs, ni l'état final M50 de la saison (étude L101 §3.1). Les séries restent dans git pour les
+pages de saison passée de S3 (D140 (4)). Les snapshots quotidiens d'une saison close quittent
+`data/snapshots/` pour l'asset `snapshots-{season_id}.tar.gz` de la release `archive-{season_id}` une fois
+sortis de l'historique de S3 (M60, §12.8) ; ils restent dans l'historique git.
 
 **Quand.** Le workflow `site-data.yml` (T35) tourne une fois par jour à **03:50 UTC**. Il est déclenché
 **en `workflow_dispatch` seulement**, par cron-job.org (D38), sans aucune ligne `cron:` (D36). Avec
@@ -1239,3 +1348,267 @@ alter table public.card_daily_totals
     add constraint card_daily_totals_variants check (variant_known <= decks);
 commit;
 ```
+
+## 12. Bilan de saison (v0.2.1, spec v2.17 §10 bis, M49–M60, D139–D142) [L103]
+
+> Mesures et justification : `docs/etudes/BILAN_SAISON_TECHNIQUE.md` (L101) ; scripts de mesure :
+> `docs/etudes/scripts/bilan_saison/` (`light_replay.py`, `asof_replay.py`, `proto_summary.py`, `compare.py`,
+> `deck_measure.py`). Arbitrages : D140 (deux releases, horloge du passage, snapshots après 14 j), D141
+> (rejeu seul chemin, (4a)/(4b), 1,5 Mo, jour avec données = jour valide, SHA-256 des archives, témoin),
+> D142 (lectures de la base, (4a) strict).
+
+### 12.1 Vue d'ensemble
+
+```text
+ releases archive-{mois de debut(s)}, archive-{mois de debut(s+1)}  (M16, gardées indéfiniment)
+        │  gh api : liste des assets → filtre par horodatage du nom → téléchargement (SHA-256 calculé)
+        ▼
+ tracker.season_replay   rejeu en flux, une archive à la fois, fusion M10 en mémoire, horloge = started_at
+        │  SeasonBattles : BattleRow de la saison (jours ≤ d_R') + heures d'arrivée (combat, rang a, rang b)
+        ▼
+ tracker.season_summary  calcul pur M49–M58  ◄── quality_daily, card_daily_totals, collection_runs (lecture,
+        │                                         jamais battles) ; catalog.json, win_conditions.json ; config
+        │  validation M59 (1)–(5) ; (4a) rejeu « au gel » contre card_daily_totals.computed_at
+        ▼
+ data/seasons/AAAA-MM.json ─► commit + push sur main (M59 (6)) ─► témoin season_summary (M59 (7), §6.3)
+                                                                        │
+                                              tracker.season_cutoff (garde « season_summary », §5.5)
+```
+
+Un seul code de calcul, lancé par deux déclencheurs : `season-archive.yml` à la main (novembre 2026,
+corrections `D…`) et le job `season-summary` de `site-data.yml` en automatique (§12.6), qui **appelle**
+`season-archive.yml`. Aucune source `db` (v2.17, D141 (3)).
+
+### 12.2 `tracker/season_replay.py` — rejeu en flux (M50, D141 (5)) [T60]
+
+Pur hors lecture de fichiers : ni réseau, ni stockage. Réutilise `collect.load_archive`, `replay_fetch`,
+`_run_ranks`, `_pick_source`, `_observed`, `_shifted_ids` et `normalize_battle` (aucune copie de la
+règle de normalisation ou de fusion).
+
+1. `select_archives(paths, season_start, last_run_started_at) -> list[Path]` : fichiers
+   `run-<run_id>-<AAAAMMJJTHHMMSSZ>.jsonl.gz` dont l'horodatage du nom est dans
+   `[date(debut(s)) 00:00 UTC ; last_run_started_at]`, triés par (`started_at`, `run_id`). Chaque archive
+   ouverte est contrôlée : `meta.started_at` égal à l'horodatage du nom (à la seconde), sinon erreur.
+   Fonction d'aide `asset_names_in_range(names, …)` partagée avec le workflow (filtre **avant**
+   téléchargement : ≈ 70 assets de `archive-{mois de debut(s+1)}` sur ≈ 372).
+2. `replay_season(paths, season) -> SeasonBattles` : pour chaque archive, **une à la fois** (on n'appelle
+   pas `find_archives`, qui charge tout) : `load_archive` → `replay_fetch` → `_run_ranks` ; pour chaque
+   `battle_id` des manifestes (ids **rattachés**, M11), la ligne vient du JSON archivé (`_pick_source`),
+   sinon d'une observation d'un combat déjà accumulé (`_observed`) ; les ids stricts différents de l'id
+   rattaché (fusion à ±2 s, 0,35 % des observations en novembre) sont rattachés par `_shifted_ids`, comme
+   dans `process_archive`. Fusion M10 en mémoire : première version gardée, `seen_by_*` en OU, `rank_*`
+   complétés par le premier rang connu (`COALESCE`).
+3. **Horloge** (§5.2) : une observation de `battle_time < season_purge_cutoff(meta.started_at)` est
+   écartée (comme `skip_before_cutoff`), comptée par passage. Les gardes ne sont pas rejouées.
+4. **Heures d'arrivée** : chaque combat garde `seen_at` (`started_at` du passage qui l'a apporté en
+   premier) et `rank_a_at`, `rank_b_at` (passage qui a rempli le rang, `None` si jamais). L'état « au gel
+   `g` » s'en déduit sans relecture : combat présent si `seen_at < g`, rang gardé si `rank_*_at < g`
+   (le `COALESCE` garde le premier rang connu : avant `g`, c'est soit le même, soit aucun). Trois
+   horodatages par combat suffisent au contrôle (4a) (§12.5).
+5. **Mémoire bornée** : les combats de jour UTC `> d_R'` sont jetés à la lecture ; mesuré ≈ 0,9–1,2 Go
+   pour une saison de 36 jours, ≈ 2 Go pour 35 jours pleins.
+6. `SeasonBattles` porte aussi, par archive lue, `release`, `asset`, `run_id`, `started_at`, `bytes`,
+   `sha256` (liste écrite dans le bilan, M50 v2.17), et les compteurs d'observations écartées.
+7. **Avertissements** : purge différée à l'époque (`notes.retention.deferred` du passage d'origine, lue
+   dans `collection_runs` quand elle est fournie) → `::warning::` ; archive illisible → erreur (aucun
+   bilan).
+
+**Équivalence exigée (M50 v2.17)** : sur des archives de test (fixtures de `tests/test_replay.py`, dont un
+passage à fusion tolérante ±2 s et un rang rempli par un passage ultérieur), `replay_season` donne
+exactement les mêmes lignes (`battle_id`, `battle_time`, decks, `seen_by_*`, `rank_*`) que
+`collect --replay --passage-clock` des mêmes archives sur un `FileStorage` **vide**, relu par
+`battles_between`. C'est la contre-épreuve de l'étude (comparaison 3, 90/90) rendue permanente.
+
+**`collect --replay --passage-clock`** (T60) : la coupure de chaque passage rejoué devient
+`season_purge_cutoff(run.started_at)` ; `--storage postgres` refusé (§5.2). Les lignes `collection_runs`
+du rejeu gardent l'heure réelle (`started_at` du rejeu, `notes.replay_of`) : seules les coupures changent.
+
+### 12.3 `tracker/season_summary.py` — calcul, validation, écriture [T61–T63]
+
+**Partie pure** (testée hors réseau, sur `SeasonBattles` synthétiques) :
+
+- M49 : jours de la saison, `days_total`, `days_valid` (une date sans ligne `quality_daily` n'est pas
+  valide), `days_with_battles` (informatif), `first_data_day` / `last_data_day` / `coverage` / plages sans
+  données **sur les jours valides** (v2.17, D141 (4)), `publishable`.
+- M51–M57 : jour par jour, `analyze.compute_daily` / `daily_rows` (règles M28–M44 en vigueur, poids exacts
+  en `Fraction`, arrondi unique à 6 décimales, M33), puis sommes de saison sans les jours invalides
+  (fenêtre `season`, M35) ; rangs et tendance (M52) sur les fenêtres de `SEASON_TREND_WINDOW_DAYS`,
+  tendance par la règle de M39 ; decks (M53) et paires (M56) avec joueurs distincts **entiers** (ensembles
+  de tags en mémoire, jamais écrits) ; archétypes `season_pivot_v1` (M54) ; familles (M55,
+  `WIN_CONDITIONS_FILE`) ; méta global (M57). Sommes regroupées par valeur de `n` comme `compute_daily`.
+- M58 : bloc `comparability` (clés de `SEASON_COMPARABILITY_KEYS` lues dans `config`), règle
+  « comparable » contre le bilan `data/seasons/{s − 1}.json` s'il existe, `vs_previous`.
+- M59 (1), (3), (4a), (4b), (5) : §12.5.
+- Écriture : JSON compact, `sort_keys`, UTF-8 (`ensure_ascii=False`), `content_sha256` calculé sur le JSON
+  canonique privé de `computed_at`, `comparability.inputs.source` et `content_sha256` (la liste des
+  archives **entre** dans l'empreinte), puis inséré. Si le fichier existant a la même empreinte, il n'est
+  **pas réécrit** (pas de commit nouveau pour un simple `computed_at`).
+
+**Effets** (CLI) :
+
+```bash
+python -m tracker.season_summary due --storage postgres          # imprime season=AAAA-MM ou rien (§12.6)
+python -m tracker.season_summary compute --season 2026-11 --archives DIR --manifest assets.json \
+    --storage postgres --root . [--last-run-id N] [--dry-run]     # bilan + contrôles (1)–(5), écrit le fichier
+python -m tracker.season_summary witness --season 2026-11 --root . --git-commit SHA --storage postgres  # (7)
+```
+
+- `compute` lit `list_runs` (statut, `archive_ref`, `notes.retention`), `quality_daily_between`,
+  `get_card_totals(s)` ; détermine `last_run` (M50 : dernier passage **non rejoué**, `ok` ou `degraded`,
+  démarré avant `d_R' + 3 j` + `ANALYZE_TIME_UTC`, ou celui de `--last-run-id`) et vérifie que chaque
+  passage de la fenêtre qui a un `archive_ref` a son archive téléchargée (sinon `::error::`). `--manifest` :
+  liste `{release, asset, bytes}` produite par le workflow ; le SHA-256 est calculé par Python sur le
+  fichier lu. Si `data/seasons/{s}.json` existe, une archive absente ou de SHA-256 différent → `::error::`,
+  rien écrit (M50 v2.17). `--dry-run` : tout le calcul et les contrôles, aucun fichier, résumé seul.
+  Code de sortie 0 seulement si (1)–(5) passent.
+- `witness` relit le fichier **tel que commité** (empreinte, taille, `schema`, `last_run`) et fait
+  l'`upsert_season_summary` (`source = 'archive_replay'`, `validated_at = now`).
+- Résumé du job (`$GITHUB_STEP_SUMMARY`) : taille, durée, nombre d'archives, combats, decks / archétypes /
+  paires publiés, lignes (4a) comparées, (4b) `max_daily_decks_gap` (critères Q56, Q57 du QA).
+
+### 12.4 Fichier `data/seasons/AAAA-MM.json` (M60, schéma `season_summary/1`)
+
+Forme physique (noms de champs de la spec ; clés triées à l'écriture, listes dans l'ordre de la spec) :
+
+```text
+{ "schema": "season_summary/1", "season_id": "2026-11", "computed_at": "…Z", "content_sha256": "…",
+  "season":        { debut, fin, days_total, days_valid, days_with_battles, first_data_day, last_data_day,
+                     coverage, invalid_days_with_battles: [..], no_data_ranges: [[du, au], ..], publishable },
+  "comparability": { schema, card_stats_method, config_hash, git_sha, computed_at,
+                     inputs: { source, last_run_id, last_run_started_at, first_run_started_at, runs_read,
+                               archives: [ { release, asset, run_id, started_at, bytes, sha256 } ] },
+                     keys: { <SEASON_COMPARABILITY_KEYS> }, season_archetype_method, archetype_params: {..},
+                     catalog_sha256, win_conditions_sha256 },
+  "validation":    { checks: { schema, last_run, invariants, daily_at_freeze, privacy },
+                     daily_rows_compared, daily_rows_other_method,
+                     max_daily_decks_gap: { value, day, segment }, daily_rows_gap_over_1pct },
+  "card_ref":      [ { id, name, icon, elixirCost } ],                    // trié par id
+  "global":        { "100": {..}, "500": {..}, "1000": {..}, "battles_season": n },
+  "cards":         { "<seg>": [ { card_id, days_present, appearances, decks?, usage, usage_ci, games_wr, … ,
+                                  rank_start, rank_start_day, rank_end, rank_end_day, rank_peak, rank_peak_day,
+                                  trend_status, trend? } ] },
+  "decks":         { "<seg>": { items: [ { deck_hash: "…", card_ids: [8], … } ], other_decks: { count, appearances } } },
+  "archetypes":    { "<seg>": { items: [..], other: {..}, none: {..} } },
+  "win_conditions":{ "<seg>": { families: {..}, partition: {..} } },
+  "pairs":         { "<seg>": [ { a, b, n_a, n_ab, p_b_given_a, p_ci, lift } ] },
+  "vs_previous":   null | { previous_season_id, comparable, reasons, warnings, cards: {..}, global: {..}, … } }
+```
+
+- `deck_hash` et `archetype_id` en chaînes décimales (M53) ; intervalles en `[bas, haut]` ; champs sous
+  seuil à `null` avec leur `n` (P3) ; nombres à 6 décimales.
+- Schéma JSON `docs/season_summary.schema.json` (T63, sur le modèle de `docs/snapshot.schema.json`) : sert
+  au contrôle (1) et aux tests du site. Taille mesurée sur un prototype de novembre : 0,80 Mo (178 Ko gzip) ;
+  plafond `SEASON_SUMMARY_MAX_BYTES = 1 500 000` (D141 (2)) ; la liste des archives ajoute ≈ 20 Ko.
+  Un dépassement n'est jamais tronqué : bilan non validé.
+
+### 12.5 Validation M59 (v2.17, D141 (1), D142 (2))
+
+Dans l'ordre ; le premier échec arrête (`::error::`, raison dans le résumé, rien d'écrit ni de commité) :
+
+1. schéma `season_summary/1` (validation par `docs/season_summary.schema.json`) et taille ≤
+   `SEASON_SUMMARY_MAX_BYTES` (octets du JSON compact écrit) ;
+2. `last_run` : démarré à `d_R' + 3 j` 00:00 + `CARD_DAY_CLOSE_LAG_H` (02:00) ou plus tard, statut `ok`
+   ou `degraded`, non rejoué ; pour un bilan automatique, avant la purge de `s − 1` (garantie par la
+   garde pour les saisons ≥ `SEASON_SUMMARY_GUARD_FROM`) ;
+3. invariants de saison à la tolérance M33 (3) (`WEIGHT_TOL_PER_TERM × t`), liste de M59 (3) ;
+4. **(4a) bloquant, au gel** : pour chaque ligne `card_daily_totals` de la saison `s` et de la méthode
+   `CARD_STATS_METHOD`, `g = computed_at` de la ligne ; on recalcule `sides_raw` et `decks` du couple
+   (jour, segment) sur l'état « au gel `g` » de `SeasonBattles` (§12.2, 4.) par `compute_daily` /
+   `daily_rows` (une seule passe par valeur distincte de `g` : en régime normal, une par jour) ; exigé :
+   `sides_raw` **égal**, `|Δdecks| ≤ WEIGHT_TOL_PER_TERM × t`. Un couple qui a des côtés comptés au gel
+   sans ligne en base, ou l'inverse, est un **échec** (D142 (2)). Les lignes d'une autre méthode sont
+   seulement comptées (`daily_rows_other_method`). **(4b) informatif** : même comparaison sur l'état final
+   (après `last_run`) : `max_daily_decks_gap` (valeur, jour, segment) et `daily_rows_gap_over_1pct`, jamais
+   bloquant (novembre : +3,7 % le 28/11 en Top 1000) ;
+5. vie privée : aucune entité de M53, M54, M56 sous seuil ; recherche du motif `#[0289PYLQGRJCUV]{3,}` dans
+   le texte du fichier ; aucun champ de rang de joueur.
+
+Puis (6) commit et push par le workflow, (7) `witness`. Si le push réussit mais que le témoin échoue,
+l'exécution suivante retrouve un fichier de même empreinte (non réécrit, pas de commit) et écrit le témoin
+avec le commit qui contient le fichier (`git log -1 --format=%H -- data/seasons/{s}.json`).
+
+### 12.6 Workflows : `season-archive.yml` et job `season-summary` de `site-data.yml` [T66, T67]
+
+**`season-archive.yml`** (`workflow_dispatch` + `workflow_call`), garde `github.ref == 'refs/heads/main'`,
+`timeout-minutes: 30`, `permissions: contents: write`, `ubuntu-latest`, `fetch-depth: 0`.
+Concurrence : `group: ${{ inputs.called && format('season-summary-{0}', github.run_id) || 'site-data' }}`
+(lancé à la main, il attend `site-data` ; appelé, il est déjà dans l'exécution de `site-data` qui tient
+le groupe : un même nom de groupe bloquerait l'appel). Entrées : `season_id` (obligatoire), `last_run_id`
+(facultatif), `dry_run` (`true` par défaut à la main, `false` quand appelé), `called` (`false`).
+
+1. Liste des assets des releases `archive-{mois de debut(s)}` et `archive-{mois de debut(s+1)}` par
+   `gh api --paginate repos/{owner}/{repo}/releases/tags/{tag}` (`GITHUB_TOKEN`, lecture) ; filtre par
+   l'horodatage du nom (`python -m tracker.season_replay assets …`, même fonction que le code) ;
+   téléchargement `gh release download --pattern` dans `$RUNNER_TEMP/archives` ; `assets.json`.
+2. `python -m tracker.season_summary compute … --storage postgres` (`SUPABASE_DB_URL` exposé à cette
+   seule étape ; lecture de `quality_daily`, `card_daily_totals`, `collection_runs`, ≈ quelques Mo).
+3. Si `dry_run` : fin (résumé seul). Sinon commit de `data/seasons/{s}.json` par `github-actions[bot]`
+   (rien si inchangé), push avec jusqu'à trois `pull --rebase` (même script que `site-data.yml`).
+4. `python -m tracker.season_summary witness …` (`SUPABASE_DB_URL`, seule autre étape qui le voit).
+5. Deploy Hook si un commit a été poussé et que le site lit `data/seasons/` (après T69).
+
+**Job `season-summary` de `site-data.yml`** (T67) : dans le job `publish`, après l'étape `analyze`, une
+étape `python -m tracker.season_summary due --storage postgres` écrit `season=…` dans `$GITHUB_OUTPUT`
+(sortie du job). Règle pure `season_summary_due(now, prev_has_totals, current_last_day,
+prev_has_summary)` : `s − 1` est dû si **aucun témoin**, des lignes `card_daily_totals` de `s − 1`
+existent, la garde de gel est levée (ligne de `s` de jour ≥ `d_R + 2`, même lecture que §5.3) **et**
+(`season_id(s − 1) ≥ SEASON_SUMMARY_GUARD_FROM` ou `now < debut(s) + SEASON_PURGE_GRACE_DAYS`, c.-à-d.
+avant la purge d'une saison hors garde). Un échec suivant réessaie le lendemain tant que c'est dû. Job
+`season-summary` : `needs: publish`, `if: needs.publish.outputs.season_summary_due != ''`,
+`uses: ./.github/workflows/season-archive.yml` avec `season_id`, `dry_run: false`, `called: true`, et le
+seul secret `SUPABASE_DB_URL` (plus `VERCEL_DEPLOY_HOOK_URL` après T69). Un échec de ce job ne touche pas
+la publication du jour (déjà commitée par `publish`).
+
+**Calendrier** : novembre 2026 : `season-archive.yml` à la main dès le **2026-12-10 03:00** (le passage de
+02:17 est archivé), `last_run` = ce passage, après ou avant la purge de 08:17 (l'archive est immuable) ;
+d'abord `dry_run = true`. Décembre 2026 : calcul automatique par l'exécution de `site-data.yml` du
+**2027-01-07 03:50** (garde de gel levée par `D` = 06/01), purge à 08:17 si le témoin est écrit.
+
+### 12.7 Durées et limites
+
+Mesuré (L101, 4 vCPU) : 216 archives, 244,6 Mo, 3–4 min, 0,92 Go ; prévu : novembre complet ≈ 4–7 min,
+≈ 1,2 Go ; saison pleine de 35 j ≈ 8–12 min, ≈ 2 Go (runner `ubuntu-latest` : 16 Go). `timeout-minutes: 30`
+(marge × 2,5 au pire). Minutes gratuites (dépôt public) ; aucune lecture de `battles`, donc pas d'egress
+Supabase notable.
+
+### 12.8 Job `snapshots-archive` de `site-data.yml` (M60, D140 (3)(5)) [T68]
+
+`needs: publish` (indépendant de `season-summary`), `contents: write`. L'étape `due` du job `publish`
+calcule aussi `snapshots_season` : la plus ancienne saison `s'` qui a encore des fichiers dans
+`data/snapshots/`, un **témoin** `season_summary`, et dont **tous** les snapshots sont plus anciens que
+l'historique de S3 : `D ≥ date du dernier snapshot de s' + SIGNAL_HISTORY_DAYS`. Étapes :
+
+1. `tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - <fichiers> | gzip -n` →
+   `snapshots-{s'}.tar.gz` (`SNAPSHOTS_ARCHIVE_ASSET`) : deux exécutions donnent le même SHA-256.
+2. Si l'asset existe déjà dans `archive-{s'}` : même SHA-256 (téléchargé et recalculé) → étape 4 ;
+   SHA-256 différent → `::error::`, rien retiré. Sinon `gh release upload` **sans `--clobber`**.
+3. Relecture : taille par `gh api …/releases/assets/{id}`, téléchargement, SHA-256 comparé ; écart →
+   `::error::`, rien retiré.
+4. `git rm` des fichiers de `s'`, commit, push (trois `pull --rebase` au plus). Ils restent dans
+   l'historique git ; le site et les vidéos ne lisent que `[D − 13, D]` (étude L101 §7).
+
+Exemple de la spec : dernier snapshot de `2026-11` daté du 06/12, bilan validé le 11/12 → déplacés par
+l'exécution dont `D` ≥ 20/12, celle du 21/12 à 03:50. Test du site : `historyNoData` identique avant et
+après le retrait (critère « Snapshots » de §10 bis.7).
+
+### 12.9 `db-size.yml` — taille par table (T70)
+
+`workflow_dispatch` seul, garde `main`, `permissions: contents: read`, `timeout-minutes: 10`,
+`SUPABASE_DB_URL` exposé à une seule étape, `psql` du runner (`-v ON_ERROR_STOP=1`, sortie en tableau
+Markdown dans `$GITHUB_STEP_SUMMARY`), aucun commit. Requêtes (lecture seule) :
+
+```sql
+select c.relname,
+       pg_total_relation_size(c.oid) as total_bytes,
+       pg_relation_size(c.oid)       as heap_bytes,
+       pg_indexes_size(c.oid)        as index_bytes,
+       pg_total_relation_size(c.oid) - pg_relation_size(c.oid) - pg_indexes_size(c.oid) as toast_bytes,
+       c.reltuples::bigint           as approx_rows
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relkind = 'r'
+order by total_bytes desc;
+select pg_database_size(current_database()) as db_bytes;
+```
+
+Il ne peut tourner qu'une fois fusionné sur `main` (accord de l'humain, D141). À lancer le 09/12 et le 11/12
+(avant et après la purge de novembre) : confirme `S_jour` (343 o par combat, `player_rankings`) et Q14.

@@ -117,7 +117,10 @@
 | L100 | Spec v2.16 : bilan de saison (contenu chiffré, règles de comparabilité entre saisons, garde de purge, besoin J21) | game-designer | fait | `docs/GDD.md` v2.16 relue : §10 bis, M49–M60, J32–J34, Q56–Q63 ; écarts tranchés D140 |
 | L101 | Étude technique du bilan de saison : calcul par rejeu de l'archive, format, stockage, déplacement des snapshots, garde de purge, mesure du quota — `docs/etudes/BILAN_SAISON_TECHNIQUE.md` | game-architect | fait | `docs/etudes/BILAN_SAISON_TECHNIQUE.md` : rejeu mesuré (216 archives, 3–4 min, 0,9 Go), fidélité 90/90 à l'heure de gel, prototype 0,80 Mo, tâches T60–T70 proposées ; scripts versés dans `docs/etudes/scripts/bilan_saison/` ; arbitrages D141 |
 | L102 | Spec v2.17 : D141 (M59 4a/4b, 1,5 Mo, rejeu seul chemin, jour avec données = jour valide, rejeu en flux, SHA-256 des archives) | game-designer | fait | `docs/GDD.md` v2.17 relue : Q56, Q57, Q63, Q64 fermées ; Q58–Q61 ouvertes (hypothèses de la spec), Q62 fermée et Q65 en attente de mesure (D142) |
-| L103 | ARCHITECTURE (règle d'horloge du rejeu §5.2, §11.1, pipeline v0.2.1), TASKS T60–T70, migration 5 `season_summary`, constantes de config | game-architect | en cours | D140, D141 |
+| L103 | ARCHITECTURE (règle d'horloge du rejeu §5.2, §11.1, pipeline v0.2.1), TASKS T60–T70, migration 5 `season_summary`, constantes de config | game-architect | fait | ARCHITECTURE §5.5, §6.3, §12 ; TASKS vague 13 ; migration 5 testée sur Postgres 16 local (agent) ; suite verte relancée par le director, 0 échec ; D143 |
+| L104 | Spec v2.18 : D143 (1)–(3) | game-designer | en cours | D143 |
+| L105 | T70 `db-size.yml` | gameplay-developer | en cours | D141, D143 |
+| L106 | T60 rejeu de saison en flux, `--passage-clock` | gameplay-developer | en cours | D140, D143 |
 
 ## Prochaines étapes
 1. ~~Ouverture du site public~~ **faite le 2026-11-19** (run `site-data.yml` 44521610919 : 123 cartes, D = 18/11, commit de `data/`, Deploy Hook) ; vérification visuelle par l'humain. Historique : job cron-job.org de 03:50 UTC créé par l'humain (2026-11-18). Le 19/11 : le director vérifie que le 18/11 est valide dans `quality_daily`, l'humain pose `SITE_DATA_ENABLED = true`, le director lance la première exécution de `site-data.yml`.
