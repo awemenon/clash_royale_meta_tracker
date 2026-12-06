@@ -929,3 +929,659 @@ def test_saison_non_publiable_blocs_t62_vides():
     s = summarize("2026-11", _deck_threshold_rows(), quality(days[:3]))
     for key in ("decks", "archetypes", "win_conditions", "pairs"):
         assert s[key] == {}
+
+
+# =========================================================================== T63 : M58–M60, validation M59
+
+import gzip  # noqa: E402
+import shutil  # noqa: E402
+
+import jsonschema  # noqa: E402
+
+from tracker.models import RunMetrics, RunStatus  # noqa: E402
+from tracker.season_replay import ArchiveRead, Arrival, SeasonBattles, season_window  # noqa: E402
+
+SCHEMA = json.loads((ROOT / "docs" / "season_summary.schema.json").read_text(encoding="utf-8"))
+S12 = "2026-12"
+LAST_RUN_12 = datetime(2027, 1, 7, 2, 17, 30, tzinfo=UTC)
+NOW_12 = datetime(2027, 1, 7, 3, 55, tzinfo=UTC)
+RARE = tuple(range(26000960, 26000968))  # deck joué une seule fois (cartes à days_present = 1)
+
+
+def iso(t: datetime) -> str:
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def gel(d: date) -> datetime:
+    """Heure de gel synthétique d'un jour (analyse de d + 3 j à 03:50) ; le code la lit dans `computed_at`."""
+    return datetime(d.year, d.month, d.day, 3, 50, 12, tzinfo=UTC) + timedelta(days=3)
+
+
+def make_sb(season: str, rows, arrivals, archives=None) -> SeasonBattles:
+    start, end = season_window(season)
+    return SeasonBattles(season, start, end, start.date(), end.date(), rows={r.battle_id: r for r in rows},
+                         arrivals=dict(arrivals), archives=list(archives or ()))
+
+
+def archive_reads(n: int = 3, start: datetime = datetime(2026, 12, 7, 8, 17, tzinfo=UTC)) -> list[ArchiveRead]:
+    out = []
+    for k in range(n):
+        t = start + timedelta(hours=2 * k)
+        out.append(ArchiveRead(f"archive-{t:%Y-%m}", f"run-{100 + k}-{t:%Y%m%dT%H%M%SZ}.jsonl.gz", 100 + k, t,
+                               1000 + k, f"{k:064x}", 0, 0))
+    return out
+
+
+def analysis_rows(sb: SeasonBattles, gels: dict[date, datetime], method: str = config.CARD_STATS_METHOD):
+    """Lignes `card_daily_totals` telles que l'analyse quotidienne les aurait écrites au gel de chaque jour
+    (état `SeasonBattles.as_of(g)` de T60), au format de `Storage.get_card_totals`."""
+    out = []
+    for d, g in sorted(gels.items()):
+        rows = [r for r in sb.as_of(g) if r.battle_time.date() == d]
+        _, totals = analyze.daily_rows(analyze.compute_daily(rows), config.config_hash(), g)
+        out += [{**t, "day": t["day"].isoformat(), "computed_at": iso(g), "method": method}
+                for t in totals if t["season_id"] == sb.season_id and t["day"] == d]
+    return out
+
+
+def last_run(started: datetime = LAST_RUN_12, status: RunStatus = RunStatus.OK, **notes) -> RunMetrics:
+    return RunMetrics(run_id=4242, started_at=started, status=status, notes=dict(notes))
+
+
+def _t63_fixture():
+    """Saison 2026-12 aléatoire (8 jours valides sur 10) + un deck rare joué une fois ; arrivées : 1 h
+    après le combat, sauf 5 % des combats du 09/12 arrivés après le gel (écart final, 4b) et des rangs
+    du 10/12 remplis après le gel (état au gel sans ce rang)."""
+    rows, q, _ = _random_season()
+    days = ss.season_days(S12)[:10]
+    rows = rows + [mk(at(days[1], 99), (tag(990001), 3, RARE), (tag(990002), None, D1))]
+    arrivals = {}
+    for r in rows:
+        d = r.battle_time.date()
+        seen = r.battle_time + timedelta(hours=1)
+        a = Arrival(seen, seen if r.rank_a is not None else None, seen if r.rank_b is not None else None)
+        if d == days[2] and r.battle_id % 20 == 0:
+            late = gel(d) + timedelta(hours=1)
+            a = Arrival(late, late if r.rank_a is not None else None, late if r.rank_b is not None else None)
+        elif d == days[3] and r.battle_id % 10 == 1 and r.rank_a is not None:
+            a.rank_a_at = gel(d) + timedelta(hours=2)
+        arrivals[r.battle_id] = a
+    sb = make_sb(S12, rows, arrivals, archive_reads())
+    gels = {d: gel(d) for d in sorted({r.battle_time.date() for r in sb.battles()})}
+    return sb, q, analysis_rows(sb, gels), days
+
+
+def build(sb, q, totals, **kw):
+    args = dict(catalog={}, card_totals=totals, last_run=last_run(), computed_at=NOW_12, git_sha="a" * 40)
+    args.update(kw)
+    return ss.build_summary(sb, q, **args)
+
+
+@pytest.fixture(scope="module")
+def t63():
+    sb, q, totals, days = _t63_fixture()
+    return sb, q, totals, days, build(sb, q, totals)
+
+
+# --------------------------------------------------------------------------- bilan complet, schéma
+
+
+def test_bilan_complet_valide_contre_le_schema(t63):
+    _, _, totals, days, res = t63
+    assert res.validated, res.errors
+    doc = res.doc
+    jsonschema.validate(doc, SCHEMA)
+    assert doc["validation"]["checks"] == dict.fromkeys(ss.CHECKS, True)
+    assert doc["validation"]["daily_rows_compared"] == len(totals) == 3 * 10
+    assert doc["validation"]["daily_rows_other_method"] == 0
+    inputs = doc["comparability"]["inputs"]
+    assert inputs["source"] == "archive_replay" and inputs["last_run_id"] == 4242
+    assert inputs["last_run_started_at"] == "2027-01-07T02:17:30Z" and inputs["runs_read"] == 3
+    assert inputs["archives"] == [a.as_input() for a in archive_reads()]
+    assert inputs["first_run_started_at"] == "2026-12-07T08:17:00Z"
+    comp = doc["comparability"]
+    assert comp["card_stats_method"] == config.CARD_STATS_METHOD and comp["config_hash"] == config.config_hash()
+    assert set(comp["keys"]) == set(config.SEASON_COMPARABILITY_KEYS)
+    assert comp["keys"]["SEGMENT_BOUNDS"] == list(config.SEGMENT_BOUNDS)
+    assert comp["season_archetype_method"] == "season_pivot_v1"
+    assert comp["archetype_params"]["ARCH_MAX_DISTANCE"] == config.ARCH_MAX_DISTANCE
+    assert comp["win_conditions_sha256"] == ss.sha256_hex((ROOT / config.WIN_CONDITIONS_FILE).read_bytes())
+    assert doc["vs_previous"] is None
+    assert doc["computed_at"] == comp["computed_at"] == "2027-01-07T03:55:00Z"
+    assert res.text == analyze.dump_json(doc) and "\n" not in res.text[:-1]
+    assert_privacy(doc)
+
+
+def test_top_decks_share_lit_la_cle_de_config(monkeypatch):
+    apps = {1: Decimal(5), 2: Decimal(3), 3: Decimal(2)}
+    assert ss.top_decks_share(apps, 10) == 1.0
+    monkeypatch.setattr(config, "SEASON_TOP_DECKS_SHARE_N", 1)
+    assert ss.top_decks_share(apps, 10) == 0.5
+
+
+# --------------------------------------------------------------------------- M50 : déterminisme, empreinte
+
+
+def test_determinisme_et_empreinte(t63):
+    sb, q, totals, _, res = t63
+    again = build(sb, q, totals, computed_at=NOW_12 + timedelta(hours=5))
+    assert again.doc["content_sha256"] == res.doc["content_sha256"]
+    assert again.text != res.text
+    assert json.loads(again.text.replace("2027-01-07T08:55:00Z", "2027-01-07T03:55:00Z")) == res.doc
+    # combats lus dans un ordre permuté, lignes de base dans un autre ordre : même fichier
+    rows = list(sb.rows.values())
+    random.Random(5).shuffle(rows)
+    permuted = make_sb(S12, rows, sb.arrivals, sb.archives)
+    other = build(permuted, list(reversed(q)), list(reversed(totals)))
+    assert other.text == res.text
+
+
+def test_empreinte_exclut_computed_at_source_et_elle_meme(t63):
+    doc = t63[-1].doc
+    sha = doc["content_sha256"]
+    assert ss.content_sha256(doc) == sha
+    changed = json.loads(analyze.dump_json(doc))
+    changed["computed_at"] = changed["comparability"]["computed_at"] = "2030-01-01T00:00:00Z"
+    changed["comparability"]["inputs"]["source"] = "autre"
+    changed["content_sha256"] = "0" * 64
+    assert ss.content_sha256(changed) == sha
+    # un seul SHA-256 d'archive différent → autre empreinte (la liste des archives y entre)
+    changed["comparability"]["inputs"]["archives"][1]["sha256"] = "f" * 64
+    assert ss.content_sha256(changed) != sha
+    view = ss._fingerprint_view(doc)
+    assert "computed_at" not in view and "content_sha256" not in view
+    assert "computed_at" not in view["comparability"] and "source" not in view["comparability"]["inputs"]
+    assert view["comparability"]["inputs"]["archives"] == doc["comparability"]["inputs"]["archives"]
+
+
+def test_ecriture_meme_empreinte_non_reecrite(t63, tmp_path):
+    sb, q, totals, _, res = t63
+    assert ss.write_summary(tmp_path, res) is True
+    path = ss.summary_path(tmp_path, S12)
+    assert path.read_text(encoding="utf-8") == res.text
+    later = build(sb, q, totals, computed_at=NOW_12 + timedelta(days=1))
+    assert ss.write_summary(tmp_path, later) is False  # D143 (3) : même content_sha256
+    assert json.loads(path.read_text(encoding="utf-8"))["computed_at"] == "2027-01-07T03:55:00Z"
+    other = build(sb, q, totals, git_sha="b" * 40)  # code différent : autre empreinte, réécrit
+    assert other.doc["content_sha256"] != res.doc["content_sha256"]
+    assert ss.write_summary(tmp_path, other, dry_run=True) is True
+    assert path.read_text(encoding="utf-8") == res.text  # simulation : rien d'écrit
+    assert ss.write_summary(tmp_path, other) is True
+    assert path.read_text(encoding="utf-8") == other.text
+
+
+# --------------------------------------------------------------------------- M59 (1) taille et schéma
+
+
+def test_taille_1_500_001_refusee_1_500_000_acceptee(t63, monkeypatch, tmp_path):
+    doc = t63[-1].doc
+    assert any("1500001 octets" in e for e in ss.schema_errors(doc, 1_500_001, SCHEMA))
+    assert ss.schema_errors(doc, 1_500_000, SCHEMA) == []
+    sb, q, totals, _, res = t63
+    monkeypatch.setattr(config, "SEASON_SUMMARY_MAX_BYTES", res.nbytes - 1)
+    big = build(sb, q, totals)
+    assert not big.validated and big.errors["schema"] and big.first_error()[0] == "schema"
+    with pytest.raises(ValueError):
+        ss.write_summary(tmp_path, big)
+    assert not ss.summary_path(tmp_path, S12).exists()
+    monkeypatch.setattr(config, "SEASON_SUMMARY_MAX_BYTES", res.nbytes)
+    assert build(sb, q, totals).validated
+
+
+def test_schema_refuse_un_bilan_mal_forme(t63):
+    doc = json.loads(t63[-1].text)
+    doc["decks"]["1000"]["items"][0]["deck_hash"] = 12
+    assert any("deck_hash" in e for e in ss.schema_errors(doc, 10, SCHEMA))
+    doc = json.loads(t63[-1].text)
+    doc["cards"]["1000"][0]["trend"] = {}  # tendance chiffrée hors up / down
+    assert ss.schema_errors(doc, 10, SCHEMA)
+
+
+# --------------------------------------------------------------------------- M59 (2) last_run
+
+
+def test_last_run_bornes():
+    assert ss.last_run_min_start("2026-11") == datetime(2026, 12, 10, 2, 0, tzinfo=UTC)
+    assert ss.last_run_min_start(S12) == datetime(2027, 1, 7, 2, 0, tzinfo=UTC)
+    assert ss.last_run_errors("2026-11", last_run(datetime(2026, 12, 10, 2, 0, tzinfo=UTC))) == []
+    early = ss.last_run_errors("2026-11", last_run(datetime(2026, 12, 10, 1, 59, tzinfo=UTC)))
+    assert early and "2026-12-10T01:59:00Z" in early[0]
+    assert ss.last_run_errors("2026-11", last_run(datetime(2026, 12, 10, 2, 17, tzinfo=UTC), RunStatus.FAILED))
+    assert ss.last_run_errors("2026-11", last_run(datetime(2026, 12, 10, 2, 17, tzinfo=UTC), replay_of={"run_id": 1}))
+    assert ss.last_run_errors("2026-11", None)
+
+
+def test_last_run_par_defaut():
+    def run(i, t, status=RunStatus.OK, **notes):
+        return RunMetrics(run_id=i, started_at=t, status=status, notes=notes)
+    runs = [run(1, datetime(2026, 12, 10, 0, 17, tzinfo=UTC)), run(2, datetime(2026, 12, 10, 2, 17, tzinfo=UTC)),
+            run(3, datetime(2026, 12, 10, 3, 0, tzinfo=UTC), RunStatus.FAILED),
+            run(4, datetime(2026, 12, 10, 3, 10, tzinfo=UTC), replay_of={"run_id": 2}),
+            run(5, datetime(2026, 12, 10, 4, 17, tzinfo=UTC))]
+    assert ss.pick_last_run(runs, "2026-11").run_id == 2
+    assert ss.pick_last_run(runs, "2026-11", 5).run_id == 5
+    assert ss.pick_last_run(runs, "2026-11", 99) is None
+
+
+def test_last_run_0159_bilan_non_valide(t63):
+    sb, q, totals, _, _ = t63
+    res = build(sb, q, totals, last_run=last_run(datetime(2027, 1, 7, 1, 59, tzinfo=UTC)))
+    assert not res.validated and res.first_error()[0] == "last_run"
+    assert res.doc["validation"]["checks"]["last_run"] is False
+
+
+# --------------------------------------------------------------------------- M59 (3) invariants
+
+
+def test_invariants_ecart_injecte_de_1e_5(t63):
+    _, _, _, _, res = t63
+    sb_terms = None
+    doc = json.loads(res.text)
+    comp_terms = {seg: {"deck_terms": 10**6, "partition_terms": 10**6} for seg in doc["cards"]}
+    assert ss.invariant_errors(doc, comp_terms) == []
+    rare = next(c for c in doc["cards"]["1000"] if c["card_id"] == RARE[0])
+    assert rare["days_present"] == 1
+    lhs = sum(Decimal(str(rare[k])) for k in ("wins", "losses", "draws", "mirror_appearances"))
+    sign = 1 if lhs >= Decimal(str(rare["appearances"])) else -1
+    rare["wins"] = float(Decimal(str(rare["wins"])) + sign * Decimal("1e-5"))
+    errors = ss.invariant_errors(doc, comp_terms)
+    assert errors and f"carte {RARE[0]}" in errors[0]
+    assert sb_terms is None
+
+
+def test_invariants_sommes_de_segment_et_emboitement(t63):
+    sb, q, totals, _, res = t63
+    comp = ss.compute_season(S12, sb.battles(), q, catalog={}, win_conditions=ss.load_win_conditions())
+    terms = ss.segment_terms(comp)
+    assert all(t["deck_terms"] > 0 and t["partition_terms"] > 0 for t in terms.values())
+    base = json.loads(res.text)
+    assert ss.invariant_errors(base, terms) == []
+    for mutate, word in (
+            (lambda d: d["decks"]["500"]["other_decks"].update(appearances=d["decks"]["500"]["other_decks"]["appearances"] + 0.01), "other_decks"),
+            (lambda d: d["archetypes"]["100"]["none"].update(appearances=d["archetypes"]["100"]["none"]["appearances"] + 0.01), "archétypes"),
+            (lambda d: d["win_conditions"]["1000"]["partition"]["none"].update(appearances=d["win_conditions"]["1000"]["partition"]["none"]["appearances"] + 0.01), "partition"),
+            (lambda d: d["global"]["100"].update(players=d["global"]["500"]["players"] + 1), "emboîtement"),
+            (lambda d: d["cards"]["1000"][0].update(appearances=d["cards"]["1000"][0]["appearances"] + 0.01), "Σ A")):
+        doc = json.loads(res.text)
+        mutate(doc)
+        assert any(word in e for e in ss.invariant_errors(doc, terms)), word
+
+
+# --------------------------------------------------------------------------- M59 (4a), (4b)
+
+
+def test_validation_4a_exemple_chiffre():
+    """§10 bis.5 « Validation (4a) » : ligne Top 1000 du 28/11, sides_raw 26 410, decks 8 253,0."""
+    assert ss.daily_gate(26410, Decimal("8253.0"), 26410, Decimal("8253.000000")) == []
+    assert ss.daily_gate(26410, Decimal("8253.0"), 26411, Decimal("8253.000000"))
+    assert ss.daily_gate(26410, Decimal("8253.0"), 26410, Decimal("8253.5"))
+    # tolérance WEIGHT_TOL_PER_TERM × 2 : un millionième d'écart passe, trois non
+    assert ss.daily_gate(1, Decimal("1.000001"), 1, Decimal("1")) == []
+    assert ss.daily_gate(1, Decimal("1.000003"), 1, Decimal("1"))
+    gap = ss.decks_gap(Decimal("8558.4"), Decimal("8253.0"))
+    assert round(float(gap) * 100, 2) == 3.70 and gap > ss.DAILY_GAP_REPORT_SHARE
+    assert ss.decks_gap(5, 0) is None
+
+
+def _daily(t63, totals):
+    sb, q, _, _, _ = t63
+    comp = ss.compute_season(S12, sb.battles(), q, catalog={}, win_conditions=ss.load_win_conditions())
+    return ss.daily_check(sb, totals, comp)
+
+
+def test_4a_passe_et_4b_informatif(t63):
+    _, _, totals, days, res = t63
+    v = res.doc["validation"]
+    # 5 % des combats du 09/12 arrivés après le gel, rangs du 10/12 remplis après le gel : (4a) égal,
+    # (4b) écart écrit (le plus grand en valeur absolue, avec son jour et son segment), bilan validé
+    assert res.validated and v["checks"]["daily_at_freeze"] is True
+    gap = v["max_daily_decks_gap"]
+    assert gap["day"] in (days[2].isoformat(), days[3].isoformat()) and gap["value"] > 0.01
+    assert v["daily_rows_gap_over_1pct"] >= 2
+    late_day = date.fromisoformat(gap["day"])
+    final = {(t["day"], t["segment"]): t for t in analysis_rows(t63[0], {late_day: datetime(2030, 1, 1, tzinfo=UTC)})}
+    base = next(t for t in totals if t["day"] == gap["day"] and t["segment"] == gap["segment"])
+    want = (Fraction(str(final[(gap["day"], gap["segment"])]["decks"])) - Fraction(str(base["decks"]))) / Fraction(str(base["decks"]))
+    assert gap["value"] == round(float(want), 6)
+
+
+def test_4a_ecart_d_une_unite_ou_de_decks(t63):
+    totals = t63[2]
+    bumped = [dict(t) for t in totals]
+    bumped[4]["sides_raw"] += 1
+    check = _daily(t63, bumped)
+    assert len(check.errors) == 1 and "sides_raw" in check.errors[0]
+    bumped = [dict(t) for t in totals]
+    bumped[7]["decks"] = Decimal(str(bumped[7]["decks"])) + Decimal("0.5")
+    check = _daily(t63, bumped)
+    assert len(check.errors) == 1 and "decks" in check.errors[0]
+
+
+def test_4a_couple_present_d_un_seul_cote(t63):
+    totals, days = t63[2], t63[3]
+    # ligne absente en base alors que le rejeu au gel a des côtés comptés
+    missing = [t for t in totals if not (t["day"] == days[5].isoformat() and t["segment"] == 500)]
+    check = _daily(t63, missing)
+    assert len(check.errors) == 1 and "aucune ligne en base" in check.errors[0]
+    # ligne en base sans côté au gel (jour sans combat dans le rejeu)
+    ghost = dict(totals[0], day=ss.season_days(S12)[20].isoformat(), sides_raw=3, decks=Decimal(3))
+    check = _daily(t63, [*totals, ghost])
+    assert check.errors and "sans côté compté au gel" in check.errors[0]
+    # jour sans aucune ligne en base mais avec des côtés comptés
+    check = _daily(t63, [t for t in totals if t["day"] != days[6].isoformat()])
+    assert len(check.errors) == 3 and all("aucune ligne card_daily_totals" in e for e in check.errors)
+
+
+def test_4a_autre_methode_comptee_non_comparee(t63):
+    totals, days = t63[2], t63[3]
+    other = [dict(t, method="recent_cap_v1", sides_raw=t["sides_raw"] + 7) if t["day"] == days[1].isoformat()
+             else t for t in totals]
+    check = _daily(t63, other)
+    assert check.errors == [] and check.other_method == 3 and check.compared == len(totals) - 3
+
+
+def test_4a_heure_de_gel_lue_dans_computed_at(t63):
+    """`computed_at` déplacé d'un passage (plus tôt) : le rejeu arrêté là ne retrouve plus la base ;
+    avec des lignes recalculées à ce gel, le contrôle suit et passe."""
+    sb, totals, days = t63[0], t63[2], t63[3]
+    d = days[4]
+    earlier = datetime(d.year, d.month, d.day, 10, 17, tzinfo=UTC)  # passage du jour même
+    moved = [dict(t, computed_at=iso(earlier)) if t["day"] == d.isoformat() else t for t in totals]
+    assert _daily(t63, moved).errors
+    recomputed = [t for t in totals if t["day"] != d.isoformat()] + analysis_rows(sb, {d: earlier})
+    check = _daily(t63, recomputed)
+    assert check.errors == [] and check.compared == len(totals)
+
+
+def test_4a_rang_rempli_apres_le_gel(t63):
+    """Au 10/12, des rangs remplis après le gel : la base (au gel) les ignore ; le rejeu final les
+    compte. (4a) passe, l'écart final apparaît au 10/12."""
+    sb, totals, days = t63[0], t63[2], t63[3]
+    late = [r for r in sb.battles() if r.battle_time.date() == days[3] and sb.arrivals[r.battle_id].rank_a_at
+            and sb.arrivals[r.battle_id].rank_a_at > gel(days[3])]
+    assert late
+    final = analysis_rows(sb, {days[3]: datetime(2030, 1, 1, tzinfo=UTC)})
+    at_gel = [t for t in totals if t["day"] == days[3].isoformat()]
+    assert sum(t["sides_raw"] for t in final) > sum(t["sides_raw"] for t in at_gel)
+
+
+# --------------------------------------------------------------------------- M59 (5) vie privée
+
+
+def test_motif_de_tag_dans_le_fichier_non_valide(t63, tmp_path):
+    sb, q, totals, _, _ = t63
+    catalog = {HOG: {"name": "Cochon #PYLQGRJ", "icon": None, "elixirCost": 4}}
+    res = build(sb, q, totals, catalog=catalog)
+    assert not res.validated and res.first_error()[0] == "privacy"
+    assert res.doc["validation"]["checks"]["privacy"] is False
+    with pytest.raises(ValueError):
+        ss.write_summary(tmp_path, res)
+
+
+def test_vie_privee_entites_et_cles(t63):
+    doc = json.loads(t63[-1].text)
+    assert ss.privacy_errors(doc) == []
+    doc["decks"]["1000"]["items"][0]["players"] = config.DECK_PUBLISH_MIN_PLAYERS - 1
+    doc["pairs"]["1000"][0]["n_ab"] = config.PAIR_MIN_N_AB - 1
+    doc["global"]["1000"]["rank_a"] = 3
+    errors = ss.privacy_errors(doc)
+    assert any("sous seuil publiée" in e for e in errors) and any("paire" in e for e in errors)
+    assert any("rank_a" in e for e in errors)
+
+
+# --------------------------------------------------------------------------- M50 : archives d'un bilan existant
+
+
+def test_archives_absente_ou_modifiee_refusees(t63):
+    sb, q, totals, _, res = t63
+    archives = res.doc["comparability"]["inputs"]["archives"]
+    assert ss.archive_errors(res.doc, archives) == []
+    assert ss.archive_errors(None, []) == []
+    changed = [dict(a) for a in archives]
+    changed[0]["sha256"] = "e" * 64
+    assert "SHA-256" in ss.archive_errors(res.doc, changed)[0]
+    assert "absente" in ss.archive_errors(res.doc, archives[1:])[0]
+    other = make_sb(S12, sb.rows.values(), sb.arrivals, archive_reads(2))
+    refused = build(other, q, totals, existing=res.doc)
+    assert not refused.validated and refused.first_error()[0] == "inputs"
+
+
+# --------------------------------------------------------------------------- M58 : comparabilité, vs_previous
+
+
+def _doc(season_id: str, *, method: str = "player_weight_v1", days_valid: int = 20, coverage: str = "complete",
+         cards=None, global_=None) -> dict:
+    keys = ss.comparability_keys()
+    keys["CARD_STATS_METHOD"] = method
+    return {"season_id": season_id, "season": {"days_valid": days_valid, "coverage": coverage},
+            "comparability": {"keys": keys, "season_archetype_method": config.SEASON_ARCHETYPE_METHOD,
+                              "archetype_params": ss.archetype_params()},
+            "cards": {"1000": cards or []}, "global": global_ or {"1000": {}},
+            "win_conditions": {"1000": {"families": {}, "partition": {}}},
+            "archetypes": {"1000": {"items": [], "other": {}, "none": {}}}}
+
+
+def test_comparabilite_exemple_methode_differente():
+    prev, cur = _doc("2026-11", method="recent_cap_v1"), _doc("2026-12")
+    out = ss.vs_previous_block(prev, cur)
+    assert out == {"previous_season_id": "2026-11", "comparable": False,
+                   "reasons": ["CARD_STATS_METHOD: recent_cap_v1 ≠ player_weight_v1"], "warnings": []}
+
+
+def test_comparabilite_une_cle_13_jours_et_seuil_hors_regle(monkeypatch):
+    prev, cur = _doc("2026-11"), _doc("2026-12")
+    cur["comparability"]["keys"]["SEGMENT_BOUNDS"] = [100, 500, 2000]
+    out = ss.vs_previous_block(prev, cur)
+    assert not out["comparable"] and out["reasons"] == ["SEGMENT_BOUNDS: [100,500,1000] ≠ [100,500,2000]"]
+    assert set(out) == {"previous_season_id", "comparable", "reasons", "warnings"}
+    out = ss.vs_previous_block(_doc("2026-11", days_valid=13), _doc("2026-12"))
+    assert out["reasons"] == ["SEASON_COMPARE_MIN_VALID_DAYS: 13 < 14"] and "cards" not in out
+    # USAGE_MIN_DECKS (seuil d'affichage) différent seul : même bloc `keys`, comparable
+    before = ss.comparability_keys()
+    monkeypatch.setattr(config, "USAGE_MIN_DECKS", config.USAGE_MIN_DECKS + 1)
+    assert ss.comparability_keys() == before
+    out = ss.vs_previous_block(_doc("2026-11"), _doc("2026-12"))
+    assert out["comparable"] is True and out["reasons"] == []
+    # saison partielle : comparable avec l'avertissement
+    out = ss.vs_previous_block(_doc("2026-11", coverage="partial"), _doc("2026-12"))
+    assert out["comparable"] and out["warnings"] == ["partial"]
+    assert ss.vs_previous_block(None, cur) is None
+    assert ss.previous_season_id("2026-12") == "2026-11" and ss.previous_season_id("2027-01") == "2026-12"
+
+
+def _card(cid, a, n, wr_rel, rank_end=None):
+    return {"card_id": cid, "appearances": a, "decks": n, "usage": round(a / n, 6), "wr_rel": wr_rel,
+            "rank_end": rank_end}
+
+
+def test_ecart_exemple():
+    """§10 bis.5 « Écart » : 12,0 % (8 400 / 70 000) → 9,0 % (6 300 / 70 000) ; wr_rel +1,5 → −0,4 pt."""
+    prev = _doc("2026-11", cards=[_card(1, 8400, 70000, 0.015, 3), _card(2, 10, 70000, None)])
+    cur = _doc("2026-12", cards=[_card(1, 6300, 70000, -0.004, 5), _card(3, 50, 70000, None)])
+    out = ss.vs_previous_block(prev, cur)
+    assert out["comparable"]
+    seg = out["cards"]["1000"]
+    (c,) = seg["changes"]
+    assert c["d_usage"] == -0.03 and c["rel_d_usage"] == -0.25
+    assert round(c["z"], 1) == -18.3 and c["notable"] is True
+    assert c["d_wr_rel"] == -0.019 and c["d_rank_end"] == 2
+    assert seg["appeared"] == [3] and seg["disappeared"] == [2]
+    # variation faible : pas notable (condition (6) : relatif < 20 %)
+    small = ss.vs_previous_block(_doc("a", cards=[_card(1, 7000, 70000, None)]),
+                                 _doc("b", cards=[_card(1, 7700, 70000, None)]))
+    c = small["cards"]["1000"]["changes"][0]
+    assert c["notable"] is False and c["d_usage"] == 0.01 and c["d_wr_rel"] is None
+    text = analyze.dump_json(out)
+    assert "▲" not in text and "▼" not in text
+
+
+def test_ecart_global_et_familles():
+    prev = _doc("2026-11", global_={"1000": {"decks": 100.5, "players": 40, "ref_wr_ci": [0.4, 0.6],
+                                             "elixir_avg": None}, "battles_season": 1000})
+    cur = _doc("2026-12", global_={"1000": {"decks": 120.25, "players": 35, "ref_wr_ci": [0.4, 0.6],
+                                            "elixir_avg": 3.5}, "battles_season": 900})
+    fam = {"label": "x", "card_ids": [1, 2], "share": 0.1}
+    prev["win_conditions"]["1000"]["families"] = {"f": fam, "g": dict(fam, card_ids=[3])}
+    cur["win_conditions"]["1000"]["families"] = {"f": dict(fam, card_ids=[2, 1], share=0.15),
+                                                 "g": dict(fam, card_ids=[3, 4])}
+    out = ss.vs_previous_block(prev, cur)
+    assert out["global"] == {"1000": {"decks": 19.75, "players": -5, "elixir_avg": None}, "battles_season": -100}
+    assert out["win_conditions"]["1000"] == {"families": {"f": {"d_share": 0.05}}, "not_compared": ["g"]}
+
+
+def _arch(cards: str, app, usage=None):
+    return {"archetype_id": str(deck_hash(_deck(cards))), "pivot_card_ids": list(_deck(cards)), "appearances": app,
+            "usage": usage}
+
+
+def test_ecart_archetypes_appariement():
+    p1, p2, p3 = _arch("abcdefgh", 500, 0.2), _arch("abcdefij", 400, 0.1), _arch("lmnopqrs", 300, 0.05)
+    c1, c2, c3 = _arch("abcdefgk", 600, 0.25), _arch("abcdefik", 300, 0.12), _arch("abcdijkl", 200)
+    out = ss.archetype_matching([p1, p2, p3], [c2, c1, c3])
+    # c1 (600) d'abord : d = 1 de p1, d = 2 de p2 → p1 ; c2 : p1 déjà apparié, p2 à d = 1 ; c3 : nouveau
+    assert out["items"] == [
+        {"archetype_id": c1["archetype_id"], "previous_archetype_id": p1["archetype_id"], "status": "matched",
+         "d_usage": 0.05},
+        {"archetype_id": c2["archetype_id"], "previous_archetype_id": p2["archetype_id"], "status": "matched",
+         "d_usage": 0.02},
+        {"archetype_id": c3["archetype_id"], "previous_archetype_id": None, "status": "new", "d_usage": None}]
+    assert out["absent"] == [p3["archetype_id"]]
+    # égalité de distance : plus d'appearances en s − 1
+    q1, q2 = _arch("abcdefgh", 100), _arch("abcdefgi", 300)
+    tie = ss.archetype_matching([q1, q2], [_arch("abcdefgj", 50)])
+    assert tie["items"][0]["previous_archetype_id"] == q2["archetype_id"]
+    # paramètres de M54 différents : section non comparable
+    prev, cur = _doc("2026-11"), _doc("2026-12")
+    cur["comparability"]["archetype_params"]["ARCH_MAX_DISTANCE"] = 3
+    out = ss.vs_previous_block(prev, cur)
+    assert out["comparable"] and out["archetypes"] == {
+        "comparable": False, "reasons": ["ARCH_MAX_DISTANCE: 2 ≠ 3"], "segments": {}}
+
+
+def test_vs_previous_comparable_valide_contre_le_schema(t63):
+    doc = json.loads(t63[-1].text)
+    prev = json.loads(t63[-1].text)
+    prev["season_id"] = "2026-11"
+    for d in (doc, prev):
+        d["season"]["days_valid"] = 20
+    prev["cards"]["1000"] = prev["cards"]["1000"][1:]
+    doc["vs_previous"] = ss.vs_previous_block(prev, doc)
+    assert doc["vs_previous"]["comparable"] and doc["vs_previous"]["cards"]["1000"]["appeared"]
+    assert ss.schema_errors(doc, 10, SCHEMA) == []
+    doc["vs_previous"] = ss.vs_previous_block(dict(prev, comparability={"keys": {}}), doc)
+    assert doc["vs_previous"]["comparable"] is False
+    assert ss.schema_errors(doc, 10, SCHEMA) == []
+
+
+# --------------------------------------------------------------------------- CLI compute / witness (stockage fichiers)
+
+
+@pytest.fixture
+def cli_world(tmp_path):
+    """Archives réelles de T60 (`make_archives`), stockage d'origine (passages, `archive_ref`) complété des
+    lignes `quality_daily` et `card_daily_*` qu'aurait écrites l'analyse au gel de chaque jour."""
+    from test_season_replay import LAST_RUN, make_archives
+
+    from tracker import season_replay
+
+    out, origin = make_archives(tmp_path)
+    sb = season_replay.replay_season(season_replay.select_archives([out], "2026-11", LAST_RUN), "2026-11")
+    for d in ss.season_days("2026-11"):
+        origin.upsert_quality_daily(d, {"is_valid": True})
+    for d in sorted({r.battle_time.date() for r in sb.battles()}):
+        g = gel(d)
+        rows = [r for r in sb.as_of(g) if r.battle_time.date() == d]
+        stats, totals = analyze.daily_rows(analyze.compute_daily(rows), config.config_hash(), g)
+        origin.upsert_card_daily([d], [s for s in stats if s["day"] == d], [t for t in totals if t["day"] == d])
+    root = tmp_path / "repo"
+    for rel in (config.WIN_CONDITIONS_FILE, config.CARDS_CATALOG_FILE, ss.SCHEMA_FILE):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / rel, root / rel)
+    return out, origin, root, tmp_path
+
+
+class NoBattles:
+    """Stockage dont toute lecture de `battles` échoue (M50 : le bilan ne lit jamais `battles`)."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def __getattr__(self, name):
+        if name in ("battles_between", "get_battles", "battles_per_day", "count_quasi_duplicates"):
+            raise AssertionError(f"lecture de battles : {name}")
+        return getattr(self.inner, name)
+
+
+def test_cli_compute_puis_witness(cli_world, capsys, monkeypatch):
+    out, origin, root, tmp = cli_world
+    now = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
+    path = ss.summary_path(root, "2026-11")
+    common = dict(season_id="2026-11", archives_dir=out, root=root, git_sha="c" * 40)
+    assert ss.run_compute(NoBattles(origin), now=now, dry_run=True, **common) == 0
+    assert not path.exists()
+    summary = tmp / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    assert ss.run_compute(NoBattles(origin), now=now, **common) == 0
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    jsonschema.validate(doc, SCHEMA)
+    inputs = doc["comparability"]["inputs"]
+    assert inputs["last_run_started_at"] == "2026-12-10T02:17:30Z" and inputs["runs_read"] == 6
+    assert [a["asset"] for a in inputs["archives"]] == sorted(a["asset"] for a in inputs["archives"])
+    assert doc["validation"]["daily_rows_compared"] > 0
+    # (4b) : le combat du 06/12 arrivé avec last_run est après le gel du 06/12
+    assert doc["validation"]["max_daily_decks_gap"]["day"] == "2026-12-06"
+    assert "Bilan de saison 2026-11" in summary.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8")
+    # second calcul : même empreinte, fichier inchangé (même computed_at)
+    assert ss.run_compute(origin, now=now + timedelta(hours=3), **common) == 0
+    assert path.read_text(encoding="utf-8") == text
+    assert "inchangé" in capsys.readouterr().out
+    # témoin
+    assert ss.main(["witness", "--season", "2026-11", "--root", str(root), "--storage", "files",
+                    "--data-dir", str(tmp / "origin"), "--git-commit", "d" * 40,
+                    "--now", "2026-12-10T09:30:00Z"]) == 0
+    w = origin.get_season_summary("2026-11")
+    assert w["content_sha256"] == doc["content_sha256"] and w["bytes"] == len(text.encode("utf-8"))
+    assert w["last_run_started_at"].startswith("2026-12-10T02:17:30") and w["git_commit"] == "d" * 40
+    assert ss.run_witness(origin, season_id="2026-11", root=root, git_commit="e" * 40, now=now) == 0
+    assert origin.get_season_summary("2026-11")["git_commit"] == "d" * 40  # même empreinte : pas réécrit
+
+
+def test_cli_archive_modifiee_ou_absente_refus(cli_world, capsys):
+    out, origin, root, _ = cli_world
+    now = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
+    common = dict(season_id="2026-11", archives_dir=out, root=root, git_sha="c" * 40)
+    assert ss.run_compute(origin, now=now, **common) == 0
+    path = ss.summary_path(root, "2026-11")
+    text = path.read_text(encoding="utf-8")
+    capsys.readouterr()
+    # même contenu recompressé : SHA-256 différent → refus, rien d'écrit
+    victim = sorted(out.glob("run-*.jsonl.gz"))[2]
+    victim.write_bytes(gzip.compress(gzip.decompress(victim.read_bytes()), mtime=12345))
+    assert ss.run_compute(origin, now=now, git_sha="f" * 40, **{k: v for k, v in common.items() if k != "git_sha"}) == 1
+    err = capsys.readouterr().out
+    assert "::error::" in err and "SHA-256" in err
+    assert path.read_text(encoding="utf-8") == text
+    # archive absente : passage de la fenêtre sans son archive → refus
+    victim.unlink()
+    assert ss.run_compute(origin, now=now, **common) == 1
+    assert "absente" in capsys.readouterr().out
+    assert path.read_text(encoding="utf-8") == text
+
+
+def test_cli_last_run_trop_tot_et_manifeste(cli_world, capsys):
+    out, origin, root, tmp = cli_world
+    now = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
+    runs = origin.list_runs(datetime(2026, 11, 1, tzinfo=UTC), datetime(2027, 1, 1, tzinfo=UTC))
+    early = next(r for r in runs if r.started_at.date() == date(2026, 12, 8))
+    code = ss.main(["compute", "--season", "2026-11", "--archives", str(out), "--root", str(root),
+                    "--storage", "files", "--data-dir", str(tmp / "origin"), "--last-run-id", str(early.run_id),
+                    "--now", "2026-12-10T09:00:00Z"])
+    assert code == 1 and "last_run" in capsys.readouterr().out
+    assert not ss.summary_path(root, "2026-11").exists()
+    files = sorted(out.glob("run-*.jsonl.gz"))
+    manifest = tmp / "assets.json"
+    manifest.write_text(json.dumps([{"release": "archive-2026-11", "asset": files[1].name, "bytes": 1}]))
+    assert ss.run_compute(origin, season_id="2026-11", archives_dir=out, root=root, now=now,
+                          manifest=manifest) == 1
+    assert "manifeste" in capsys.readouterr().out

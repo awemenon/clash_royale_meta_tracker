@@ -36,7 +36,17 @@ dans la même entité, compté dans `appearances`, exclu du winrate ; `ref_c` / 
 d'archétype, chaque côté garde le deck adverse quand il est à distance ≤ `2 × ARCH_MAX_DISTANCE`
 (seuls ces adversaires peuvent être du même archétype, inégalité triangulaire), sans seconde passe.
 
-À venir : T63 (M58 `comparability`, `vs_previous`, M59 `validation`, écriture, schéma).
+T63 (M58–M60, ARCHITECTURE §12.3–§12.5) :
+
+- **M58** (`comparability_block`, `comparison`, `vs_previous_block`) : bloc `comparability` (clés de
+  `SEASON_COMPARABILITY_KEYS`, paramètres de M54, archives lues avec SHA-256, SHA-256 des référentiels),
+  règle « comparable » contre le bilan de `s − 1`, écarts (`vs_previous`) seulement si comparable (D115).
+- **M59** (1)–(5) (`schema_errors`, `last_run_errors`, `invariant_errors`, `daily_check`,
+  `privacy_errors`) : (4a) bloquant au gel `g` = `computed_at` de chaque ligne `card_daily_totals`,
+  (4b) informatif sur l'état final.
+- **M50, M60** (`content_sha256`, `finalize`, `write_summary`) : empreinte sans `computed_at`,
+  `inputs.source` ni `content_sha256` ; fichier de même empreinte non réécrit (D143 (3)).
+- **CLI** `compute` / `witness` (effets : stockage, archives, fichier) ; `due` relève de T67.
 
 Exclusion des jours invalides (M50) : elle vaut pour **toutes** les grandeurs (comptes entiers compris),
 sauf les fenêtres de 7 jours de M52 qui suivent M35. Aucun tag n'est écrit : les ensembles de tags ne
@@ -45,10 +55,15 @@ servent qu'aux comptes entiers, en mémoire. Résultat indépendant de l'ordre d
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import re
+import sys
+import traceback
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from fractions import Fraction
@@ -56,16 +71,12 @@ from itertools import combinations
 from pathlib import Path
 from typing import Any
 
-from tracker import analyze, config
+from tracker import analyze, cli, config
 from tracker.analyze import CardData, DailyCounts, Window
 from tracker.models import BattleRow
 
 _DAY = timedelta(days=1)
 _TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
-
-# M57 : `top10_deck_share` — le nombre de decks est fixé par le nom du champ de la spec (aucune clé de
-# config ; voir « Écarts / propositions GDD » du lot L107).
-TOP_DECKS_SHARE_N = 10
 
 COVERAGE_COMPLETE = "complete"
 COVERAGE_PARTIAL = "partial"
@@ -669,10 +680,12 @@ def inverse_simpson(values: Iterable[Any], total: Any) -> float | None:
     return float(1 / s) if s else None
 
 
-def top_decks_share(deck_appearances: Mapping[int, Any], decks: Any, n: int = TOP_DECKS_SHARE_N) -> float | None:
-    """M57 : Σ des `appearances` des `n` decks les plus joués (puis `deck_hash` croissant) / `decks`."""
+def top_decks_share(deck_appearances: Mapping[int, Any], decks: Any, n: int | None = None) -> float | None:
+    """M57 : Σ des `appearances` des `n` decks les plus joués (puis `deck_hash` croissant) / `decks` ;
+    `n` = `SEASON_TOP_DECKS_SHARE_N` par défaut (D145 (1))."""
     if not decks:
         return None
+    n = config.SEASON_TOP_DECKS_SHARE_N if n is None else n
     top = sorted(deck_appearances.items(), key=lambda kv: (-kv[1], kv[0]))[:n]
     return float(sum((Fraction(v) for _, v in top), Fraction(0)) / Fraction(decks))
 
@@ -1121,3 +1134,969 @@ def summarize(
     comp = compute_season(season_battles.season_id, season_battles.battles(), quality_rows,
                           catalog=catalog, bounds=bounds, win_conditions=win_conditions)
     return summary_blocks(comp)
+
+
+# ===========================================================================
+# T63 — M58 comparabilité et écarts, M59 validation, M60 fichier, empreinte (M50), CLI
+# ===========================================================================
+
+SOURCE_ARCHIVE_REPLAY = "archive_replay"  # M50 v2.17 (D141 (3)) : seule source, règle et non clé de config
+SCHEMA_FILE = "docs/season_summary.schema.json"  # M60, ARCHITECTURE §12.4 ; relatif à la racine du dépôt
+# M54 : paramètres dont l'égalité rend deux sections d'archétypes comparables (M58) ; le plafond
+# `SEASON_ARCHETYPES_MAX` n'en fait pas partie (il ne change que ce qui est écrit).
+ARCHETYPE_PARAM_KEYS = ("ARCH_MAX_DISTANCE", "SEASON_ARCH_PIVOT_MIN_SIDES", "ARCH_PIVOT_MIN_PLAYERS",
+                        "ARCH_CORE_MIN_SHARE", "ARCH_FLEX_MIN_SHARE", "ARCH_NAME_CARDS")
+WARNING_PARTIAL = "partial"  # M58 : une des deux saisons est partielle (M49)
+# M59 (4b) : seuil de comptage de `validation.daily_rows_gap_over_1pct` (fixé par le nom du champ ; informatif,
+# aucune règle de validation n'en dépend depuis le retrait de SEASON_DAILY_GAP_MAX, D141 (1)).
+DAILY_GAP_REPORT_SHARE = Fraction(1, 100)
+# M59 (5) : motif d'un tag de joueur (texte de la spec) et clés qui porteraient un tag ou un rang de joueur.
+TAG_PATTERN = re.compile(r"#[0289PYLQGRJCUV]{3,}")
+PLAYER_KEYS = frozenset({"tag", "tags", "tag_a", "tag_b", "player_tag", "rank_a", "rank_b", "player_rank",
+                         "rating", "elo_rating"})
+CHECKS = ("schema", "last_run", "invariants", "daily_at_freeze", "privacy")  # M59 (1)–(5), dans l'ordre
+_EXPLOITED_STATUS = ("ok", "degraded")
+_TOL = Decimal(str(config.WEIGHT_TOL_PER_TERM))
+_FAR_FUTURE = datetime(9999, 1, 1, tzinfo=timezone.utc)
+
+
+def sha256_hex(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def previous_season_id(season_id: str) -> str:
+    """`s − 1` : saison dont le `debut` est juste avant celui de `s` (M58)."""
+    start, _ = analyze.season_bounds(season_id)
+    return analyze.season_id_of(start - timedelta(microseconds=1))
+
+
+def _json_value(value: Any) -> Any:
+    """Valeur de config au format JSON (tuples → listes), pour l'écriture et la comparaison."""
+    return json.loads(json.dumps(value, default=list))
+
+
+def _parse_time(value: datetime | str) -> datetime:
+    t = value if isinstance(value, datetime) else datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if t.tzinfo is None:
+        raise ValueError(f"horodatage naïf refusé : {value!r}")
+    return t.astimezone(timezone.utc)
+
+
+# ---------------------------------------------------------------------------
+# M58 — bloc `comparability`
+# ---------------------------------------------------------------------------
+
+
+def comparability_keys() -> dict[str, Any]:
+    return {k: _json_value(getattr(config, k)) for k in config.SEASON_COMPARABILITY_KEYS}
+
+
+def archetype_params() -> dict[str, Any]:
+    return {k: _json_value(getattr(config, k)) for k in ARCHETYPE_PARAM_KEYS}
+
+
+def comparability_block(
+    *, archives: Sequence[Mapping[str, Any]], last_run_id: int | None, last_run_started_at: datetime | None,
+    git_sha: str | None, computed_at: datetime, catalog_sha256: str | None, win_conditions_sha256: str,
+) -> dict[str, Any]:
+    """M58 : méthode, `config_hash`, `git_sha`, entrées (M50 : `last_run`, archives lues dans l'ordre du
+    rejeu avec leur SHA-256), clés de `SEASON_COMPARABILITY_KEYS`, méthode et paramètres de M54, SHA-256
+    des référentiels. Les jours de M49 sont dans le bloc `season`."""
+    archives = [dict(a) for a in archives]
+    return {
+        "schema": config.SEASON_SUMMARY_SCHEMA,
+        "card_stats_method": config.CARD_STATS_METHOD,
+        "config_hash": config.config_hash(),
+        "git_sha": git_sha,
+        "computed_at": iso_time(computed_at),
+        "inputs": {
+            "source": SOURCE_ARCHIVE_REPLAY,
+            "last_run_id": last_run_id,
+            "last_run_started_at": None if last_run_started_at is None else iso_time(last_run_started_at),
+            "first_run_started_at": archives[0]["started_at"] if archives else None,
+            "runs_read": len(archives),
+            "archives": archives,
+        },
+        "keys": comparability_keys(),
+        "season_archetype_method": config.SEASON_ARCHETYPE_METHOD,
+        "archetype_params": archetype_params(),
+        "catalog_sha256": catalog_sha256,
+        "win_conditions_sha256": win_conditions_sha256,
+    }
+
+
+def _fmt_value(value: Any) -> str:
+    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def comparison(prev: Mapping[str, Any], cur: Mapping[str, Any]) -> tuple[bool, list[str], list[str]]:
+    """M58 : (comparable, `reasons`, `warnings`). (1) mêmes valeurs pour chaque clé de
+    `SEASON_COMPARABILITY_KEYS` (« CLÉ: valeur s − 1 ≠ valeur s ») ; (2) `days_valid ≥
+    SEASON_COMPARE_MIN_VALID_DAYS` dans les deux (« SEASON_COMPARE_MIN_VALID_DAYS: {k} < 14 », d'abord
+    `s − 1`). Saison partielle : `warnings` = `["partial"]`."""
+    reasons = []
+    prev_keys = (prev.get("comparability") or {}).get("keys") or {}
+    cur_keys = (cur.get("comparability") or {}).get("keys") or {}
+    for key in config.SEASON_COMPARABILITY_KEYS:
+        a, b = prev_keys.get(key), cur_keys.get(key)
+        if a != b:
+            reasons.append(f"{key}: {_fmt_value(a)} ≠ {_fmt_value(b)}")
+    for doc in (prev, cur):
+        k = doc["season"]["days_valid"]
+        if k < config.SEASON_COMPARE_MIN_VALID_DAYS:
+            reasons.append(f"SEASON_COMPARE_MIN_VALID_DAYS: {k} < {config.SEASON_COMPARE_MIN_VALID_DAYS}")
+    partial = any(doc["season"]["coverage"] == COVERAGE_PARTIAL for doc in (prev, cur))
+    return not reasons, reasons, [WARNING_PARTIAL] if partial else []
+
+
+# ---------------------------------------------------------------------------
+# M58 — écarts avec la saison précédente (`vs_previous`)
+# ---------------------------------------------------------------------------
+
+
+def _is_number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _diff(a: Any, b: Any) -> float | int | None:
+    """`b − a` si les deux sont des nombres, sinon `None` (P3 : pas d'écart sur une valeur non écrite)."""
+    if not (_is_number(a) and _is_number(b)):
+        return None
+    if isinstance(a, int) and isinstance(b, int):
+        return b - a
+    return float(Decimal(str(b)) - Decimal(str(a)))
+
+
+def usage_change(a0: Any, n0: Any, u0: float | None, a1: Any, n1: Any, u1: float | None) -> dict[str, Any]:
+    """M58 : `d_usage = usage(s) − usage(s − 1)` (fraction : 0,03 = 3 points), relatif, `z` de M39 (4)
+    sur les sommes de saison, `notable` si `|z| ≥ SIGNAL_Z_MIN` et les conditions (2), (3), (5), (6)
+    de M39 tiennent (`analyze.trend_signal`)."""
+    out: dict[str, Any] = {"d_usage": None, "rel_d_usage": None, "z": None, "notable": False}
+    if u0 is None or u1 is None:
+        return out
+    out["d_usage"] = _diff(u0, u1)
+    out["rel_d_usage"] = float(Fraction(str(u1)) / Fraction(str(u0)) - 1) if u0 else None
+    out["z"] = analyze.usage_z(a0, n0, a1, n1)
+    out["notable"] = analyze.trend_signal(a0, n0, a1, n1) is not None
+    return out
+
+
+def cards_changes(prev_cards: Sequence[Mapping[str, Any]], cur_cards: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """M58 par segment : cartes présentes dans les deux bilans (`d_usage`, `z`, `notable`, `d_wr_rel`,
+    `d_rank_end`), cartes **apparues** et **disparues** (ids triés)."""
+    prev = {c["card_id"]: c for c in prev_cards}
+    cur = {c["card_id"]: c for c in cur_cards}
+    changes = []
+    for cid in sorted(prev.keys() & cur.keys()):
+        p, c = prev[cid], cur[cid]
+        changes.append({
+            "card_id": cid,
+            **usage_change(p["appearances"], p["decks"], p.get("usage"), c["appearances"], c["decks"], c.get("usage")),
+            "d_wr_rel": _diff(p.get("wr_rel"), c.get("wr_rel")),
+            "d_rank_end": _diff(p.get("rank_end"), c.get("rank_end")),
+        })
+    return {"changes": changes, "appeared": sorted(cur.keys() - prev.keys()),
+            "disappeared": sorted(prev.keys() - cur.keys())}
+
+
+def global_changes(prev: Mapping[str, Any], cur: Mapping[str, Any]) -> dict[str, Any]:
+    """M58 : différence de chaque mesure numérique de M57 (par segment, et `battles_season`) ; `null` si
+    l'une des deux n'est pas écrite. Les intervalles ne sont pas différenciés."""
+    out: dict[str, Any] = {}
+    for key in sorted(prev.keys() & cur.keys()):
+        a, b = prev[key], cur[key]
+        if isinstance(a, Mapping) and isinstance(b, Mapping):
+            out[key] = {k: _diff(a[k], b[k]) for k in sorted(a.keys() & b.keys())
+                        if not isinstance(a[k], list) and not isinstance(b[k], list)}
+        elif not isinstance(a, (list, Mapping)) and not isinstance(b, (list, Mapping)):
+            out[key] = _diff(a, b)
+    return out
+
+
+def families_changes(prev: Mapping[str, Any], cur: Mapping[str, Any]) -> dict[str, Any]:
+    """M58 : `d_share_F` pour chaque famille dont l'ensemble de `card_ids` est identique dans les deux
+    bilans ; les autres sont listées dans `not_compared`."""
+    pf, cf = prev.get("families") or {}, cur.get("families") or {}
+    compared, skipped = {}, []
+    for fid in sorted(pf.keys() | cf.keys()):
+        p, c = pf.get(fid), cf.get(fid)
+        if p is not None and c is not None and sorted(p["card_ids"]) == sorted(c["card_ids"]):
+            compared[fid] = {"d_share": _diff(p.get("share"), c.get("share"))}
+        else:
+            skipped.append(fid)
+    return {"families": compared, "not_compared": skipped}
+
+
+def archetype_matching(prev_items: Sequence[Mapping[str, Any]], cur_items: Sequence[Mapping[str, Any]]
+                       ) -> dict[str, Any]:
+    """M58 : chaque archétype de `s` (par `appearances` décroissant, puis id) est apparié au pivot de
+    `s − 1` **non encore apparié** le plus proche à `d ≤ ARCH_MAX_DISTANCE` (par `pivot_card_ids` ;
+    égalité : plus d'`appearances` en `s − 1`, puis plus petit id) ; `d_usage` s'il est apparié, sinon
+    `"new"` ; les pivots de `s − 1` non appariés sont `absent`."""
+    used: set[str] = set()
+    items = []
+    for a in sorted(cur_items, key=lambda x: (-Decimal(str(x["appearances"])), int(x["archetype_id"]))):
+        best: tuple[tuple[int, Decimal, int], Mapping[str, Any]] | None = None
+        for p in prev_items:
+            if p["archetype_id"] in used:
+                continue
+            d = deck_distance(a["pivot_card_ids"], p["pivot_card_ids"])
+            if d > config.ARCH_MAX_DISTANCE:
+                continue
+            key = (d, -Decimal(str(p["appearances"])), int(p["archetype_id"]))
+            if best is None or key < best[0]:
+                best = (key, p)
+        if best is None:
+            items.append({"archetype_id": a["archetype_id"], "previous_archetype_id": None, "status": "new",
+                          "d_usage": None})
+        else:
+            p = best[1]
+            used.add(p["archetype_id"])
+            items.append({"archetype_id": a["archetype_id"], "previous_archetype_id": p["archetype_id"],
+                          "status": "matched", "d_usage": _diff(p.get("usage"), a.get("usage"))})
+    return {"items": items, "absent": [p["archetype_id"] for p in prev_items if p["archetype_id"] not in used]}
+
+
+def archetypes_changes(prev: Mapping[str, Any], cur: Mapping[str, Any]) -> dict[str, Any]:
+    """M58 : archétypes comparables seulement si `SEASON_ARCHETYPE_METHOD` et les paramètres de M54 sont
+    égaux (en plus de la règle générale)."""
+    pc, cc = prev.get("comparability") or {}, cur.get("comparability") or {}
+    reasons = []
+    if pc.get("season_archetype_method") != cc.get("season_archetype_method"):
+        reasons.append(f"SEASON_ARCHETYPE_METHOD: {_fmt_value(pc.get('season_archetype_method'))} ≠ "
+                       f"{_fmt_value(cc.get('season_archetype_method'))}")
+    pp, cp = pc.get("archetype_params") or {}, cc.get("archetype_params") or {}
+    for key in ARCHETYPE_PARAM_KEYS:
+        if pp.get(key) != cp.get(key):
+            reasons.append(f"{key}: {_fmt_value(pp.get(key))} ≠ {_fmt_value(cp.get(key))}")
+    if reasons:
+        return {"comparable": False, "reasons": reasons, "segments": {}}
+    segs = sorted(prev["archetypes"].keys() & cur["archetypes"].keys(), key=int)
+    return {"comparable": True, "reasons": [],
+            "segments": {seg: archetype_matching(prev["archetypes"][seg]["items"], cur["archetypes"][seg]["items"])
+                         for seg in segs}}
+
+
+def vs_previous_block(prev: Mapping[str, Any] | None, cur: Mapping[str, Any]) -> dict[str, Any] | None:
+    """M58 : `null` sans bilan de `s − 1` ; sinon `previous_season_id`, `comparable`, `reasons`,
+    `warnings`, et, **seulement si comparable** (D115 : jamais de calcul entre deux méthodes), les écarts
+    `cards`, `global`, `win_conditions`, `archetypes`. Nombres signés, sans couleur ni flèche (M38)."""
+    if prev is None:
+        return None
+    comparable, reasons, warnings = comparison(prev, cur)
+    out: dict[str, Any] = {"previous_season_id": prev["season_id"], "comparable": comparable,
+                           "reasons": reasons, "warnings": warnings}
+    if not comparable:
+        return out
+    segs = sorted(prev["cards"].keys() & cur["cards"].keys(), key=int)
+    out["cards"] = {seg: cards_changes(prev["cards"][seg], cur["cards"][seg]) for seg in segs}
+    out["global"] = global_changes(prev["global"], cur["global"])
+    out["win_conditions"] = {seg: families_changes(prev["win_conditions"][seg], cur["win_conditions"][seg])
+                             for seg in sorted(prev["win_conditions"].keys() & cur["win_conditions"].keys(), key=int)}
+    out["archetypes"] = archetypes_changes(prev, cur)
+    return analyze._rounded(out)
+
+
+# ---------------------------------------------------------------------------
+# M59 (2) — `last_run`
+# ---------------------------------------------------------------------------
+
+
+def last_run_min_start(season_id: str) -> datetime:
+    """M50, M59 (2) : `last_run` démarré à `d_R' + 3 j` 00:00 UTC + `CARD_DAY_CLOSE_LAG_H` ou plus tard
+    (`d_R' + 3 j` = lendemain du jour de référence `D = d_R' + CARD_STATS_RECOMPUTE_DAYS`, M41)."""
+    _, end = analyze.season_bounds(season_id)
+    close = end.date() + timedelta(days=config.CARD_STATS_RECOMPUTE_DAYS + 1)
+    return analyze.day_start(close) + timedelta(hours=config.CARD_DAY_CLOSE_LAG_H)
+
+
+def _is_replay(run: Any) -> bool:
+    from tracker.models import is_replay
+
+    return is_replay(run)
+
+
+def last_run_errors(season_id: str, run: Any) -> list[str]:
+    """M59 (2) : démarré à `last_run_min_start` ou plus tard, statut `ok` ou `degraded`, non rejoué."""
+    if run is None:
+        return ["last_run : aucun passage ok/degraded non rejoué dans la fenêtre"]
+    errors = []
+    started = _parse_time(run.started_at)
+    lower = last_run_min_start(season_id)
+    if started < lower:
+        errors.append(f"last_run {run.run_id} démarré à {iso_time(started)} < {iso_time(lower)} (M50)")
+    if str(run.status) not in _EXPLOITED_STATUS:
+        errors.append(f"last_run {run.run_id} : statut {str(run.status)!r} (ok ou degraded attendu)")
+    if _is_replay(run):
+        errors.append(f"last_run {run.run_id} : passage de rejeu (notes.replay_of)")
+    return errors
+
+
+def pick_last_run(runs: Iterable[Any], season_id: str, last_run_id: int | None = None) -> Any:
+    """M50 : `last_run` par défaut = dernier passage **non rejoué**, `ok` ou `degraded`, démarré avant
+    `d_R' + 3 j` + `ANALYZE_TIME_UTC` ; ou le passage `last_run_id` (contrôlé ensuite par M59 (2))."""
+    from tracker.season_replay import default_until
+
+    runs = list(runs)
+    if last_run_id is not None:
+        return next((r for r in runs if r.run_id == last_run_id), None)
+    until = default_until(season_id)
+    eligible = [r for r in runs if r.started_at is not None and _parse_time(r.started_at) < until
+                and str(r.status) in _EXPLOITED_STATUS and not _is_replay(r)]
+    return max(eligible, key=lambda r: (_parse_time(r.started_at), r.run_id), default=None)
+
+
+# ---------------------------------------------------------------------------
+# M59 (3) — invariants de saison
+# ---------------------------------------------------------------------------
+
+
+def _d(value: Any) -> Decimal:
+    return Decimal(0) if value is None else Decimal(str(value))
+
+
+def segment_terms(comp: SeasonComputation) -> dict[str, dict[str, int]]:
+    """Nombre de termes arrondis sommés par segment (D146) : (deck exact, jour) et (classe de
+    partition, jour) ; sert à la tolérance `WEIGHT_TOL_PER_TERM × t` de M59 (3)."""
+    return {str(b): {"deck_terms": seg.deck_terms, "partition_terms": seg.partition_terms}
+            for b, seg in comp.segments.items()}
+
+
+def _within(a: Decimal, b: Decimal, t: int) -> bool:
+    return abs(a - b) <= _TOL * t
+
+
+def invariant_errors(doc: Mapping[str, Any], terms: Mapping[str, Mapping[str, int]]) -> list[str]:
+    """M59 (3), à la tolérance de M33 (3) `WEIGHT_TOL_PER_TERM × t`, `t` = nombre de valeurs arrondies
+    (une par terme quotidien) entrant dans les deux membres :
+
+    - par carte : `wins + losses + draws + Mi = A` (`t` = 5 × `days_present`) ;
+    - par segment : Σ `A` = `DECK_SIZE × decks` (`t` = Σ `days_present` + `DECK_SIZE × days_used`) ;
+      decks publiés + `other_decks` = `decks` ; archétypes publiés + `other` + `none` = `decks`
+      (`t` = termes (deck, jour) + `days_used`) ; partition de M55 = `decks` (`t` = termes (classe, jour)
+      + `days_used`) ;
+    - emboîtement Top 100 ≤ Top 500 ≤ Top 1000 de `decks`, `sides_raw`, `players`, `battles`.
+
+    Saison non publiable : sections vides, rien à vérifier."""
+    errors: list[str] = []
+    if not doc.get("cards"):
+        return errors
+    for seg in sorted(doc["cards"], key=int):
+        g = doc["global"][seg]
+        decks, days = _d(g["decks"]), int(g["days_used"])
+        sum_a, t_a = Decimal(0), 0
+        for c in doc["cards"][seg]:
+            lhs = sum((_d(c[k]) for k in ("wins", "losses", "draws", "mirror_appearances")), Decimal(0))
+            if not _within(lhs, _d(c["appearances"]), 5 * int(c["days_present"])):
+                errors.append(f"Top {seg}, carte {c['card_id']} : wins + losses + draws + Mi = {lhs} ≠ A = "
+                              f"{c['appearances']}")
+            sum_a += _d(c["appearances"])
+            t_a += int(c["days_present"])
+        if not _within(sum_a, config.DECK_SIZE * decks, t_a + config.DECK_SIZE * days):
+            errors.append(f"Top {seg} : Σ A = {sum_a} ≠ {config.DECK_SIZE} × decks = {config.DECK_SIZE * decks}")
+        t_deck = terms.get(seg, {}).get("deck_terms", 0) + days
+        block = doc["decks"][seg]
+        total = sum((_d(d["appearances"]) for d in block["items"]), _d(block["other_decks"]["appearances"]))
+        if not _within(total, decks, t_deck):
+            errors.append(f"Top {seg} : decks publiés + other_decks = {total} ≠ decks = {decks}")
+        arch = doc["archetypes"][seg]
+        total = sum((_d(a["appearances"]) for a in arch["items"]),
+                    _d(arch["other"]["appearances"]) + _d(arch["none"]["appearances"]))
+        if not _within(total, decks, t_deck):
+            errors.append(f"Top {seg} : archétypes + other + none = {total} ≠ decks = {decks}")
+        part = doc["win_conditions"][seg]["partition"]
+        total = sum((_d(v["appearances"]) for v in part.values()), Decimal(0))
+        if not _within(total, decks, terms.get(seg, {}).get("partition_terms", 0) + days):
+            errors.append(f"Top {seg} : partition M55 = {total} ≠ decks = {decks}")
+    segs = sorted(doc["cards"], key=int)
+    for lo, hi in zip(segs, segs[1:]):
+        a, b = doc["global"][lo], doc["global"][hi]
+        if _d(a["decks"]) > _d(b["decks"]) + _TOL * (int(a["days_used"]) + int(b["days_used"])):
+            errors.append(f"emboîtement : decks Top {lo} = {a['decks']} > Top {hi} = {b['decks']}")
+        for key in ("sides_raw", "players", "battles"):
+            if a[key] > b[key]:
+                errors.append(f"emboîtement : {key} Top {lo} = {a[key]} > Top {hi} = {b[key]}")
+    return errors
+
+
+# ---------------------------------------------------------------------------
+# M59 (4a), (4b) — cohérence avec les agrégats publiés
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class DailyCheck:
+    """Résultat de (4a) (bloquant : `errors`) et (4b) (informatif : écart de l'état final)."""
+
+    compared: int = 0
+    other_method: int = 0
+    errors: list[str] = field(default_factory=list)
+    max_gap: dict[str, Any] | None = None  # {value, day, segment}
+    over_1pct: int = 0
+
+    def block(self) -> dict[str, Any]:
+        return {"daily_rows_compared": self.compared, "daily_rows_other_method": self.other_method,
+                "max_daily_decks_gap": self.max_gap, "daily_rows_gap_over_1pct": self.over_1pct}
+
+
+def daily_gate(db_sides_raw: int, db_decks: Any, gel_sides_raw: int, gel_decks: Any) -> list[str]:
+    """M59 (4a) pour une ligne : `sides_raw` **égal** et `|decks(gel) − decks(base)| ≤
+    WEIGHT_TOL_PER_TERM × t`, `t` = 2 (une valeur arrondie de chaque côté). Rend les motifs d'échec."""
+    errors = []
+    if int(gel_sides_raw) != int(db_sides_raw):
+        errors.append(f"sides_raw au gel {gel_sides_raw} ≠ base {db_sides_raw}")
+    if not _within(_d(gel_decks), _d(db_decks), 2):
+        errors.append(f"decks au gel {_d(gel_decks)} ≠ base {_d(db_decks)}")
+    return errors
+
+
+def decks_gap(final_decks: Any, db_decks: Any) -> Fraction | None:
+    """M59 (4b) : `(decks(bilan) − decks(base)) / decks(base)`, `None` si `decks(base) = 0`."""
+    base = Fraction(str(db_decks))
+    return None if base == 0 else (Fraction(str(final_decks)) - base) / base
+
+
+def _rows_at(arrivals: Mapping[int, Any], rows: Iterable[BattleRow], g: datetime) -> list[BattleRow]:
+    """État « au gel `g` » (`SeasonBattles.as_of`, §12.2) restreint à des combats donnés : combat présent
+    si `seen_at < g`, rang gardé s'il a été rempli avant `g`."""
+    out = []
+    for row in rows:
+        a = arrivals[row.battle_id]
+        if a.seen_at >= g:
+            continue
+        ra = row.rank_a if a.rank_a_at is not None and a.rank_a_at < g else None
+        rb = row.rank_b if a.rank_b_at is not None and a.rank_b_at < g else None
+        out.append(row if (ra, rb) == (row.rank_a, row.rank_b) else replace(row, rank_a=ra, rank_b=rb))
+    return out
+
+
+def daily_check(season_battles: Any, card_totals: Iterable[Mapping[str, Any]], comp: SeasonComputation) -> DailyCheck:
+    """M59 (4a), (4b) (ARCHITECTURE §12.5, D141 (1), D142 (2)).
+
+    (4a) : pour chaque ligne `card_daily_totals` de la saison et de méthode `CARD_STATS_METHOD`, `g` =
+    son `computed_at` ; `sides_raw` et `decks` du couple (jour, segment) recalculés par
+    `analyze.compute_daily` / `daily_rows` sur l'état au gel `g` des combats **de ce jour** (une passe
+    par valeur distincte de `g`). Échecs : écart (`daily_gate`) ; couple sans ligne en base mais avec des
+    côtés comptés au gel (gel du jour = plus grand `computed_at` de ses lignes) ; jour sans aucune ligne
+    en base mais avec des côtés comptés dans l'état final (aucun gel n'existe pour lui). Lignes d'une
+    autre méthode : comptées seulement.
+    (4b) : écart relatif de `decks` entre l'état final (`comp`) et la base, sur les lignes comparées."""
+    s = comp.season_id
+    out = DailyCheck()
+    rows_m: dict[tuple[date, int], Mapping[str, Any]] = {}
+    other_keys: set[tuple[date, int]] = set()
+    days_with_rows: set[date] = set()
+    for row in card_totals:
+        if row.get("season_id", s) != s:
+            continue
+        key = (_as_date(row["day"]), int(row["segment"]))
+        days_with_rows.add(key[0])
+        if row.get("method") != config.CARD_STATS_METHOD:
+            out.other_method += 1
+            other_keys.add(key)
+            continue
+        rows_m[key] = row
+    gels: dict[datetime, set[date]] = defaultdict(set)
+    day_gel: dict[date, datetime] = {}
+    for (d, _), row in rows_m.items():
+        g = _parse_time(row["computed_at"])
+        gels[g].add(d)
+        day_gel[d] = max(day_gel.get(d, g), g)
+    by_day: dict[date, list[BattleRow]] = defaultdict(list)
+    for r in season_battles.battles():
+        by_day[r.battle_time.date()].append(r)
+    zero = {"sides_raw": 0, "decks": Decimal(0)}
+    for g in sorted(gels):
+        days = sorted(gels[g])
+        rows = [r for d in days for r in _rows_at(season_battles.arrivals, by_day.get(d, ()), g)]
+        _, totals = analyze.daily_rows(analyze.compute_daily(rows, bounds=comp.bounds), "", g)
+        at_gel = {(t["day"], t["segment"]): t for t in totals if t["season_id"] == s}
+        for d in days:
+            for b in comp.bounds:
+                db = rows_m.get((d, b))
+                got = at_gel.get((d, b))
+                if db is not None and _parse_time(db["computed_at"]) == g:
+                    out.compared += 1
+                    ref = got or zero
+                    why = daily_gate(db["sides_raw"], db["decks"], ref["sides_raw"], ref["decks"])
+                    if got is None and int(db["sides_raw"]) > 0:
+                        why = ["ligne en base sans côté compté au gel", *why]
+                    out.errors += [f"(4a) {d.isoformat()} Top {b} (gel {iso_time(g)}) : {w}" for w in why]
+                elif db is None and (d, b) not in other_keys and day_gel[d] == g and got and got["sides_raw"] > 0:
+                    out.errors.append(f"(4a) {d.isoformat()} Top {b} (gel {iso_time(g)}) : {got['sides_raw']} "
+                                      "côtés comptés au gel, aucune ligne en base")
+    for d in comp.days:
+        if d in days_with_rows:
+            continue
+        for b in comp.bounds:
+            t = comp.data.totals.get((s, d, b))
+            if t is not None and t["sides_raw"] > 0:
+                out.errors.append(f"(4a) {d.isoformat()} Top {b} : {t['sides_raw']} côtés comptés, aucune ligne "
+                                  "card_daily_totals ce jour")
+    best: tuple[Fraction, date, int] | None = None
+    for (d, b), db in sorted(rows_m.items()):
+        final = comp.data.totals.get((s, d, b))
+        gap = decks_gap(final["decks"] if final else 0, db["decks"])
+        if gap is None:
+            continue
+        if abs(gap) > DAILY_GAP_REPORT_SHARE:
+            out.over_1pct += 1
+        if best is None or abs(gap) > abs(best[0]):
+            best = (gap, d, b)
+    if best is not None:
+        out.max_gap = {"value": round(float(best[0]), analyze.RATIO_DIGITS) + 0.0, "day": best[1].isoformat(),
+                       "segment": best[2]}
+    return out
+
+
+# ---------------------------------------------------------------------------
+# M59 (5) vie privée, (1) schéma et taille
+# ---------------------------------------------------------------------------
+
+
+def _player_keys(obj: Any, path: str = "") -> list[str]:
+    found = []
+    if isinstance(obj, Mapping):
+        for k, v in obj.items():
+            if k in PLAYER_KEYS:
+                found.append(f"{path}/{k}")
+            found += _player_keys(v, f"{path}/{k}")
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            found += _player_keys(v, f"{path}/{i}")
+    return found
+
+
+def privacy_errors(doc: Mapping[str, Any], text: str | None = None) -> list[str]:
+    """M59 (5) : aucune entité de M53, M54, M56 sous ses seuils ni au-delà de son plafond, aucun motif
+    de tag dans le texte du fichier, aucune clé de tag ou de rang de joueur."""
+    text = analyze.dump_json(doc) if text is None else text
+    errors = []
+    match = TAG_PATTERN.search(text)
+    if match:
+        errors.append(f"motif de tag dans le fichier (position {match.start()})")
+    errors += [f"clé de joueur interdite : {p}" for p in _player_keys(doc)]
+    for kind, limit in (("decks", config.SEASON_DECKS_MAX), ("archetypes", config.SEASON_ARCHETYPES_MAX)):
+        for seg, block in (doc.get(kind) or {}).items():
+            if len(block["items"]) > limit:
+                errors.append(f"{kind} Top {seg} : {len(block['items'])} > {limit}")
+            for item in block["items"]:
+                if not deck_publishable(_d(item["appearances"]), int(item["players"])):
+                    errors.append(f"{kind} Top {seg} : entité sous seuil publiée "
+                                  f"({item.get('deck_hash', item.get('archetype_id'))})")
+    for seg, pairs in (doc.get("pairs") or {}).items():
+        per_card = Counter(p["a"] for p in pairs)
+        errors += [f"pairs Top {seg} : carte {a} a {n} > {config.SEASON_PAIRS_PER_CARD} compagnons"
+                   for a, n in sorted(per_card.items()) if n > config.SEASON_PAIRS_PER_CARD]
+        errors += [f"pairs Top {seg} : paire ({p['a']}, {p['b']}) sous seuil" for p in pairs
+                   if _d(p["n_a"]) < config.PAIR_MIN_N_A or _d(p["n_ab"]) < config.PAIR_MIN_N_AB]
+    return errors
+
+
+def load_schema(root: Path | str | None = None) -> dict[str, Any]:
+    path = Path(root if root is not None else _REPO_ROOT) / SCHEMA_FILE
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def schema_errors(doc: Mapping[str, Any], nbytes: int, schema: Mapping[str, Any] | None = None) -> list[str]:
+    """M59 (1) : taille ≤ `SEASON_SUMMARY_MAX_BYTES` (octets du fichier écrit) et schéma
+    `season_summary/1` (`docs/season_summary.schema.json`, validation par `jsonschema`). Sans
+    `jsonschema` installé, le contrôle échoue (jamais de bilan validé sans schéma vérifié)."""
+    errors = []
+    if nbytes > config.SEASON_SUMMARY_MAX_BYTES:
+        errors.append(f"taille {nbytes} octets > SEASON_SUMMARY_MAX_BYTES = {config.SEASON_SUMMARY_MAX_BYTES}")
+    if doc.get("schema") != config.SEASON_SUMMARY_SCHEMA:
+        errors.append(f"schema {doc.get('schema')!r} ≠ {config.SEASON_SUMMARY_SCHEMA!r}")
+    try:
+        import jsonschema
+    except ImportError:
+        return [*errors, "jsonschema absent : schéma non vérifié (installer l'extra dev du paquet)"]
+    validator = jsonschema.Draft202012Validator(schema if schema is not None else load_schema())
+    for e in sorted(validator.iter_errors(doc), key=lambda e: list(map(str, e.absolute_path)))[:20]:
+        errors.append(f"schéma : /{'/'.join(map(str, e.absolute_path))} : {e.message[:200]}")
+    return errors
+
+
+# ---------------------------------------------------------------------------
+# M50 empreinte, M60 fichier
+# ---------------------------------------------------------------------------
+
+
+def _fingerprint_view(doc: Mapping[str, Any]) -> dict[str, Any]:
+    """Bilan privé de `computed_at` (racine et `comparability`), `comparability.inputs.source` et
+    `content_sha256` (M50) ; la liste des archives lues reste."""
+    view = {k: v for k, v in doc.items() if k not in ("computed_at", "content_sha256")}
+    if isinstance(view.get("comparability"), Mapping):
+        comp = {k: v for k, v in view["comparability"].items() if k != "computed_at"}
+        if isinstance(comp.get("inputs"), Mapping):
+            comp["inputs"] = {k: v for k, v in comp["inputs"].items() if k != "source"}
+        view["comparability"] = comp
+    return view
+
+
+def content_sha256(doc: Mapping[str, Any]) -> str:
+    """M50 : SHA-256 du JSON canonique (clés triées, sans espaces, UTF-8) de `_fingerprint_view(doc)`."""
+    text = json.dumps(_fingerprint_view(doc), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return sha256_hex(text.encode("utf-8"))
+
+
+def finalize(doc: dict[str, Any], computed_at: datetime) -> dict[str, Any]:
+    """Pose `computed_at` (racine et `comparability`) puis `content_sha256`."""
+    out = analyze._rounded(doc)
+    out["computed_at"] = iso_time(computed_at)
+    if isinstance(out.get("comparability"), dict):
+        out["comparability"]["computed_at"] = out["computed_at"]
+    out["content_sha256"] = content_sha256(out)
+    return out
+
+
+def summary_path(root: Path | str, season_id: str) -> Path:
+    return Path(root) / config.DATA_SEASONS_DIR / f"{season_id}.json"
+
+
+def read_summary(path: Path) -> dict[str, Any] | None:
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
+def archive_errors(existing: Mapping[str, Any] | None, archives: Sequence[Mapping[str, Any]]) -> list[str]:
+    """M50 v2.17 (D141 (6)) : si un bilan existe déjà, chacune de ses archives doit être relue avec le même
+    SHA-256 ; une archive absente ou modifiée arrête le calcul (aucun bilan écrit)."""
+    if existing is None:
+        return []
+    new = {a["asset"]: a for a in archives}
+    errors = []
+    for a in ((existing.get("comparability") or {}).get("inputs") or {}).get("archives") or []:
+        b = new.get(a["asset"])
+        if b is None:
+            errors.append(f"archive {a['asset']} du bilan existant absente du rejeu")
+        elif b["sha256"] != a["sha256"]:
+            errors.append(f"archive {a['asset']} : SHA-256 {b['sha256']} ≠ {a['sha256']} du bilan existant")
+    return errors
+
+
+# ---------------------------------------------------------------------------
+# Assemblage du bilan complet
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class SummaryResult:
+    """Bilan finalisé, texte du fichier et motifs d'échec par contrôle (`inputs` puis M59 (1)–(5))."""
+
+    doc: dict[str, Any]
+    text: str
+    errors: dict[str, list[str]]
+    daily: DailyCheck
+
+    @property
+    def nbytes(self) -> int:
+        return len(self.text.encode("utf-8"))
+
+    @property
+    def validated(self) -> bool:
+        return not any(self.errors.values())
+
+    def first_error(self) -> tuple[str, str] | None:
+        for name in ("inputs", *CHECKS):
+            if self.errors.get(name):
+                return name, self.errors[name][0]
+        return None
+
+
+def validation_block(errors: Mapping[str, Sequence[str]], daily: DailyCheck) -> dict[str, Any]:
+    """M59 : `checks` (contrôle passé ou non ; (1) est vérifié sur le fichier final, après l'empreinte)
+    et chiffres de (4a), (4b)."""
+    return {"checks": {k: not errors.get(k) for k in CHECKS}, **daily.block()}
+
+
+def build_summary(
+    season_battles: Any, quality_rows: QualityInput, *, catalog: Mapping[int, Mapping[str, Any]],
+    card_totals: Iterable[Mapping[str, Any]], last_run: Any, computed_at: datetime, git_sha: str | None,
+    previous: Mapping[str, Any] | None = None, existing: Mapping[str, Any] | None = None,
+    catalog_sha256: str | None = None, win_conditions_bytes: bytes | None = None,
+    bounds: Sequence[int] = config.SEGMENT_BOUNDS, schema: Mapping[str, Any] | None = None,
+) -> SummaryResult:
+    """Bilan complet (M49–M60) et contrôles M59 (1)–(5), sans effet : `season_battles` = rejeu
+    (`SeasonBattles` : `season_id`, `battles()`, `arrivals`, `inputs()`), `quality_rows` et `card_totals`
+    lus par l'appelant, `previous` = bilan de `s − 1` (s'il existe), `existing` = bilan déjà écrit de `s`
+    (contrôle des archives). Référentiel de M55 : les octets de `WIN_CONDITIONS_FILE` (lus une fois,
+    SHA-256 sur ces octets ; `None` : fichier du dépôt)."""
+    if win_conditions_bytes is None:
+        win_conditions_bytes = (_REPO_ROOT / config.WIN_CONDITIONS_FILE).read_bytes()
+    families = parse_win_conditions(json.loads(win_conditions_bytes))
+    comp = compute_season(season_battles.season_id, season_battles.battles(), quality_rows, catalog=catalog,
+                          bounds=bounds, win_conditions=families)
+    blocks = summary_blocks(comp)
+    archives = season_battles.inputs()
+    errors: dict[str, list[str]] = {"inputs": archive_errors(existing, archives), **{k: [] for k in CHECKS}}
+    errors["last_run"] = last_run_errors(comp.season_id, last_run)
+    errors["invariants"] = invariant_errors(blocks, segment_terms(comp))
+    daily = daily_check(season_battles, card_totals, comp)
+    errors["daily_at_freeze"] = daily.errors
+    doc = dict(blocks)
+    doc["comparability"] = comparability_block(
+        archives=archives, last_run_id=None if last_run is None else last_run.run_id,
+        last_run_started_at=None if last_run is None else _parse_time(last_run.started_at), git_sha=git_sha,
+        computed_at=computed_at, catalog_sha256=catalog_sha256,
+        win_conditions_sha256=sha256_hex(win_conditions_bytes))
+    doc["vs_previous"] = vs_previous_block(previous, doc)
+    errors["privacy"] = privacy_errors(doc)
+    doc["validation"] = validation_block(errors, daily)
+    doc = finalize(doc, computed_at)
+    text = analyze.dump_json(doc)
+    errors["schema"] = schema_errors(doc, len(text.encode("utf-8")), schema)
+    return SummaryResult(doc, text, errors, daily)
+
+
+def write_summary(root: Path | str, result: SummaryResult, *, dry_run: bool = False) -> bool:
+    """M59 (6) côté fichier : écrit `data/seasons/{s}.json` seulement si le bilan est validé et que le
+    fichier existant n'a pas déjà la même `content_sha256` (D143 (3) : rien n'est réécrit, pas de commit
+    vide). Rend `True` si le fichier est (ou serait, en simulation) écrit."""
+    if not result.validated:
+        raise ValueError("bilan non validé : rien n'est écrit (M59)")
+    path = summary_path(root, result.doc["season_id"])
+    existing = read_summary(path)
+    if existing is not None and existing.get("content_sha256") == result.doc["content_sha256"]:
+        return False
+    if not dry_run:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(result.text, encoding="utf-8")
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Effets : `compute` et `witness` (ARCHITECTURE §12.3, §12.6) ; `due` : T67
+# ---------------------------------------------------------------------------
+
+
+def _manifest(path: Path | None) -> list[dict[str, Any]]:
+    """`--manifest` : liste `{release, asset, bytes}` produite par le workflow (`assets.json`)."""
+    if path is None:
+        return []
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    items = data.get("assets", data) if isinstance(data, Mapping) else data
+    return [{"release": str(a["release"]), "asset": str(a["asset"]), "bytes": int(a["bytes"])} for a in items]
+
+
+def compute_inputs_errors(paths: Sequence[Path], runs: Sequence[Any], last_run: Any,
+                          manifest: Sequence[Mapping[str, Any]]) -> list[str]:
+    """Entrées de `compute` (§12.3) : chaque passage de la fenêtre jusqu'à `last_run` qui a un
+    `archive_ref` a son archive téléchargée ; chaque asset du manifeste est présent avec ses octets."""
+    names = {p.name: p for p in paths}
+    errors = []
+    if last_run is not None:
+        until = _parse_time(last_run.started_at)
+        for r in runs:
+            if r.archive_ref and r.started_at is not None and _parse_time(r.started_at) <= until:
+                asset = str(r.archive_ref).rsplit("/", 1)[-1]
+                if asset not in names:
+                    errors.append(f"archive du passage {r.run_id} absente : {r.archive_ref}")
+    for item in manifest:
+        path = names.get(item["asset"])
+        if path is not None and path.stat().st_size != item["bytes"]:
+            errors.append(f"archive {item['asset']} : {path.stat().st_size} octets ≠ {item['bytes']} du manifeste")
+    return errors
+
+
+def compute_report(result: SummaryResult, *, written: bool, path: Path, duration_s: float,
+                   battles: int) -> dict[str, Any]:
+    """Résumé du job (Q56, Q57) : taille, durée, archives, combats, entités publiées, (4a), (4b)."""
+    doc = result.doc
+    return {
+        "season_id": doc["season_id"], "validated": result.validated, "written": written, "path": str(path),
+        "bytes": result.nbytes, "duration_s": round(duration_s, 1),
+        "archives": doc["comparability"]["inputs"]["runs_read"], "battles": battles,
+        "content_sha256": doc["content_sha256"],
+        "published": {seg: {"decks": len(doc["decks"][seg]["items"]),
+                            "archetypes": len(doc["archetypes"][seg]["items"]),
+                            "pairs": len(doc["pairs"].get(seg, []))} for seg in sorted(doc["decks"], key=int)},
+        **result.daily.block(),
+        "errors": {k: v for k, v in result.errors.items() if v},
+    }
+
+
+def _step_summary(lines: Sequence[str]) -> None:
+    target = os.environ.get("GITHUB_STEP_SUMMARY")
+    if target:
+        with open(target, "a", encoding="utf-8") as handle:
+            handle.write("\n".join(lines) + "\n")
+
+
+def _print_report(report: Mapping[str, Any]) -> None:
+    lines = [f"### Bilan de saison {report['season_id']}",
+             f"- validé : {report['validated']} ; écrit : {report['written']} ({report['path']})",
+             f"- taille : {report['bytes']} octets (plafond {config.SEASON_SUMMARY_MAX_BYTES}) ; durée : "
+             f"{report['duration_s']} s",
+             f"- archives lues : {report['archives']} ; combats rejoués : {report['battles']}",
+             f"- (4a) lignes comparées : {report['daily_rows_compared']} ; autre méthode : "
+             f"{report['daily_rows_other_method']}",
+             f"- (4b) max_daily_decks_gap : {report['max_daily_decks_gap']} ; lignes > 1 % : "
+             f"{report['daily_rows_gap_over_1pct']}"]
+    lines += [f"- Top {seg} publiés : {v['decks']} decks, {v['archetypes']} archétypes, {v['pairs']} paires"
+              for seg, v in report["published"].items()]
+    for name, errs in report["errors"].items():
+        lines += [f"- échec {name} : {e}" for e in errs[:20]]
+    print("\n".join(lines))
+    _step_summary(lines)
+
+
+def run_compute(
+    storage: Any, *, season_id: str, archives_dir: Path, root: Path, now: datetime,
+    manifest: Path | None = None, last_run_id: int | None = None, git_sha: str | None = None,
+    dry_run: bool = False,
+) -> int:
+    """`compute` : rejeu de l'archive (M50), bilan, contrôles M59 (1)–(5), écriture du fichier (sauf
+    `dry_run`, ou empreinte inchangée). Code 0 seulement si tout passe. Lit `collection_runs`,
+    `quality_daily`, `card_daily_totals` ; jamais `battles`."""
+    import time as time_module
+
+    from tracker.season_replay import SeasonReplayError, first_day, last_day, replay_season, select_archives
+
+    started = time_module.monotonic()
+    since = analyze.day_start(first_day(season_id))
+    runs = storage.list_runs(since, _FAR_FUTURE)
+    last_run = pick_last_run(runs, season_id, last_run_id)
+    if last_run is None:
+        cli.gh_error(f"tracker.season_summary compute {season_id} : aucun last_run (M50)"
+                     + (f", passage {last_run_id} introuvable" if last_run_id is not None else ""))
+        return 1
+    items = _manifest(manifest)
+    try:
+        paths = select_archives([archives_dir], season_id, _parse_time(last_run.started_at))
+        input_errors = compute_inputs_errors(paths, runs, last_run, items)
+        if input_errors:
+            for e in input_errors:
+                cli.gh_error(f"tracker.season_summary compute {season_id} : {e}")
+            return 1
+        window = [r for r in runs if _parse_time(r.started_at) <= _parse_time(last_run.started_at)]
+        sb = replay_season(paths, season_id, releases={a["asset"]: a["release"] for a in items},
+                           origin_runs=window)
+    except (SeasonReplayError, FileNotFoundError) as exc:
+        cli.gh_error(f"tracker.season_summary compute {season_id} : {exc}")
+        return 1
+    for w in sb.warnings:
+        cli.gh_warning(w)
+    catalog_path = root / config.CARDS_CATALOG_FILE
+    catalog_sha = sha256_hex(catalog_path.read_bytes()) if catalog_path.is_file() else None
+    wc_bytes = (root / config.WIN_CONDITIONS_FILE).read_bytes()
+    path = summary_path(root, season_id)
+    result = build_summary(
+        sb, storage.quality_daily_between(first_day(season_id), last_day(season_id) + _DAY),
+        catalog=analyze.load_catalog(root), card_totals=storage.get_card_totals(season_id), last_run=last_run,
+        computed_at=now, git_sha=git_sha, previous=read_summary(summary_path(root, previous_season_id(season_id))),
+        existing=read_summary(path), catalog_sha256=catalog_sha, win_conditions_bytes=wc_bytes,
+        schema=load_schema(root) if (root / SCHEMA_FILE).is_file() else None)
+    written = write_summary(root, result, dry_run=dry_run) if result.validated else False
+    report = compute_report(result, written=written, path=path, duration_s=time_module.monotonic() - started,
+                            battles=len(sb.in_season()))
+    _print_report(report)
+    first = result.first_error()
+    if first is not None:
+        cli.gh_error(f"tracker.season_summary compute {season_id} : bilan non validé, contrôle {first[0]} : "
+                     f"{first[1]} (rien n'est écrit)")
+        return 1
+    if not written:
+        cli.gh_notice(f"tracker.season_summary : {path} inchangé (même content_sha256), rien n'est réécrit")
+    return 0
+
+
+def witness_row(doc: Mapping[str, Any], nbytes: int, git_commit: str, validated_at: datetime) -> dict[str, Any]:
+    """Ligne témoin `season_summary` (M59 (7), §6.3) d'un bilan relu tel que commité."""
+    inputs = doc["comparability"]["inputs"]
+    return {"season_id": doc["season_id"], "schema": doc["schema"], "content_sha256": doc["content_sha256"],
+            "bytes": nbytes, "source": SOURCE_ARCHIVE_REPLAY, "last_run_id": inputs["last_run_id"],
+            "last_run_started_at": inputs["last_run_started_at"], "validated_at": validated_at,
+            "git_commit": git_commit}
+
+
+def witness_errors(doc: Mapping[str, Any], nbytes: int, season_id: str,
+                   schema: Mapping[str, Any] | None = None) -> list[str]:
+    """Relecture du fichier commité avant le témoin : saison, empreinte recalculée, contrôles passés,
+    taille et schéma (M59 (1))."""
+    errors = []
+    if doc.get("season_id") != season_id:
+        errors.append(f"season_id {doc.get('season_id')!r} ≠ {season_id!r}")
+    if doc.get("content_sha256") != content_sha256(doc):
+        errors.append("content_sha256 du fichier ≠ empreinte recalculée")
+    checks = (doc.get("validation") or {}).get("checks") or {}
+    errors += [f"contrôle {k} non passé dans le fichier" for k in CHECKS if checks.get(k) is not True]
+    return errors + schema_errors(doc, nbytes, schema)
+
+
+def run_witness(storage: Any, *, season_id: str, root: Path, git_commit: str, now: datetime) -> int:
+    """`witness` (M59 (7)) : relit `data/seasons/{s}.json` tel que commité et écrit le témoin ; un témoin
+    de même `content_sha256` déjà présent n'est pas réécrit."""
+    path = summary_path(root, season_id)
+    if not path.is_file():
+        cli.gh_error(f"tracker.season_summary witness : {path} absent")
+        return 1
+    raw = path.read_bytes()
+    doc = json.loads(raw)
+    errors = witness_errors(doc, len(raw), season_id, load_schema(root) if (root / SCHEMA_FILE).is_file() else None)
+    if errors:
+        for e in errors:
+            cli.gh_error(f"tracker.season_summary witness {season_id} : {e}")
+        return 1
+    current = storage.get_season_summary(season_id)
+    if current is not None and current.get("content_sha256") == doc["content_sha256"]:
+        cli.gh_notice(f"tracker.season_summary witness {season_id} : témoin déjà écrit (même content_sha256)")
+        return 0
+    try:
+        storage.upsert_season_summary(witness_row(doc, len(raw), git_commit, now))
+    except ValueError as exc:
+        cli.gh_error(f"tracker.season_summary witness {season_id} : {exc}")
+        return 1
+    print(f"tracker.season_summary witness {season_id} : témoin écrit ({doc['content_sha256']}, {git_commit})")
+    return 0
+
+
+def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
+    parser = cli.base_parser("tracker.season_summary", "Bilan de saison (M49–M60) : calcul, validation, témoin.")
+    sub = parser.add_subparsers(dest="command")
+    for name, help_text in (("compute", "rejeu, bilan, contrôles M59 (1)–(5), fichier"),
+                            ("witness", "témoin season_summary du fichier commité (M59 (7))")):
+        p = sub.add_parser(name, help=help_text)
+        p.add_argument("--season", required=True, help="saison AAAA-MM")
+        p.add_argument("--root", default=".", help="racine du dépôt (data/seasons, data/cards, docs)")
+        p.add_argument("--storage", choices=["files", "postgres"], default="postgres")
+        p.add_argument("--data-dir", help="répertoire du stockage fichiers")
+        p.add_argument("--now", help="instant ISO 8601 (défaut : maintenant)")
+    compute = sub.choices["compute"]
+    compute.add_argument("--archives", required=True, help="dossier des archives run-*.jsonl.gz téléchargées")
+    compute.add_argument("--manifest", help="assets.json : [{release, asset, bytes}]")
+    compute.add_argument("--last-run-id", type=int, help="passage last_run (défaut : règle M50)")
+    compute.add_argument("--git-sha", default=os.environ.get("GITHUB_SHA"), help="dernier commit hors data/ (M58)")
+    compute.add_argument("--dry-run", action="store_true", help="calcul et contrôles, aucun fichier")
+    sub.choices["witness"].add_argument("--git-commit", required=True, help="commit de main qui contient le fichier")
+    args = parser.parse_args(argv)
+    if args.check:
+        return cli.run_check(parser.prog)
+    if args.command not in ("compute", "witness"):
+        parser.error("commande attendue : compute ou witness")
+    if args.storage == "files" and not args.data_dir:
+        parser.error("--storage files exige --data-dir")
+    try:
+        current = now or (_parse_time(args.now) if args.now else datetime.now(timezone.utc))
+        analyze.season_bounds(args.season)
+    except ValueError as exc:
+        parser.error(str(exc))
+    from tracker.storage import open_storage
+
+    storage = open_storage(args.storage, args.data_dir)
+    try:
+        if args.command == "compute":
+            return run_compute(storage, season_id=args.season, archives_dir=Path(args.archives), root=Path(args.root),
+                               now=current, manifest=Path(args.manifest) if args.manifest else None,
+                               last_run_id=args.last_run_id, git_sha=args.git_sha, dry_run=args.dry_run)
+        return run_witness(storage, season_id=args.season, root=Path(args.root), git_commit=args.git_commit,
+                           now=current)
+    except Exception as exc:  # noqa: BLE001 — échec : aucun bilan, code non nul
+        traceback.print_exc(file=sys.stderr)
+        cli.gh_error(f"tracker.season_summary {args.command} : échec ({type(exc).__name__}: {exc})")
+        return 1
+    finally:
+        storage.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
