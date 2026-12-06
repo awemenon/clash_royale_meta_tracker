@@ -2,15 +2,19 @@
 
 Étape `Conservation (M27)` de `collect.yml`, après `Qualité (M26)` (ARCHITECTURE §5.2, D47, D48, D49).
 
-- **Coupure** : coupure effective `C` de `season_cutoff.effective_cutoff` (garde de gel, D65 (1)).
+- **Coupure** : coupure effective `C` de `season_cutoff.effective_cutoff` (garde de gel, D65 (1), puis
+  garde de bilan de saison, M59, ARCHITECTURE §5.5).
   La coupure calendaire `C_cal = config.season_purge_cutoff(now)` est le début de la saison en cours
   si elle a au moins `SEASON_PURGE_GRACE_DAYS` jours, sinon le début de la précédente ; `C = C_cal`
   sauf si la garde de gel retient la saison précédente (aucune analyse avec
   `D ≥ d_R + CARD_STATS_RECOMPUTE_DAYS` alors que `card_daily_totals` a des lignes de cette saison) :
-  `C` reste alors au début de la saison précédente. On purge des saisons entières.
+  `C` reste alors au début de la saison précédente. Si la garde de gel est levée, la garde de bilan
+  (M59) la retient encore tant qu'aucun témoin `season_summary` n'existe pour une saison précédente
+  de `season_id ≥ SEASON_SUMMARY_GUARD_FROM`. On purge des saisons entières.
 - **Quand** : le script lit les passages du jour UTC (`list_runs(00:00, now)`). Si l'un d'eux porte
   déjà la trace de l'état courant (`notes.retention.cutoff` égal à `C`, et, si la purge est différée,
-  `deferred = "freeze"` et `cutoff_calendar` égal à `C_cal`), il s'arrête (code 0, rien d'écrit).
+  `deferred` égal à la raison du report, `"freeze"` ou `"season_summary"`, et `cutoff_calendar`
+  égal à `C_cal`), il s'arrête (code 0, rien d'écrit).
   Sinon il purge à `C`. Il tourne donc au premier passage après 00:00 UTC qui atteint l'étape, au
   premier passage qui constate un report (une fois par jour), et au premier passage qui suit un
   changement de `C` : le jeudi qui suit le reset (SEASON_PURGE_GRACE_DAYS = 3, D62), au premier passage
@@ -20,10 +24,10 @@
   `::warning::M27`. Idempotente : rejouée à coupure égale, elle ne supprime rien (un passage différé
   purge donc à `C` = début de la saison précédente, ce qui ne supprime rien en régime normal).
 - **Trace** : `notes.retention = {"cutoff", "battles_deleted", "rankings_deleted",
-  "kept_no_archive"}` plus `"deferred": "freeze"` et `"cutoff_calendar"` si la purge est différée, sur
+  "kept_no_archive"}` plus `"deferred"` (`Cutoff.reason`) et `"cutoff_calendar"` si la purge est différée, sur
   la ligne du passage courant, retrouvée par (`gh_run_id`, `gh_run_attempt`) comme `--finalize-job`
   (`Storage.merge_run_notes`). Tant que la purge est différée, **chaque** passage émet
-  `::warning::M27 purge différée` (§4.6).
+  `::warning::M27 purge différée` (§4.6), avec la raison (gel ou bilan de saison non validé).
 
 Effet sur M26 : `tracker.quality` fige tout jour dont 00:00 UTC est antérieur à `C`, jour du reset
 compris (`quality.is_frozen_day`, D51 (1)).
@@ -44,11 +48,12 @@ from typing import Any
 from tracker import cli
 from tracker.models import PurgeResult, RunMetrics
 from tracker.quality import day_bounds
-from tracker.season_cutoff import Cutoff, effective_cutoff
+from tracker.season_cutoff import REASON_FREEZE, REASON_SEASON_SUMMARY, Cutoff, effective_cutoff
 from tracker.storage import Storage, open_storage
 
 NOTE_KEY = "retention"
-DEFERRED_FREEZE = "freeze"  # notes.retention.deferred : purge différée par la garde de gel
+DEFERRED_FREEZE = REASON_FREEZE  # notes.retention.deferred : purge différée par la garde de gel
+DEFERRED_SEASON_SUMMARY = REASON_SEASON_SUMMARY  # … par la garde de bilan de saison (M59)
 _TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 _ENV_GH_RUN_ID = "GH_RUN_ID"
 _ENV_GH_RUN_ATTEMPT = "GH_RUN_ATTEMPT"
@@ -60,28 +65,30 @@ def cutoff_iso(cutoff: datetime) -> str:
 
 
 def already_done(runs_today: Iterable[RunMetrics], cutoff: datetime,
-                 cutoff_calendar: datetime | None = None) -> bool:
+                 cutoff_calendar: datetime | None = None, reason: str | None = None) -> bool:
     """Vrai si un passage du jour porte déjà la trace de l'état courant : `notes.retention.cutoff`
     égal à la coupure effective et, si la purge est différée (`cutoff_calendar` donné), une trace
-    différée de même `cutoff_calendar` ; sinon une trace non différée. Ainsi une purge différée puis
-    levée dans le même jour (coupure changée) s'exécute, et un report qui commence après la purge de
-    00:17 est tracé une fois."""
+    différée de même raison (`reason`, `"freeze"` par défaut) et de même `cutoff_calendar` ; sinon une
+    trace non différée. Ainsi une purge différée puis levée dans le même jour (coupure changée)
+    s'exécute, un report qui commence après la purge de 00:17 est tracé une fois, et un report « freeze »
+    levé puis suivi d'un report « season_summary » le même jour est tracé deux fois."""
     wanted = cutoff_iso(cutoff)
     wanted_calendar = None if cutoff_calendar is None else cutoff_iso(cutoff_calendar)
+    wanted_reason = reason or DEFERRED_FREEZE
     for run in runs_today:
         trace = (run.notes or {}).get(NOTE_KEY)
         if not isinstance(trace, dict) or trace.get("cutoff") != wanted:
             continue
         if wanted_calendar is None and "deferred" not in trace:
             return True
-        if (wanted_calendar is not None and trace.get("deferred") == DEFERRED_FREEZE
+        if (wanted_calendar is not None and trace.get("deferred") == wanted_reason
                 and trace.get("cutoff_calendar") == wanted_calendar):
             return True
     return False
 
 
-def retention_note(cutoff: datetime, result: PurgeResult, cutoff_calendar: datetime | None = None
-                   ) -> dict[str, Any]:
+def retention_note(cutoff: datetime, result: PurgeResult, cutoff_calendar: datetime | None = None,
+                   reason: str | None = None) -> dict[str, Any]:
     note: dict[str, Any] = {
         "cutoff": cutoff_iso(cutoff),
         "battles_deleted": result.battles_deleted,
@@ -89,7 +96,7 @@ def retention_note(cutoff: datetime, result: PurgeResult, cutoff_calendar: datet
         "kept_no_archive": result.kept_no_archive,
     }
     if cutoff_calendar is not None:
-        note.update(deferred=DEFERRED_FREEZE, cutoff_calendar=cutoff_iso(cutoff_calendar))
+        note.update(deferred=reason or DEFERRED_FREEZE, cutoff_calendar=cutoff_iso(cutoff_calendar))
     return note
 
 
@@ -115,13 +122,13 @@ def run_retention(storage: Storage, now: datetime, gh_run_id: int | None, gh_run
     cutoff = state.effective
     calendar = state.calendar if state.deferred else None
     start, _ = day_bounds(now.astimezone(timezone.utc).date())
-    if already_done(storage.list_runs(start, now), cutoff, calendar):
+    if already_done(storage.list_runs(start, now), cutoff, calendar, state.reason):
         return RetentionOutcome(cutoff, ran=False, state=state)
     result = storage.purge_before(cutoff)
     traced = False
     if gh_run_id is not None and gh_run_attempt is not None:
         traced = storage.merge_run_notes(gh_run_id, gh_run_attempt,
-                                         {NOTE_KEY: retention_note(cutoff, result, calendar)})
+                                         {NOTE_KEY: retention_note(cutoff, result, calendar, state.reason)})
     return RetentionOutcome(cutoff, ran=True, result=result, traced=traced, state=state)
 
 
@@ -131,9 +138,14 @@ def report(outcome: RetentionOutcome) -> None:
     if outcome.deferred:
         state = outcome.state
         assert state is not None
-        cli.gh_warning(f"M27 purge différée (garde de gel) : coupure calendaire {state.calendar_iso()}, "
-                       f"coupure effective {c} ; en attente d'une analyse de jour de référence "
-                       f"D ≥ {state.guard_day.isoformat()}")
+        if state.reason == DEFERRED_SEASON_SUMMARY:
+            cli.gh_warning(f"M27 purge différée : bilan de saison {state.effective_season_id} non validé "
+                           f"(aucun témoin season_summary) : coupure calendaire {state.calendar_iso()}, "
+                           f"coupure effective {c}")
+        else:
+            cli.gh_warning(f"M27 purge différée (garde de gel) : coupure calendaire {state.calendar_iso()}, "
+                           f"coupure effective {c} ; en attente d'une analyse de jour de référence "
+                           f"D ≥ {state.guard_day.isoformat()}")
     if not outcome.ran:
         print(f"tracker.retention : coupure {c} déjà appliquée aujourd'hui, rien à faire")
         return

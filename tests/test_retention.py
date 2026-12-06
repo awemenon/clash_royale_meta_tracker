@@ -16,7 +16,7 @@ from conftest import TAG_A, TAG_B, TAG_D
 from test_collect import FIXTURES, run as collect_run
 from test_storage_contract import STORAGE_FACTORIES, battle, run_metrics
 from tracker import analyze, config, quality, retention, season_cutoff
-from tracker.models import RankingEntry, RunStatus
+from tracker.models import PurgeResult, RankingEntry, RunStatus
 from tracker.normalize import classify_entry, normalize_battle
 from tracker.storage.files import FileStorage
 
@@ -614,3 +614,215 @@ def test_already_done_deferred_states():
     assert not retention.already_done([plain], C_NOV, RESET_DEC)  # purge de 00:17 : le report reste à tracer
     assert not retention.already_done([deferred], C_NOV)  # une trace différée n'est pas la purge non différée
     assert not retention.already_done([deferred], RESET_DEC)  # garde levée : la purge à la nouvelle coupure tourne
+
+
+# --------------------------------------------------------------------------- garde de bilan de saison (M59, T65)
+#
+# ARCHITECTURE §5.5, GDD M27 / M59, critère « Garde » de §10 bis.7 et cas « Garde » de §10 bis.5 :
+# saison `2026-12` (reset suivant le lundi 2027-01-04 08:00, C_cal = 2027-01-04T08:00Z le jeudi 07/01 à
+# 08:00) ; garde de gel levée par l'analyse du 2027-01-07 03:50 (D = 06/01 = d_R + 2).
+
+JAN_SEASON = "2027-01"
+RESET_JAN = datetime(2027, 1, 4, 8, tzinfo=UTC)
+AT_JAN_0817 = datetime(2027, 1, 7, 8, 17, tzinfo=UTC)  # cas « Garde » de §10 bis.5
+
+
+class _CountingStorage:
+    """Délègue au stockage réel et compte les lectures de `season_summary`."""
+
+    def __init__(self, inner):
+        self._inner = inner
+        self.summary_reads: list[str] = []
+
+    def get_season_summary(self, season_id):
+        self.summary_reads.append(season_id)
+        return self._inner.get_season_summary(season_id)
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+
+def _witness(store, season: str = DEC_SEASON) -> None:
+    from test_storage_contract import season_summary
+
+    store.upsert_season_summary(season_summary(season_id=season))
+
+
+def _december_world(store):
+    """Un passage archivé et un orphelin (sans `archive_ref`) de décembre, un passage de janvier, un
+    combat chacun ; lignes `card_daily_totals` de `2026-12` (gel actif) et de `2027-01` au 06/01 (analyse
+    du 07/01 03:50 : garde de gel levée)."""
+    dec = _run(store, datetime(2026, 12, 20, 12, 17, tzinfo=UTC))
+    orphan = _run(store, datetime(2026, 12, 21, 12, 17, tzinfo=UTC), archived=False)
+    jan = _run(store, datetime(2027, 1, 5, 12, 17, tzinfo=UTC))
+    dec_b = battle(dec, at=datetime(2026, 12, 20, 12, tzinfo=UTC))
+    orphan_b = battle(orphan, at=datetime(2026, 12, 21, 11, tzinfo=UTC), tags=(TAG_A, TAG_D))
+    jan_b = battle(jan, at=datetime(2027, 1, 5, 12, tzinfo=UTC), tags=tuple(sorted((TAG_B, TAG_D))))
+    store.upsert_battles([dec_b, orphan_b, jan_b])
+    _totals(store, DEC_SEASON, date(2027, 1, 4))
+    return dec_b, orphan_b, jan_b
+
+
+@pytest.mark.parametrize(("now", "prev", "last", "summary", "effective", "reason"), [
+    # 2026-12 gardée : gel levé, pas de témoin → report « season_summary » ; témoin → purge
+    (AT_JAN_0817, True, date(2027, 1, 6), False, RESET_DEC, "season_summary"),
+    (AT_JAN_0817, True, date(2027, 1, 6), None, RESET_DEC, "season_summary"),  # non lu = absent (P1)
+    (AT_JAN_0817, True, date(2027, 1, 6), True, RESET_JAN, None),
+    (AT_JAN_0817, False, None, False, RESET_DEC, "season_summary"),  # sans agrégats : seule la garde de bilan
+    (AT_JAN_0817, False, None, True, RESET_JAN, None),
+    # garde de gel active : prioritaire, avec ou sans témoin
+    (AT_JAN_0817, True, date(2027, 1, 5), False, RESET_DEC, "freeze"),
+    (AT_JAN_0817, True, None, True, RESET_DEC, "freeze"),
+    # délai de grâce : aucune garde
+    (datetime(2027, 1, 7, 7, 59, 59, tzinfo=UTC), True, date(2027, 1, 6), False, RESET_DEC, None),
+    # 2026-11 hors garde (D139) : purge du 10/12 08:17 sans témoin
+    (AT_0817, True, date(2026, 12, 9), False, RESET_DEC, None),
+    (AT_0817, False, None, None, RESET_DEC, None),
+    (AT_0817, True, date(2026, 12, 8), False, C_NOV, "freeze"),
+])
+def test_resolve_season_summary_guard(now, prev, last, summary, effective, reason):
+    state = season_cutoff.resolve(now, prev, last, summary)
+    assert (state.effective, state.reason, state.deferred) == (effective, reason, reason is not None)
+    assert state.deferred is (state.effective != state.calendar)
+
+
+def test_summary_guard_from_is_a_string_comparison():
+    assert config.SEASON_SUMMARY_GUARD_FROM == "2026-12"
+    assert not season_cutoff.summary_guarded("2026-11")
+    assert season_cutoff.summary_guarded("2026-12") and season_cutoff.summary_guarded("2027-01")
+
+
+def test_effective_cutoff_reads_season_summary_only_in_guard_period(storage):
+    """Aucune lecture de `season_summary` hors période de garde : délai de grâce, saison hors garde
+    (`2026-11`), garde de gel active ; une seule lecture par clé primaire quand elle s'applique."""
+    counting = _CountingStorage(storage)
+    _totals(storage, NOV_SEASON, date(2026, 12, 7))
+    _totals(storage, DEC_SEASON, date(2026, 12, 9))
+    _totals(storage, DEC_SEASON, date(2027, 1, 4))
+    for t in (datetime(2026, 12, 9, 12, tzinfo=UTC), AT_0817, datetime(2026, 12, 20, 8, 17, tzinfo=UTC),
+              datetime(2027, 1, 7, 7, 59, 59, tzinfo=UTC)):
+        season_cutoff.effective_cutoff(counting, t)
+    assert counting.summary_reads == []
+    _totals(storage, JAN_SEASON, date(2027, 1, 5))  # gel actif (D = 05/01) : garde de bilan non évaluée
+    assert season_cutoff.effective_cutoff(counting, AT_JAN_0817).reason == "freeze"
+    assert counting.summary_reads == []
+    _totals(storage, JAN_SEASON, date(2027, 1, 6))
+    assert season_cutoff.effective_cutoff(counting, AT_JAN_0817).reason == "season_summary"
+    assert counting.summary_reads == [DEC_SEASON]
+
+
+def test_season_summary_guard_case_of_10bis5(storage, capsys):
+    """Cas « Garde » (§10 bis.5) : à 2027-01-07T08:17Z, gel levé (D = 06/01), bilan absent → `C` reste
+    2026-12-07T08:00Z, `deferred = "season_summary"`, avertissement à chaque passage, trace une fois par
+    jour ; le 08/01 toujours différée ; dès le témoin écrit, le passage suivant purge `2026-12` (garde P1
+    `archive_ref` inchangée : l'orphelin reste)."""
+    dec_b, orphan_b, jan_b = _december_world(storage)
+    _totals(storage, JAN_SEASON, date(2027, 1, 6))
+    ids = [dec_b.battle_id, orphan_b.battle_id, jan_b.battle_id]
+
+    _run(storage, datetime(2027, 1, 7, 0, 17, tzinfo=UTC), gh=500)  # délai de grâce : purge à C_cal = C
+    night = retention.run_retention(storage, datetime(2027, 1, 7, 0, 19, tzinfo=UTC), 500, 1)
+    assert night.ran and not night.deferred and night.cutoff == RESET_DEC
+    assert "deferred" not in _notes(storage, 500)["retention"]
+
+    _run(storage, AT_JAN_0817, gh=501)
+    first = retention.run_retention(storage, AT_JAN_0817 + timedelta(minutes=2), 501, 1)
+    assert first.ran and first.deferred and first.cutoff == RESET_DEC
+    assert first.state.reason == "season_summary" and first.state.calendar == RESET_JAN
+    assert _notes(storage, 501)["retention"] == {
+        "cutoff": "2026-12-07T08:00:00Z", "battles_deleted": 0, "rankings_deleted": 0, "kept_no_archive": 0,
+        "deferred": "season_summary", "cutoff_calendar": "2027-01-04T08:00:00Z"}
+    retention.report(first)
+    out = capsys.readouterr().out
+    assert "::warning::M27 purge différée : bilan de saison 2026-12 non validé" in out
+    assert "garde de gel" not in out
+
+    _run(storage, AT_JAN_0817 + STEP, gh=502)  # 10:17 : déjà tracé, avertissement quand même
+    second = retention.run_retention(storage, AT_JAN_0817 + STEP + timedelta(minutes=2), 502, 1)
+    assert not second.ran and second.deferred and second.state.reason == "season_summary"
+    assert "retention" not in _notes(storage, 502)
+    retention.report(second)
+    assert "::warning::M27 purge différée : bilan de saison 2026-12 non validé" in capsys.readouterr().out
+    assert set(storage.get_battles(ids)) == set(ids)
+
+    # 08/01 : l'analyse de 03:50 réessaie le bilan (en échec) ; toujours différée, nouvelle trace du jour
+    _totals(storage, JAN_SEASON, date(2027, 1, 7))
+    _run(storage, datetime(2027, 1, 8, 0, 17, tzinfo=UTC), gh=503)
+    third = retention.run_retention(storage, datetime(2027, 1, 8, 0, 19, tzinfo=UTC), 503, 1)
+    assert third.ran and third.deferred and _notes(storage, 503)["retention"]["deferred"] == "season_summary"
+    pending = season_cutoff.pending_reset_day(third.state, datetime(2027, 1, 8, 0, 19, tzinfo=UTC))
+    assert pending == RESET_JAN.date()  # effets de bord identiques à un report « freeze »
+    assert not quality.is_frozen_day(RESET_JAN.date(), third.state.effective)
+
+    # témoin écrit (bilan validé) : le passage suivant purge 2026-12 ; l'orphelin reste (garde P1)
+    _witness(storage)
+    _run(storage, datetime(2027, 1, 8, 4, 17, tzinfo=UTC), gh=504)
+    after = retention.run_retention(storage, datetime(2027, 1, 8, 4, 19, tzinfo=UTC), 504, 1)
+    assert after.ran and not after.deferred and after.cutoff == RESET_JAN
+    assert _notes(storage, 504)["retention"] == {"cutoff": "2027-01-04T08:00:00Z", "battles_deleted": 1,
+                                                 "rankings_deleted": 2, "kept_no_archive": 1}
+    assert set(storage.get_battles(ids)) == {orphan_b.battle_id, jan_b.battle_id}
+    retention.report(after)
+    out = capsys.readouterr().out
+    assert "purge différée" not in out and "::warning::M27 : 1 ligne(s) battles" in out
+    _run(storage, datetime(2027, 1, 8, 6, 17, tzinfo=UTC), gh=505)  # puis déjà fait à cette coupure
+    assert not retention.run_retention(storage, datetime(2027, 1, 8, 6, 19, tzinfo=UTC), 505, 1).ran
+
+
+def test_season_summary_guard_freeze_first_then_summary_same_day(storage, capsys):
+    """Gel actif et bilan absent → `deferred = "freeze"` ; gel levé le même jour, bilan toujours absent →
+    nouvelle trace `"season_summary"` (`already_done` compare la raison) ; un témoin présent pendant le
+    gel ne lève pas la garde de gel."""
+    dec_b, orphan_b, jan_b = _december_world(storage)
+    _totals(storage, JAN_SEASON, date(2027, 1, 5))  # analyse avec D = 05/01 seulement
+    _run(storage, AT_JAN_0817, gh=601)
+    first = retention.run_retention(storage, AT_JAN_0817 + timedelta(minutes=2), 601, 1)
+    assert first.ran and first.state.reason == "freeze" and first.cutoff == RESET_DEC
+    assert _notes(storage, 601)["retention"]["deferred"] == "freeze"
+    retention.report(first)
+    out = capsys.readouterr().out
+    assert "::warning::M27 purge différée (garde de gel)" in out and "bilan de saison" not in out
+
+    _totals(storage, JAN_SEASON, date(2027, 1, 6))  # analyse relancée à la main : gel levé
+    _run(storage, AT_JAN_0817 + STEP, gh=602)
+    second = retention.run_retention(storage, AT_JAN_0817 + STEP + timedelta(minutes=2), 602, 1)
+    assert second.ran and second.state.reason == "season_summary" and second.cutoff == RESET_DEC
+    assert _notes(storage, 602)["retention"]["deferred"] == "season_summary"
+    _run(storage, AT_JAN_0817 + 2 * STEP, gh=603)
+    assert not retention.run_retention(storage, AT_JAN_0817 + 2 * STEP + timedelta(minutes=2), 603, 1).ran
+
+    # un témoin ne lève pas la garde de gel (partie pure) ; gel levé + témoin : plus de report
+    assert season_cutoff.resolve(AT_JAN_0817, True, date(2027, 1, 5), True).reason == "freeze"
+    _witness(storage)
+    counting = _CountingStorage(storage)
+    assert season_cutoff.effective_cutoff(counting, AT_JAN_0817 + 3 * STEP).reason is None
+    assert counting.summary_reads == [DEC_SEASON]
+
+
+def test_november_without_witness_purged_on_2026_12_10_0817(storage):
+    """`2026-11` sans témoin (hors garde, D139) : purgée le 2026-12-10 à 08:17 ; `season_summary` n'est
+    pas lu."""
+    nov_b, dec_b = _november_world(storage)
+    _totals(storage, NOV_SEASON, date(2026, 12, 7))
+    _totals(storage, DEC_SEASON, date(2026, 12, 9))
+    counting = _CountingStorage(storage)
+    _run(storage, AT_0817, gh=701)
+    out = retention.run_retention(counting, AT_0817 + timedelta(minutes=2), 701, 1)
+    assert out.ran and not out.deferred and out.cutoff == RESET_DEC and out.state.reason is None
+    assert "deferred" not in _notes(storage, 701)["retention"]
+    assert set(storage.get_battles([nov_b.battle_id, dec_b.battle_id])) == {dec_b.battle_id}
+    assert counting.summary_reads == []
+
+
+def test_already_done_compares_the_reason():
+    def trace(reason):
+        return run_metrics(AT_JAN_0817, notes={"retention": {
+            "cutoff": "2026-12-07T08:00:00Z", "deferred": reason, "cutoff_calendar": "2027-01-04T08:00:00Z"}})
+
+    assert retention.already_done([trace("season_summary")], RESET_DEC, RESET_JAN, "season_summary")
+    assert not retention.already_done([trace("freeze")], RESET_DEC, RESET_JAN, "season_summary")
+    assert not retention.already_done([trace("season_summary")], RESET_DEC, RESET_JAN, "freeze")
+    assert not retention.already_done([trace("season_summary")], RESET_DEC, RESET_JAN)  # défaut : "freeze"
+    assert not retention.already_done([trace("season_summary")], RESET_DEC)
+    note = retention.retention_note(RESET_DEC, PurgeResult(0, 0, 0), RESET_JAN, "season_summary")
+    assert note["deferred"] == "season_summary" and note["cutoff_calendar"] == "2027-01-04T08:00:00Z"
