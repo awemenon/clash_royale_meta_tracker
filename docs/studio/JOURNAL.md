@@ -230,3 +230,4 @@
 | 2026-12-05 | Demande de l'humain : archivage des saisons. État relevé (purge de novembre le 10/12, archive brute complète, decks non conservés) ; proposition « bilan de saison » soumise (Q55, L99). Aucun lot lancé. |
 | 2026-12-05 | Q55 validée (D139). Lancés en parallèle : L100 (game-designer, spec du bilan de saison) et L101 (game-architect, étude technique). |
 | 2026-12-05 | L100 terminé : spec v2.16 (§10 bis bilan de saison, M49–M60). Relue ; écarts tranchés D140. L101 toujours en cours. |
+| 2026-12-06 | L101 coupé le 05/12 par la limite hebdomadaire d'API (rien d'écrit) ; relancé le 06/12 après la remise à zéro, avec la spec v2.16 et D140. |
