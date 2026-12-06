@@ -119,7 +119,7 @@
 | L102 | Spec v2.17 : D141 (M59 4a/4b, 1,5 Mo, rejeu seul chemin, jour avec données = jour valide, rejeu en flux, SHA-256 des archives) | game-designer | fait | `docs/GDD.md` v2.17 relue : Q56, Q57, Q63, Q64 fermées ; Q58–Q61 ouvertes (hypothèses de la spec), Q62 fermée et Q65 en attente de mesure (D142) |
 | L103 | ARCHITECTURE (règle d'horloge du rejeu §5.2, §11.1, pipeline v0.2.1), TASKS T60–T70, migration 5 `season_summary`, constantes de config | game-architect | fait | ARCHITECTURE §5.5, §6.3, §12 ; TASKS vague 13 ; migration 5 testée sur Postgres 16 local (agent) ; suite verte relancée par le director, 0 échec ; D143 |
 | L104 | Spec v2.18 : D143 (1)–(3) | game-designer | fait | `docs/GDD.md` v2.18 relue : M16 (deux modes de `--replay`), M50, M59 ; aucun chiffre publié changé |
-| L105 | T70 `db-size.yml` | gameplay-developer | en cours | D141, D143 |
+| L105 | T70 `db-size.yml` | gameplay-developer | fait (code) | `6938098` : workflow manuel, garde `main`, lecture seule ; tests de config verts (relancés par le director), essai sur Postgres 16 local ; reste : fusion sur `main` (accord de l'humain) puis lancements des 09/12 et 11/12 |
 | L106 | T60 rejeu de saison en flux, `--passage-clock` | gameplay-developer | en cours | D140, D143 |
 
 ## Prochaines étapes
