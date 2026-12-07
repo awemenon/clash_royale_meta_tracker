@@ -249,3 +249,5 @@
 | 2026-12-06 | PR #18 fusionnée (`949d1b0`) sur accord de l'humain. Branche repartie de `main`. Lancé : L114 (T66 workflow, D147 (2), jsonschema). T65+T67 ensuite, dans une PR séparée. |
 | 2026-12-06 | L114 terminé ; D148. En attente de l'accord de l'humain pour la PR 2 (workflow du bilan, sans T65). |
 | 2026-12-06 | Migration 5 (`season_summary`) appliquée par l'humain sur Supabase ; contrôle : 9 colonnes, RLS activée, 0 politique, `anon` sans lecture. |
+| 2026-12-07 | Top 10 du 05/12 (114,1 s) : Squelettes toujours n°1 (34,4 %) ; entrée d'Esprit de glace (n°10) ; sortie de Tornade (11e) ; Chevalier monte n°3 (+1, +2,5 pt), Boule de feu recule n°4 ; 37 785 decks (+11,5 %). |
+| 2026-12-07 | Top 10 du 06/12 (117,2 s) : Squelettes toujours n°1 (35,8 %, +1,4 pt) ; entrée de Bouliste (n°10) ; sortie d'Esprit de glace (12e) ; Boule de feu reprend la n°3 (+1, +2,6 pt), Chevalier n°4 ; 44 103 decks (+16,7 %). |
