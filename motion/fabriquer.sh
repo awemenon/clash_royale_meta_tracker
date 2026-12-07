@@ -38,9 +38,9 @@ print('cartes :',', '.join(c['name'] for c in cards))
 if en: print('ATTENTION nom français inconnu (ajouter dans motion/cartes.json) :',', '.join(en))
 if bad: print('ERREUR illustration manquante dans motion/portrait/img/ :',', '.join(bad)); sys.exit(1)
 PY
-# Voix (D133) : les répliques de la page sont lues par motion/voix.py (Top 10 seulement pour l'instant)
+# Voix (D133, D149) : les répliques de la page sont lues par motion/voix.py (Top 10 et Labo)
 VOIXJS=$DIR/voix_$D.js
-if [ "$EMISSION" = top10 ]; then
+if [ "$EMISSION" = top10 ] || [ "$EMISSION" = labo ]; then
   echo "window.VOIX = null;" > "$VOIXJS"
   node motion/outils.js lignes "$DIR/$PAGE?d=$D" > "$TMP/lignes.json"
   python3 -c "import piper, parselmouth" 2>/dev/null || pip install -q piper-tts praat-parselmouth   # parselmouth : relief (désactivé, D137)
