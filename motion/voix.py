@@ -23,8 +23,8 @@ VOIX = {
     # « Jessica » : diction presque naturelle (debit 0,9, rythme régulier), puis tout le son accéléré de 15 % (D135)
     "biche": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
               "relief": 1.0},   # 1 = intonation d'origine ; ×1,6 essayé puis retiré : nombres et rangs mal dits (D137)
-    # Tigre du Labo (D149) : « Pierre », la voix masculine du même modèle, même diction que la Biche
-    "tigre": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 1, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
+    # Tigre du Labo (D149) : « Tom » (choisi à l'écoute parmi Pierre, Tom, Gilles), même diction que la Biche
+    "tigre": {"modele": "fr/fr_FR/tom/medium/fr_FR-tom-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
               "relief": 1.0},
 }
 FPS = 30

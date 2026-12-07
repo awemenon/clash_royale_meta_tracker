@@ -55,8 +55,8 @@ motion/fabriquer.sh docteur <J>      # → motion/docteur/diagnostic_dr_moustach
 Extraire 3 ou 4 images (`ffmpeg -ss <t> -i <mp4> -frames:v 1 ...`) et les regarder : générique, une carte, classement.
 
 ## 4. Livrer
-- Commiter le `.js` de données et le `.mp4` (pas l'aperçu), message `motion/<top10|bourse>: vidéo du <J>`. Top 10 : commiter aussi `voix_<J>.js`.
-- Voix (Top 10, D133) : `motion/voix.py` lit chaque bulle avec Piper (voix « Jessica », diction D135 : débit 0,9 puis son accéléré de 15 %), télécharge le modèle au premier usage depuis huggingface.co (environnement : `huggingface.co` et `*.hf.co` autorisés) ; le texte oral (« Top disse », « numéro », « douzième ») s'affiche dans la sortie du script : le relire.
+- Commiter le `.js` de données et le `.mp4` (pas l'aperçu), message `motion/<top10|bourse>: vidéo du <J>`. Top 10 et Labo : commiter aussi `voix_<J>.js`.
+- Voix (Top 10 : la Biche, D133 ; Labo : le Tigre, voix « Tom », D149) : `motion/voix.py` lit chaque bulle avec Piper (voix « Jessica », diction D135 : débit 0,9 puis son accéléré de 15 %), télécharge le modèle au premier usage depuis huggingface.co (environnement : `huggingface.co` et `*.hf.co` autorisés) ; le texte oral (« Top disse », « numéro », « douzième ») s'affiche dans la sortie du script : le relire.
 - Ajouter une ligne dans `docs/studio/JOURNAL.md` (date, émission, faits marquants : nouvelle n°1, entrées, sorties).
 - Pousser sur la branche de travail ; sur `main` seulement si l'humain l'a demandé.
 - Envoyer la vidéo à l'humain avec un résumé de 3 lignes.

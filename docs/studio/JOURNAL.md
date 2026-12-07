@@ -251,3 +251,4 @@
 | 2026-12-06 | Migration 5 (`season_summary`) appliquée par l'humain sur Supabase ; contrôle : 9 colonnes, RLS activée, 0 politique, `anon` sans lecture. |
 | 2026-12-07 | Top 10 du 05/12 (114,1 s) : Squelettes toujours n°1 (34,4 %) ; entrée d'Esprit de glace (n°10) ; sortie de Tornade (11e) ; Chevalier monte n°3 (+1, +2,5 pt), Boule de feu recule n°4 ; 37 785 decks (+11,5 %). |
 | 2026-12-07 | Top 10 du 06/12 (117,2 s) : Squelettes toujours n°1 (35,8 %, +1,4 pt) ; entrée de Bouliste (n°10) ; sortie d'Esprit de glace (12e) ; Boule de feu reprend la n°3 (+1, +2,6 pt), Chevalier n°4 ; 44 103 decks (+16,7 %). |
+| 2026-12-07 | Labo de Démolition : voix du Tigre (« Tom », validée par l'humain) et texte oral distinct des bulles (D149). Labo du week-end 5–6/12 (92,9 s) : n°1 Géant (10,3 %), Bélier de combat (10,4 %), Fût à gobelins (10,7 %) ; aucune win condition ne gagne nettement plus que les autres ; 48 804 parties. |
