@@ -32,7 +32,20 @@ python3 -I - "$DATA" <<'PY'
 import json,sys,os
 d=json.loads(open(sys.argv[1]).read().split('=',1)[1].rstrip().rstrip(';'))
 cards=d.get('CARDS') or (d.get('up',[])+d.get('down',[])) or [c for f in d.get('FAMILLES',[]) for c in f['top']] or (d['ENIGME']['cards']+[d['SURCOTEE'],d['PRO'],d['EVO']] if 'ENIGME' in d else [])
-bad=[c['key'] for c in cards if not os.path.exists(f"motion/portrait/img/{c['key']}.png")]
+# Illustration absente : téléchargée depuis la source officielle (URL du catalogue de l'API), sans retouche
+import urllib.request
+cat={c['id']:c for c in json.load(open('data/cards/catalog.json'))['items']}
+kid={v['key']:int(k) for k,v in json.load(open('motion/cartes.json')).items()}
+for c in cards+d.get('OUT_OF_TOP',[]):
+    f=f"motion/portrait/img/{c['key']}.png"; cid=c.get('id') or kid.get(c['key'])
+    url=(cat.get(cid,{}).get('iconUrls') or {}).get('medium')
+    if os.path.exists(f) or not url: continue
+    try:
+        b=urllib.request.urlopen(url,timeout=30).read()
+        if b[:8]==b'\x89PNG\r\n\x1a\n': open(f,'wb').write(b); print('illustration téléchargée (à commiter) :',f)
+        else: print('illustration non publiée par la source officielle :',url)
+    except Exception as e: print('illustration non publiée par la source officielle :',c['key'],e)
+bad=[c['key'] for c in cards+d.get('OUT_OF_TOP',[]) if not os.path.exists(f"motion/portrait/img/{c['key']}.png")]
 en=[c['name'] for c in cards if not c.get('name_fr',True)]
 print('cartes :',', '.join(c['name'] for c in cards))
 if en: print('ATTENTION nom français inconnu (ajouter dans motion/cartes.json) :',', '.join(en))

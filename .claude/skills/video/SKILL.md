@@ -34,8 +34,9 @@ motion/fabriquer.sh curios <J> --apercu
 motion/fabriquer.sh docteur <J> --apercu
 ```
 Le script écrit `motion/<top10|bourse>/apercu_<J>.jpg` (une image par scène ; ignoré par git). Le relire :
-- **illustration manquante** → le script s'arrête : récupérer `motion/portrait/img/<clé>.png` (source officielle
-  `api-assets.clashroyale.com`, l'URL est dans `data/cards/catalog.json`), format 285 × 420 ;
+- **illustration manquante** → le script la télécharge lui-même depuis la source officielle (URL de `data/cards/catalog.json`,
+  `api-assets.clashroyale.com`, 285 × 420, sans retouche) : commiter le nouveau `motion/portrait/img/<clé>.png`. Si la source
+  répond 404 (carte pas encore publiée), le script s'arrête : demander l'image à l'humain ;
 - **« nom français inconnu »** → ajouter `"fr"` dans `motion/cartes.json` (noms officiels du jeu : traductions de
   RoyaleAPI `cr-api-data/docs/json/cards_i18n.json`, sinon demander à l'humain), puis relancer ;
 - **zone sûre TikTok** : rien d'important sous y ≈ 1480 (description) ni à droite de x ≈ 920 entre y 700 et 1480
