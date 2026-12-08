@@ -10,7 +10,7 @@ Les deux émissions sont décrites dans `docs/studio/DECISIONS.md` (D119). Tout 
 `motion/top10/jour.py` et `motion/bourse/semaine.py` lisent `data/snapshots/` ; les pages ne font que mettre en scène.
 
 ## 1. Vérifier que les données existent
-- **Top 10 du jour <J>** : `data/snapshots/<J>.json` et `<J−1>.json`. Le script refuse une journée non certifiée,
+- **Top 10 du jour <J>** : `data/snapshots/<J>.json` et `<J−1>.json`. Jour de changement de saison (premier lundi, invalide) : sur demande de l'humain seulement, `--fin-de-saison` (D151, tranche 0 h – 8 h). Le script refuse une journée non certifiée,
   invalide ou partielle : dans ce cas, ne pas forcer, prévenir l'humain.
 - **Labo <dimanche>** : snapshots du samedi et du dimanche, tous deux certifiés ; familles dans
   `motion/labo/familles.json` (choix éditorial D121, modifiable).

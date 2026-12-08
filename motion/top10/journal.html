@@ -259,7 +259,7 @@ function drawGen(u){
     g.save();g.translate(cx,cy+230);g.scale(ds,ds);g.rotate(-.04);g.globalAlpha=clamp(da*1.5);
     rr(-dw/2,-40,dw,80,40);g.fillStyle=P.ink;g.fill();g.lineWidth=4;g.strokeStyle=P.gold;g.stroke();
     text(dl,0,16,{size:46,weight:800,color:P.white,align:"center",spacing:2});g.restore();}
-  text("les cartes les plus jouées du Top 1000",cx,cy+330,{size:36,weight:600,color:P.white,align:"center"});
+  text(PT?`rush final de la saison · ${HRS}`:"les cartes les plus jouées du Top 1000",cx,cy+330,{size:36,weight:600,color:P.white,align:"center"});
 }
 function sceneGenerique(u,D,T){
   const o=eIO(p(u,D-1.1,D));
@@ -282,12 +282,20 @@ function sceneIntro(u,D,T){
   bug();
   biche(u>D-1.1?"clin":"neutre",T,spk("intro",INTRO_SAY,u,u>1.2&&u<D-1.2));
   bubble(L.intro,330,990,SAFE_R-330,SOLO.mouth,p(u,1.1,1.4));
-  lowerThird("LE TOP 10 DU JOUR",DLONG(J.DAY),"Top 1000 mondial · Path of Legends",p(u,.4,.9));
+  lowerThird(PT?"SPÉCIAL FIN DE SAISON":"LE TOP 10 DU JOUR",DLONG(J.DAY),PT?`Top 1000 · ${HRS} (UTC) : dernières heures de la saison, journée incomplète`:"Top 1000 mondial · Path of Legends",p(u,.4,.9));
 }
 const OUT_T=7.4;   // début des sorties du Top 10 dans le résumé
+// Journée de changement de saison (D151) : seulement la tranche 00 h – 8 h, fin de la saison précédente (« rush final »).
+const PT=J.PARTIAL, HRS=PT?`0 h – ${PT.hours} h`:"", RUSH=PT?`Rush final de la saison · ${DSHORT(J.DAY)}, ${HRS} (UTC)`:"";
 // Les chiffres du jour, en fin de résumé (D150) : parties et decks, avec l'évolution sur la veille (même calcul qu'avant).
 function chiffres(v){
   const s=SCR,CX=s.x+s.w/2,a=p(v,.1,.6);
+  if(PT){ // tranche de quelques heures : decks seulement (le nombre de parties de la tranche n'est pas connu), pas d'évolution (24 h ≠ 8 h)
+    text(`LE ${DSHORT(J.DAY).toUpperCase()}, DE 0 H À ${PT.hours} H`,CX,s.y+60,{size:28,weight:700,color:MUTED,align:"center",spacing:3,alpha:a});
+    g.save();g.shadowColor=GOLD;g.shadowBlur=40;text(nfr(J.SIDES*eOut(p(v,.2,1.8))),CX,s.y+200,{size:130,weight:900,color:GOLD,align:"center",font:"Inter Display",alpha:a});g.restore();
+    text("DECKS JOUÉS",CX,s.y+255,{size:38,weight:800,align:"center",spacing:8,alpha:a});
+    text("en plein rush final de la saison",CX,s.y+305,{size:28,weight:600,color:MUTED,align:"center",alpha:p(v,1,1.5)});
+    return;}
   text(`LE ${DSHORT(J.DAY).toUpperCase()}, ON A COLLECTÉ`,CX,s.y+52,{size:26,weight:700,color:MUTED,align:"center",spacing:3,alpha:a});
   g.save();g.shadowColor="#5d7bff";g.shadowBlur=40;text(nfr(J.BATTLES*eOut(p(v,.2,1.6))),CX,s.y+152,{size:104,weight:900,align:"center",font:"Inter Display",alpha:a});g.restore();
   text("PARTIES",CX,s.y+194,{size:34,weight:800,color:GOLD,align:"center",spacing:10,alpha:a});
@@ -332,7 +340,7 @@ function sceneRecap(u,D,T){
     text(O.length?(O.length>1?"SORTENT DU TOP 10":"SORT DU TOP 10"):"AUCUNE SORTIE DU TOP 10",CXs,V.y+40,{size:34,weight:900,align:"center",color:MOVE.down.color,font:"Inter Display",alpha:oa,spacing:2});
     const ch=170,cw=ch*285/420,gap=60,n=O.length,x1=CXs-(n*cw+(n-1)*gap)/2;
     O.forEach((o,i)=>{const a=eBack(p(u,OUT_T+.5+i*.3,OUT_T+1+i*.3));if(a<=0)return;const cx=x1+cw/2+i*(cw+gap),cy=V.y+160;
-      g.save();g.translate(cx,cy);g.scale(a,a);g.rotate(i%2?.05:-.05);g.globalAlpha=.75;g.drawImage(IMG["card_"+o.key],-cw/2,-ch/2,cw,ch);g.restore();
+      g.save();g.translate(cx,cy);g.scale(a,a);g.rotate(i%2?.05:-.05);g.globalAlpha*=.75;g.drawImage(IMG["card_"+o.key],-cw/2,-ch/2,cw,ch);g.restore();
       text(o.name,cx,cy+ch/2+34,{size:26,weight:800,align:"center",maxW:cw+gap-10,alpha:clamp(a)});
       sym("down",cx-62,cy+ch/2+60,15,MOVE.down.color);
       text(`n°${o.prev_rank} → ${o.rank}e`,cx-44,cy+ch/2+66,{size:22,weight:800,color:MOVE.down.color,alpha:clamp(a)});});}
@@ -345,7 +353,7 @@ function sceneRecap(u,D,T){
   if(u<Math.max(3.2,.5+vd("rec1")+.4)) bubble(L.rec1,330,990,SAFE_R-330,SOLO.mouth,p(u,.5,.8));
   else if(u>=NUM_T) bubble(L.recnum,330,990,SAFE_R-330,SOLO.mouth,p(u,NUM_T+.2,NUM_T+.5));
   else if(u>=OUT_T) bubble(L.recout,330,990,SAFE_R-330,SOLO.mouth,p(u,OUT_T,OUT_T+.3));
-  if(u>=NUM_T){lowerThird("LES CHIFFRES DU JOUR",`${nfr(J.SIDES)} decks joués`,`${nfr(J.BATTLES)} parties · évolution par rapport au ${DSHORT(J.PREV)}`,1);return;}
+  if(u>=NUM_T){lowerThird("LES CHIFFRES DU JOUR",`${nfr(J.SIDES)} decks joués`,PT?`de 0 h à ${PT.hours} h (UTC) · journée incomplète`:`${nfr(J.BATTLES)} parties · évolution par rapport au ${DSHORT(J.PREV)}`,1);return;}
   const outs=J.OUT_OF_TOP.length?`Sortent du Top 10 : ${J.OUT_OF_TOP.map(o=>`${o.name} (${o.rank}e)`).join(", ")}`:"aucune sortie du Top 10";
   lowerThird("LE CLASSEMENT",`Top 10 du ${DSHORT(J.DAY)}`,`places gagnées / perdues depuis le ${DSHORT(J.PREV)} · ${outs}`,p(u,.1,.55));
 }
@@ -354,7 +362,8 @@ function sceneOutro(u,D,T){
   g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,6);g.clip();g.save();wipe(u);
   const XL=SCR.x+50;
   text("SOURCES & MÉTHODE",XL,SCR.y+70,{size:34,weight:900,color:GOLD,spacing:3,font:"Inter Display"});
-  ["Données : API officielle Clash Royale",`Top 1000 mondial · Path of Legends · ${DLONG(J.DAY)}`,`${nfr(J.BATTLES)} parties · ${nfr(J.SIDES)} decks joués`,
+  ["Données : API officielle Clash Royale",PT?`Top 1000 · ${DLONG(J.DAY)}, ${HRS} (UTC) : fin de saison`:`Top 1000 mondial · Path of Legends · ${DLONG(J.DAY)}`,
+   PT?`${nfr(J.SIDES)} decks joués · journée incomplète (changement de saison)`:`${nfr(J.BATTLES)} parties · ${nfr(J.SIDES)} decks joués`,
    "Pourcentages pondérés : un joueur très actif ne pèse pas plus",
    "Gris (●) : variation dans la marge d'incertitude (95 %)","Contenu de fan, non affilié à Supercell ni approuvé par Supercell"]
    .forEach((l,i)=>text(l,XL,SCR.y+130+i*50,{size:25,weight:500,color:i===5?MUTED:TXT,alpha:p(u,.3+i*.12,.6+i*.12),maxW:SAFE_R-XL-20}));
@@ -388,7 +397,9 @@ function dit(c){const rm=c.v.rank,pl=plur(c.name),n=c.name,V=(a,b)=>pl?b:a,r=c.r
 
 // ---- Répliques : bulle (lue à l'écran) et phrase dite ----
 const L={}, OUTS=J.OUT_OF_TOP||[], nm=o=>`${o.name} (${o.rank}e)`;
-L.intro=line("intro",[K("Bonjour à tous, et bienvenue au "),Au("Top 10 du jour"),K(" ! Voici les cartes les plus jouées le "),Au(DSHORT(J.DAY)),K(".")],
+L.intro=PT?line("intro",[K("Spécial "),Au("rush final"),K(" ! Les cartes du Top 1000 dans les "),Au(`${PT.hours} dernières heures`),K(" de la saison.")],
+  `Bonjour à tous ! Aujourd'hui, un Top 10 spécial ! Le ${DSHORT(J.DAY)} au matin, c'était le rush final de la saison. ${PT.hours} dernières heures pour décrocher le top 1 ! Alors, avec quelles cartes ?`)
+ :line("intro",[K("Bonjour à tous, et bienvenue au "),Au("Top 10 du jour"),K(" ! Voici les cartes les plus jouées le "),Au(DSHORT(J.DAY)),K(".")],
   `Bonjour à tous ! Et bienvenue au Top 10 du jour ! Aujourd'hui, on regarde les cartes les plus jouées le ${DSHORT(J.DAY)}.`);
 // Plus de présentation de la méthode en début d'émission (D150) : les chiffres du jour passent dans le résumé final.
 for(let r=10;r>=1;r--) L["card"+r]=line("card"+r,quote(CARDS[r-1]),dit(CARDS[r-1]));
@@ -399,9 +410,11 @@ L.recout=line("recout",OUTS.length?[K(OUTS.length>1?"Quittent le Top 10 : ":"Qui
   OUTS.length?`Et côté sorties ? On dit au revoir à ${OUTS.map((o,i)=>(i&&i===OUTS.length-1?"et à ":i?"à ":"")+auRevoir(o,i)).join(", ")} !`
   :"Et côté sorties ? Personne ! Le Top 10 ne perd aucune carte aujourd'hui.");
 L.outro=line("outro",[K("C'est tout pour aujourd'hui ! "),Au("À demain"),K(" pour un nouveau Top 10.")],
-  "Et c'est tout pour aujourd'hui ! On se retrouve demain, pour un nouveau Top 10. Salut !");
+  PT?"Et c'est tout pour ce rush final ! Demain, place à la nouvelle saison, dans un nouveau Top 10. Salut !"
+  :"Et c'est tout pour aujourd'hui ! On se retrouve demain, pour un nouveau Top 10. Salut !");
 {const d=J.SIDES-J.PREV_SIDES,r=Math.round(Math.abs(d)/J.PREV_SIDES*100);
- L.recnum=line("recnum",[K(`Le ${DSHORT(J.DAY)} : `),Au(`${nfr(J.BATTLES)} parties`),K(" et "),Au(`${nfr(J.SIDES)} decks`),K(" du Top 1000 !")],
+ L.recnum=PT?line("recnum",[K(`En ${PT.hours} h : `),Au(`${nfr(J.SIDES)} decks`),K(" du Top 1000, en plein rush final !")],
+  `Et côté chiffres ? En ${PT.hours} heures seulement, ${nfr(J.SIDES)} decks du Top 1000 ! Ça s'est battu jusqu'au bout.`):line("recnum",[K(`Le ${DSHORT(J.DAY)} : `),Au(`${nfr(J.BATTLES)} parties`),K(" et "),Au(`${nfr(J.SIDES)} decks`),K(" du Top 1000 !")],
   `Et côté chiffres ? On a épluché ${nfr(J.BATTLES)} parties du Top 1000 ! Soit ${nfr(J.SIDES)} decks`+
   (r>=1?`, ${r} % de ${d>0?"plus":"moins"} que la veille.`:`, autant que la veille.`));}
 window.LINES=LINES;
