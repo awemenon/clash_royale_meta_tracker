@@ -36,15 +36,20 @@ cards=d.get('CARDS') or (d.get('up',[])+d.get('down',[])) or [c for f in d.get('
 import urllib.request
 cat={c['id']:c for c in json.load(open('data/cards/catalog.json'))['items']}
 kid={v['key']:int(k) for k,v in json.load(open('motion/cartes.json')).items()}
+PROV='motion/portrait/img/PROVISOIRES.txt'   # images provisoires : on retente la source officielle à chaque fois
+prov={l.split()[0] for l in open(PROV) if l.strip() and not l.startswith('#')} if os.path.exists(PROV) else set()
 for c in cards+d.get('OUT_OF_TOP',[]):
     f=f"motion/portrait/img/{c['key']}.png"; cid=c.get('id') or kid.get(c['key'])
     url=(cat.get(cid,{}).get('iconUrls') or {}).get('medium')
-    if os.path.exists(f) or not url: continue
+    if (os.path.exists(f) and c['key'] not in prov) or not url: continue
     try:
         b=urllib.request.urlopen(url,timeout=30).read()
-        if b[:8]==b'\x89PNG\r\n\x1a\n': open(f,'wb').write(b); print('illustration téléchargée (à commiter) :',f)
+        if b[:8]==b'\x89PNG\r\n\x1a\n':
+            open(f,'wb').write(b); print('illustration officielle téléchargée (à commiter) :',f)
+            if c['key'] in prov:
+                prov.discard(c['key']); open(PROV,'w').writelines(l for l in open(PROV).readlines() if not l.startswith(c['key']+' '))
         else: print('illustration non publiée par la source officielle :',url)
-    except Exception as e: print('illustration non publiée par la source officielle :',c['key'],e)
+    except Exception as e: print('illustration non publiée par la source officielle' + (' (provisoire gardée)' if c['key'] in prov else ''),':',c['key'],e)
 bad=[c['key'] for c in cards+d.get('OUT_OF_TOP',[]) if not os.path.exists(f"motion/portrait/img/{c['key']}.png")]
 en=[c['name'] for c in cards if not c.get('name_fr',True)]
 print('cartes :',', '.join(c['name'] for c in cards))
