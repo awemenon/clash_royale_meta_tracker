@@ -124,7 +124,9 @@ function bubble(segs,x,y,w,tail,a=1,size=40){
 
 // ---- Phrases de la Biche (modèles remplis avec les données) ----
 const K=s=>[s,P.ink], Gd=s=>[s,"#1f9d55"], Rd=s=>[s,"#c0392b"], Au=s=>[s,"#b8860b"];
-function quote(c){const rm=c.v.rank,pl=/s$/.test(c.name);
+// Pluriel : le premier mot décide (« Squelettes », « Flèches » ; « Roi des barbares », « Hutte de gobelins » restent au singulier).
+const plur=n=>/^[^ ]*s$/i.test(n.split(" ")[0]);
+function quote(c){const rm=c.v.rank,pl=plur(c.name);
   if(rm.kind==="new") return [K("Nouvelle entrée : "),Au(c.name),K(` directement n°${c.rank} !`)];
   if(c.rank===1&&rm.kind==="flat") return [Au(c.name),K(pl?" gardent la couronne !":" garde la couronne !")];
   if(c.rank===1) return [Au(c.name),K(pl?" prennent la tête du classement !":" prend la tête du classement !")];
@@ -282,32 +284,26 @@ function sceneIntro(u,D,T){
   bubble(L.intro,330,990,SAFE_R-330,SOLO.mouth,p(u,1.1,1.4));
   lowerThird("LE TOP 10 DU JOUR",DLONG(J.DAY),"Top 1000 mondial · Path of Legends",p(u,.4,.9));
 }
-function sceneContext(u,D,T){
-  const CX=SCR.x+SCR.w/2;  // centré sur l'écran ; bloc resserré pour rester au-dessus des oreilles de la Biche
-  g.drawImage(IMG.plateau,0,0,W,H);screenBase();
-  g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,6);g.clip();g.save();wipe(u);
-  const s=SCR,a=p(u,.2,.7);
-  text(`LE ${DSHORT(J.DAY).toUpperCase()}, ON A COLLECTÉ`,CX,s.y+52,{size:26,weight:700,color:MUTED,align:"center",spacing:3,alpha:a});
-  g.save();g.shadowColor="#5d7bff";g.shadowBlur=40;text(nfr(J.BATTLES*eOut(p(u,.3,2))),CX,s.y+152,{size:104,weight:900,align:"center",font:"Inter Display",alpha:a});g.restore();
-  text("PARTIES",CX,s.y+194,{size:34,weight:800,color:GOLD,align:"center",spacing:10,alpha:a});
-  {const d=J.BATTLES-J.PREV_BATTLES,k=d>0?"up":d<0?"down":"flat";movePill(k,`${dint(d)} · ${d>=0?"+":"−"}${fr(Math.abs(d)/J.PREV_BATTLES*100)} %`,CX,s.y+238,{size:26,alpha:eOut(p(u,1.4,1.8))});}
-  const c2=CTX2, b=p(u,c2-.2,c2+.4);
-  g.save();g.shadowColor=GOLD;g.shadowBlur=40;text(nfr(J.SIDES*eOut(p(u,c2-.1,c2+1.4))),CX,s.y+352,{size:104,weight:900,color:GOLD,align:"center",font:"Inter Display",alpha:b});g.restore();
-  text("DECKS JOUÉS",CX,s.y+394,{size:34,weight:800,align:"center",spacing:8,alpha:b});
-  {const d=J.SIDES-J.PREV_SIDES,k=d>0?"up":d<0?"down":"flat";movePill(k,`${dint(d)} · ${d>=0?"+":"−"}${fr(Math.abs(d)/J.PREV_SIDES*100)} %`,CX,s.y+440,{size:26,alpha:eOut(p(u,c2+1.2,c2+1.6))});}
-  g.restore();g.restore();
-  bug();
-  biche("neutre",T,u<c2-.2?spk("ctx1",.5,u,u>.6&&u<3.4):spk("ctx2",c2,u,u>c2+.1&&u<D-.6));
-  if(u<c2-.2) bubble(L.ctx1,330,990,SAFE_R-330,SOLO.mouth,p(u,.5,.8));
-  else bubble(L.ctx2,330,990,SAFE_R-330,SOLO.mouth,p(u,c2,c2+.3));
-  lowerThird("LES CHIFFRES DU JOUR",`${nfr(J.SIDES)} decks joués`,`évolution par rapport au ${DSHORT(J.PREV)}`,1);
-}
 const OUT_T=7.4;   // début des sorties du Top 10 dans le résumé
+// Les chiffres du jour, en fin de résumé (D150) : parties et decks, avec l'évolution sur la veille (même calcul qu'avant).
+function chiffres(v){
+  const s=SCR,CX=s.x+s.w/2,a=p(v,.1,.6);
+  text(`LE ${DSHORT(J.DAY).toUpperCase()}, ON A COLLECTÉ`,CX,s.y+52,{size:26,weight:700,color:MUTED,align:"center",spacing:3,alpha:a});
+  g.save();g.shadowColor="#5d7bff";g.shadowBlur=40;text(nfr(J.BATTLES*eOut(p(v,.2,1.6))),CX,s.y+152,{size:104,weight:900,align:"center",font:"Inter Display",alpha:a});g.restore();
+  text("PARTIES",CX,s.y+194,{size:34,weight:800,color:GOLD,align:"center",spacing:10,alpha:a});
+  {const d=J.BATTLES-J.PREV_BATTLES,k=d>0?"up":d<0?"down":"flat";movePill(k,`${dint(d)} · ${d>=0?"+":"−"}${fr(Math.abs(d)/J.PREV_BATTLES*100)} %`,CX,s.y+238,{size:26,alpha:eOut(p(v,1.2,1.6))});}
+  const b=p(v,.8,1.3);
+  g.save();g.shadowColor=GOLD;g.shadowBlur=40;text(nfr(J.SIDES*eOut(p(v,.9,2.3))),CX,s.y+352,{size:104,weight:900,color:GOLD,align:"center",font:"Inter Display",alpha:b});g.restore();
+  text("DECKS JOUÉS",CX,s.y+394,{size:34,weight:800,align:"center",spacing:8,alpha:b});
+  {const d=J.SIDES-J.PREV_SIDES,k=d>0?"up":d<0?"down":"flat";movePill(k,`${dint(d)} · ${d>=0?"+":"−"}${fr(Math.abs(d)/J.PREV_SIDES*100)} %`,CX,s.y+440,{size:26,alpha:eOut(p(v,2,2.4))});}
+}
 function sceneRecap(u,D,T){
   // Classement complet qui défile dans l'écran du studio (n°1 → n°10), au-dessus de la tête de la Biche
   g.drawImage(IMG.plateau,0,0,W,H);screenBase();
   const s=SCR, CXs=s.x+s.w/2;
   g.save();rr(s.x,s.y,s.w,s.h,6);g.clip();g.save();wipe(u);
+  const nf=1-p(u,NUM_T,NUM_T+.4);   // titre et sorties s'effacent pour laisser place aux chiffres du jour
+  g.save();g.globalAlpha=nf;
   text("LE CLASSEMENT",CXs,s.y+62,{size:52,weight:900,align:"center",font:"Inter Display",alpha:p(u,.2,.6)});
   text(`Part des decks du Top 1000 · ${DSHORT(J.DAY)} · ${nfr(J.SIDES)} decks`,CXs,s.y+96,{size:22,weight:500,color:MUTED,align:"center",alpha:p(u,.3,.7)});
   // fenêtre de défilement : sous le titre, au-dessus des oreilles de la Biche (y < 736)
@@ -340,12 +336,16 @@ function sceneRecap(u,D,T){
       text(o.name,cx,cy+ch/2+34,{size:26,weight:800,align:"center",maxW:cw+gap-10,alpha:clamp(a)});
       sym("down",cx-62,cy+ch/2+60,15,MOVE.down.color);
       text(`n°${o.prev_rank} → ${o.rank}e`,cx-44,cy+ch/2+66,{size:22,weight:800,color:MOVE.down.color,alpha:clamp(a)});});}
+  g.restore();
+  if(u>NUM_T) chiffres(u-NUM_T);
   g.restore();g.restore();
   bug();
   const O=J.OUT_OF_TOP;
-  biche(u>D-1.4?"clin":(O.length&&u>OUT_T&&u<OUT_T+.6?"desolee":"neutre"),T,u<OUT_T?spk("rec1",.5,u,u>.6&&u<2.8):spk("recout",OUT_T+.6,u,u>OUT_T+.6&&u<D-1.6));
+  biche(u>D-1.4?"clin":(O.length&&u>OUT_T&&u<OUT_T+.6?"desolee":"neutre"),T,u<OUT_T?spk("rec1",.5,u,u>.6&&u<2.8):u<NUM_T?spk("recout",OUT_T+.6,u,u>OUT_T+.6&&u<NUM_T-.2):spk("recnum",NUM_T+.4,u,u>NUM_T+.4&&u<D-1.6));
   if(u<Math.max(3.2,.5+vd("rec1")+.4)) bubble(L.rec1,330,990,SAFE_R-330,SOLO.mouth,p(u,.5,.8));
+  else if(u>=NUM_T) bubble(L.recnum,330,990,SAFE_R-330,SOLO.mouth,p(u,NUM_T+.2,NUM_T+.5));
   else if(u>=OUT_T) bubble(L.recout,330,990,SAFE_R-330,SOLO.mouth,p(u,OUT_T,OUT_T+.3));
+  if(u>=NUM_T){lowerThird("LES CHIFFRES DU JOUR",`${nfr(J.SIDES)} decks joués`,`${nfr(J.BATTLES)} parties · évolution par rapport au ${DSHORT(J.PREV)}`,1);return;}
   const outs=J.OUT_OF_TOP.length?`Sortent du Top 10 : ${J.OUT_OF_TOP.map(o=>`${o.name} (${o.rank}e)`).join(", ")}`:"aucune sortie du Top 10";
   lowerThird("LE CLASSEMENT",`Top 10 du ${DSHORT(J.DAY)}`,`places gagnées / perdues depuis le ${DSHORT(J.PREV)} · ${outs}`,p(u,.1,.55));
 }
@@ -374,7 +374,7 @@ const environ=x=>{const v=x*100,f=Math.floor(v);return v-f<.5?`un peu plus de ${
 const places=k=>`${k} place${k>1?"s":""}`;
 // Ponctuation au service du ton (D138) : « ! » pour l'entrain, « ? » pour une montée (question puis réponse),
 // phrases courtes ; jamais de ponctuation au milieu d'un nombre ou d'un rang (diction des chiffres intacte).
-function dit(c){const rm=c.v.rank,pl=/s$/.test(c.name),n=c.name,V=(a,b)=>pl?b:a,r=c.rank,sa=pl?"leur":"sa";
+function dit(c){const rm=c.v.rank,pl=plur(c.name),n=c.name,V=(a,b)=>pl?b:a,r=c.rank,sa=pl?"leur":"sa";
   if(rm.kind==="new") return pick([`Grosse surprise ! ${n} ${V("fait","font")} son entrée, directement à la ${r}e place !`,
     `Ça bouge ! ${n} ${V("débarque","débarquent")} dans le Top 10, directement à la ${r}e place !`],r);
   if(r===1&&rm.kind==="flat") return `Et qui garde la couronne ? ${n}, encore et toujours ! Avec ${environ(c.usage)} des decks.`;
@@ -390,10 +390,7 @@ function dit(c){const rm=c.v.rank,pl=/s$/.test(c.name),n=c.name,V=(a,b)=>pl?b:a,
 const L={}, OUTS=J.OUT_OF_TOP||[], nm=o=>`${o.name} (${o.rank}e)`;
 L.intro=line("intro",[K("Bonjour à tous, et bienvenue au "),Au("Top 10 du jour"),K(" ! Voici les cartes les plus jouées le "),Au(DSHORT(J.DAY)),K(".")],
   `Bonjour à tous ! Et bienvenue au Top 10 du jour ! Aujourd'hui, on regarde les cartes les plus jouées le ${DSHORT(J.DAY)}.`);
-L.ctx1=line("ctx1",[K(`Le ${DSHORT(J.DAY)}, on a analysé `),Au(`${nfr(J.BATTLES)} parties`),K(" du Top 1000 !")],
-  `Pour ça ? On a épluché ${nfr(J.BATTLES)} parties du Top 1000 !`);
-L.ctx2=line("ctx2",[K("Entre deux joueurs du Top 1000, une partie compte "),Au("2 decks"),K(" ; contre un autre joueur, 1 seul.")],
-  `Et quand deux joueurs du Top 1000 s'affrontent, on compte les deux decks. Résultat : ${nfr(J.SIDES)} decks !`);
+// Plus de présentation de la méthode en début d'émission (D150) : les chiffres du jour passent dans le résumé final.
 for(let r=10;r>=1;r--) L["card"+r]=line("card"+r,quote(CARDS[r-1]),dit(CARDS[r-1]));
 L.rec1=line("rec1",[K("Et voici le "),Au("classement complet"),K(" !")],"Et maintenant ? Le classement complet !");
 const auRevoir=(o,i)=>i?`${o.name}, ${o.rank}e`:`${o.name}, qui tombe ${o.rank}e`;
@@ -403,18 +400,21 @@ L.recout=line("recout",OUTS.length?[K(OUTS.length>1?"Quittent le Top 10 : ":"Qui
   :"Et côté sorties ? Personne ! Le Top 10 ne perd aucune carte aujourd'hui.");
 L.outro=line("outro",[K("C'est tout pour aujourd'hui ! "),Au("À demain"),K(" pour un nouveau Top 10.")],
   "Et c'est tout pour aujourd'hui ! On se retrouve demain, pour un nouveau Top 10. Salut !");
+{const d=J.SIDES-J.PREV_SIDES,r=Math.round(Math.abs(d)/J.PREV_SIDES*100);
+ L.recnum=line("recnum",[K(`Le ${DSHORT(J.DAY)} : `),Au(`${nfr(J.BATTLES)} parties`),K(" et "),Au(`${nfr(J.SIDES)} decks`),K(" du Top 1000 !")],
+  `Et côté chiffres ? On a épluché ${nfr(J.BATTLES)} parties du Top 1000 ! Soit ${nfr(J.SIDES)} decks`+
+  (r>=1?`, ${r} % de ${d>0?"plus":"moins"} que la veille.`:`, autant que la veille.`));}
 window.LINES=LINES;
 // Début de chaque réplique dans sa scène ; la scène dure au moins le temps de la réplique.
-const INTRO_SAY=1.1, CARD_SAY=1.9, CTX2=Math.max(3.8,.5+vd("ctx1")+.4);
+const INTRO_SAY=1.1, CARD_SAY=1.9, NUM_T=OUT_T+.6+vd("recout")+.8;
 
 // ---- Déroulé ----
 const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
 const VOICE=[];const say=(id,u0)=>VOICE.push({id,t:T0+u0});
 say("intro",4+INTRO_SAY);
 add(sceneGenerique,4);add(sceneIntro,Math.max(6,INTRO_SAY+vd("intro")+1.4));
-say("ctx1",.5);say("ctx2",CTX2);add(sceneContext,Math.max(8,CTX2+vd("ctx2")+.8));
 for(let r=10;r>=1;r--){say("card"+r,CARD_SAY);add(sceneCard,Math.max(r<=3?6.5:5,CARD_SAY+vd("card"+r)+1.3),CARDS[r-1]);}
-say("rec1",.5);say("recout",OUT_T+.6);add(sceneRecap,Math.max(OUT_T+5,OUT_T+.6+vd("recout")+1.8));
+say("rec1",.5);say("recout",OUT_T+.6);say("recnum",NUM_T+.4);add(sceneRecap,Math.max(NUM_T+5,NUM_T+.4+vd("recnum")+1.8));
 say("outro",.5);add(sceneOutro,Math.max(6,.5+vd("outro")+2.6));
 const T_END=T0;
 const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
