@@ -21,3 +21,6 @@ motion/*/apercu_*.jpg
 
 # modèles de voix Piper (téléchargés au premier usage par motion/voix.py)
 motion/voix/modeles/
+
+# archive brute téléchargée par motion/pionniers/jour.py
+motion/pionniers/cache/

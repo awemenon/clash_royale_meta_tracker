@@ -18,6 +18,8 @@ Les deux émissions sont décrites dans `docs/studio/DECISIONS.md` (D119). Tout 
   finir ; **mardi** : Flash de la semaine du lundi au dimanche qui vient de finir. Les deux prennent la date du dimanche.
 - **Curios <J>** (`--evo ID` pour choisir la carte de la bizarrerie « évolution ») : snapshot du jour J (fenêtre « saison » = mois de jeu jusqu'à J). En fin de mois, prendre le dernier
   jour de la saison (veille du premier lundi). Paires choisies par règles fixes (`motion/curios/mois.py`), réponses à la fin.
+- **Pionniers <J>** (D152, début de saison, tant que le Top 1000 n'est pas valide) : `motion/fabriquer.sh pionniers <J>` ;
+  lit l'archive brute de la collecte (releases du dépôt, via `gh api`), refuse si la nouveauté a moins de 30 decks.
 - **Diagnostic <J>** (D130, mi-saison) : snapshot du jour J. Écrire d'abord `motion/docteur/ordonnances/<J>.json`
   (3 nerfs, 2 buffs : carte, levier, valeur, motif) en choisissant parmi les candidats que liste le script (il refuse
   une carte hors règle) ; antécédents sourcés dans `motion/docteur/historique.json`. Choix éditorial : le proposer à

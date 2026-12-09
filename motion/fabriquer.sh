@@ -4,6 +4,7 @@
 #   motion/fabriquer.sh flash <AAAA-MM-JJ> [--apercu] [--a-suivre ID,ID]    « Flash Bourse du Méta » (semaine finissant ce jour)
 #   motion/fabriquer.sh labo <dimanche AAAA-MM-JJ> [--apercu]               « Le Labo de Démolition » (week-end samedi + dimanche)
 #   motion/fabriquer.sh curios <AAAA-MM-JJ> [--apercu] [--evo ID]                    « Les Bizarreries du mois » (mois de jeu jusqu'à ce jour)
+#   motion/fabriquer.sh pionniers <AAAA-MM-JJ> [--apercu]                   « Les Pionniers de la saison » (D152, début de saison, la Biche)
 #   motion/fabriquer.sh docteur <AAAA-MM-JJ> [--apercu]                    « Le Diagnostic du Dr Moustache » (mi-saison ; ordonnance dans motion/docteur/ordonnances/<date>.json)
 # --apercu : données + contrôles + planche d'aperçu seulement (pas de rendu, ~15 s).
 # Sortie : motion/top10/top10_du_jour_<date>.mp4, motion/bourse/flash_bourse_<date>.mp4 ou motion/labo/labo_demolition_<date>.mp4 (≈ 3 min de rendu).
@@ -24,7 +25,9 @@ case "$EMISSION" in
          python3 -I motion/curios/mois.py "$D" ${EVO:+--evo "$EVO"} > "$DATA";;
   docteur) DIR=motion/docteur; PAGE=docteur.html; DATA=$DIR/diagnostic_$D.js; OUT=$DIR/diagnostic_dr_moustache_$D.mp4
          python3 -I motion/docteur/diagnostic.py "$D" > "$DATA";;
-  *) echo "émission inconnue : $EMISSION (top10 | flash | labo | curios | docteur)"; exit 2;;
+  pionniers) DIR=motion/pionniers; PAGE=pionniers.html; DATA=$DIR/jour_$D.js; OUT=$DIR/pionniers_$D.mp4
+         python3 -I motion/pionniers/jour.py "$D" > "$DATA";;
+  *) echo "émission inconnue : $EMISSION (top10 | flash | labo | curios | docteur | pionniers)"; exit 2;;
 esac
 echo "données : $DATA"
 # Contrôles : illustration présente pour chaque carte, nom français connu (sinon nom anglais de l'API à l'écran)
@@ -56,9 +59,9 @@ print('cartes :',', '.join(c['name'] for c in cards))
 if en: print('ATTENTION nom français inconnu (ajouter dans motion/cartes.json) :',', '.join(en))
 if bad: print('ERREUR illustration manquante dans motion/portrait/img/ :',', '.join(bad)); sys.exit(1)
 PY
-# Voix (D133, D149) : les répliques de la page sont lues par motion/voix.py (Top 10 et Labo)
+# Voix (D133, D149) : les répliques de la page sont lues par motion/voix.py (Top 10, Labo, Pionniers)
 VOIXJS=$DIR/voix_$D.js
-if [ "$EMISSION" = top10 ] || [ "$EMISSION" = labo ]; then
+if [ "$EMISSION" = top10 ] || [ "$EMISSION" = labo ] || [ "$EMISSION" = pionniers ]; then
   echo "window.VOIX = null;" > "$VOIXJS"
   node motion/outils.js lignes "$DIR/$PAGE?d=$D" > "$TMP/lignes.json"
   python3 -c "import piper, parselmouth" 2>/dev/null || pip install -q piper-tts praat-parselmouth   # parselmouth : relief (désactivé, D137)

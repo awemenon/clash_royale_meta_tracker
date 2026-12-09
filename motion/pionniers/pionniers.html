@@ -1,0 +1,338 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Les Pionniers de la saison</title>
+<style>html,body{margin:0;background:#0d1a2e;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Date des données : ?d=AAAA-MM-JJ ; charge jour_<date>.js (motion/pionniers/jour.py) et voix_<date>.js (motion/voix.py).
+window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-12-08";
+document.write('<script src="jour_'+window.DATE+'.js"><\/script><script src="voix_'+window.DATE+'.js"><\/script>');
+</script>
+<script>
+// « Les Pionniers de la saison » (D152) : quotidienne de début de saison, tant que le Top 1000 n'est pas rempli.
+// Plateau, habillage et voix du « Top 10 du jour » (la Biche). Données : window.PIONNIERS (aucun chiffre calculé ici, P2).
+// Zone sûre TikTok : rien d'important sous SAFE_B ni à droite de SAFE_R entre y 700 et SAFE_B ; rien au-dessus de y ≈ 130.
+const W=1080, H=1920, SAFE_B=1480, SAFE_R=920;
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+const J=window.PIONNIERS, CARDS=J.CARDS, KG=J.KING, CP=J.COMPANIONS, QN=J.QUEEN;
+
+// ---- Charte ----
+const GOLD="#ffcf3f", TXT="#f3f5ff", MUTED="#8d97c4";
+const P={white:"#ffffff", ink:"#13314a", teal:"#1fb5b0", tealD:"#0f8c88", sky:"#dff4fb", gold:"#d4a72c"};
+const RAR={common:{a:"#9fc3e8",label:"COMMUNE"},rare:{a:"#ffb347",label:"RARE"},epic:{a:"#d68cff",label:"ÉPIQUE"},
+  legendary:{a:"#5ff2e0",label:"LÉGENDAIRE"},champion:{a:"#ffd84a",label:"CHAMPION"}};
+const TYPE_LABEL={spell:"SORT",troop:"TROUPE",building:"BÂTIMENT"};
+const MOVE={up:{color:"#3ee07f"},down:{color:"#ff5c64"},flat:{color:"#aab2d0"},new:{color:"#3ee07f"}};
+
+// ---- Utilitaires ----
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t, p=(t,a,b)=>clamp((t-a)/(b-a));
+const eOut=t=>1-Math.pow(1-t,3), eIO=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2, eBack=t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const fr=(x,d=1)=>x.toFixed(d).replace('.',','), pct=(x,d=1)=>fr(x*100,d)+"\u00a0%";
+const dpt=x=>{const r=Math.round(x*1000)/10;return r===0?"0,0\u00a0pt":(r>0?"+":"−")+fr(Math.abs(r))+"\u00a0pt";};
+const MOIS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const DLONG=iso=>{const [y,m,d]=iso.split('-');return `${+d} ${MOIS[+m-1]} ${y}`;};
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function text(s,x,y,{size=40,weight=700,color=TXT,align="left",base="alphabetic",alpha=1,font="Inter",spacing=0,maxW=0}={}){
+  g.save();g.globalAlpha*=alpha;if(spacing)g.letterSpacing=spacing+"px";g.font=`${weight} ${size}px "${font}"`;
+  if(maxW){const w=g.measureText(s).width;if(w>maxW){size*=maxW/w;g.font=`${weight} ${size}px "${font}"`;}}
+  g.fillStyle=color;g.textAlign=align;g.textBaseline=base;g.fillText(s,x,y);g.restore();}
+function mw(s,size,weight,font="Inter"){g.save();g.font=`${weight} ${size}px "${font}"`;const w=g.measureText(s).width;g.restore();return w;}
+function sym(kind,x,y,s,color){g.save();g.fillStyle=color;g.beginPath();
+  if(kind==="up"){g.moveTo(x,y-s*.62);g.lineTo(x+s*.62,y+s*.45);g.lineTo(x-s*.62,y+s*.45);}
+  else if(kind==="down"){g.moveTo(x,y+s*.62);g.lineTo(x+s*.62,y-s*.45);g.lineTo(x-s*.62,y-s*.45);}
+  else if(kind==="new"){for(let i=0;i<10;i++){const r=i%2?s*.3:s*.68,a=-Math.PI/2+i*Math.PI/5;g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);}}
+  else g.arc(x,y,s*.42,0,7);
+  g.closePath();g.fill();g.restore();}
+function pillW(word,size){return size*.9+size*.4+mw(word,size,800)+size*1.3;}
+function movePill(kind,word,cx,cy,{size=30,alpha=1}={}){const M=MOVE[kind],sw=size*.9,gap=size*.4,w1=mw(word,size,800),inner=sw+gap+w1,h=size*1.75,pw=inner+size*1.3;
+  g.save();g.globalAlpha*=alpha;rr(cx-pw/2,cy-h/2,pw,h,h/2);g.fillStyle=M.color+"24";g.fill();g.strokeStyle=M.color+"aa";g.lineWidth=2;g.stroke();
+  let x=cx-inner/2;sym(kind,x+sw/2,cy,sw,M.color);x+=sw+gap;text(word,x,cy+1,{size,weight:800,color:M.color,base:"middle"});g.restore();return pw;}
+function elixirDrop(cx,cy,r,n){g.save();g.translate(cx,cy);
+  g.beginPath();g.moveTo(0,-r*1.35);g.bezierCurveTo(r*.9,-r*.35,r,r*.2,r,r*.35);g.arc(0,r*.35,r,0,Math.PI);g.bezierCurveTo(-r,r*.2,-r*.9,-r*.35,0,-r*1.35);g.closePath();
+  const gr=g.createLinearGradient(0,-r,0,r*1.3);gr.addColorStop(0,"#ff7cf0");gr.addColorStop(1,"#a11bd8");g.fillStyle=gr;g.fill();g.lineWidth=r*.12;g.strokeStyle="#fff3";g.stroke();
+  g.font=`900 ${r*1.15}px Inter`;g.textAlign="center";g.textBaseline="middle";g.fillStyle="#fff";g.lineWidth=r*.18;g.strokeStyle="#4a0670";g.strokeText(n,0,r*.32);g.fillText(n,0,r*.32);g.restore();}
+
+// ---- Images ----
+const IMG={};
+const load=(k,src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error(src));im.src=src;});
+const POSES=["neutre","parle","montre","surprise","desolee","clin","rire","cligne","salut1","salut2","enthousiaste"];
+
+// ---- Plateau ----
+const SCR={x:84,y:330,w:907,h:530};  // écran du plateau, mesuré sur plateau.jpg (1080×1920)
+function screenBase(){rr(SCR.x,SCR.y,SCR.w,SCR.h,6);const bg=g.createLinearGradient(0,SCR.y,0,SCR.y+SCR.h);bg.addColorStop(0,"#0a1030");bg.addColorStop(1,"#05060f");g.fillStyle=bg;g.fill();}
+// Biche : buste 1024², mains sur le bureau ; bouche (neutre/parle) quand elle parle ; clignement régulier.
+const SOLO={x:-140,desk:1240,s:.7,mouth:[226,930]};  // tête haute (oreilles) : plus petite et plus à gauche que les présentateurs du Flash
+function mouth(t){return Math.sin(t*21)+Math.sin(t*33+1.3)*.8>-.2;}
+function blink(t){return (t%3.7)<.13;}
+function biche(pose,t,talking,x=SOLO.x){
+  const open=talking==="o"||(talking===true&&mouth(t));
+  let k=pose; if(pose==="neutre"){k=open?"parle":(blink(t)?"cligne":"neutre");}
+  if(pose==="salut") k=Math.floor(t*3.2)%2?"salut2":"salut1";  // coucou : la main va et vient
+  const im=IMG["biche_"+k],sz=1024*SOLO.s,br=1+.006*Math.sin(t*2.1);
+  if(k==="enthousiaste") x+=70;  // bras levés : décalée pour que le poing gauche reste dans l'image
+  g.save();g.translate(x+sz/2,SOLO.desk);g.scale(1,br);g.drawImage(im,-sz/2,-830*SOLO.s,sz,sz);g.restore();}
+
+// ---- Habillage clair ----
+function bug(){ // logo de l'émission + date (haut gauche, sous la barre de recherche)
+  const t1="LES PIONNIERS",t2="DE LA SAISON",w1=mw(t1,40,900,"Inter Display"),w2=mw(t2,40,600,"Inter Display"),bw=w1+w2+70;
+  rr(40,150,bw,70,35);g.fillStyle=P.white;g.fill();g.strokeStyle=P.teal;g.lineWidth=4;g.stroke();
+  text(t1,70,198,{size:40,weight:900,color:P.ink,font:"Inter Display"});text(t2,70+w1+14,198,{size:40,weight:600,color:P.teal,font:"Inter Display"});
+  const ds=DLONG(J.DAY).toUpperCase(),dw=mw(ds,26,700)+40;rr(60+bw,162,dw,46,23);g.fillStyle=P.ink;g.fill();
+  text(ds,60+bw+dw/2,193,{size:26,weight:700,color:P.white,align:"center"});}
+function rail(rank){ // progression 10 → 1
+  const y=262,sp=60,x0=W/2-sp*4.5;
+  rr(x0-40,y-28,sp*9+80,56,28);g.fillStyle="rgba(255,255,255,.85)";g.fill();
+  for(let r=10;r>=1;r--){const i=10-r,x=x0+i*sp,cur=r===rank,done=r>rank;
+    g.beginPath();g.arc(x,y,cur?22:15,0,7);g.fillStyle=cur?P.gold:done?"rgba(212,167,44,.45)":"rgba(19,49,74,.12)";g.fill();
+    text(String(r),x,y+1,{size:cur?22:15,weight:800,align:"center",base:"middle",color:cur?"#2a1700":P.ink,alpha:cur?1:.7});}}
+function lowerThird(kicker,title,sub,a=1){
+  const x=40-(1-eOut(clamp(a)))*960,y=1290,w=860,h=150;
+  g.save();g.shadowColor="rgba(19,49,74,.3)";g.shadowBlur=20;rr(x,y,w,h,18);g.fillStyle=P.white;g.fill();g.restore();
+  rr(x,y,w,h,18);g.strokeStyle=P.teal;g.lineWidth=4;g.stroke();g.fillStyle=P.teal;g.fillRect(x+3,y+18,10,h-36);
+  rr(x+40,y-26,mw(kicker,26,800)+44,50,25);g.fillStyle=P.gold;g.fill();
+  text(kicker,x+62,y+8,{size:26,weight:800,color:P.ink,spacing:2});
+  text(title,x+40,y+88,{size:58,weight:900,color:P.ink,font:"Inter Display",maxW:w-70});
+  text(sub,x+40,y+126,{size:24,weight:500,color:"#5a7286",maxW:w-70});}
+function bubble(segs,x,y,w,tail,a=1,size=40){
+  if(a<=0)return; segs=segs.map(([s,c])=>[s.replace(/ ([!?;:])/g," $1").replace(/(\d) (?=\S)/g,"$1\u00a0"),c]);   // « 2 places » jamais coupé
+  const words=[];segs.forEach(([s,c])=>s.split(/( +)/).forEach(t=>{if(t)words.push([t,c]);}));
+  const lines=[[]];let lw=0;const maxw=w-56;
+  const sp=t=>/^ +$/.test(t);
+  words.forEach(([t,c],k)=>{const tw=mw(t,size,700);if(sp(t)){if(lw>0){lines[lines.length-1].push([t,c]);lw+=tw;}return;}
+    const glued=k>0&&!sp(words[k-1][0]);   // collé au mot précédent (ex. « 2 places » puis « . ») : jamais seul à la ligne
+    let tail=0;for(let j=k+1;j<words.length&&!sp(words[j][0]);j++)tail+=mw(words[j][0],size,700);
+    if(!glued&&lw+tw+tail>maxw&&lw>0){const L=lines[lines.length-1];while(L.length&&/^ +$/.test(L[L.length-1][0]))L.pop();lines.push([]);lw=0;}
+    lines[lines.length-1].push([t,c]);lw+=tw;});
+  const lh=size*1.22,h=lines.length*lh+40,s=eBack(clamp(a)),bx=clamp(tail[0]+30,x+44,x+w-44);
+  g.save();g.translate(tail[0],tail[1]);g.scale(s,s);g.translate(-tail[0],-tail[1]);g.globalAlpha*=clamp(a*3);
+  g.fillStyle=P.white;g.strokeStyle=P.ink;g.lineWidth=5;rr(x,y,w,h,30);g.fill();g.stroke();
+  g.beginPath();g.moveTo(bx-30,y+4);g.lineTo(tail[0],tail[1]);g.lineTo(bx+30,y+4);g.closePath();g.fill();
+  g.beginPath();g.moveTo(bx-30,y);g.lineTo(tail[0],tail[1]);g.lineTo(bx+30,y);g.stroke();
+  lines.forEach((L,i)=>{let xx=x+28;L.forEach(([t,c])=>{text(t,xx,y+18+size+i*lh-6,{size,weight:700,color:c});xx+=mw(t,size,700);});});
+  g.restore();}
+
+
+// ---- Phrases ----
+const K=s=>[s,P.ink], Gd=s=>[s,"#1f9d55"], Au=s=>[s,"#b8860b"];
+// ---- Voix (D133) ----
+const VX=(window.VOIX&&window.VOIX.lines)||{}, LINES=[];
+const plain=segs=>segs.map(x=>x[0]).join("");
+function line(id,segs,dit){LINES.push({id,texte:dit||plain(segs),voix:"biche"});return segs;}
+const vd=id=>VX[id]?VX[id].d:LINES.find(l=>l.id===id).texte.length*.06;
+function spk(id,u0,u,fb){const v=VX[id];if(!v)return fb;const k=Math.floor((u-u0)*30);return k>=0&&k<v.env.length&&v.env[k]==="1"?"o":"c";}
+
+// ---- Volet turquoise à l'entrée d'une scène (l'écran se remplit de gauche à droite) ----
+function wipe(u){const k=eOut(p(u,0,.4)),x=SCR.x+SCR.w*k;
+  g.beginPath();g.rect(SCR.x,SCR.y,SCR.w*k,SCR.h);g.clip();
+  if(k<1){g.fillStyle=P.teal;g.fillRect(x-8,SCR.y,16,SCR.h);}}
+const nfr=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ");
+const dint=n=>n===0?"0":(n>0?"+":"−")+nfr(Math.abs(n));
+const DSHORT=iso=>{const [y,m,d]=iso.split('-');return `${+d} ${MOIS[+m-1]}`;};
+
+const environ=x=>{const v=x*100,f=Math.floor(v);return v-f<.5?`un peu plus de ${f} %`:`presque ${f+1} %`;};
+const HHMM=iso=>{const t=new Date(iso);return `${t.getUTCHours()} h ${String(t.getUTCMinutes()).padStart(2,"0")}`;};
+const KICK="LES PIONNIERS DE LA SAISON";
+function cardImg(c,cx,cy,ch,{glow=null,drop=true}={}){const cw=ch*285/420;g.save();g.translate(cx,cy);
+  if(glow){g.shadowColor=glow;g.shadowBlur=40;}g.drawImage(IMG["card_"+c.key],-cw/2,-ch/2,cw,ch);g.shadowBlur=0;
+  if(drop)elixirDrop(-cw/2+ch*.06,-ch/2+ch*.08,ch*.075,c.elixir);g.restore();}
+
+// ---- Générique ----
+const CONF=(()=>{let k=11;const r=()=>{k=(k*16807)%2147483647;return k/2147483647;};
+  return Array.from({length:70},()=>({x:r()*W,y:r()*H,s:r()*10+6,v:r()*140+60,rot:r()*6.28,vr:(r()-.5)*4,c:r()<.5?P.gold:"#ffffff"}));})();
+function drawGen(u){
+  const bg=g.createLinearGradient(0,0,W,H);bg.addColorStop(0,"#27c7c0");bg.addColorStop(1,"#0c5f7e");g.fillStyle=bg;g.fillRect(0,0,W,H);
+  // rayons lumineux qui tournent depuis le centre du logo
+  const cx=W/2,cy=960;g.save();g.translate(cx,cy);g.rotate(u*.25);
+  for(let i=0;i<18;i++){g.rotate(Math.PI/9);g.beginPath();g.moveTo(0,0);g.lineTo(1500,-120);g.lineTo(1500,120);g.closePath();g.fillStyle=i%2?"rgba(255,255,255,.07)":"rgba(255,215,90,.06)";g.fill();}
+  g.restore();
+  // bandes diagonales qui traversent l'écran à l'ouverture
+  const sa=eOut(p(u,0,.6));g.save();g.translate(cx,cy);g.rotate(-.35);
+  [[-260,"rgba(255,255,255,.18)",90],[-120,"rgba(212,167,44,.55)",26],[230,"rgba(255,255,255,.14)",60],[330,"rgba(212,167,44,.4)",16]].forEach(([y,c,h],i)=>{
+    const x=lerp(i%2?1600:-1600,0,sa);g.fillStyle=c;g.fillRect(x-1400,y,2800,h);});
+  g.restore();
+  // confettis
+  CONF.forEach(q=>{const y=(q.y+u*q.v)%H;g.save();g.translate(q.x+Math.sin(u*2+q.rot)*20,y);g.rotate(q.rot+u*q.vr);g.globalAlpha=.85;g.fillStyle=q.c;g.fillRect(-q.s/2,-q.s/4,q.s,q.s/2);g.restore();});
+
+  const ck=lerp(1.12,1,eOut(p(u,0,.4)));g.save();g.translate(cx,255);g.scale(ck,ck);g.rotate(-.02);
+  const word=(t,y,size,c0,c1,c2)=>{g.font=`900 ${size}px "Inter Display", Inter`;g.textAlign="center";g.lineJoin="round";
+    g.lineWidth=size*.28;g.strokeStyle="#1d1a2e";g.strokeText(t,0,y+size*.06);              // ombre portée épaisse
+    g.lineWidth=size*.2;g.strokeStyle="#2b2236";g.strokeText(t,0,y);
+    const top=y-size*.74, gr=g.createLinearGradient(0,top,0,y);
+    gr.addColorStop(0,c0);gr.addColorStop(.42,c1);gr.addColorStop(.46,c2);gr.addColorStop(1,c1);  // bord net à mi-hauteur : effet de biseau
+    g.fillStyle=gr;g.fillText(t,0,y);
+    g.lineWidth=size*.035;g.strokeStyle="rgba(255,255,255,.55)";g.save();g.beginPath();g.rect(-W,top-10,2*W,size*.22);g.clip();g.strokeText(t,0,y);g.restore();};
+  word("CLASH",-40,104,"#ffffff","#e4e7ee","#a7adbb");
+  word("ROYALE",65,120,"#fff1a8","#ffcc33","#e08a0c");
+  g.restore();
+
+  // le Roi des barbares, star de l'émission, au centre
+  const ka=eBack(p(u,0,.6));g.save();g.translate(cx,600);g.scale(ka,ka);g.rotate(Math.sin(u*1.5)*.03);cardImg(KG,0,0,400,{glow:GOLD,drop:false});g.restore();
+  text("LES",cx,cy-30,{size:60,weight:900,color:P.white,align:"center",font:"Inter Display",spacing:14});
+  const k=lerp(.82,1,eBack(p(u,0,.5)));g.save();g.translate(cx,cy+120);g.scale(k,k);
+  const tg=g.createLinearGradient(0,-140,0,10);tg.addColorStop(0,"#fff6c9");tg.addColorStop(.55,GOLD);tg.addColorStop(1,"#d97a00");
+  g.font='900 150px "Inter Display", Inter';g.textAlign="center";g.lineJoin="round";g.lineWidth=20;g.strokeStyle=P.ink;g.strokeText("PIONNIERS",0,0);g.fillStyle=tg;g.fillText("PIONNIERS",0,0);g.restore();
+  const pw=520,px=cx-pw/2;rr(px,cy+170,pw,90,45);g.fillStyle=P.white;g.fill();g.lineWidth=6;g.strokeStyle=P.ink;g.stroke();
+  text("DE LA SAISON",cx,cy+233,{size:54,weight:900,color:P.teal,align:"center",font:"Inter Display",spacing:4});
+  {const dl=DLONG(J.DAY).toUpperCase(),dw=mw(dl,44,800)+80;g.save();g.translate(cx,cy+340);g.rotate(-.04);
+   rr(-dw/2,-38,dw,76,38);g.fillStyle=P.ink;g.fill();g.lineWidth=4;g.strokeStyle=P.gold;g.stroke();
+   text(dl,0,15,{size:44,weight:800,color:P.white,align:"center",spacing:2});g.restore();}
+  text("en attendant le Top 1000",cx,cy+440,{size:36,weight:600,color:P.white,align:"center"});
+}
+function sceneGenerique(u,D,T){
+  const o=eIO(p(u,D-1.1,D));
+  if(o<=0){drawGen(u);return;}
+  sceneJauge(0,8,T);
+  [[-1,0],[1,W/2]].forEach(([dir,x0])=>{g.save();g.beginPath();g.rect(x0+dir*o*W/2,0,W/2,H);g.clip();g.translate(dir*o*W/2,0);drawGen(u);g.restore();
+    g.fillStyle=P.gold;g.fillRect((dir<0?W/2-6:W/2)+dir*o*W/2,0,6,H);});
+}
+
+// ---- 1. La jauge : le classement de la nouvelle saison se remplit ----
+function sceneJauge(u,D,T){
+  g.drawImage(IMG.plateau,0,0,W,H);screenBase();const s=SCR,CXs=s.x+s.w/2,R=J.RANKED;
+  g.save();rr(s.x,s.y,s.w,s.h,6);g.clip();
+  text("CLASSEMENT DE LA NOUVELLE SAISON",CXs,s.y+62,{size:30,weight:800,color:MUTED,align:"center",spacing:3,alpha:p(u,.2,.6),maxW:s.w-60});
+  const n=R.count*eOut(p(u,.6,2.4));
+  g.save();g.shadowColor=GOLD;g.shadowBlur=40;text(nfr(n),CXs-20,s.y+215,{size:150,weight:900,color:GOLD,align:"right",font:"Inter Display",alpha:p(u,.3,.7)});g.restore();
+  text(`/ ${nfr(R.target)}`,CXs,s.y+215,{size:70,weight:900,color:TXT,font:"Inter Display",alpha:p(u,.5,.9)});
+  text("JOUEURS CLASSÉS",CXs,s.y+268,{size:34,weight:800,align:"center",spacing:8,alpha:p(u,.6,1)});
+  // jauge (au-dessus des oreilles de la Biche : y < 736)
+  const bx=s.x+70,bw=s.w-140,by=s.y+305,bh=34,f=clamp(n/R.target);
+  rr(bx,by,bw,bh,17);g.fillStyle="rgba(255,255,255,.1)";g.fill();
+  if(f>0){rr(bx,by,Math.max(bh,bw*f),bh,17);const gr=g.createLinearGradient(bx,0,bx+bw,0);gr.addColorStop(0,P.teal);gr.addColorStop(1,GOLD);g.fillStyle=gr;g.fill();}
+  text(`le ${DSHORT(J.DAY)} à ${HHMM(R.at)} (UTC)`,CXs,s.y+378,{size:24,weight:600,color:MUTED,align:"center",alpha:p(u,1,1.4)});
+  g.restore();
+  bug();
+  biche(u>D-1.2?"clin":"neutre",T,spk("intro",SAY0,u,u>.8&&u<D-1.2));
+  bubble(L.intro,330,990,SAFE_R-330,SOLO.mouth,p(u,.6,.9));
+  lowerThird(KICK,DLONG(J.DAY),"le Top 1000 se remplit : en attendant, on suit les pionniers",p(u,.2,.7));
+}
+
+// ---- 2. Le Roi des barbares : usage du jour et courbe depuis le début de la saison ----
+function sceneRoi(u,D,T){
+  g.drawImage(IMG.plateau,0,0,W,H);screenBase();const s=SCR,R=RAR[KG.rarity]||RAR.common;
+  g.save();rr(s.x,s.y,s.w,s.h,6);g.clip();wipe(u);
+  const cx=s.x+135,cy=s.y+178,hg=g.createRadialGradient(cx,cy,0,cx,cy,260);hg.addColorStop(0,R.a+"55");hg.addColorStop(1,"transparent");g.fillStyle=hg;g.fillRect(s.x,s.y,s.w,s.h);
+  const ta=eOut(p(u,.2,.9));g.save();g.translate(0,(1-ta)*200+Math.sin(T*1.6)*5);g.globalAlpha*=ta;cardImg(KG,cx,cy,265,{glow:R.a});g.restore();
+  const X=s.x+270;
+  rr(X,s.y+40,mw("NOUVEAUTÉ",24,900)+40,44,22);g.fillStyle="#3ee07f33";g.fill();text("NOUVEAUTÉ",X+20,s.y+71,{size:24,weight:900,color:MOVE.up.color,spacing:3});
+  text(KG.name,X,s.y+160,{size:70,weight:900,font:"Inter Display",alpha:p(u,.4,1),maxW:SAFE_R-X-30});
+  text(`${R.label} · ${TYPE_LABEL[KG.type]||""} · ${KG.elixir} ÉLIXIR`,X,s.y+202,{size:24,weight:700,color:R.a,spacing:3,alpha:p(u,.7,1.1)});
+  text("PART DES DECKS",X,s.y+252,{size:24,weight:700,color:MUTED,spacing:3,alpha:p(u,.9,1.2)});
+  g.save();g.shadowColor=GOLD;g.shadowBlur=25;text(pct(KG.usage*eOut(p(u,1,2))),X,s.y+352,{size:104,weight:900,color:GOLD,font:"Inter Display",alpha:p(u,.9,1.2)});g.restore();
+  // courbe : un bâton par jour de saison (au-dessus de la tête de la Biche, à droite : x ≥ 400)
+  const cv_=KG.curve.filter(c=>c.usage!==null);
+  if(cv_.length>1){const bx=420,bw=SAFE_R-20-bx,n=cv_.length,gap=14,w1=Math.min(150,(bw-gap*(n-1))/n),max=Math.max(...cv_.map(c=>c.usage)),hh=58,base=s.y+478,a=p(u,2.2,2.8);
+    cv_.forEach((c,i)=>{const x=bx+i*(w1+gap),h=Math.max(4,hh*c.usage/max*eOut(p(u,2.2+i*.2,2.8+i*.2)));g.save();g.globalAlpha*=a;
+      rr(x,base-h,w1,h,6);g.fillStyle=i===n-1?GOLD:"rgba(255,255,255,.35)";g.fill();
+      text(pct(c.usage),x+w1/2,base-h-8,{size:20,weight:800,align:"center",color:i===n-1?GOLD:TXT});
+      text(DSHORT(c.day)+(c.hours<24?` (${c.hours} h)`:""),x+w1/2,base+22,{size:16,weight:600,align:"center",color:MUTED,maxW:w1+gap});g.restore();});}
+  g.restore();
+  bug();
+  biche(u<2?"montre":(u>D-1.2?"enthousiaste":"neutre"),T,spk("roi",SAY_ROI,u,u>1&&u<D-1.2));
+  bubble(L.roi,330,990,SAFE_R-330,SOLO.mouth,p(u,1,1.3));
+  lowerThird("LA NOUVEAUTÉ",KG.name,`dans ${nfr(KG.decks)} decks sur ${nfr(J.DECKS)} le ${DSHORT(J.DAY)}`,p(u,.1,.55));
+}
+
+// ---- 3. Ses 5 compagnons : les cartes les plus présentes dans ses decks ----
+function sceneCompagnons(u,D,T){
+  g.drawImage(IMG.plateau,0,0,W,H);screenBase();const s=SCR,CXs=s.x+s.w/2;
+  g.save();rr(s.x,s.y,s.w,s.h,6);g.clip();wipe(u);
+  text("SES 5 COMPAGNONS",CXs,s.y+56,{size:44,weight:900,align:"center",font:"Inter Display",alpha:p(u,.2,.6)});
+  text(`part des decks du ${KG.name} qui contiennent la carte`,CXs,s.y+90,{size:22,weight:500,color:MUTED,align:"center",alpha:p(u,.3,.7)});
+  // 5 colonnes : carte, nom, part (lignes entre y ≈ 440 et 735, au-dessus des oreilles de la Biche)
+  const n=CP.length,cw=(s.w-60)/n;
+  CP.forEach((c,i)=>{const x=s.x+30+i*cw+cw/2,a=eBack(p(u,.6+i*.35,1.1+i*.35));if(p(u,.6+i*.35,1.1+i*.35)<=0)return;
+    g.save();g.translate(x,s.y+215);g.scale(a,a);
+    rr(-24,-118,48,36,10);g.fillStyle=i<3?P.gold:"rgba(255,255,255,.2)";g.fill();text("#"+(i+1),0,-91,{size:22,weight:900,align:"center",color:i<3?"#2a1700":TXT});
+    cardImg(c,0,0,160,{glow:i===0?GOLD:null,drop:false});
+    text(c.name,0,112,{size:22,weight:800,align:"center",maxW:cw-12});
+    text(pct(c.share,0),0,160,{size:44,weight:900,align:"center",color:i<3?GOLD:TXT,font:"Inter Display"});
+    g.restore();});
+  g.restore();
+  bug();
+  biche(u<1.5?"montre":(u>D-1.2?"rire":"neutre"),T,spk("comp",SAY_COMP,u,u>.8&&u<D-1.2));
+  bubble(L.comp,330,990,SAFE_R-330,SOLO.mouth,p(u,.8,1.1));
+  lowerThird("SES COMPAGNONS",`Avec le ${KG.name}`,`top 5 dans ses ${nfr(KG.decks)} decks du ${DSHORT(J.DAY)}`,p(u,.1,.55));
+}
+
+// ---- 4. L'évolution de la Reine des archères : pas encore de données (ou sa part, dès que l'API la signale) ----
+function sceneReine(u,D,T){
+  g.drawImage(IMG.plateau,0,0,W,H);screenBase();const s=SCR,R=RAR[QN.rarity]||RAR.common;
+  g.save();rr(s.x,s.y,s.w,s.h,6);g.clip();wipe(u);
+  const cx=s.x+135,cy=s.y+178;g.save();g.globalAlpha*=QN.evo_decks?1:.55;cardImg(QN,cx,cy,265,{glow:R.a});g.restore();
+  const X=s.x+270;
+  rr(X,s.y+40,mw("BIENTÔT",24,900)+40,44,22);g.fillStyle="#ffcf3f33";g.fill();text(QN.evo_decks?"ÉVOLUTION":"BIENTÔT",X+20,s.y+71,{size:24,weight:900,color:GOLD,spacing:3});
+  text("Évolution de la",X,s.y+140,{size:40,weight:800,color:MUTED,alpha:p(u,.3,.8)});
+  text(QN.name,X,s.y+210,{size:66,weight:900,font:"Inter Display",alpha:p(u,.4,1),maxW:SAFE_R-X-30});
+  if(QN.evo_decks) text(`dans ${nfr(QN.evo_decks)} decks sur ${nfr(QN.decks)}`,X,s.y+300,{size:40,weight:900,color:GOLD,alpha:p(u,1,1.4)});
+  else{const a=p(u,1,1.4),y=s.y+268;rr(X,y,mw("PAS ENCORE DE DONNÉES",30,900)+44,58,29);g.save();g.globalAlpha*=a;g.fillStyle="rgba(255,255,255,.1)";g.fill();g.restore();
+    text("PAS ENCORE DE DONNÉES",X+22,y+40,{size:30,weight:900,color:TXT,spacing:2,alpha:a});}
+  g.restore();
+  bug();
+  biche(u<1.5?"montre":"neutre",T,spk("reine",SAY_REINE,u,u>.8&&u<D-1.2));
+  bubble(L.reine,330,990,SAFE_R-330,SOLO.mouth,p(u,.8,1.1));
+  lowerThird("L'AUTRE NOUVEAUTÉ",`Évolution : ${QN.name}`,QN.evo_decks?`decks du ${DSHORT(J.DAY)} où la Reine est évoluée`:"l'API ne la signale pas encore",p(u,.1,.55));
+}
+
+// ---- 5. Sources et fin ----
+function sceneOutro(u,D,T){
+  g.drawImage(IMG.plateau,0,0,W,H);screenBase();
+  g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,6);g.clip();g.save();wipe(u);
+  const XL=SCR.x+50;
+  text("SOURCES & MÉTHODE",XL,SCR.y+70,{size:34,weight:900,color:GOLD,spacing:3,font:"Inter Display"});
+  ["Données : API officielle Clash Royale (archive de la collecte)",`Path of Legends · ${DLONG(J.DAY)} · nouvelle saison`,
+   `${nfr(J.BATTLES)} parties · ${nfr(J.DECKS)} decks (joueurs classés et adversaires)`,
+   "Parts brutes, non pondérées : petit échantillon de début de saison",
+   `Classement : ${nfr(J.RANKED.count)} joueurs le ${DSHORT(J.DAY)} à ${HHMM(J.RANKED.at)} (UTC)`,"Contenu de fan, non affilié à Supercell ni approuvé par Supercell"]
+   .forEach((l,i)=>text(l,XL,SCR.y+130+i*50,{size:25,weight:500,color:i===5?MUTED:TXT,alpha:p(u,.3+i*.12,.6+i*.12),maxW:SAFE_R-XL-20}));
+  g.restore();g.restore();
+  bug();
+  biche(u>D-2.4?"salut":"neutre",T,spk("outro",.5,u,u>.6&&u<D-2.5));
+  bubble(L.outro,330,990,SAFE_R-330,SOLO.mouth,p(u,.5,.8));
+  lowerThird(KICK,"À demain !","Clash Royale Meta Tracker",1);
+  const f=p(u,D-.8,D);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
+}
+
+// ---- Ce que dit la Biche : bulle (lue) et phrase dite (écoutée), mêmes chiffres (P2) ----
+const L={}, R_=J.RANKED, prevDay=KG.curve.length>1?KG.curve[KG.curve.length-2]:null, c3=CP.slice(0,3);
+L.intro=line("intro",[K("Nouvelle saison : seulement "),Au(`${nfr(R_.count)} joueurs classés`),K(" ! En attendant le Top 1000, on suit les pionniers.")],
+  `Bonjour à tous ! Nouvelle saison, nouveau classement… Le ${DSHORT(J.DAY)} au soir, seulement ${nfr(R_.count)} joueurs classés ! Le Top 1000 n'est pas encore là. Alors en attendant, on suit les pionniers !`);
+L.roi=line("roi",[K("La nouveauté : le "),Au(KG.name),K(" ! Déjà dans "),Au(pct(KG.usage)),K(" des decks.")],
+  `La nouveauté de la saison ? Le ${KG.name} ! Il est déjà dans ${environ(KG.usage)} des decks.`+
+  (prevDay&&prevDay.usage!==null?` Et ça monte vite : la veille, c'était ${environ(prevDay.usage)}`+(prevDay.hours<24?`, sur les ${prevDay.hours} premières heures de la saison.`:`.`):""));
+L.comp=line("comp",[K("Avec lui : "),Au(c3[0].name),K(` (${pct(c3[0].share,0)}), `),Au(c3[1].name),K(" et "),Au(c3[2].name),K(" !")],
+  `Et avec qui on le joue ? Numéro 1 : ${c3[0].name}, dans ${environ(c3[0].share)} de ses decks ! Puis ${c3[1].name}, et ${c3[2].name}.`);
+L.reine=QN.evo_decks?line("reine",[K("L'évolution de la "),Au(QN.name),K(` : déjà ${nfr(QN.evo_decks)} decks !`)],
+  `Et l'évolution de la ${QN.name} ? Elle est arrivée ! Déjà ${nfr(QN.evo_decks)} decks. On en reparle demain !`)
+ :line("reine",[K("L'évolution de la "),Au(QN.name),K(" arrive ! Pas encore de données.")],
+  `Et l'évolution de la ${QN.name} ? Elle arrive ! Mais pour l'instant, pas encore de données. On en reparle très vite !`);
+L.outro=line("outro",[K("C'est tout pour aujourd'hui ! "),Au("À demain"),K(" chez les pionniers.")],
+  "Et c'est tout pour aujourd'hui ! À demain, pour suivre les pionniers. Salut !");
+window.LINES=LINES;
+const SAY0=.9, SAY_ROI=1.1, SAY_COMP=.9, SAY_REINE=.9;
+
+// ---- Déroulé ----
+const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
+const VOICE=[];const say=(id,u0)=>VOICE.push({id,t:T0+u0});
+add(sceneGenerique,4);
+say("intro",SAY0);add(sceneJauge,Math.max(7,SAY0+vd("intro")+1.3));
+say("roi",SAY_ROI);add(sceneRoi,Math.max(8,SAY_ROI+vd("roi")+1.4));
+say("comp",SAY_COMP);add(sceneCompagnons,Math.max(8,SAY_COMP+vd("comp")+1.4));
+say("reine",SAY_REINE);add(sceneReine,Math.max(6,SAY_REINE+vd("reine")+1.3));
+say("outro",.5);add(sceneOutro,Math.max(6,.5+vd("outro")+2.6));
+const T_END=T0;
+const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
+  if(n==="sceneGenerique"){CUES.push({t:sc.t0+.3,k:"fanfare"});CUES.push({t:sc.t0+sc.D-1.1,k:"whoosh"});}
+  else if(n!=="sceneJauge") CUES.push({t:sc.t0,k:"whoosh"});
+  if(n==="sceneJauge") CUES.push({t:sc.t0+.6,k:"up"});
+  if(n==="sceneRoi"){CUES.push({t:sc.t0+.3,k:"fanfare"});CUES.push({t:sc.t0+2.2,k:"up"});}
+  if(n==="sceneCompagnons") CP.forEach((c,i)=>i<3&&CUES.push({t:sc.t0+.6+i*.35,k:"up"}));
+  if(n==="sceneReine") CUES.push({t:sc.t0+1,k:"bell"});});
+window.TIMELINE={T_END,CUES,VOICE:Object.keys(VX).length?VOICE:[],scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
+function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
+  const sc=SC.find(s=>T>=s.t0&&T<s.t0+s.D)||SC[SC.length-1];sc.fn(T-sc.t0,sc.D,T,...sc.args);}
+window.render=render;
+window.ready=Promise.all([load("plateau","../top10/art/plateau.jpg"),...POSES.map(k=>load("biche_"+k,`../top10/art/biche_${k}.png`)),
+  ...CARDS.map(c=>load("card_"+c.key,`../portrait/img/${c.key}.png`)),
+  ...["500","600","700","800","900"].map(w=>document.fonts.load(`${w} 40px Inter`)),document.fonts.load('900 40px "Inter Display"'),document.fonts.load('600 40px "Inter Display"')]).then(()=>true);
+if(!location.search.includes('render')) window.ready.then(()=>{const t0=performance.now();(function loop(){render(((performance.now()-t0)/1000)%T_END);requestAnimationFrame(loop)})();});
+</script></body></html>
