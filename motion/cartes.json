@@ -545,6 +545,12 @@
 "en": "Minion Giant",
 "fr": "Gargouille géante"
 },
+"26000108": {
+"key": "barbarian-king",
+"type": "troop",
+"en": "Barbarian King",
+"fr": "Roi des barbares"
+},
 "27000000": {
 "key": "cannon",
 "type": "building",

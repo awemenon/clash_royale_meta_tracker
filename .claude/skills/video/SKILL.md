@@ -10,7 +10,7 @@ Les deux émissions sont décrites dans `docs/studio/DECISIONS.md` (D119). Tout 
 `motion/top10/jour.py` et `motion/bourse/semaine.py` lisent `data/snapshots/` ; les pages ne font que mettre en scène.
 
 ## 1. Vérifier que les données existent
-- **Top 10 du jour <J>** : `data/snapshots/<J>.json` et `<J−1>.json`. Le script refuse une journée non certifiée,
+- **Top 10 du jour <J>** : `data/snapshots/<J>.json` et `<J−1>.json`. Jour de changement de saison (premier lundi, invalide) : sur demande de l'humain seulement, `--fin-de-saison` (D151, tranche 0 h – 8 h). Le script refuse une journée non certifiée,
   invalide ou partielle : dans ce cas, ne pas forcer, prévenir l'humain.
 - **Labo <dimanche>** : snapshots du samedi et du dimanche, tous deux certifiés ; familles dans
   `motion/labo/familles.json` (choix éditorial D121, modifiable).
@@ -18,6 +18,8 @@ Les deux émissions sont décrites dans `docs/studio/DECISIONS.md` (D119). Tout 
   finir ; **mardi** : Flash de la semaine du lundi au dimanche qui vient de finir. Les deux prennent la date du dimanche.
 - **Curios <J>** (`--evo ID` pour choisir la carte de la bizarrerie « évolution ») : snapshot du jour J (fenêtre « saison » = mois de jeu jusqu'à J). En fin de mois, prendre le dernier
   jour de la saison (veille du premier lundi). Paires choisies par règles fixes (`motion/curios/mois.py`), réponses à la fin.
+- **Pionniers <J>** (D152, début de saison, tant que le Top 1000 n'est pas valide) : `motion/fabriquer.sh pionniers <J>` ;
+  lit l'archive brute de la collecte (releases du dépôt, via `gh api`), refuse si la nouveauté a moins de 30 decks.
 - **Diagnostic <J>** (D130, mi-saison) : snapshot du jour J. Écrire d'abord `motion/docteur/ordonnances/<J>.json`
   (3 nerfs, 2 buffs : carte, levier, valeur, motif) en choisissant parmi les candidats que liste le script (il refuse
   une carte hors règle) ; antécédents sourcés dans `motion/docteur/historique.json`. Choix éditorial : le proposer à
@@ -34,8 +36,10 @@ motion/fabriquer.sh curios <J> --apercu
 motion/fabriquer.sh docteur <J> --apercu
 ```
 Le script écrit `motion/<top10|bourse>/apercu_<J>.jpg` (une image par scène ; ignoré par git). Le relire :
-- **illustration manquante** → le script s'arrête : récupérer `motion/portrait/img/<clé>.png` (source officielle
-  `api-assets.clashroyale.com`, l'URL est dans `data/cards/catalog.json`), format 285 × 420 ;
+- **illustration manquante** → le script la télécharge lui-même depuis la source officielle (URL de `data/cards/catalog.json`,
+  `api-assets.clashroyale.com`, 285 × 420, sans retouche) : commiter le nouveau `motion/portrait/img/<clé>.png`. Si la source
+  répond 404 (carte pas encore publiée), le script s'arrête : demander l'image à l'humain, l'adapter (285 × 420, fond
+  transparent, sans goutte d'élixir) et l'inscrire dans `motion/portrait/img/PROVISOIRES.txt` (remplacée automatiquement ensuite) ;
 - **« nom français inconnu »** → ajouter `"fr"` dans `motion/cartes.json` (noms officiels du jeu : traductions de
   RoyaleAPI `cr-api-data/docs/json/cards_i18n.json`, sinon demander à l'humain), puis relancer ;
 - **zone sûre TikTok** : rien d'important sous y ≈ 1480 (description) ni à droite de x ≈ 920 entre y 700 et 1480
@@ -55,8 +59,8 @@ motion/fabriquer.sh docteur <J>      # → motion/docteur/diagnostic_dr_moustach
 Extraire 3 ou 4 images (`ffmpeg -ss <t> -i <mp4> -frames:v 1 ...`) et les regarder : générique, une carte, classement.
 
 ## 4. Livrer
-- Commiter le `.js` de données et le `.mp4` (pas l'aperçu), message `motion/<top10|bourse>: vidéo du <J>`. Top 10 : commiter aussi `voix_<J>.js`.
-- Voix (Top 10, D133) : `motion/voix.py` lit chaque bulle avec Piper (voix « Jessica », diction D135 : débit 0,9 puis son accéléré de 15 %), télécharge le modèle au premier usage depuis huggingface.co (environnement : `huggingface.co` et `*.hf.co` autorisés) ; le texte oral (« Top disse », « numéro », « douzième ») s'affiche dans la sortie du script : le relire.
+- Commiter le `.js` de données et le `.mp4` (pas l'aperçu), message `motion/<top10|bourse>: vidéo du <J>`. Top 10 et Labo : commiter aussi `voix_<J>.js`.
+- Voix (Top 10 : la Biche, D133 ; Labo : le Tigre, voix « Tom », D149) : `motion/voix.py` lit chaque bulle avec Piper (voix « Jessica », diction D135 : débit 0,9 puis son accéléré de 15 %), télécharge le modèle au premier usage depuis huggingface.co (environnement : `huggingface.co` et `*.hf.co` autorisés) ; le texte oral (« Top disse », « numéro », « douzième ») s'affiche dans la sortie du script : le relire.
 - Ajouter une ligne dans `docs/studio/JOURNAL.md` (date, émission, faits marquants : nouvelle n°1, entrées, sorties).
 - Pousser sur la branche de travail ; sur `main` seulement si l'humain l'a demandé.
 - Envoyer la vidéo à l'humain avec un résumé de 3 lignes.

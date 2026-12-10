@@ -9,7 +9,7 @@ html,body{margin:0;background:#1b1b1b;overflow:hidden}canvas{display:block}
 <script>
 // Date des données : ?d=<dimanche AAAA-MM-JJ> (défaut : 2026-11-22) ; charge weekend_<date>.js (motion/labo/weekend.py).
 window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-11-22";
-document.write('<script src="weekend_'+window.DATE+'.js"><\/script>');
+document.write('<script src="weekend_'+window.DATE+'.js"><\/script><script src="voix_'+window.DATE+'.js"><\/script>');
 </script>
 <script>
 // « Le Labo de Démolition » (lundi) : win conditions du week-end par famille, présenté par le Tigre (D120–D122).
@@ -72,7 +72,8 @@ const SOLO={x:-150,desk:1212,s:.66,mouth:[190,975]};
 function mouth(t){return Math.sin(t*21)+Math.sin(t*33+1.3)*.8>-.2;}
 function blink(t){return (t%3.9)<.13;}
 function tigre(pose,t,talking,x=SOLO.x){
-  let k=pose; if(pose==="neutre") k=talking&&mouth(t)?"parle":(blink(t)?"cligne":"neutre");
+  const open=talking==="o"||(talking===true&&mouth(t));
+  let k=pose; if(pose==="neutre") k=open?"parle":(blink(t)?"cligne":"neutre");
   if(pose==="salut") k=Math.floor(t*3.2)%2?"salut2":"salut1";
   const im=IMG["tigre_"+k],sz=1024*SOLO.s,br=1+.006*Math.sin(t*2.1);
   g.save();g.translate(x+sz/2,SOLO.desk);g.scale(1,br);g.drawImage(im,-sz/2,-830*SOLO.s,sz,sz);g.restore();}
@@ -157,7 +158,7 @@ function drawGen(u,T){
 }
 function sceneGenerique(u,D,T){
   const t0=D-1.1; if(u<t0){drawGen(u,T);return;}
-  sceneIntro(0,6,T);
+  sceneIntro(0,INTRO_D,T);
   // ouverture : la porte de chantier s'abaisse (rideau métallique qui descend)
   const o=eIO(p(u,t0,D)),h=H*(1-o);g.save();g.beginPath();g.rect(0,H-h,W,h);g.clip();g.translate(0,H-h-0);drawGen(t0,T);g.restore();
   stripes(0,H-h-20,W,20,0);
@@ -172,8 +173,8 @@ function sceneIntro(u,D,T){
   text(`3 familles de win conditions · top 3 de chacune`,cx,SCR.y+310,{size:26,weight:400,color:C.dim,align:"center",font:F.mono,alpha:p(u,1.2,1.6),maxW:SCR.w-60});
   g.restore();
   bug(T);
-  tigre(u>D-1.3?"lunettes":"neutre",T,u>.8&&u<D-1.4);
-  BUB([K("Bienvenue au "),Y("Labo de Démolition"),K(" ! Ce week-end, quelles cartes ont démoli le plus de tours ?")],p(u,.7,1));
+  tigre(u>D-1.3?"lunettes":"neutre",T,spk("intro",INTRO_SAY,u,u>.8&&u<D-1.4));
+  BUB(Lg.intro,p(u,.7,1));
   lowerThird("LE LABO DE DÉMOLITION",`Week-end du ${WE}`,"les win conditions les plus jouées du Top 1000",p(u,.2,.7));
 }
 function verdictLine(r){const v=r.verdict, w=pct(r.wr);
@@ -181,9 +182,9 @@ function verdictLine(r){const v=r.verdict, w=pct(r.wr);
   if(v==="down") return [K("Mais seulement "),Rd(w),K(" de victoires…")];
   return [K(`${w} de victoires : dans la marge, rien de démoli de plus.`)];}
 function reactPose(r){return r.verdict==="up"?"enthousiaste":r.verdict==="down"?"sceptique":"lunettes";}
-function sceneFamille(u,D,T,f,idx){
-  const n1=f.top[0], rev=[2.2,3.6,5.0];  // révélation n°3, n°2, n°1
-  set(T,u>5&&u<5.8?1:0);screenBase();
+function sceneFamille(u,D,T,f,idx,tm){
+  const n1=f.top[0], rev=tm.rev;  // révélation n°3, n°2, n°1 (après la présentation de la famille)
+  set(T,u>rev[2]&&u<rev[2]+.8?1:0);screenBase();
   g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,6);g.clip();g.save();wipe(u);
   stripes(SCR.x,SCR.y,SCR.w,14,T*60);
   text(`${ICON[f.id]}  ${f.nom.toUpperCase()}`,SCR.x+30,SCR.y+76,{size:54,weight:700,color:C.yel,alpha:p(u,.3,.7),maxW:SCR.w-60});
@@ -207,11 +208,12 @@ function sceneFamille(u,D,T,f,idx){
     g.restore();});
   g.restore();g.restore();
   bug(T);
-  const pose=u<1.8?"neutre":u<rev[2]+.6?"montre":(u<D-1.4?"neutre":reactPose(n1));
-  tigre(u>=rev[2]+.6&&n1.verdict!=="flat"&&u<rev[2]+1.2?"surpris":pose,T,(u>.6&&u<1.8)||(u>rev[2]+.9&&u<D-1.5));
-  if(u<rev[0]) BUB(idx===0?[K("On commence par "),Y(f.nom.toLowerCase()),K(" : "+f.desc+".")]:[K("Place "),Y(f.nom.replace(/^Les /,"aux ")),K(" !")],p(u,.5,.8));
-  else if(u>rev[2]+.8&&u<rev[2]+3.4) BUB([Y(n1.name),K(` est n°1 : dans ${pct(n1.usage)} des decks !`)],p(u,rev[2]+.8,rev[2]+1.1));
-  else if(u>=rev[2]+3.4) BUB(verdictLine(n1),p(u,rev[2]+3.4,rev[2]+3.7));
+  const pose=u<rev[0]-.4?"neutre":u<rev[2]+.6?"montre":(u<D-1.4?"neutre":reactPose(n1));
+  const talk=u<tm.n1-.1?spk("fam"+idx,FAM_SAY,u,u>.6&&u<1.8):u<tm.v-.1?spk("n1_"+idx,tm.n1,u,u>tm.n1+.1&&u<tm.v-.2):spk("v"+idx,tm.v,u,u>tm.v+.1&&u<D-1.5);
+  tigre(u>=rev[2]+.6&&n1.verdict!=="flat"&&u<rev[2]+1.2?"surpris":pose,T,talk);
+  if(u<rev[0]) BUB(Lg["fam"+idx],p(u,.5,.8));
+  else if(u>tm.n1&&u<tm.v) BUB(Lg["n1_"+idx],p(u,tm.n1,tm.n1+.3));
+  else if(u>=tm.v) BUB(Lg["v"+idx],p(u,tm.v,tm.v+.3));
   lowerThird(`FAMILLE ${idx+1}/3`,f.nom,`⚔ victoires du week-end : moyenne ${pct(L.REF_WR)} · en gris = dans la marge`,p(u,.1,.55));
 }
 function sceneBoard(u,D,T){
@@ -233,11 +235,8 @@ function sceneBoard(u,D,T){
     g.restore();});
   g.restore();g.restore();
   bug(T);
-  tigre(u>D-1.6?"enthousiaste":"neutre",T,u>.8&&u<D-1.8);
-  const up=CARDS.filter(r=>r.verdict==="up"),dn=CARDS.filter(r=>r.verdict==="down");
-  BUB(up.length?[K("Démolisseur du week-end : "),Gr(up.sort((a,b)=>b.vs_ref-a.vs_ref)[0].name),K(" !")]
-     :dn.length?[K("Pas de démolisseur net… mais "),Rd(dn[0].name),K(" a peiné.")]
-     :[K("Verdict : aucune win condition ne gagne nettement plus que les autres ce week-end !")],p(u,.7,1));
+  tigre(u>D-1.6?"enthousiaste":"neutre",T,spk("bilan",BOARD_SAY,u,u>.8&&u<D-1.8));
+  BUB(Lg.bilan,p(u,.7,1));
   lowerThird("LE BILAN",`Week-end du ${WE}`,`${nfr(L.BATTLES)} parties · ${nfr(L.SIDES)} decks · Top 1000`,1);
 }
 function sceneOutro(u,D,T){
@@ -251,23 +250,70 @@ function sceneOutro(u,D,T){
    .forEach((l,i)=>text(l,X,SCR.y+112+i*40,{size:22,weight:500,color:i===5?C.dim:C.cream,font:F.mono,alpha:p(u,.3+i*.1,.6+i*.1),maxW:SAFE_R-X-20}));
   g.restore();g.restore();
   bug(T);
-  tigre(u>D-2.4?"salut":"neutre",T,u>.6&&u<D-2.5);
-  BUB([K("Fin de chantier ! "),Y("À lundi prochain"),K(" au Labo.")],p(u,.5,.8));
+  tigre(u>D-2.4?"salut":"neutre",T,spk("outro",OUTRO_SAY,u,u>.6&&u<D-2.5));
+  BUB(Lg.outro,p(u,.5,.8));
   lowerThird("LE LABO DE DÉMOLITION","À lundi prochain !","Clash Royale Meta Tracker",1);
   const f=p(u,D-.8,D);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
 }
 
+// ---- Voix du Tigre (D149, comme D133–D138 pour la Biche) : répliques lues par motion/voix.py ----
+// Sans voix_<date>.js rempli, durées estimées et bouche animée au hasard.
+const VX=(window.VOIX&&window.VOIX.lines)||{}, LINES=[];
+const plain=segs=>segs.map(x=>x[0]).join("");
+function line(id,segs,dit){LINES.push({id,texte:dit||plain(segs),voix:"tigre"});return segs;}   // dit : phrase parlée (sinon la bulle)
+const vd=id=>VX[id]?VX[id].d:LINES.find(l=>l.id===id).texte.length*.06;
+function spk(id,u0,u,fb){const v=VX[id];if(!v)return fb;const k=Math.floor((u-u0)*30);return k>=0&&k<v.env.length&&v.env[k]==="1"?"o":"c";}
+
+// ---- Ce que dit le Tigre : la bulle est faite pour être lue, la voix pour être écoutée (D134, D138) ----
+// Phrases courtes, « ! » pour l'entrain, question puis réponse ; pourcentages arrondis à l'oral ; chiffres = ceux de la bulle (P2).
+// « win condition » n'est pas dit (mal prononcé par la voix française) : « carte » à l'oral.
+const pick=(a,k)=>a[(k+(+L.SUNDAY.slice(8)))%a.length];
+const Cap=s=>s[0].toUpperCase()+s.slice(1);
+const environ=x=>{const v=x*100,f=Math.floor(v);return v-f<.5?`un peu plus de ${f} %`:`presque ${f+1} %`;};
+const FAM_DIT={bulldozers:"Les poids lourds, qui avancent lentement vers la tour.",beliers:"Les rapides, qui foncent sur la tour par le pont.",
+  artificiers:"Ceux qui frappent autrement : par sort, sous terre, ou à distance."};
+const Lg={};
+Lg.intro=line("intro",[K("Bienvenue au "),Y("Labo de Démolition"),K(" ! Ce week-end, quelles cartes ont démoli le plus de tours ?")],
+  `Salut l'équipe ! Bienvenue au Labo de Démolition ! Ce week-end, quelles cartes ont démoli le plus de tours ? On a fouillé ${nfr(L.BATTLES)} parties du Top 1000 !`);
+FAMS.forEach((f,i)=>{const n1=f.top[0],nom=f.nom.replace(/^Les /,""),d=FAM_DIT[f.id]||"";
+  Lg["fam"+i]=line("fam"+i,i===0?[K("On commence par "),Y(f.nom.toLowerCase()),K(" : "+f.desc+".")]:[K("Place "),Y(f.nom.replace(/^Les /,"aux ")),K(" !")],
+    [`On commence par les ${nom} ! ${d}`,`Au tour des ${nom} ! ${d}`,`Et pour finir ? Les ${nom} ! ${d}`][Math.min(i,2)]);
+  Lg["n1_"+i]=line("n1_"+i,[Y(n1.name),K(` est n°1 : dans ${pct(n1.usage)} des decks !`)],
+    pick([`Et le numéro 1 ? ${n1.name} ! Dans ${environ(n1.usage)} des decks.`,`Qui mène le chantier ? ${n1.name} ! Avec ${environ(n1.usage)} des decks.`],i));
+  Lg["v"+i]=line("v"+i,verdictLine(n1),
+    n1.verdict==="up"?`Et côté victoires ? ${Cap(environ(n1.wr))} ! Là, ça démolit !`
+    :n1.verdict==="down"?`Et côté victoires ? Seulement ${environ(n1.wr)}. Aïe ! Ça résiste moins bien que les autres.`
+    :pick([`Et côté victoires ? ${Cap(environ(n1.wr))}. C'est dans la moyenne : rien de démoli de plus !`,
+           `Côté victoires ? ${Cap(environ(n1.wr))}. Rien d'anormal : c'est dans la marge.`,
+           `Et les victoires ? ${Cap(environ(n1.wr))}. Solide, mais pas plus que les autres !`],i));});
+{const up=CARDS.filter(r=>r.verdict==="up").sort((a,b)=>b.vs_ref-a.vs_ref),dn=CARDS.filter(r=>r.verdict==="down").sort((a,b)=>a.vs_ref-b.vs_ref);
+ Lg.bilan=line("bilan",up.length?[K("Démolisseur du week-end : "),Gr(up[0].name),K(" !")]
+     :dn.length?[K("Pas de démolisseur net… mais "),Rd(dn[0].name),K(" a peiné.")]
+     :[K("Verdict : aucune win condition ne gagne nettement plus que les autres ce week-end !")],
+   up.length?`Le bilan du chantier ? Le démolisseur du week-end, c'est ${up[0].name} ! Il gagne nettement plus que les autres.`
+   :dn.length?`Le bilan du chantier ? Pas de démolisseur net ce week-end. Par contre, ${dn[0].name} a peiné !`
+   :"Le bilan du chantier ? Aucune carte ne gagne nettement plus que les autres ce week-end. Le chantier est équilibré !");}
+Lg.outro=line("outro",[K("Fin de chantier ! "),Y("À lundi prochain"),K(" au Labo.")],
+  "Et c'est la fin du chantier ! On se retrouve lundi prochain, au Labo. Salut !");
+window.LINES=LINES;
+// Début de chaque réplique dans sa scène ; la scène dure au moins le temps de la réplique.
+const INTRO_SAY=.8, FAM_SAY=.5, BOARD_SAY=.8, OUTRO_SAY=.6, INTRO_D=Math.max(6,INTRO_SAY+vd("intro")+1.4);
+const famTimes=i=>{const r0=Math.max(2.2,FAM_SAY+vd("fam"+i)+.3),rev=[r0,r0+1.4,r0+2.8],n1=rev[2]+.8,v=Math.max(rev[2]+3.4,n1+vd("n1_"+i)+.4);
+  return {rev,n1,v,D:Math.max(13,v+vd("v"+i)+1.5)};};
+
 // ---- Déroulé ----
 const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
-add(sceneGenerique,5);add(sceneIntro,6);
-FAMS.forEach((f,i)=>add(sceneFamille,13,f,i));
-add(sceneBoard,9);add(sceneOutro,6);
+const VOICE=[];const say=(id,u0)=>VOICE.push({id,t:T0+u0});
+add(sceneGenerique,5);say("intro",INTRO_SAY);add(sceneIntro,INTRO_D);
+FAMS.forEach((f,i)=>{const tm=famTimes(i);say("fam"+i,FAM_SAY);say("n1_"+i,tm.n1);say("v"+i,tm.v);add(sceneFamille,tm.D,f,i,tm);});
+say("bilan",BOARD_SAY);add(sceneBoard,Math.max(9,BOARD_SAY+vd("bilan")+1.8));
+say("outro",OUTRO_SAY);add(sceneOutro,Math.max(6,OUTRO_SAY+vd("outro")+2.6));
 const T_END=T0;
 const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
   if(n==="sceneGenerique"){CUES.push({t:sc.t0+1.0,k:"boom"});CUES.push({t:sc.t0+1.2,k:"fanfare"});CUES.push({t:sc.t0+sc.D-1.1,k:"whoosh"});}
   else if(n!=="sceneIntro") CUES.push({t:sc.t0,k:"whoosh"});
-  if(n==="sceneFamille"){[2.2,3.6].forEach(t=>CUES.push({t:sc.t0+t,k:"up"}));CUES.push({t:sc.t0+5.0,k:"boom"});CUES.push({t:sc.t0+5.1,k:"fanfare"});}});
-window.TIMELINE={T_END,CUES,scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
+  if(n==="sceneFamille"){const r=sc.args[2].rev;[r[0],r[1]].forEach(t=>CUES.push({t:sc.t0+t,k:"up"}));CUES.push({t:sc.t0+r[2],k:"boom"});CUES.push({t:sc.t0+r[2]+.1,k:"fanfare"});}});
+window.TIMELINE={T_END,CUES,VOICE:Object.keys(VX).length?VOICE:[],scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
 function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
   const sc=SC.find(s=>T>=s.t0&&T<s.t0+s.D)||SC[SC.length-1];sc.fn(T-sc.t0,sc.D,T,...sc.args);
 }

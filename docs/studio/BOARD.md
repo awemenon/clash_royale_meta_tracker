@@ -131,10 +131,10 @@
 | L114 | T66 (workflow `season-archive.yml`, `dry_run` par défaut) + correctif D147 (2) + `jsonschema` disponible en production | gameplay-developer | fait | `4c786f6` : `season-archive.yml` (manuel + `workflow_call`, `dry_run` par défaut), D147 (2), `jsonschema` dans l'extra `postgres` ; 1 089 tests verts (agent), suite relancée par le director ; D148 ; PR 2 à ouvrir avec l'accord de l'humain |
 | L115 | Migration 5 `season_summary` sur Supabase | humain | fait | contrôle 2026-12-06 : 9 colonnes, RLS, 0 politique, `anon` sans droit |
 | L116 | PR #19 vers `main` : `season-archive.yml`, D147/D148, `jsonschema` en production | director | fait | fusionnée (`acf890c`) sur accord de l'humain, CI verte |
-| L117 | T65 garde de purge « season_summary » | gameplay-developer | fait (code) | `026297d` (version finale malgré le message) ; suite verte relancée par le director, 1 248 avec Postgres (agent) ; D150 ; fusion avec T67 après le bilan manuel de novembre |
-| L118 | T67 calcul automatique (`due`, job `season-summary` de `site-data.yml`) | gameplay-developer | fait (code) | `f6b5d47` ; D149 ; fusion avec T65, après le bilan manuel de novembre |
-| L119 | T66 : bilan 2026-11 (simulation puis réel, 2e exécution sans commit) | director + humain | fait | `941c7f1` ; D152 |
-| L120 | Alignements avant la PR T65+T67 : spec (D149, D150, D152), ARCHITECTURE/TASKS (D149, D150, cocher T65–T67), code (Q65 `d_R'`, tableau de « DB size » aussi dans le journal) | game-designer, game-architect, gameplay-developer | en cours | D149–D152 |
+| L117 | T65 garde de purge « season_summary » | gameplay-developer | fait (code) | `026297d` (version finale malgré le message) ; suite verte relancée par le director, 1 248 avec Postgres (agent) ; D154 ; fusion avec T67 après le bilan manuel de novembre |
+| L118 | T67 calcul automatique (`due`, job `season-summary` de `site-data.yml`) | gameplay-developer | fait (code) | `f6b5d47` ; D153 ; fusion avec T65, après le bilan manuel de novembre |
+| L119 | T66 : bilan 2026-11 (simulation puis réel, 2e exécution sans commit) | director + humain | fait | `941c7f1` ; D156 |
+| L120 | Alignements avant la PR T65+T67 : spec (D153, D154, D156), ARCHITECTURE/TASKS (D153, D154, cocher T65–T67), code (Q65 `d_R'`, tableau de « DB size » aussi dans le journal) | game-designer, game-architect, gameplay-developer | en cours | D153–D156 |
 
 ## Prochaines étapes
 1. ~~Ouverture du site public~~ **faite le 2026-11-19** (run `site-data.yml` 44521610919 : 123 cartes, D = 18/11, commit de `data/`, Deploy Hook) ; vérification visuelle par l'humain. Historique : job cron-job.org de 03:50 UTC créé par l'humain (2026-11-18). Le 19/11 : le director vérifie que le 18/11 est valide dans `quality_daily`, l'humain pose `SITE_DATA_ENABLED = true`, le director lance la première exécution de `site-data.yml`.

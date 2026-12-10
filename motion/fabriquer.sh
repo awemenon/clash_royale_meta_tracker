@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
 # Fabrique une vidéo du projet à partir des snapshots (méthode : .claude/skills/video/SKILL.md).
-#   motion/fabriquer.sh top10 <AAAA-MM-JJ> [--apercu]                       « Le Top 10 du jour » (la Biche)
+#   motion/fabriquer.sh top10 <AAAA-MM-JJ> [--apercu] [--fin-de-saison]     « Le Top 10 du jour » (la Biche) ; --fin-de-saison : D151
 #   motion/fabriquer.sh flash <AAAA-MM-JJ> [--apercu] [--a-suivre ID,ID]    « Flash Bourse du Méta » (semaine finissant ce jour)
 #   motion/fabriquer.sh labo <dimanche AAAA-MM-JJ> [--apercu]               « Le Labo de Démolition » (week-end samedi + dimanche)
 #   motion/fabriquer.sh curios <AAAA-MM-JJ> [--apercu] [--evo ID]                    « Les Bizarreries du mois » (mois de jeu jusqu'à ce jour)
+#   motion/fabriquer.sh pionniers <AAAA-MM-JJ> [--apercu]                   « Les Pionniers de la saison » (D152, début de saison, la Biche)
 #   motion/fabriquer.sh docteur <AAAA-MM-JJ> [--apercu]                    « Le Diagnostic du Dr Moustache » (mi-saison ; ordonnance dans motion/docteur/ordonnances/<date>.json)
 # --apercu : données + contrôles + planche d'aperçu seulement (pas de rendu, ~15 s).
 # Sortie : motion/top10/top10_du_jour_<date>.mp4, motion/bourse/flash_bourse_<date>.mp4 ou motion/labo/labo_demolition_<date>.mp4 (≈ 3 min de rendu).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 EMISSION=${1:?émission : top10 ou flash}; D=${2:?date AAAA-MM-JJ}; shift 2
-APERCU=0; A_SUIVRE=""; EVO=""
-while [ $# -gt 0 ]; do case "$1" in --apercu) APERCU=1;; --a-suivre) A_SUIVRE="$2"; shift;; --evo) EVO="$2"; shift;; *) echo "option inconnue : $1"; exit 2;; esac; shift; done
+APERCU=0; A_SUIVRE=""; EVO=""; FIN=""
+while [ $# -gt 0 ]; do case "$1" in --apercu) APERCU=1;; --a-suivre) A_SUIVRE="$2"; shift;; --evo) EVO="$2"; shift;; --fin-de-saison) FIN="--fin-de-saison";; *) echo "option inconnue : $1"; exit 2;; esac; shift; done
 TMP=$(mktemp -d)
 case "$EMISSION" in
   top10) DIR=motion/top10; PAGE=journal.html; DATA=$DIR/jour_$D.js; OUT=$DIR/top10_du_jour_$D.mp4
-         python3 -I motion/top10/jour.py "$D" > "$DATA";;
+         python3 -I motion/top10/jour.py "$D" $FIN > "$DATA";;
   flash) DIR=motion/bourse; PAGE=flash.html; DATA=$DIR/semaine_$D.js; OUT=$DIR/flash_bourse_$D.mp4
          python3 -I motion/bourse/semaine.py "$D" --js ${A_SUIVRE:+--a-suivre "$A_SUIVRE"} > "$DATA";;
   labo)  DIR=motion/labo; PAGE=labo.html; DATA=$DIR/weekend_$D.js; OUT=$DIR/labo_demolition_$D.mp4
@@ -24,7 +25,9 @@ case "$EMISSION" in
          python3 -I motion/curios/mois.py "$D" ${EVO:+--evo "$EVO"} > "$DATA";;
   docteur) DIR=motion/docteur; PAGE=docteur.html; DATA=$DIR/diagnostic_$D.js; OUT=$DIR/diagnostic_dr_moustache_$D.mp4
          python3 -I motion/docteur/diagnostic.py "$D" > "$DATA";;
-  *) echo "émission inconnue : $EMISSION (top10 | flash | labo | curios | docteur)"; exit 2;;
+  pionniers) DIR=motion/pionniers; PAGE=pionniers.html; DATA=$DIR/jour_$D.js; OUT=$DIR/pionniers_$D.mp4
+         python3 -I motion/pionniers/jour.py "$D" > "$DATA";;
+  *) echo "émission inconnue : $EMISSION (top10 | flash | labo | curios | docteur | pionniers)"; exit 2;;
 esac
 echo "données : $DATA"
 # Contrôles : illustration présente pour chaque carte, nom français connu (sinon nom anglais de l'API à l'écran)
@@ -32,15 +35,33 @@ python3 -I - "$DATA" <<'PY'
 import json,sys,os
 d=json.loads(open(sys.argv[1]).read().split('=',1)[1].rstrip().rstrip(';'))
 cards=d.get('CARDS') or (d.get('up',[])+d.get('down',[])) or [c for f in d.get('FAMILLES',[]) for c in f['top']] or (d['ENIGME']['cards']+[d['SURCOTEE'],d['PRO'],d['EVO']] if 'ENIGME' in d else [])
-bad=[c['key'] for c in cards if not os.path.exists(f"motion/portrait/img/{c['key']}.png")]
+# Illustration absente : téléchargée depuis la source officielle (URL du catalogue de l'API), sans retouche
+import urllib.request
+cat={c['id']:c for c in json.load(open('data/cards/catalog.json'))['items']}
+kid={v['key']:int(k) for k,v in json.load(open('motion/cartes.json')).items()}
+PROV='motion/portrait/img/PROVISOIRES.txt'   # images provisoires : on retente la source officielle à chaque fois
+prov={l.split()[0] for l in open(PROV) if l.strip() and not l.startswith('#')} if os.path.exists(PROV) else set()
+for c in cards+d.get('OUT_OF_TOP',[]):
+    f=f"motion/portrait/img/{c['key']}.png"; cid=c.get('id') or kid.get(c['key'])
+    url=(cat.get(cid,{}).get('iconUrls') or {}).get('medium')
+    if (os.path.exists(f) and c['key'] not in prov) or not url: continue
+    try:
+        b=urllib.request.urlopen(url,timeout=30).read()
+        if b[:8]==b'\x89PNG\r\n\x1a\n':
+            open(f,'wb').write(b); print('illustration officielle téléchargée (à commiter) :',f)
+            if c['key'] in prov:
+                prov.discard(c['key']); open(PROV,'w').writelines(l for l in open(PROV).readlines() if not l.startswith(c['key']+' '))
+        else: print('illustration non publiée par la source officielle :',url)
+    except Exception as e: print('illustration non publiée par la source officielle' + (' (provisoire gardée)' if c['key'] in prov else ''),':',c['key'],e)
+bad=[c['key'] for c in cards+d.get('OUT_OF_TOP',[]) if not os.path.exists(f"motion/portrait/img/{c['key']}.png")]
 en=[c['name'] for c in cards if not c.get('name_fr',True)]
 print('cartes :',', '.join(c['name'] for c in cards))
 if en: print('ATTENTION nom français inconnu (ajouter dans motion/cartes.json) :',', '.join(en))
 if bad: print('ERREUR illustration manquante dans motion/portrait/img/ :',', '.join(bad)); sys.exit(1)
 PY
-# Voix (D133) : les répliques de la page sont lues par motion/voix.py (Top 10 seulement pour l'instant)
+# Voix (D133, D149) : les répliques de la page sont lues par motion/voix.py (Top 10, Labo, Pionniers)
 VOIXJS=$DIR/voix_$D.js
-if [ "$EMISSION" = top10 ]; then
+if [ "$EMISSION" = top10 ] || [ "$EMISSION" = labo ] || [ "$EMISSION" = pionniers ]; then
   echo "window.VOIX = null;" > "$VOIXJS"
   node motion/outils.js lignes "$DIR/$PAGE?d=$D" > "$TMP/lignes.json"
   python3 -c "import piper, parselmouth" 2>/dev/null || pip install -q piper-tts praat-parselmouth   # parselmouth : relief (désactivé, D137)
