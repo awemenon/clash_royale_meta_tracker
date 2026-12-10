@@ -3,7 +3,7 @@
 - **Projet :** Clash Royale Meta Tracker — détecter tôt les cartes et les decks qui montent, à partir du Top 1000
 - **Jalon en cours :** MVP — Collecte fiable (collecte en service depuis le 2026-11-17) ; **site v1 public depuis le 2026-11-19**
 - **Phase :** site v1 prêt pour l'ouverture (design system v1.3 sur `main`) ; nouvel accueil (variante C) en spécification ; étude decks (v0.3/v0.4) en cours
-- **Version de la spec (`docs/GDD.md`) :** v2.19
+- **Version de la spec (`docs/GDD.md`) :** v2.20
 - **Écarts spec non tranchés :** 0
 - **Lancer :** `python -m pytest` ; site : `cd site && npm ci && SITE_ALLOW_FIXTURE=1 npm run build && npm run preview`
 - **Dernière mise à jour :** 2026-11-18 UTC (L78 spec v2.11 et L82 étude decks en cours)

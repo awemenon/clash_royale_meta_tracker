@@ -265,3 +265,5 @@
 | 2026-12-10 | « DB size » avant purge lu sur capture de l'humain : 217,6 Mo (43,5 %). Q14 fermée (D155). |
 | 2026-12-10 | Bilan 2026-11 commité (`941c7f1`) et témoin écrit ; 2e exécution sans commit. D156 (Q65). Lancé L120 (alignements, 3 agents en parallèle). |
 | 2026-12-10 | Conflit de numérotation avec la session vidéo (D149–D152 pris sur `main`) : décisions du bilan de saison renumérotées D153 (ex-D149, calendrier T65+T67), D154 (ex-D150, T65), D155 (ex-D151, mesure de la base, Q14), D156 (ex-D152, bilan 2026-11, Q65). |
+| 2026-12-10 | L120b terminé (`73bf591`) : ARCHITECTURE §5.5, §12.3, §12.6, §12.9 alignées sur D153–D156 ; T65, T66, T70 cochées, T67 en attente de mise en production. |
+| 2026-12-10 | L120a terminé : spec v2.20 relue (D153–D156 reportés, Q14/Q61/Q65 fermées). Q66 tranchée en D157 (les deux jours de reset ignorés pour la couverture), transmise au développeur de L120c ; spec à compléter (D157, `invalid_days_with_battles`) au prochain lot. |

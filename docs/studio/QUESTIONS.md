@@ -61,7 +61,7 @@ Réponse : go pour la mise en production, 2 h entre les collectes et grâce de 3
 ## Q13 — Fusion sur `main` après J0
 Réponse : oui, par une PR quand c'est prêt (2026-11-15). → D60
 
-## Q14 — Garder les classements (`player_rankings`) seulement 7 jours ?
+## Q14 — [fermée : non, D155] — Garder les classements (`player_rankings`) seulement 7 jours ?
 Avec 2 h et une grâce de 3 j (D62), le pic estimé est de 322 Mo, 64,3 % du quota : sous l'alerte de 70 %, au-dessus de la cible de 60 %. Ne garder que 7 jours de classements le ramènerait à 292 Mo, 58,4 %.
 Hypothèse par défaut : **non pour l'instant**. On mesure la taille réelle pendant les premiers jours du MVP et on décide avant le premier pic (purge de la saison de novembre le 2026-12-10).
 
