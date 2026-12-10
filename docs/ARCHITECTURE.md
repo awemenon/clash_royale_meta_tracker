@@ -43,6 +43,12 @@
 > forme des blocs `decks` / `archetypes` / `win_conditions` / `pairs` (§12.3, §12.4) ; tolérance des
 > invariants (§12.5) ; clé `SEASON_TOP_DECKS_SHARE_N = 10` (M57, D145 (1)) ; lectures `get_card_totals` et
 > `quality_daily_between` livrées (T64, §5).
+>
+> **Lot L120b (v0.2.1, maintenance après T65–T67 et T70, D153–D156)** : étape `due` dernière du job
+> `publish`, `continue-on-error`, lancée si `analyze` a réussi (§12.6, D153) ; texte de l'avertissement
+> de report « season_summary », saison gardée sans `card_daily_totals` hors périmètre, « aucune lecture
+> hors période de garde » (§5.5, D154) ; mesure réelle de la base 217,6 Mo = 43,5 % (§5.2, §12.9, D155) ;
+> jour du reset `d_R'` ignoré pour la couverture (§12.3, D156).
 
 ## 1. Stack et commandes
 
@@ -443,13 +449,19 @@ période de lecture. Mêmes notations : `s` = saison qui contient `now`, `s − 
   `C ≠ C_cal` aujourd'hui ; valeur identique pour la garde de gel).
 - **Lecture** (`effective_cutoff`) : `storage.get_season_summary(season_id(s − 1))` seulement si les
   trois premières conditions tiennent (période `C_cal = début(s)`, garde de gel levée, saison ≥
-  `SEASON_SUMMARY_GUARD_FROM`) : une requête par clé primaire, aucune lecture le reste du mois.
+  `SEASON_SUMMARY_GUARD_FROM`) : une requête par clé primaire, aucune lecture hors période de garde
+  (D154 (3)).
   Le témoin suffit : sa présence signifie fichier poussé sur `main` (M59 (6) avant (7)).
 - **`tracker.retention`** : `notes.retention.deferred = cutoff.reason` (`"freeze"` ou
   `"season_summary"`), `cutoff_calendar` comme aujourd'hui ; `already_done` compare aussi la raison
   (un report « freeze » levé puis aussitôt suivi d'un report « season_summary » le même jour est tracé
-  deux fois). À **chaque** passage d'un report « season_summary » : `::warning::M27 purge de {s − 1}
-  différée : bilan de saison non validé (aucun témoin season_summary)`. Aucun délai maximal automatique.
+  deux fois). À **chaque** passage d'un report « season_summary », l'avertissement de M27 complété
+  (D154 (1)) : `::warning::M27 purge différée : bilan de saison {s − 1} non validé (aucun témoin
+  season_summary) : coupure calendaire {C_cal}, coupure effective {C}`. Aucun délai maximal automatique.
+- **Hors périmètre** (D154 (2), décision humaine) : une saison gardée sans aucune ligne
+  `card_daily_totals` de `s − 1` n'est jamais « due » (§12.6) et reste donc différée sans fin, comme
+  après une panne d'`analyze` de plus d'une saison. Pas de traitement automatique : l'avertissement
+  quotidien suffit à alerter.
 - **Garde P1 `archive_ref`** (`purge_before`, `kept_no_archive`) : inchangée, indépendante de la coupure.
 - **Effets de bord** (identiques à ceux d'un report « freeze ») : `pending_reset_day` reste actif, donc
   `analyze` recalcule `d_R … D` (sans danger), `quality` ne fige pas le jour du reset, `collect` accepte
@@ -1448,7 +1460,10 @@ du rejeu gardent l'heure réelle (`started_at` du rejeu, `notes.replay_of`) : se
 
 - M49 : jours de la saison, `days_total`, `days_valid` (une date sans ligne `quality_daily` n'est pas
   valide), `days_with_battles` (informatif), `first_data_day` / `last_data_day` / `coverage` / plages sans
-  données **sur les jours valides** (v2.17, D141 (4)), `publishable`.
+  données **sur les jours valides** (v2.17, D141 (4)), `publishable`. **Jour du reset `d_R'`** (dernier
+  jour, structurellement incomplet puisque la saison suivante commence à 08:00, D156, Q65) : **ignoré pour
+  `coverage`** (une saison n'est « partielle » que si un jour autre que `d_R'` est invalide) ; s'il est
+  invalide, il reste exclu des sommes comme tout jour invalide.
 - M51–M57 : jour par jour, `analyze.compute_daily` / `daily_rows` (règles M28–M44 en vigueur, poids exacts
   en `Fraction`, arrondi unique à 6 décimales, M33), puis sommes de saison sans les jours invalides
   (fenêtre `season`, M35) ; rangs et tendance (M52) sur les fenêtres de `SEASON_TREND_WINDOW_DAYS`,
@@ -1589,9 +1604,13 @@ le groupe : un même nom de groupe bloquerait l'appel). Entrées : `season_id` (
 4. `python -m tracker.season_summary witness …` (`SUPABASE_DB_URL`, seule autre étape qui le voit).
 5. Deploy Hook si un commit a été poussé et que le site lit `data/seasons/` (après T69).
 
-**Job `season-summary` de `site-data.yml`** (T67) : dans le job `publish`, après l'étape `analyze`, une
-étape `python -m tracker.season_summary due --storage postgres` écrit `season=…` dans `$GITHUB_OUTPUT`
-(sortie du job). Règle pure `season_summary_due(now, prev_has_totals, current_last_day,
+**Job `season-summary` de `site-data.yml`** (T67) : l'étape `python -m tracker.season_summary due
+--storage postgres` est la **dernière** du job `publish`, **après** le commit et le Deploy Hook (D153 (1)),
+avec `continue-on-error: true` : une base injoignable n'est qu'une annotation, sans sortie donc sans
+bilan, et ne bloque jamais la publication (M59) ; l'exécution du lendemain réessaie. Condition :
+`!cancelled() && steps.analyze.outcome == 'success'` : le bilan part si `analyze` a réussi, **même si**
+le commit ou le déploiement ont échoué (D153 (2)). Elle écrit `season=…` dans `$GITHUB_OUTPUT`
+(sortie du job `season_summary_due`). Règle pure `season_summary_due(now, prev_has_totals, current_last_day,
 prev_has_summary)` : `s − 1` est dû si **aucun témoin**, des lignes `card_daily_totals` de `s − 1`
 existent, la garde de gel est levée (ligne de `s` de jour ≥ `d_R + 2`, même lecture que §5.3) **et**
 (`season_id(s − 1) ≥ SEASON_SUMMARY_GUARD_FROM` ou `now < debut(s) + SEASON_PURGE_GRACE_DAYS`, c.-à-d.
@@ -1603,7 +1622,8 @@ la publication du jour (déjà commitée par `publish`).
 
 **Calendrier** : novembre 2026 : `season-archive.yml` à la main dès le **2026-12-10 03:00** (le passage de
 02:17 est archivé), `last_run` = ce passage, après ou avant la purge de 08:17 (l'archive est immuable) ;
-d'abord `dry_run = true`. Décembre 2026 : calcul automatique par l'exécution de `site-data.yml` du
+d'abord `dry_run = true` ; **fait** (D156) : run 48535964464, commit `941c7f1`, témoin écrit, 274 archives,
+757 s ; 2e exécution (run 48538356524) sans commit, témoin inchangé. Décembre 2026 : calcul automatique par l'exécution de `site-data.yml` du
 **2027-01-07 03:50** (garde de gel levée par `D` = 06/01), purge à 08:17 si le témoin est écrit.
 
 ### 12.7 Durées et limites
@@ -1654,3 +1674,10 @@ select pg_database_size(current_database()) as db_bytes;
 
 Il ne peut tourner qu'une fois fusionné sur `main` (accord de l'humain, D141). À lancer le 09/12 et le 11/12
 (avant et après la purge de novembre) : confirme `S_jour` (343 o par combat, `player_rankings`) et Q14.
+
+**Mesure réelle avant la purge** (D155, run 48464906609, 2026-12-10 03:31 UTC, pic de la saison 2026-11
++ 3 j) : base **217,6 Mo = 43,5 %** du quota (estimation D62 : 322 Mo, 64,3 %) ; `battles` 182,0 Mo,
+`player_rankings` 18,3 Mo, `card_daily_stats` 3,9 Mo, autres tables < 1 Mo chacune, `season_summary`
+16 Ko. **Q14 fermée : non**, les classements restent gardés toute la saison (levier de 18 Mo seulement,
+26 points de marge sous `DB_SIZE_WARN_RATIO` = 70 %). Marge suffisante pour `deck_daily_stats` (≈ +2 pts,
+v0.3). Mesure après purge : 2026-12-11.

@@ -1,7 +1,7 @@
 # Tâches — J0 (Faisabilité) puis MVP (Collecte fiable)
 
 > Propriétaire : **game-architect**. Exécutant : **gameplay-developer** (sauf mention humain / director).
-> Références : `docs/GDD.md` (spec v2.8 au lot L59b, v2.13 pour T50–T59, **v2.17 pour T60–T70** ; règles M…, critères §9.2, §9.3, §10.9), `docs/ARCHITECTURE.md`.
+> Références : `docs/GDD.md` (spec v2.8 au lot L59b, v2.13 pour T50–T59, **v2.17 pour T60–T70**, décisions D153–D156 au lot L120b ; règles M…, critères §9.2, §9.3, §10.9), `docs/ARCHITECTURE.md`.
 > Chaque tâche fait au plus une demi-journée. « Fin » = commande ou test vérifiable.
 > Tous les tests sont hors réseau et sans secret, sauf T10, T12, T19b, T20, T35 (exécution) et T36
 > (exécutions réelles). Mise en service : liste ordonnée des actions humaines en ARCHITECTURE §11.9.
@@ -722,15 +722,16 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
 > 03:00) → T67 → PR relue, migration 5 par l'humain, fusion **au plus tard ≈ 2026-12-31** (une semaine de
 > marge) → T68 → T69.
 
-- [ ] **T70 — Mesure de la taille par table : `db-size.yml`** · M25, §5.2 (Q14) · ARCHITECTURE §12.9
+- [x] **T70 — Mesure de la taille par table : `db-size.yml`** · M25, §5.2 (Q14) · ARCHITECTURE §12.9
   - Fichiers : `.github/workflows/db-size.yml`, `tests/test_config.py` (garde `main`, `contents: read`,
     secret dans une seule étape, aucun `cron:`, timeout 10)
   - Dépend de : —
   - Fin : tests verts ; après fusion sur `main` (accord de l'humain, D141), lancé le **09/12** et le **11/12** :
     tableau par table dans le résumé du job, transmis au director (`S_jour`, effet de la purge du 10/12, Q14).
   - Code fait (L105, `6938098`) : workflow manuel, garde `main`, lecture seule, tests de config verts.
-    **Reste** : fusion sur `main` (accord de l'humain) puis lancements des 09/12 et 11/12 — case laissée
-    ouverte jusque-là.
+  - Fait (L120b, D155) : fusionné sur `main`, lancé le **10/12** à 03:31 UTC (run 48464906609, avant la
+    purge) : base 217,6 Mo = 43,5 % du quota, `battles` 182,0 Mo, `player_rankings` 18,3 Mo ; Q14 fermée
+    (non). Mesure après purge le 11/12 : simple relance du workflow, sans code.
 
 - [x] **T60 — Rejeu de saison en flux, horloge du passage** · M50, M10, M11, M16 · ARCHITECTURE §5.2, §12.2
   - Fichiers : `tracker/season_replay.py` (`asset_names_in_range`, `select_archives`, `replay_season`,
@@ -804,7 +805,7 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     fusion (mode d'emploi en tête du fichier).
   - Fait (L108, `4db7c8b`) : contrat vert sans base et sur PostgreSQL 16 migré 1–5.
 
-- [ ] **T65 — Garde de purge « season_summary »** · M27, M59 · ARCHITECTURE §5.5
+- [x] **T65 — Garde de purge « season_summary »** · M27, M59 · ARCHITECTURE §5.5
   - Fichiers : `tracker/season_cutoff.py` (`resolve`, `Cutoff.reason`, `effective_cutoff`),
     `tracker/retention.py` (`deferred = reason`, `already_done`, avertissement), `tests/test_retention.py`
   - Dépend de : T64
@@ -812,8 +813,10 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     témoin → purge au passage suivant ; gel actif → `"freeze"` ; 2026-11 purgée le 2026-12-10 08:17) ; cas
     « Garde » de §10 bis.5 (2027-01-07T08:17Z) ; tests de gel existants inchangés et verts ; aucune lecture de
     `season_summary` hors période de garde.
+  - Fait (L117, `026297d`, version finale malgré le message « intermédiaire ») : suite verte, 1 248 tests avec
+    Postgres (agent) ; D154 reporté en ARCHITECTURE §5.5. Fusion avec T67 (même PR), après le bilan de novembre.
 
-- [ ] **T66 — `season-archive.yml` et bilan de novembre 2026** · M50, M59, M60 · ARCHITECTURE §12.6
+- [x] **T66 — `season-archive.yml` et bilan de novembre 2026** · M50, M59, M60 · ARCHITECTURE §12.6
   - Fichiers : `.github/workflows/season-archive.yml`, `tests/test_config.py` (garde `main`, concurrence,
     secrets par étape, timeout 30, `dry_run` par défaut à `true`)
   - Dépend de : T63, T64 (fusion sur `main` + migration 5)
@@ -821,6 +824,9 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     sur `main`, témoin écrit (`content_sha256` égal à celui du fichier) ; taille, archives lues, decks /
     archétypes / paires publiés, (4a) 0 écart, (4b) rapporté, durée → director (Q56, Q57 confirmées) ;
     2e exécution : aucun commit.
+  - Fait (L114, L119, D156) : bilan 2026-11 commité sur `main` (`941c7f1`, run 48535964464), témoin écrit,
+    905 480 octets, 274 archives, 757 s ; 2e exécution (run 48538356524) sans commit, témoin inchangé.
+    Saison « partielle » (pas de collecte du 02 au 17/11) ; `d_R'` ignoré pour la couverture (Q65).
 
 - [ ] **T67 — Calcul automatique : job `season-summary` de `site-data.yml`** · M59 · ARCHITECTURE §12.6
   - Fichiers : `.github/workflows/site-data.yml` (étape `due`, sortie, job appelant `season-archive.yml`),
@@ -831,6 +837,9 @@ Chemin critique J0 : T3 → T4 → T5 → T6 → T9 → T10 → T12 (+ T1, T7 en
     2026-11 dû seulement le 2026-12-10 avant 08:00) ; un échec du job n'empêche pas la publication du jour ;
     répétition à blanc sur `main` (`season-archive.yml` en `dry_run` sur 2026-11) ; **en production avant le
     2027-01-07 03:50**.
+  - Code fait (L118, `f6b5d47`, D153 : étape `due` dernière de `publish`, `continue-on-error`).
+    **Reste** : PR T65 + T67 vers `main` (accord de l'humain) et mise en production **avant le 2027-01-07
+    03:50** — case laissée ouverte jusque-là.
 
 - [ ] **T68 — Snapshots d'une saison close vers la release : job `snapshots-archive`** · M60 · ARCHITECTURE §12.8
   - Fichiers : `.github/workflows/site-data.yml`, `tracker/season_summary.py` (`snapshots_due`),
