@@ -254,3 +254,4 @@
 | 2026-12-06 | L117 terminé (T65) ; D150. T65+T67 prêts sur la branche, non fusionnés (D149). |
 | 2026-12-10 | Simulation du bilan 2026-11 (run 48464910192, `dry_run`) : **validé**, 905 480 octets (plafond 1 500 000), 660 s, 274 archives, 451 426 combats ; (4a) 105 lignes comparées, 0 écart ; (4b) écart max 16,7 % (03/11, Top 1000, jour de fond de logs), 11 lignes > 1 % ; publiés : Top 100 52 decks / 39 archétypes / 450 paires, Top 500 et Top 1000 150 / 60 / 590 et 605. Rien commité. « DB size » lancé par le director avant la purge (run 48464906609, succès ; résultat dans le résumé du job, illisible par l'API). En attente de l'accord de l'humain pour l'exécution réelle. |
 | 2026-12-10 | « DB size » avant purge lu sur capture de l'humain : 217,6 Mo (43,5 %). Q14 fermée (D151). |
+| 2026-12-10 | Bilan 2026-11 commité (`941c7f1`) et témoin écrit ; 2e exécution sans commit. D152 (Q65). Lancé L120 (alignements, 3 agents en parallèle). |
