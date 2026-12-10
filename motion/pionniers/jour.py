@@ -10,7 +10,8 @@ complets ; l'archive a les deux.
   dédoublonnés par `battle_id` ; les deux decks de chaque combat (joueurs classés et leurs adversaires), **sans pondération**.
 - Roi des barbares : part des decks qui le contiennent (chaque jour de la saison jusqu'à J : courbe) ; ses 5 compagnons =
   cartes les plus fréquentes dans ses decks (part de ses decks qui les contiennent).
-- Évolution de la Reine des archères : decks où la Reine porte `evolutionLevel` ≥ 1 (0 tant que l'API ne la signale pas).
+- Évolution de la Reine des archères : decks où la Reine porte `evolutionLevel` ≥ 1 (0 tant que l'API ne la signale pas) ;
+  `evo_share` = part de ses decks où elle est évoluée, `usage` = part des decks qui contiennent la Reine.
 """
 import datetime as dt, gzip, json, subprocess, sys
 from collections import Counter
@@ -111,7 +112,8 @@ def main(day):
             "BATTLES": battles, "DECKS": len(today),
             "KING": card(KING, usage=round(len(kd) / len(today), 6), decks=len(kd), curve=curve),
             "COMPANIONS": [card(y, share=round(n / len(kd), 6), decks=n) for y, n in comp],
-            "QUEEN": card(QUEEN, decks=len(qd), evo_decks=len(qe), evo_available=bool(qe) or bool(CATALOG[QUEEN].get("maxEvolutionLevel")))}
+            "QUEEN": card(QUEEN, decks=len(qd), evo_decks=len(qe), usage=round(len(qd) / len(today), 6),
+                          evo_share=round(len(qe) / len(qd), 6) if qd else None, evo_available=bool(qe) or bool(CATALOG[QUEEN].get("maxEvolutionLevel")))}
     data["CARDS"] = [data["KING"], *data["COMPANIONS"], data["QUEEN"]]
     print("window.PIONNIERS = " + json.dumps(data, ensure_ascii=False, indent=1) + ";")
 

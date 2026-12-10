@@ -260,17 +260,19 @@ function sceneReine(u,D,T){
   g.save();rr(s.x,s.y,s.w,s.h,6);g.clip();wipe(u);
   const cx=s.x+135,cy=s.y+178;g.save();g.globalAlpha*=QN.evo_decks?1:.55;cardImg(QN,cx,cy,265,{glow:R.a});g.restore();
   const X=s.x+270;
-  rr(X,s.y+40,mw("BIENTÔT",24,900)+40,44,22);g.fillStyle="#ffcf3f33";g.fill();text(QN.evo_decks?"ÉVOLUTION":"BIENTÔT",X+20,s.y+71,{size:24,weight:900,color:GOLD,spacing:3});
-  text("Évolution de la",X,s.y+140,{size:40,weight:800,color:MUTED,alpha:p(u,.3,.8)});
-  text(QN.name,X,s.y+210,{size:66,weight:900,font:"Inter Display",alpha:p(u,.4,1),maxW:SAFE_R-X-30});
-  if(QN.evo_decks) text(`dans ${nfr(QN.evo_decks)} decks sur ${nfr(QN.decks)}`,X,s.y+300,{size:40,weight:900,color:GOLD,alpha:p(u,1,1.4)});
+  rr(X,s.y+40,mw(QN.evo_decks?"ÉVOLUTION":"BIENTÔT",24,900)+40,44,22);g.fillStyle="#ffcf3f33";g.fill();text(QN.evo_decks?"ÉVOLUTION":"BIENTÔT",X+20,s.y+71,{size:24,weight:900,color:GOLD,spacing:3});
+  text("Évolution de la",X,s.y+(QN.evo_decks?130:140),{size:40,weight:800,color:MUTED,alpha:p(u,.3,.8)});
+  text(QN.name,X,s.y+(QN.evo_decks?195:210),{size:66,weight:900,font:"Inter Display",alpha:p(u,.4,1),maxW:SAFE_R-X-30});
+  if(QN.evo_decks){g.save();g.shadowColor=GOLD;g.shadowBlur=25;text(pct(QN.evo_share*eOut(p(u,1,2)),0),X,s.y+300,{size:100,weight:900,color:GOLD,font:"Inter Display",alpha:p(u,.9,1.2)});g.restore();
+    text("de ses decks la jouent évoluée",X,s.y+345,{size:30,weight:700,color:TXT,alpha:p(u,1.2,1.6),maxW:SAFE_R-X-30});
+    text(`Reine des archères : dans ${pct(QN.usage)} des decks`,X,s.y+385,{size:24,weight:600,color:MUTED,alpha:p(u,1.5,1.9),maxW:SAFE_R-X-30});}
   else{const a=p(u,1,1.4),y=s.y+268;rr(X,y,mw("PAS ENCORE DE DONNÉES",30,900)+44,58,29);g.save();g.globalAlpha*=a;g.fillStyle="rgba(255,255,255,.1)";g.fill();g.restore();
     text("PAS ENCORE DE DONNÉES",X+22,y+40,{size:30,weight:900,color:TXT,spacing:2,alpha:a});}
   g.restore();
   bug();
   biche(u<1.5?"montre":"neutre",T,spk("reine",SAY_REINE,u,u>.8&&u<D-1.2));
   bubble(L.reine,330,990,SAFE_R-330,SOLO.mouth,p(u,.8,1.1));
-  lowerThird("L'AUTRE NOUVEAUTÉ",`Évolution : ${QN.name}`,QN.evo_decks?`decks du ${DSHORT(J.DAY)} où la Reine est évoluée`:"l'API ne la signale pas encore",p(u,.1,.55));
+  lowerThird("L'AUTRE NOUVEAUTÉ",`Évolution : ${QN.name}`,QN.evo_decks?`${nfr(QN.evo_decks)} decks sur ${nfr(QN.decks)} le ${DSHORT(J.DAY)}`:"l'API ne la signale pas encore",p(u,.1,.55));
 }
 
 // ---- 5. Sources et fin ----
@@ -296,13 +298,15 @@ function sceneOutro(u,D,T){
 const L={}, R_=J.RANKED, prevDay=KG.curve.length>1?KG.curve[KG.curve.length-2]:null, c3=CP.slice(0,3);
 L.intro=line("intro",[K("Nouvelle saison : seulement "),Au(`${nfr(R_.count)} joueurs classés`),K(" ! En attendant le Top 1000, on suit les pionniers.")],
   `Bonjour à tous ! Nouvelle saison, nouveau classement… Le ${DSHORT(J.DAY)} au soir, seulement ${nfr(R_.count)} joueurs classés ! Le Top 1000 n'est pas encore là. Alors en attendant, on suit les pionniers !`);
-L.roi=line("roi",[K("La nouveauté : le "),Au(KG.name),K(" ! Déjà dans "),Au(pct(KG.usage)),K(" des decks.")],
-  `La nouveauté de la saison ? Le ${KG.name} ! Il est déjà dans ${environ(KG.usage)} des decks.`+
-  (prevDay&&prevDay.usage!==null?` Et ça monte vite : la veille, c'était ${environ(prevDay.usage)}`+(prevDay.hours<24?`, sur les ${prevDay.hours} premières heures de la saison.`:`.`):""));
+L.roi=line("roi",[K("La nouveauté : le "),Au(KG.name),K(" ! Dans "),Au(pct(KG.usage)),K(" des decks.")],
+  `La nouveauté de la saison ? Le ${KG.name} ! Il est dans ${environ(KG.usage)} des decks.`+
+  (prevDay&&prevDay.usage!==null?(()=>{const r=KG.usage/prevDay.usage,q=prevDay.hours<24?`, sur les ${prevDay.hours} premières heures de la saison`:"";
+    return r>1.1?` Et ça monte : la veille, c'était ${environ(prevDay.usage)}${q} !`:r<.75?` Mais il recule : la veille, c'était ${environ(prevDay.usage)}${q}.`:r<.9?` Petit recul quand même : la veille, c'était ${environ(prevDay.usage)}${q}.`
+      :` Aussi joué que la veille.`;})():""));
 L.comp=line("comp",[K("Avec lui : "),Au(c3[0].name),K(` (${pct(c3[0].share,0)}), `),Au(c3[1].name),K(" et "),Au(c3[2].name),K(" !")],
   `Et avec qui on le joue ? Numéro 1 : ${c3[0].name}, dans ${environ(c3[0].share)} de ses decks ! Puis ${c3[1].name}, et ${c3[2].name}.`);
-L.reine=QN.evo_decks?line("reine",[K("L'évolution de la "),Au(QN.name),K(` : déjà ${nfr(QN.evo_decks)} decks !`)],
-  `Et l'évolution de la ${QN.name} ? Elle est arrivée ! Déjà ${nfr(QN.evo_decks)} decks. On en reparle demain !`)
+L.reine=QN.evo_decks?line("reine",[K("L'évolution de la "),Au(QN.name),K(" est là : "),Au(pct(QN.evo_share,0)),K(" de ses decks la jouent évoluée !")],
+  `Et l'évolution de la ${QN.name} ? Elle est arrivée ! Et tout le monde l'a adoptée : ${environ(QN.evo_share)} des Reines jouées sont évoluées. La Reine est dans ${environ(QN.usage)} des decks !`)
  :line("reine",[K("L'évolution de la "),Au(QN.name),K(" arrive ! Pas encore de données.")],
   `Et l'évolution de la ${QN.name} ? Elle arrive ! Mais pour l'instant, pas encore de données. On en reparle très vite !`);
 L.outro=line("outro",[K("C'est tout pour aujourd'hui ! "),Au("À demain"),K(" chez les pionniers.")],

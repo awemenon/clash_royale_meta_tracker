@@ -1,3 +1,0 @@
-# Illustrations provisoires (pas encore publiées par api-assets.clashroyale.com).
-# motion/fabriquer.sh retente la source officielle pour chacune et la remplace dès qu'elle répond.
-barbarian-king  26000108  capture d'écran du jeu fournie par l'humain (2026-12-08, fiche de la carte), goutte d'élixir retirée, fond détouré, 285 × 420
