@@ -157,6 +157,79 @@ def test_saison_partielle_19_11_invalide():
     assert "2026-11-19" in season["invalid_days_with_battles"]
 
 
+def _full_fixture(season_id: str = "2026-11"):
+    days = ss.season_days(season_id)
+    rows = [b for d in days for b in day_battles(d, [D1, D2], hour=hour_for(season_id, d))]
+    return days, rows
+
+
+def test_q65_d_r_prime_invalide_seul_couverture_complete():
+    """Q65 / D156 : saison complète sauf `d_R'` (jour du reset) → couverture complète ; `d_R'` reste
+    exclu des sommes et listé dans `invalid_days_with_battles` / `no_data_ranges`."""
+    days, rows = _full_fixture()
+    d_r = days[-1]
+    s = summarize("2026-11", rows, quality(days[:-1]) + quality([d_r], valid=False))
+    season = s["season"]
+    assert season["coverage"] == "complete"
+    assert season["days_total"] == 36 and season["days_valid"] == 35 and season["days_with_battles"] == 36
+    assert season["first_data_day"] == "2026-11-02" and season["last_data_day"] == "2026-12-06"
+    assert season["invalid_days_with_battles"] == [d_r.isoformat()]
+    assert season["no_data_ranges"] == [[d_r.isoformat(), d_r.isoformat()]]
+    assert s["global"]["battles_season"] == 35 and s["global"]["1000"]["days_used"] == 35
+    # `d_R'` sans aucune ligne `quality_daily` : même résultat
+    s2 = summarize("2026-11", rows, quality(days[:-1]))
+    assert s2["season"]["coverage"] == "complete" and s2["season"]["no_data_ranges"] == [[d_r.isoformat()] * 2]
+    # Toute la saison valide : complète, aucune plage vide
+    s3 = summarize("2026-11", rows, quality(days))["season"]
+    assert s3["coverage"] == "complete" and s3["no_data_ranges"] == [] and s3["invalid_days_with_battles"] == []
+
+
+@pytest.mark.parametrize("other", [1, 17, 34])
+def test_q65_autre_jour_invalide_couverture_partielle(other):
+    """Q65 / D156, D157 : un jour invalide autre que les jours de reset (lendemain du premier reset,
+    milieu, veille de `d_R'`) rend la saison partielle, que les jours de reset soient valides ou non."""
+    days, rows = _full_fixture()
+    bad = days[other]
+    for resets_valid in (True, False):
+        q = [{"day": d.isoformat(),
+              "is_valid": d != bad and (resets_valid or d not in (days[0], days[-1]))} for d in days]
+        season = summarize("2026-11", rows, q)["season"]
+        assert season["coverage"] == "partial", (other, resets_valid)
+        assert bad.isoformat() in season["invalid_days_with_battles"]
+        assert (days[-1].isoformat() in season["invalid_days_with_battles"]) is (not resets_valid)
+
+
+def test_d157_premier_jour_et_d_r_prime_seuls_invalides_couverture_complete():
+    """D157 : saison dont seuls le premier jour (`date(debut(s))`, reset qui l'ouvre) et `d_R'` sont
+    invalides → couverture complète ; ces deux jours restent exclus des sommes et listés."""
+    days, rows = _full_fixture()
+    first, d_r = days[0], days[-1]
+    s = summarize("2026-11", rows, quality(days[1:-1]) + quality([first, d_r], valid=False))
+    season = s["season"]
+    assert season["coverage"] == "complete"
+    assert season["days_valid"] == 34 and season["days_with_battles"] == 36
+    assert season["first_data_day"] == "2026-11-03" and season["last_data_day"] == "2026-12-06"
+    assert season["invalid_days_with_battles"] == [first.isoformat(), d_r.isoformat()]
+    assert season["no_data_ranges"] == [[first.isoformat()] * 2, [d_r.isoformat()] * 2]
+    assert s["global"]["battles_season"] == 34 and s["global"]["1000"]["days_used"] == 34
+    # premier jour seul invalide : complète aussi
+    only_first = summarize("2026-11", rows, quality(days[1:]))["season"]
+    assert only_first["coverage"] == "complete" and only_first["no_data_ranges"] == [[first.isoformat()] * 2]
+
+
+def test_q65_decembre_d_r_prime_2027_01_04():
+    """Q65 / D157 sans date en dur : pour 2026-12, les jours tolérés sont 2026-12-07 et 2027-01-04."""
+    days, rows = _full_fixture("2026-12")
+    assert days[-1] == date(2027, 1, 4)
+    ok = summarize("2026-12", rows, quality(days[:-1]))["season"]
+    assert ok["coverage"] == "complete" and ok["days_valid"] == 28
+    assert days[0] == date(2026, 12, 7)
+    both = summarize("2026-12", rows, quality(days[1:-1]))["season"]
+    assert both["coverage"] == "complete" and both["days_valid"] == 27
+    ko = summarize("2026-12", rows, quality(days[:1] + days[2:]))["season"]
+    assert ko["coverage"] == "partial" and ko["no_data_ranges"] == [[days[1].isoformat()] * 2]
+
+
 def test_aucune_date_en_dur_decalage_d_un_jour():
     _, rows, q = _partial_fixture()
     shifted = [{**r, "day": (date.fromisoformat(r["day"]) + timedelta(days=1)).isoformat()} for r in q]

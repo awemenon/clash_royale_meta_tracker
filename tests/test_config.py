@@ -927,7 +927,8 @@ def test_db_size_dispatch_only_guard_permissions_timeout():
 def test_db_size_secret_only_in_measure_step_never_printed():
     """T70 : SUPABASE_DB_URL est le seul secret, lu une fois dans le bloc `env:` de l'étape de mesure ;
     aucun `env:` de workflow ou de job ; aucune trace shell, aucun `echo` du secret, aucune expression
-    `${{ … }}` dans un script ; la sortie de psql ne va que dans le résumé du job."""
+    `${{ … }}` dans un script ; la sortie de psql (le tableau, sans le secret) va dans le résumé du job
+    et, par `tee`, dans le journal (L120c), avec `pipefail` pour garder l'échec de psql."""
     import re
 
     code_lines = _code_lines(DB_SIZE)
@@ -949,7 +950,11 @@ def test_db_size_secret_only_in_measure_step_never_printed():
             if re.match(r"\s*(echo|printf)\b", line):
                 assert "SUPABASE_DB_URL" not in line, (name, line)
     measure = _run_script(_named_steps(DB_SIZE)[DB_SIZE_MEASURE_STEP])
-    assert '>> "$GITHUB_STEP_SUMMARY"' in measure and "-v ON_ERROR_STOP=1" in measure
+    assert "-v ON_ERROR_STOP=1" in measure
+    assert measure.startswith("set -o pipefail\n")
+    assert "<<'SQL' | tee -a \"$GITHUB_STEP_SUMMARY\"\n" in measure
+    assert '>> "$GITHUB_STEP_SUMMARY"' not in measure
+    assert measure.count("SUPABASE_DB_URL") == 1 and measure.count("tee") == 1
 
 
 def _db_size_sql() -> str:
@@ -981,8 +986,9 @@ def test_db_size_query_is_read_only_and_complete():
         list(_named_steps(DB_SIZE)).index(DB_SIZE_MEASURE_STEP)
 
 
-def _run_db_size(tmp_path, url: str, script: str | None = None):
-    """Lance les étapes Quota puis Mesure telles quelles (bash), sur `url` à la place du secret."""
+def _run_db_size(tmp_path, url: str, script: str | None = None, path_prefix: str | None = None):
+    """Lance les étapes Quota puis Mesure telles quelles (bash), sur `url` à la place du secret
+    (`path_prefix` : répertoire placé en tête du PATH de la mesure, pour un psql factice)."""
     import os
     import subprocess
 
@@ -993,6 +999,8 @@ def _run_db_size(tmp_path, url: str, script: str | None = None):
     subprocess.run(["bash", "-e", "-c", _run_script(steps[DB_SIZE_QUOTA_STEP])], cwd=root, env=env, check=True)
     env.update(line.split("=", 1) for line in env_file.read_text().splitlines())
     env["SUPABASE_DB_URL"] = url
+    if path_prefix:
+        env["PATH"] = f"{path_prefix}{os.pathsep}{env['PATH']}"
     result = subprocess.run(["bash", "-e", "-c", script or _run_script(steps[DB_SIZE_MEASURE_STEP])],
                             cwd=root, env=env, capture_output=True, text=True)
     return result, summary
@@ -1012,13 +1020,14 @@ def _db_size_database_url() -> str:
 
 def test_db_size_step_on_migrated_database(tmp_path):
     """T70 : l'étape de mesure, lancée telle quelle sur la base migrée 1–5, écrit dans le résumé un
-    tableau Markdown avec une ligne par table publique, une ligne de total et le % du quota ; la
-    sortie standard reste vide (rien dans le journal)."""
+    tableau Markdown avec une ligne par table publique, une ligne de total et le % du quota ; le même
+    tableau est écrit dans le journal (sortie standard, L120c), sans l'URL de connexion."""
     url = _db_size_database_url()
     result, summary = _run_db_size(tmp_path, url)
     assert result.returncode == 0, result.stderr
-    assert result.stdout == ""
     text = summary.read_text()
+    assert result.stdout == text
+    assert url not in result.stdout and url not in result.stderr
     lines = text.splitlines()
     assert lines[0].startswith("## Taille de la base (") and lines[0].endswith(" UTC)")
     assert f"du quota de {config.DB_QUOTA_BYTES // 1_000_000} Mo." in text
@@ -1038,6 +1047,41 @@ def test_db_size_step_on_migrated_database(tmp_path):
         assert abs(total - (heap + index + toast)) <= 0.0015 + 1e-9, row
         assert abs(pct - 100 * total * 1e6 / config.DB_QUOTA_BYTES) <= 0.01, row
         assert cells[5] == "n/d" or int(cells[5]) >= 0, row
+
+
+_DB_SIZE_FAKE_URL = "postgresql://user:fake-secret-pw@db.example.invalid:5432/postgres"
+
+
+def _fake_psql(tmp_path, status: int) -> str:
+    """psql factice : lit le SQL sur l'entrée standard, écrit un petit tableau, sort avec `status`."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    psql = bin_dir / "psql"
+    psql.write_text("#!/usr/bin/env bash\ncat > /dev/null\n"
+                    "printf '## Taille de la base (test)\\n\\n| Table | Total (Mo) |\\n|---|---:|\\n'\n"
+                    "printf '| `battles` | 1.000 |\\n'\n"
+                    f"exit {status}\n")
+    psql.chmod(0o755)
+    return str(bin_dir)
+
+
+def test_db_size_table_in_summary_and_log_without_secret(tmp_path):
+    """L120c (sans base) : la mesure lancée telle quelle avec un psql factice écrit le même tableau
+    dans le résumé du job et dans le journal (sortie standard) ; l'URL secrète n'apparaît nulle part."""
+    result, summary = _run_db_size(tmp_path, _DB_SIZE_FAKE_URL, path_prefix=_fake_psql(tmp_path, 0))
+    assert result.returncode == 0, result.stderr
+    text = summary.read_text()
+    assert "| `battles` | 1.000 |" in text and text.startswith("## Taille de la base")
+    assert result.stdout == text
+    for out in (result.stdout, result.stderr, text):
+        assert _DB_SIZE_FAKE_URL not in out and "fake-secret-pw" not in out
+
+
+def test_db_size_psql_failure_fails_step_despite_tee(tmp_path):
+    """L120c : `pipefail` — un échec de psql (ON_ERROR_STOP) fait échouer l'étape malgré `tee`."""
+    result, _ = _run_db_size(tmp_path, _DB_SIZE_FAKE_URL, path_prefix=_fake_psql(tmp_path, 3))
+    assert result.returncode == 3
+    assert "fake-secret-pw" not in result.stdout + result.stderr
 
 
 def test_db_size_transaction_refuses_writes(tmp_path):

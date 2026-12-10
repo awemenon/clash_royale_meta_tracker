@@ -3,7 +3,9 @@
 # table (pg_relation_size, fork principal), index (pg_indexes_size) et TOAST (le reste, qui compte aussi
 # les petites cartes FSM/VM de la table), avec le pourcentage du quota
 # (config.DB_QUOTA_BYTES) et le nombre de lignes estimé (pg_class.reltuples, -1 = jamais analysée).
-# Le tableau Markdown est écrit dans le résumé du job ($GITHUB_STEP_SUMMARY) ; aucun commit.
+# Le tableau Markdown est écrit dans le résumé du job ($GITHUB_STEP_SUMMARY) et, par `tee`, dans le
+# journal du job (lisible par l'API des logs, L120c) ; il ne contient que des tailles et des noms de
+# tables, jamais l'URL de connexion ; `pipefail` garde l'échec de psql. Aucun commit.
 # Lecture seule stricte : transaction `read only`, terminée par un rollback.
 # Usage : le 09/12 et le 11/12 (avant et après la purge de novembre) pour confirmer S_jour et Q14.
 # Lancement à la main SEULEMENT (onglet Actions, branche main) ; aucune planification (D36).
@@ -38,8 +40,9 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
+          set -o pipefail
           psql "$SUPABASE_DB_URL" -X -q -A -t -v ON_ERROR_STOP=1 -v quota="$DB_QUOTA_BYTES" \
-            -f - <<'SQL' >> "$GITHUB_STEP_SUMMARY"
+            -f - <<'SQL' | tee -a "$GITHUB_STEP_SUMMARY"
           begin transaction isolation level repeatable read read only;
           select '## Taille de la base (' || to_char(now() at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC)';
           select '';

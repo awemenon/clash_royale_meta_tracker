@@ -8,7 +8,8 @@ T61 :
 
 - **M49** (`season_block`) : jours de la saison `date(debut(s))` … `d_R'`, `days_total`, `days_valid`
   (une date sans ligne `quality_daily` n'est pas valide), `first_data_day` / `last_data_day` /
-  `coverage` / `no_data_ranges` **sur les jours valides** (v2.17, D141 (4)), `days_with_battles`
+  `coverage` / `no_data_ranges` **sur les jours valides** (v2.17, D141 (4) ; un jour de reset
+  invalide, `date(debut(s))` ou `d_R'`, ne rend pas la saison partielle, Q65 / D156, D157), `days_with_battles`
   (informatif : Top `max(SEGMENT_BOUNDS)` à `decks > 0`, valides ou non), `publishable`.
 - **M51** (`cards_block`) : jour par jour par `analyze.compute_daily` / `daily_rows` (règles M28–M44, poids
   exacts, arrondi unique à 6 décimales), puis fenêtre `season` de M35 (`analyze.window`, rapport des
@@ -518,11 +519,17 @@ def compute_season(
 
 
 def season_block(comp: SeasonComputation) -> dict[str, Any]:
+    """M49. `coverage` (Q65, D156, D157) : `partial` seulement si un jour **autre que les deux jours de
+    reset** est invalide — `date(debut(s))` (reset qui ouvre la saison) et `d_R'` (reset qui la ferme) ;
+    un jour de reset est partagé entre deux saisons, avec une seule validité, et structurellement
+    incomplet. Invalide, il reste exclu des sommes et listé dans `invalid_days_with_battles` /
+    `no_data_ranges`, sans rendre la saison partielle."""
     top = max(comp.bounds)
     with_battles = [d for d in comp.days
                     if (t := comp.data.totals.get((comp.season_id, d, top))) is not None and t["decks"] > 0]
     valid = comp.valid_days
     invalid = [d for d in comp.days if not comp.valid(d)]
+    reset_days = (comp.days[0], comp.days[-1])  # `date(debut(s))` et `d_R'` (Q65, D156, D157)
     return {
         "debut": iso_time(comp.start),
         "fin": iso_time(comp.end),
@@ -531,7 +538,7 @@ def season_block(comp: SeasonComputation) -> dict[str, Any]:
         "days_with_battles": len(with_battles),
         "first_data_day": valid[0].isoformat() if valid else None,
         "last_data_day": valid[-1].isoformat() if valid else None,
-        "coverage": COVERAGE_PARTIAL if len(valid) < len(comp.days) else COVERAGE_COMPLETE,
+        "coverage": COVERAGE_PARTIAL if any(d not in reset_days for d in invalid) else COVERAGE_COMPLETE,
         "invalid_days_with_battles": [d.isoformat() for d in with_battles if not comp.valid(d)],
         "no_data_ranges": day_ranges(invalid),
         "publishable": comp.publishable,
