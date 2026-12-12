@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fabrique une vidéo du projet à partir des snapshots (méthode : .claude/skills/video/SKILL.md).
-#   motion/fabriquer.sh top10 <AAAA-MM-JJ> [--apercu] [--fin-de-saison]     « Le Top 10 du jour » (la Biche) ; --fin-de-saison : D151
+#   motion/fabriquer.sh top10 <AAAA-MM-JJ> [--apercu] [--fin-de-saison|--premier] « Le Top 10 du jour » (la Biche) ; --fin-de-saison : D151 ; --premier : D153
 #   motion/fabriquer.sh flash <AAAA-MM-JJ> [--apercu] [--a-suivre ID,ID]    « Flash Bourse du Méta » (semaine finissant ce jour)
 #   motion/fabriquer.sh labo <dimanche AAAA-MM-JJ> [--apercu]               « Le Labo de Démolition » (week-end samedi + dimanche)
 #   motion/fabriquer.sh curios <AAAA-MM-JJ> [--apercu] [--evo ID]                    « Les Bizarreries du mois » (mois de jeu jusqu'à ce jour)
@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 EMISSION=${1:?émission : top10 ou flash}; D=${2:?date AAAA-MM-JJ}; shift 2
 APERCU=0; A_SUIVRE=""; EVO=""; FIN=""
-while [ $# -gt 0 ]; do case "$1" in --apercu) APERCU=1;; --a-suivre) A_SUIVRE="$2"; shift;; --evo) EVO="$2"; shift;; --fin-de-saison) FIN="--fin-de-saison";; *) echo "option inconnue : $1"; exit 2;; esac; shift; done
+while [ $# -gt 0 ]; do case "$1" in --apercu) APERCU=1;; --a-suivre) A_SUIVRE="$2"; shift;; --evo) EVO="$2"; shift;; --fin-de-saison) FIN="--fin-de-saison";; --premier) FIN="--premier";; *) echo "option inconnue : $1"; exit 2;; esac; shift; done
 TMP=$(mktemp -d)
 case "$EMISSION" in
   top10) DIR=motion/top10; PAGE=journal.html; DATA=$DIR/jour_$D.js; OUT=$DIR/top10_du_jour_$D.mp4
