@@ -1,11 +1,11 @@
 {
- "_doc": "Rôles des cartes (choix éditorial, D154) : chaque carte a UN rôle principal (catégories exclusives : leurs parts de decks se comparent). Noms anglais de l'API, comme motion/labo/familles.json. Cartes à double rôle : rangées selon leur usage le plus fréquent, le second rôle dans `secondaire`. Champion : étiquette (rareté de l'API), pas une catégorie. `a_verifier` : cartes d'événement ou récentes dont le comportement n'est pas documenté dans le projet.",
+ "_doc": "Rôles des cartes (choix éditorial, D154) : chaque carte a UN rôle principal (catégories exclusives : leurs parts de decks se comparent). Noms anglais de l'API, comme motion/labo/familles.json. Cartes à double rôle : rangées selon leur usage le plus fréquent, le second rôle dans `secondaire`. Champion : étiquette (rareté de l'API), pas une catégorie. `a_verifier` : cartes d'événement (absentes du catalogue de l'API) dont le comportement n'est pas documenté dans le projet. Squelette géant : mini-tank (avec une autre win condition dans 96 % de ses decks, D155) ; Gargouille géante : bélier aérien qui cible les bâtiments (donné par l'humain, D155).",
  "groupes": [
   {"id": "win", "nom": "Win conditions", "categories": [
    {"id": "bulldozers", "nom": "Bulldozers", "desc": "poids lourds qui avancent lentement vers la tour",
-    "cartes": ["Giant", "Giant Skeleton", "Golem", "Electro Giant", "Lava Hound", "Three Musketeers", "Royal Giant", "Elixir Golem", "Goblin Giant", "Rune Giant", "Super Lava Hound", "Minion Giant"]},
+    "cartes": ["Giant", "Golem", "Electro Giant", "Lava Hound", "Three Musketeers", "Royal Giant", "Elixir Golem", "Goblin Giant", "Rune Giant", "Super Lava Hound"]},
    {"id": "beliers", "nom": "Béliers", "desc": "rapides, ils foncent sur la tour par le pont",
-    "cartes": ["Battle Ram", "Hog Rider", "Balloon", "Royal Hogs", "Wall Breakers", "Ram Rider", "Suspicious Bush", "Boss Bandit", "Goblin Machine", "Santa Hog Rider"]},
+    "cartes": ["Battle Ram", "Hog Rider", "Balloon", "Royal Hogs", "Wall Breakers", "Ram Rider", "Suspicious Bush", "Boss Bandit", "Goblin Machine", "Santa Hog Rider", "Minion Giant"]},
    {"id": "artificiers", "nom": "Artificiers", "desc": "ils frappent par sort ou sous terre",
     "cartes": ["Graveyard", "Miner", "Goblin Barrel", "Goblin Drill", "Skeleton Barrel"]},
    {"id": "siege", "nom": "Siège", "desc": "ils frappent la tour depuis leur camp",
@@ -24,7 +24,7 @@
     "cartes": ["Goblin Hut", "Barbarian Hut", "Furnace", "Elixir Collector", "Party Hut"]}]},
   {"id": "soutien", "nom": "Troupes de soutien", "categories": [
    {"id": "mini-tanks", "nom": "Mini-tanks", "desc": "encaissent devant",
-    "cartes": ["Knight", "Ice Golem", "Guards", "Royal Recruits", "Royal Ghost", "Bandit", "Rascals", "Fisherman", "Golden Knight", "Monk", "Battle Healer", "Super Ice Golem", "Terry"]},
+    "cartes": ["Knight", "Ice Golem", "Guards", "Royal Recruits", "Royal Ghost", "Bandit", "Rascals", "Fisherman", "Golden Knight", "Monk", "Battle Healer", "Super Ice Golem", "Terry", "Giant Skeleton"]},
    {"id": "tueurs-de-tanks", "nom": "Tueurs de tanks", "desc": "gros dégâts sur une cible",
     "cartes": ["P.E.K.K.A", "Mini P.E.K.K.A", "Hunter", "Lumberjack", "Prince", "Elite Barbarians", "Barbarians", "Mighty Miner", "Barbarian King", "Raging Prince", "Night Witch", "Cannon Cart", "Super Mini P.E.K.K.A"]},
    {"id": "zone", "nom": "Dégâts de zone", "desc": "frappent plusieurs unités à la fois",
@@ -35,6 +35,7 @@
     "cartes": ["Skeletons", "Ice Spirit", "Fire Spirit", "Electro Spirit", "Heal Spirit", "Goblins", "Spear Goblins", "Skeleton Army", "Goblin Gang", "Bats"]}]}
  ],
  "secondaire": {"Valkyrie": "mini-tanks", "Mega Knight": "bulldozers", "Bandit": "tueurs-de-tanks", "Electro Spirit": "zone",
-                "Night Witch": "anti-air", "Archer Queen": "tueurs-de-tanks", "Dark Prince": "mini-tanks", "Princess": "cycle"},
- "a_verifier": ["Terry", "Minion Giant", "Party Rocket", "Party Hut", "Santa Hog Rider"]
+                "Night Witch": "anti-air", "Archer Queen": "tueurs-de-tanks", "Dark Prince": "mini-tanks", "Princess": "cycle",
+                "Giant Skeleton": "bulldozers"},
+ "a_verifier": ["Terry", "Party Rocket", "Party Hut", "Santa Hog Rider"]
 }
