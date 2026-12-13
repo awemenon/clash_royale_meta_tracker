@@ -760,5 +760,53 @@
 "type": "spell",
 "en": "Void",
 "fr": "Néant"
+},
+"26000093": {
+"key": "little-prince",
+"type": "troop",
+"en": "Little Prince",
+"fr": "Petit prince"
+},
+"26000095": {
+"key": "goblin-demolisher",
+"type": "troop",
+"en": "Goblin Demolisher",
+"fr": "Gobelin explosif"
+},
+"26000099": {
+"key": "goblinstein",
+"type": "troop",
+"en": "Goblinstein",
+"fr": "Gobelinstein"
+},
+"26000102": {
+"key": "berserker",
+"type": "troop",
+"en": "Berserker",
+"fr": "Berserker"
+},
+"26000106": {
+"key": "ronin",
+"type": "troop",
+"en": "Ronin",
+"fr": "Ronin"
+},
+"28000024": {
+"key": "goblin-curse",
+"type": "spell",
+"en": "Goblin Curse",
+"fr": "Malédiction gobeline"
+},
+"28000025": {
+"key": "spirit-empress",
+"type": "spell",
+"en": "Spirit Empress",
+"fr": "Impératrice spirituelle"
+},
+"28000026": {
+"key": "vines",
+"type": "spell",
+"en": "Vines",
+"fr": "Ronces"
 }
 }
