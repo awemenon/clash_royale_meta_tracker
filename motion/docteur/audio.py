@@ -8,6 +8,7 @@ import json, sys, wave
 import numpy as np
 
 tl = json.loads(sys.argv[1]); OUT = sys.argv[2] if len(sys.argv) > 2 else "audio.wav"
+VOIX_DIR = sys.argv[3] if len(sys.argv) > 3 else None   # voix de la Chatte (bilan, D156)
 SR = 44100; T = tl["T_END"]; n = int(SR * T); out = np.zeros((n, 2)); rng = np.random.default_rng(7)
 mt = lambda m: 440 * 2 ** ((m - 69) / 12)
 
@@ -82,6 +83,18 @@ for c in tl["CUES"]:
     elif k == "stamp": add(stamp(), c["t"], .35)
     elif k == "fanfare": add(arp(True, True), c["t"], .22); add(arp(True, True), c["t"] + .35, .16, pan=-.2); add(bell(), c["t"] + .7, .10)
 
+# Voix (bilan, D156) : comme le Top 10 (motion/top10/audio.py), musique et effets à 30 % pendant qu'elle parle
+if VOIX_DIR and tl.get("VOICE"):
+    out /= max(1e-9, np.abs(out).max() / .89)
+    voice = np.zeros(n); duck = np.ones(n)
+    for v in tl["VOICE"]:
+        w = wave.open(f"{VOIX_DIR}/{v['id']}.wav"); sr = w.getframerate()
+        a = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(float) / 32768
+        a = np.interp(np.arange(int(len(a) * SR / sr)) * sr / SR, np.arange(len(a)), a)
+        a /= max(1e-9, np.abs(a).max()); i = int(v["t"] * SR); j = min(n, i + len(a))
+        voice[i:j] += a[: j - i]; duck[max(0, i - int(.15 * SR)):min(n, j + int(.25 * SR))] = .3
+    k = int(.2 * SR); duck = np.convolve(np.pad(duck, k, mode="edge"), np.ones(k) / k, "same")[k:-k]
+    out = out * duck[:, None] * .8 + voice[:, None] * .9
 fade_in = int(.5 * SR); out[:fade_in] *= np.linspace(0, 1, fade_in)[:, None]
 fo = int(1.2 * SR); out[-fo:] *= np.linspace(1, 0, fo)[:, None]
 out /= max(1e-9, np.abs(out).max() / .89)

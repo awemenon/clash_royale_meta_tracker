@@ -1,0 +1,349 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Le bilan de santé de la méta · Dr Moustache</title>
+<style>html,body{margin:0;background:#0d1b22;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Date des données : ?d=AAAA-MM-JJ (défaut : 2026-12-12) ; charge bilan_<date>.js (motion/docteur/bilan.py) et voix_<date>.js.
+window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-12-12";
+document.write('<script src="bilan_'+window.DATE+'.js"><\/script><script src="voix_'+window.DATE+'.js"><\/script>');
+</script>
+<script>
+// « Le bilan de santé de la méta » (D156) : la Chatte du Dr Moustache fait le check-up de la méta depuis le début de la
+// saison : pouls (parties par jour), tension (diversité des decks), prise de sang (types de deck), constat sans traitement.
+// Données : window.BILAN (motion/docteur/bilan.py ; aucun chiffre calculé ici, P2). Zone sûre TikTok : rien sous SAFE_B,
+// rien à droite de SAFE_R entre y 700 et SAFE_B, rien au-dessus de y ≈ 130. Rendu : motion/fabriquer.sh bilan <date>.
+const W=1080, H=1920, SAFE_B=1480, SAFE_R=920;
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+const B=window.BILAN, PER=B.PERIODE, REF=B.REF, TY=PER.types, CARDS=B.CARDS;
+
+const C={ink:"#14303a",teal:"#1d9a92",tealD:"#0f5f5a",mint:"#9be7d8",paper:"#f7fbfa",dim:"rgba(232,246,243,.72)",
+  scr:"#0c1a21",nerf:"#ff5a5f",buff:"#35d07f",ecg:"#4dff9a",grid:"rgba(77,255,154,.12)",post:"#ffe98a",gold:"#ffd447"};
+const F={body:'Inter, sans-serif',disp:'"Inter Display", Inter, sans-serif'};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t, p=(t,a,b)=>clamp((t-a)/(b-a));
+const eOut=t=>1-Math.pow(1-t,3), eIO=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2, eBack=t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const fr=(x,d=1)=>x.toFixed(d).replace('.',',');
+const pct=(x,d=1)=>fr(x*100,d)+" %";
+const pts=x=>(x>=0?"+":"−")+fr(Math.abs(x*100))+" pt";
+const marge=c=>"±"+fr((c[1]-c[0])/2*100)+" pt";
+const MOIS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const SAISON=(()=>{const [y,m]=B.SEASON.split('-');return `saison de ${MOIS[+m-1]} ${y}`;})();
+const dFR=d=>{const [y,m,j]=d.split('-');return `${+j} ${MOIS[+m-1]}`;};
+const PERIODE=`du ${dFR(PER.debut)} au ${dFR(PER.fin)}`;
+const nfr=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,"\u00a0");
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function text(s,x,y,{size=40,weight=700,color=C.paper,align="left",base="alphabetic",font=F.body,alpha=1,maxW=0,spacing=0}={}){
+  g.save();g.globalAlpha*=alpha;if(spacing)g.letterSpacing=spacing+"px";g.font=`${weight} ${size}px ${font}`;
+  if(maxW){const w=g.measureText(s).width;if(w>maxW){size*=maxW/w;g.font=`${weight} ${size}px ${font}`;}}
+  g.fillStyle=color;g.textAlign=align;g.textBaseline=base;g.fillText(s,x,y);g.restore();}
+function mw(s,size,weight,font=F.body){g.save();g.font=`${weight} ${size}px ${font}`;const w=g.measureText(s).width;g.restore();return w;}
+
+const IMG={};
+const load=(k,src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error(src));im.src=src;});
+const POSES=["neutre","parle","cligne","clin","salut1","salut2","tampon","tampon_frappe","serieuse","ecoute","satisfaite","surprise","bloc_neutre","bloc_parle"];
+
+// ---- Repère « Clash Royale » dès la 1re image (D124) ----
+function crTitle(cx,y,u,scale=1){
+  const ck=lerp(1.12,1,eOut(p(u,0,.4)))*scale;g.save();g.translate(cx,y);g.scale(ck,ck);g.rotate(-.02);
+  const word=(t,yy,size,c0,c1,c2)=>{g.font=`900 ${size}px "Inter Display", Inter`;g.textAlign="center";g.lineJoin="round";
+    g.lineWidth=size*.28;g.strokeStyle="#1d1a2e";g.strokeText(t,0,yy+size*.06);g.lineWidth=size*.2;g.strokeStyle="#2b2236";g.strokeText(t,0,yy);
+    const top=yy-size*.74,gr=g.createLinearGradient(0,top,0,yy);gr.addColorStop(0,c0);gr.addColorStop(.42,c1);gr.addColorStop(.46,c2);gr.addColorStop(1,c1);
+    g.fillStyle=gr;g.fillText(t,0,yy);g.lineWidth=size*.035;g.strokeStyle="rgba(255,255,255,.55)";g.save();g.beginPath();g.rect(-W,top-10,2*W,size*.22);g.clip();g.strokeText(t,0,yy);g.restore();};
+  word("CLASH",-40,104,"#ffffff","#e4e7ee","#a7adbb");word("ROYALE",65,120,"#fff1a8","#ffcc33","#e08a0c");g.restore();}
+function crFan(keys,cx,cy,u,ch=230){
+  const sp=lerp(.55,1,eOut(p(u,0,.6))),cw=ch*285/420,off=[0,-1,1,-2,2,-3].slice(0,keys.length);
+  off.map((o,i)=>[Math.abs(o),i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{const o=off[i];g.save();g.translate(cx+o*ch*.55*sp,cy+Math.abs(o)*ch*.09*sp);g.rotate(o*.15*sp);
+    g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=18;g.drawImage(IMG["card_"+keys[i]],-cw/2,-ch/2,cw,ch);g.restore();});}
+
+// ---- Deux décors : le cabinet (buffs, ordonnance) et le bloc opératoire (nerfs) ----
+const SETS={cabinet:{scr:{x:184,y:364,w:712,h:486},glow:[{x:540,y:150,r:260,c:"255,214,140",f:0}]},
+  bloc:{scr:{x:100,y:342,w:880,h:526},glow:[{x:540,y:150,r:330,c:"190,240,255",f:.8},{x:960,y:985,r:90,c:"77,255,154",f:6}]}};
+let SCR=SETS.cabinet.scr;
+function set(name,T){const S=SETS[name];SCR=S.scr;g.drawImage(IMG[name],0,0,W,H);
+  g.save();g.globalCompositeOperation="screen";
+  S.glow.forEach((q,i)=>{const k=q.f?(.6+.25*Math.sin(T*q.f*3+i)):.55;const rg=g.createRadialGradient(q.x,q.y,0,q.x,q.y,q.r);
+    rg.addColorStop(0,`rgba(${q.c},${.32*k})`);rg.addColorStop(1,`rgba(${q.c},0)`);g.fillStyle=rg;g.fillRect(q.x-q.r,q.y-q.r,2*q.r,2*q.r);});
+  g.restore();
+  rr(SCR.x,SCR.y,SCR.w,SCR.h,6);g.fillStyle=C.scr;g.fill();
+  const sh=g.createLinearGradient(0,SCR.y,0,SCR.y+SCR.h);sh.addColorStop(0,"rgba(155,231,216,.07)");sh.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=sh;g.fill();}
+function screenClip(){g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,6);g.clip();}
+// rideau d'hôpital qui s'ouvre au changement de décor
+function curtain(u){const k=eIO(p(u,0,.7));if(k>=1)return;const w=W/2*(1-k);
+  [0,1].forEach(s=>{const x=s?W-w:0;const gr=g.createLinearGradient(x,0,x+w,0);gr.addColorStop(0,"#5e9c8a");gr.addColorStop(.5,"#7dbba8");gr.addColorStop(1,"#4f8a79");
+    g.fillStyle=gr;g.fillRect(x,0,w,H);g.strokeStyle="rgba(0,0,0,.18)";g.lineWidth=3;for(let i=1;i<6;i++){const xx=x+w*i/6;g.beginPath();g.moveTo(xx,0);g.lineTo(xx,H);g.stroke();}});}
+
+// ---- La Chatte : buste 1024², mains sur le bureau (même cadrage que les autres présentateurs) ----
+const SOLO={x:-90,desk:1232,s:.66,mouth:[248,943]};   // 60 px plus à droite que les autres présentateurs : le tampon reste dans l'image
+function mouth(t){return Math.sin(t*21)+Math.sin(t*33+1.3)*.8>-.2;}
+function blink(t){return (t%3.8)<.13;}
+function chatte(pose,t,talking){let k=pose;const open=talking==="o"||(talking===true&&mouth(t));   // "o"/"c" : bouche réglée sur la voix
+  if(pose==="neutre") k=open?"parle":(blink(t)?"cligne":"neutre");
+  if(pose==="bloc") k=open?"bloc_parle":"bloc_neutre";          // tenue de bloc (pas de clignement)
+  if(pose==="salut") k=Math.floor(t*3.2)%2?"salut2":"salut1";
+  const im=IMG["chatte_"+k],sz=1024*SOLO.s,br=1+.006*Math.sin(t*2.1);
+  g.save();g.translate(SOLO.x+sz/2,SOLO.desk);g.scale(1,br);g.drawImage(im,-sz/2,-830*SOLO.s,sz,sz);g.restore();}
+
+// ---- Habillage ----
+function bug(){const t1="LE BILAN",t2="DR MOUSTACHE",w1=mw(t1,30,900,F.disp),w2=mw(t2,22,800),bw=w1+48;
+  rr(40,140,bw,64,10);g.fillStyle=C.ink;g.fill();g.strokeStyle=C.mint;g.lineWidth=3;g.stroke();
+  text(t1,64,183,{size:30,weight:900,color:C.paper,font:F.disp});
+  rr(56+bw,150,w2+30,44,22);g.fillStyle=C.teal;g.fill();text(t2,56+bw+(w2+30)/2,180,{size:22,weight:800,color:"#fff",align:"center"});
+  // ce bilan ne propose aucun changement (constat sans traitement)
+  const t3="BILAN DE SANTÉ · CONSTAT, SANS TRAITEMENT",w3=mw(t3,20,900)+36;
+  rr(40,216,w3,40,20);g.fillStyle=C.gold;g.fill();text(t3,40+w3/2,243,{size:20,weight:900,color:C.ink,align:"center"});}
+function lowerThird(kicker,title,sub,a=1,kc=C.teal){
+  const x=40-(1-eOut(clamp(a)))*960,y=1300,w=860,h=150;
+  g.save();g.shadowColor="rgba(0,0,0,.4)";g.shadowBlur=22;rr(x,y,w,h,14);g.fillStyle=C.paper;g.fill();g.restore();
+  rr(x,y,w,h,14);g.strokeStyle=kc;g.lineWidth=5;g.stroke();
+  const kw=mw(kicker,24,900)+44;rr(x+40,y-26,kw,48,24);g.fillStyle=kc;g.fill();text(kicker,x+62,y+7,{size:24,weight:900,color:"#fff"});
+  text(title,x+40,y+88,{size:52,weight:900,color:C.ink,font:F.disp,maxW:w-70});
+  text(sub,x+40,y+128,{size:24,weight:600,color:"#4c6670",maxW:w-70});}
+function bubble(segs,x,y,w,tail,a=1,size=38){
+  if(a<=0)return; segs=segs.map(([s,c])=>[s.replace(/ ([!?;:%])/g," $1"),c]);
+  const words=[];segs.forEach(([s,c])=>s.split(/( +)/).forEach(t=>{if(t)words.push([t,c]);}));
+  const lines=[[]];let lw=0;const maxw=w-56;
+  words.forEach(([t,c])=>{const tw=mw(t,size,700);if(/^ +$/.test(t)){if(lw>0){lines[lines.length-1].push([t,c]);lw+=tw;}return;}
+    if(lw+tw>maxw&&lw>0){const Ln=lines[lines.length-1];while(Ln.length&&/^ +$/.test(Ln[Ln.length-1][0]))Ln.pop();lines.push([]);lw=0;}
+    lines[lines.length-1].push([t,c]);lw+=tw;});
+  const lh=size*1.22,h=lines.length*lh+40,s=eBack(clamp(a)),bx=clamp(tail[0]+30,x+44,x+w-44);
+  g.save();g.translate(tail[0],tail[1]);g.scale(s,s);g.translate(-tail[0],-tail[1]);g.globalAlpha*=clamp(a*3);
+  g.fillStyle="#ffffff";g.strokeStyle=C.ink;g.lineWidth=5;rr(x,y,w,h,24);g.fill();g.stroke();
+  g.beginPath();g.moveTo(bx-30,y+4);g.lineTo(tail[0],tail[1]);g.lineTo(bx+30,y+4);g.closePath();g.fill();
+  g.beginPath();g.moveTo(bx-30,y);g.lineTo(tail[0],tail[1]);g.lineTo(bx+30,y);g.stroke();
+  lines.forEach((Ln,i)=>{let xx=x+28;Ln.forEach(([t,c])=>{text(t,xx,y+18+size+i*lh-6,{size,weight:700,color:c});xx+=mw(t,size,700);});});
+  g.restore();}
+const K=s=>[s,C.ink], V=s=>[s,C.tealD], R=s=>[s,"#d63339"], G=s=>[s,"#1d9a5a"];
+const BUB=(segs,a)=>bubble(segs,300,1000,SAFE_R-300,SOLO.mouth,a);
+
+// ---- Données mises en forme (aucun calcul de statistique ici) ----
+const byT=Object.fromEntries(TY.map(t=>[t.type,t]));
+const J=PER.jours, FULL=J.find(j=>j.ranked>=1000), LAST=J[J.length-1], FIRST=J[0];
+const DV=PER.diversite, RV=REF.diversite, RATIO=DV.distincts_1000/RV.distincts_1000;
+const MAIN=byT[B.PLUS_JOUE], MEIL=byT[B.MEILLEUR], MOINS=byT[B.MOINS_BON], ALERTE=B.CONSTAT.types.map(t=>byT[t]);
+const ETAT_COL={"en forme":C.gold,"affaibli":C.nerf,"équilibré":C.mint,"inconnu":C.dim};
+const ART={"Beatdown":"le Beatdown","Pression au pont":"la Pression au pont","Cycle":"le Cycle","Contrôle":"le Contrôle","Siège":"le Siège",
+  "Appât":"l'Appât","Sans win condition":"les decks sans win condition"};
+const art=t=>ART[t]||t, Art=t=>{const s=art(t);return s.charAt(0).toUpperCase()+s.slice(1);}, plurT=t=>t==="Sans win condition";
+const environ=x=>{const v=x*100,f=Math.floor(v);return v-f<.5?`un peu plus de ${f} %`:`presque ${f+1} %`;};
+const DIVTXT=RATIO>=1.1?"variée":RATIO<=.9?"resserrée":"stable";
+const RATIOTXT=RATIO>=2?"plus de deux fois plus de":RATIO>=1.1?"plus de":RATIO<=.9?"moins de":"autant de";
+
+// ---- Voix (D156) : répliques lues par motion/voix.py (voix « chatte ») ; durées et bouche dans window.VOIX ----
+const VX=(window.VOIX&&window.VOIX.lines)||{}, LINES=[];
+const plain=segs=>segs.map(x=>x[0]).join("");
+function line(id,segs,dit){LINES.push({id,texte:dit||plain(segs),voix:"chatte"});return segs;}
+const vd=id=>VX[id]?VX[id].d:LINES.find(l=>l.id===id).texte.length*.06;
+function spk(id,u0,u,fb){const v=VX[id];if(!v)return fb;const k=Math.floor((u-u0)*30);return k>=0&&k<v.env.length&&v.env[k]==="1"?"o":"c";}
+// plusieurs répliques à la suite dans une scène : début de chacune, bouche, bulle courante
+function plan(ids,u0){const o={};let t=u0;ids.forEach(id=>{o[id]=t;t+=vd(id)+.6;});o.end=t-.6;return o;}
+function talk(P_,ids,u){for(const id of ids){if(u>=P_[id]&&u<P_[id]+vd(id)+.05)return spk(id,P_[id],u,true);}return false;}
+function bubbles(P_,ids,u){let cur=ids[0];ids.forEach(id=>{if(u>=P_[id]-.25)cur=id;});BUB(L[cur],p(u,P_[cur]-.25,P_[cur]+.05));}
+
+// ---- Répliques : bulle (lue à l'écran) et phrase dite ----
+const L={};
+L.intro1=line("intro1",[K("Bonjour, ici la "),V("Dr Moustache"),K(" ! Aujourd'hui, pas de patient : c'est "),V("toute la méta"),K(" qui passe son check-up.")],
+  "Bonjour, ici la docteur Moustache ! Aujourd'hui, pas de patient. C'est toute la méta qui passe son check-up !");
+L.intro2=line("intro2",[K("Tous les matchs du Top 1000 depuis le "),V(dFR(PER.debut)),K(". Un "),V("constat"),K(", "),R("pas d'ordonnance"),K(" !")],
+  `J'ai examiné tous les matchs du Top 1000 depuis le ${dFR(PER.debut)}. Et aujourd'hui, c'est un constat. Pas d'ordonnance !`);
+L.pouls=line("pouls",[K("Le pouls : "),V(`${nfr(FIRST.parties)} parties`),K(` le ${dFR(FIRST.day)}, `),V(nfr(LAST.parties)),K(` le ${dFR(LAST.day)}. Top 1000 complet depuis le ${dFR(FULL.day)} !`)],
+  `D'abord, le pouls ! Le ${dFR(FIRST.day)}, seulement ${nfr(FIRST.parties)} parties. Le ${dFR(LAST.day)}, ${nfr(LAST.parties)} ! Et le Top 1000 est complet depuis le ${dFR(FULL.day)}.`);
+L.tension=line("tension",[K("La tension : "),V(`${nfr(DV.distincts_1000)} decks différents`),K(" pour 1000 joués. En novembre : "),V(nfr(RV.distincts_1000)),K(".")],
+  `Ensuite, la tension. ${RATIO>=1.1?"Et la méta respire !":RATIO<=.9?"Et la méta se resserre.":"Et elle est stable."} On voit ${RATIOTXT} decks différents qu'en novembre.`);
+L.sang=line("sang",[K("La prise de sang : le plus joué, "),V(MAIN.type),K(`, dans ${pct(MAIN.usage)} des decks. En novembre : ${pct(MAIN.ref_usage)}.`)],
+  `Place à la prise de sang ! Le type de deck le plus joué ? ${Art(MAIN.type)}, dans ${environ(MAIN.usage)} des decks. Contre ${environ(MAIN.ref_usage)} en novembre !`);
+L.diag1=line("diag1",MEIL.etat==="en forme"?[V(Art(MEIL.type)),K(plurT(MEIL.type)?" sont en forme : ":" est en forme : "),[pct(MEIL.wr),"#b8860b"],K(" de victoires !")]
+  :[K("Le meilleur : "),V(art(MEIL.type)),K(`, ${pct(MEIL.wr)} de victoires, dans la norme.`)],
+  MEIL.etat==="en forme"?`${Art(MEIL.type)} ${plurT(MEIL.type)?"sont":"est"} en pleine forme : ${environ(MEIL.wr)} de victoires !`
+  :`Le type qui gagne le plus ? ${Art(MEIL.type)}, avec ${environ(MEIL.wr)} de victoires. Rien d'anormal.`);
+L.diag2=line("diag2",MOINS.etat==="affaibli"?[V(Art(MOINS.type)),K(plurT(MOINS.type)?" sont affaiblis : ":" est affaibli : "),R(pct(MOINS.wr)),K(" de victoires.")]
+  :[V(Art(MOINS.type)),K(plurT(MOINS.type)?" gagnent le moins : ":" gagne le moins : "),R(pct(MOINS.wr)),K(", mais reste dans la norme.")],
+  MOINS.etat==="affaibli"?`Et ${art(MOINS.type)} ${plurT(MOINS.type)?"sont affaiblis":"est affaibli"} : ${environ(MOINS.wr)} de victoires seulement.`
+  :`Et ${art(MOINS.type)} ? ${plurT(MOINS.type)?"Ils gagnent":"Il gagne"} le moins, ${environ(MOINS.wr)}. Mais ça reste dans la norme.`);
+const alerteDit=ALERTE.map(t=>`${art(t.type)} ${t.etat==="en forme"?(plurT(t.type)?"gagnent":"gagne")+" un peu trop":(plurT(t.type)?"gagnent":"gagne")+" trop peu"}`).join(", et ");
+L.constat=line("constat",ALERTE.length?[K("Mon constat : une méta "),V(DIVTXT),K(", mais "),R("à surveiller"),K(" : "),V(ALERTE.map(t=>art(t.type)).join(", ")),K(".")]
+  :[K("Mon constat : une méta "),V(DIVTXT),K(", "),G("en bonne santé"),K(" !")],
+  ALERTE.length?`Mon constat ? Une méta ${DIVTXT}. Mais à surveiller : ${alerteDit}.`:`Mon constat ? Une méta ${DIVTXT}, en bonne santé !`);
+L.constat2=line("constat2",[K("Pas de traitement : "),V("on refait le point"),K(" dans quelques semaines !")],
+  "Pas de traitement pour l'instant. On refait le point dans quelques semaines !");
+L.outro=line("outro",[K("Et vous, "),V("comment va votre deck"),K(" ? Dites-le en commentaire !")],
+  "Et vous ? Votre deck, il va comment ? Dites-le en commentaire ! À bientôt.");
+window.LINES=LINES;
+
+// =====================================================================================
+function drawGen(u,T){
+  const bg=g.createRadialGradient(W/2,820,60,W/2,820,1250);bg.addColorStop(0,"#1f6f68");bg.addColorStop(1,"#071518");g.fillStyle=bg;g.fillRect(0,0,W,H);
+  g.strokeStyle="rgba(77,255,154,.07)";g.lineWidth=1;for(let x=0;x<W;x+=60){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke();}for(let y=0;y<H;y+=60){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();}
+  crTitle(W/2,215,u);crFan(CARDS.map(c=>c.key),W/2,520,u,190);   // reconnaissable dès t = 0 (D124)
+  const k=lerp(.85,1,eBack(p(u,0,.6)));
+  text("LE BILAN DE SANTÉ",W/2,780,{size:58,weight:900,color:C.mint,align:"center",font:F.disp,spacing:4});
+  g.save();g.translate(W/2,915);g.scale(k,k);g.font=`900 128px ${F.disp}`;g.textAlign="center";g.lineJoin="round";g.lineWidth=16;g.strokeStyle="#06201d";
+  g.strokeText("DE LA MÉTA",0,0);const gr=g.createLinearGradient(0,-90,0,10);gr.addColorStop(0,"#ffffff");gr.addColorStop(1,"#bff3e8");g.fillStyle=gr;g.fillText("DE LA MÉTA",0,0);g.restore();
+  const mk="AVEC LA DR MOUSTACHE",mwid=mw(mk,34,800)+70;rr(W/2-mwid/2,970,mwid,64,32);g.fillStyle=C.teal;g.fill();text(mk,W/2,1014,{size:34,weight:800,color:"#fff",align:"center"});
+  text(SAISON.charAt(0).toUpperCase()+SAISON.slice(1),W/2,1092,{size:40,weight:800,color:C.paper,align:"center",alpha:p(u,.6,1)});
+  text(`tous les matchs du Top 1000 ${PERIODE}`,W/2,1146,{size:32,weight:800,color:C.gold,align:"center",alpha:p(u,.8,1.2),maxW:W-120});
+  const xs=lerp(0,W,eIO(p(u,0,2.2)));g.save();g.beginPath();g.rect(0,1160,xs,140);g.clip();g.strokeStyle=C.ecg;g.lineWidth=5;g.shadowColor=C.ecg;g.shadowBlur=16;g.beginPath();
+  for(let x=0;x<=W;x+=6){const ph=(x%270)/270;const v=ph>.42&&ph<.48?-60:ph>.48&&ph<.52?55:ph>.52&&ph<.56?-15:0;x?g.lineTo(x,1230+v):g.moveTo(x,1230);}g.stroke();g.restore();
+}
+function sceneGenerique(u,D,T){const t0=D-1;if(u<t0){drawGen(u,T);return;}
+  sceneIntro(0,10,T);const o=eIO(p(u,t0,D));g.save();g.beginPath();g.rect(0,0,W,H);g.arc(W/2,820,o*1300,0,7,true);g.clip("evenodd");drawGen(t0,T);g.restore();}
+
+const EXAMS=[["POULS","parties par jour"],["TENSION","diversité des decks"],["PRISE DE SANG","les 7 types de deck"],["CONSTAT","sans traitement"]];
+const IN_IDS=["intro1","intro2"], IN_SAY=.8;
+function sceneIntro(u,D,T){
+  set("cabinet",T);screenClip();const s=SCR,P_=plan(IN_IDS,IN_SAY);
+  text("CHECK-UP COMPLET",s.x+s.w/2,s.y+70,{size:44,weight:900,color:C.mint,align:"center",font:F.disp,spacing:4,alpha:p(u,.2,.6)});
+  text(`Top 1000 · ${PERIODE}`,s.x+s.w/2,s.y+112,{size:26,weight:800,color:C.gold,align:"center",alpha:p(u,.4,.8),maxW:s.w-60});
+  EXAMS.forEach(([a,b],i)=>{const t=p(u,1+i*.5,1.4+i*.5);if(t<=0)return;const y=s.y+146+i*60;
+    g.save();g.globalAlpha=t;rr(s.x+60,y,s.w-120,52,12);g.fillStyle="rgba(155,231,216,.1)";g.fill();
+    text(`${i+1}`,s.x+96,y+38,{size:32,weight:900,color:C.gold,align:"center",font:F.disp});
+    text(a,s.x+130,y+37,{size:28,weight:900,color:C.paper,font:F.disp});text(b,s.x+s.w-80,y+36,{size:22,weight:700,color:C.dim,align:"right"});g.restore();});
+  g.restore();
+  bug();chatte(u<IN_SAY+.6?"salut":(u>D-1.1?"clin":"neutre"),T,talk(P_,IN_IDS,u));
+  bubbles(P_,IN_IDS,u);
+  lowerThird("LE BILAN DE SANTÉ DE LA MÉTA",SAISON.charAt(0).toUpperCase()+SAISON.slice(1),"un constat d'après les matchs du Top 1000, sans changement proposé",p(u,.2,.7));
+}
+const SAY=1.6, CB=760;   // CB : bas utile de l'écran (en dessous, la tête de la Chatte passe devant)
+function scenePouls(u,D,T){
+  set("bloc",T);screenClip();const s=SCR,x0=s.x+40,x1=Math.min(s.x+s.w,SAFE_R)-30,y0=s.y+130,y1=CB-60;
+  rr(s.x+16,s.y+16,s.w-32,CB-s.y,12);g.fillStyle="#04110c";g.fill();
+  g.strokeStyle=C.grid;g.lineWidth=1;for(let i=1;i<6;i++){const yy=y0+(y1-y0)*i/6;g.beginPath();g.moveTo(x0,yy);g.lineTo(x1,yy);g.stroke();}
+  text("LE POULS",s.x+40,s.y+70,{size:40,weight:900,color:C.ecg,font:F.disp,spacing:3,alpha:p(u,.2,.5)});
+  text("parties par jour · joueurs classés",s.x+40,s.y+104,{size:22,weight:700,color:"rgba(77,255,154,.7)",alpha:p(u,.3,.6)});
+  const n=J.length,bw=(x1-x0)/n,max=Math.max(...J.map(j=>j.parties));
+  J.forEach((j,i)=>{const t=eOut(p(u,.6+i*.35,1.4+i*.35)),h=(y1-y0)*j.parties/max*t,bx=x0+i*bw+bw*.16,w=bw*.68,full=j.ranked>=1000;
+    g.save();g.shadowColor=C.ecg;g.shadowBlur=full?16:0;rr(bx,y1-h,w,Math.max(2,h),6);g.fillStyle=full?C.ecg:"rgba(77,255,154,.45)";g.fill();g.restore();
+    text(nfr(j.parties*t),bx+w/2,y1-h-12,{size:22,weight:900,color:C.paper,align:"center",alpha:p(u,1+i*.35,1.4+i*.35),maxW:bw});
+    text(dFR(j.day).replace(/ (\S{3})\S*$/," $1."),bx+w/2,y1+26,{size:21,weight:800,color:C.paper,align:"center",maxW:bw-4});
+    text(j.ranked!=null?`${nfr(j.ranked)} classés`:"",bx+w/2,y1+50,{size:17,weight:700,color:full?C.ecg:C.dim,align:"center",maxW:bw-4});});
+  g.restore();
+  bug();chatte("bloc",T,talk({pouls:SAY},["pouls"],u));
+  BUB(L.pouls,p(u,SAY-.25,SAY+.05));
+  lowerThird("1 · LE POULS",`${nfr(PER.parties)} parties`,`du ${dFR(PER.debut)} au ${dFR(PER.fin)} · Top 1000 incomplet jusqu'au ${dFR(J[J.indexOf(FULL)-1].day)}`,p(u,.2,.6),"#1d9a92");
+}
+function sceneTension(u,D,T){
+  set("cabinet",T);screenClip();const s=SCR,cx=s.x+s.w/2;
+  text("LA TENSION",cx,s.y+66,{size:40,weight:900,color:C.mint,align:"center",font:F.disp,spacing:3,alpha:p(u,.2,.5)});
+  text(`diversité des decks · échantillons de ${nfr(B.REGLES.div_n)} decks par jour`,cx,s.y+100,{size:20,weight:700,color:C.dim,align:"center",alpha:p(u,.3,.6),maxW:s.w-40});
+  const col=(x,title,sub,vD,vN,fmt,t0)=>{const a=p(u,t0,t0+.4),k=eOut(p(u,t0,t0+1.2));
+    text(title,x,s.y+142,{size:22,weight:900,color:C.paper,align:"center",alpha:a,maxW:s.w/2-30});
+    text(sub,x,s.y+166,{size:18,weight:700,color:C.dim,align:"center",alpha:a,maxW:s.w/2-30});
+    g.save();g.shadowColor=C.gold;g.shadowBlur=24;text(fmt(vD*k),x,s.y+254,{size:84,weight:900,color:C.gold,align:"center",font:F.disp,alpha:a});g.restore();
+    text("décembre",x,s.y+284,{size:22,weight:800,color:C.gold,align:"center",alpha:a});
+    text(fmt(vN),x,s.y+344,{size:44,weight:900,color:C.paper,align:"center",font:F.disp,alpha:p(u,t0+1,t0+1.4)});
+    text("novembre",x,s.y+372,{size:20,weight:700,color:C.dim,align:"center",alpha:p(u,t0+1,t0+1.4)});};
+  col(s.x+s.w/4,"DECKS DIFFÉRENTS","pour 1000 decks joués",DV.distincts_1000,RV.distincts_1000,v=>nfr(v),.6);
+  col(s.x+3*s.w/4,"LES 100 PLUS JOUÉS","part de tous les decks",DV.top100,RV.top100,v=>pct(v,0),1.2);
+  g.strokeStyle="rgba(155,231,216,.25)";g.lineWidth=2;g.beginPath();g.moveTo(cx,s.y+130);g.lineTo(cx,s.y+380);g.stroke();
+  g.restore();
+  bug();chatte(u<SAY?"ecoute":(u>D-1.2?(RATIO>=1.1?"satisfaite":"serieuse"):"neutre"),T,talk({tension:SAY},["tension"],u));
+  BUB(L.tension,p(u,SAY-.25,SAY+.05));
+  lowerThird("2 · LA TENSION",`Une méta ${DIVTXT}`,`${nfr(DV.distincts_1000)} decks différents pour 1000 (novembre : ${nfr(RV.distincts_1000)})`,p(u,.2,.6),"#1d9a92");
+}
+function sceneSang(u,D,T){
+  set("bloc",T);screenClip();const s=SCR,X=s.x+34,XR=Math.min(s.x+s.w,SAFE_R)-24;
+  text("LA PRISE DE SANG",X,s.y+62,{size:38,weight:900,color:C.mint,font:F.disp,spacing:3,alpha:p(u,.2,.5)});
+  const cN=X,cB=X+215,bwMax=180,cU=cB+bwMax+14,cW=cU+190,cE=XR;
+  [["TYPE",cN,"left"],["PART DES DECKS",cB,"left"],["VICTOIRES",cW,"right"],["ÉTAT",cE,"right"]].forEach(([l,x,al])=>text(l,x,s.y+96,{size:16,weight:900,color:C.dim,align:al,spacing:1,alpha:p(u,.3,.6)}));
+  const sorted=[...TY].sort((a,b)=>b.usage-a.usage),rh=Math.floor((CB-s.y-114)/TY.length),max=Math.max(...TY.map(t=>Math.max(t.usage,t.ref_usage)));
+  sorted.forEach((t,i)=>{const a=p(u,.5+i*.18,.9+i*.18);if(a<=0)return;const y=s.y+108+i*rh,k=eOut(p(u,.6+i*.18,1.6+i*.18)),ec=ETAT_COL[t.etat];
+    g.save();g.globalAlpha=a;if(i%2===0){g.fillStyle="rgba(155,231,216,.05)";g.fillRect(s.x+16,y,s.w-32,rh);}
+    text(t.type,cN,y+rh/2+8,{size:22,weight:800,color:C.paper,maxW:cB-cN-14});
+    rr(cB,y+rh/2-10,bwMax,20,6);g.fillStyle="rgba(255,255,255,.06)";g.fill();
+    rr(cB,y+rh/2-10,Math.max(2,bwMax*t.usage/max*k),20,6);g.fillStyle=C.teal;g.fill();
+    const rx=cB+bwMax*t.ref_usage/max;g.fillStyle=C.paper;g.fillRect(rx-2,y+rh/2-15,4,30);   // repère : novembre
+    text(pct(t.usage*k),cU,y+rh/2+8,{size:22,weight:900,color:C.paper,maxW:90});
+    text(pct(t.wr),cW,y+rh/2+9,{size:24,weight:900,color:t.etat==="équilibré"?C.paper:ec,align:"right",font:F.disp});
+    const lab=t.etat.toUpperCase(),lw=mw(lab,15,900)+20;rr(cE-lw,y+rh/2-14,lw,28,14);g.fillStyle=ec;g.globalAlpha=a*(t.etat==="équilibré"?.35:1);g.fill();g.globalAlpha=a;
+    text(lab,cE-lw/2,y+rh/2+6,{size:15,weight:900,color:t.etat==="équilibré"?C.paper:C.ink,align:"center"});
+    g.restore();});
+  text("trait blanc : part en novembre",XR,s.y+62,{size:17,weight:700,color:C.dim,align:"right",alpha:p(u,2,2.4)});
+  g.restore();
+  bug();chatte("bloc",T,talk({sang:SAY},["sang"],u));
+  BUB(L.sang,p(u,SAY-.25,SAY+.05));
+  lowerThird("3 · LA PRISE DE SANG","Les 7 types de deck","part des decks et victoires (marge 95 %) · état : règle fixe",p(u,.2,.6),"#1d9a92");
+}
+const DG_IDS=["diag1","diag2"];
+function sceneDiag(u,D,T){
+  set("cabinet",T);screenClip();const s=SCR,P_=plan(DG_IDS,SAY-.6);
+  text("LE DIAGNOSTIC",s.x+s.w/2,s.y+62,{size:40,weight:900,color:C.mint,align:"center",font:F.disp,spacing:3,alpha:p(u,.2,.5)});
+  [[MEIL,"GAGNE LE PLUS",P_.diag1],[MOINS,"GAGNE LE MOINS",P_.diag2]].forEach(([t,k,t0],i)=>{const a=p(u,t0-.4,t0),y=s.y+90+i*152,ec=ETAT_COL[t.etat];
+    if(a<=0)return;g.save();g.globalAlpha=a;rr(s.x+30,y,s.w-60,140,14);g.fillStyle="rgba(155,231,216,.08)";g.fill();g.strokeStyle=t.etat==="équilibré"?"rgba(155,231,216,.35)":ec;g.lineWidth=3;g.stroke();
+    text(k,s.x+56,y+34,{size:20,weight:900,color:C.dim,spacing:2});
+    text(t.type,s.x+56,y+82,{size:44,weight:900,color:C.paper,font:F.disp,maxW:s.w*.5});
+    text(`${pct(t.usage)} des decks`,s.x+56,y+120,{size:22,weight:700,color:C.dim});
+    text(pct(t.wr),s.x+s.w-56,y+88,{size:66,weight:900,color:t.etat==="équilibré"?C.paper:ec,align:"right",font:F.disp});
+    text(`de victoires · marge ${marge(t.wr_ci)}`,s.x+s.w-56,y+120,{size:20,weight:700,color:C.dim,align:"right"});
+    const lab=t.etat.toUpperCase(),lw=mw(lab,18,900)+24;rr(s.x+s.w-56-lw,y+12,lw,30,15);g.fillStyle=ec;g.fill();text(lab,s.x+s.w-56-lw/2,y+34,{size:18,weight:900,color:C.ink,align:"center"});
+    g.restore();});
+  g.restore();
+  bug();chatte(u<P_.diag2?(u<SAY-.6?"serieuse":"neutre"):(u>D-1.2?"clin":"neutre"),T,talk(P_,DG_IDS,u));
+  bubbles(P_,DG_IDS,u);
+  lowerThird("4 · LE DIAGNOSTIC",`${MEIL.type} · ${MOINS.type}`,`types joués dans au moins ${pct(B.REGLES.usage_min,0)} des decks`,p(u,.2,.6),"#1d9a92");
+}
+const CO_IDS=["constat","constat2"];
+function sceneConstat(u,D,T){
+  set("cabinet",T);const s=SCR,x=s.x+22,y=s.y+16,w=s.w-44,h=s.h-32,a=eOut(p(u,0,.6)),P_=plan(CO_IDS,SAY);
+  g.save();g.translate(0,(1-a)*80);g.globalAlpha=a;
+  g.save();g.shadowColor="rgba(0,0,0,.4)";g.shadowBlur=20;rr(x,y,w,h,10);g.fillStyle="#fdfdf8";g.fill();g.restore();
+  g.fillStyle=C.teal;g.fillRect(x,y,w,8);
+  text("Dr Moustache",x+28,y+56,{size:34,weight:900,color:C.ink,font:F.disp});
+  text("BILAN DE SANTÉ",x+w-28,y+56,{size:24,weight:900,color:C.teal,align:"right",spacing:3});
+  text(`Méta du Top 1000 · ${PERIODE}`,x+28,y+88,{size:20,weight:700,color:"#5b7179"});
+  g.strokeStyle="#d6e2df";g.lineWidth=2;g.beginPath();g.moveTo(x+24,y+104);g.lineTo(x+w-24,y+104);g.stroke();
+  const cnt=e=>TY.filter(t=>t.etat===e).length;
+  const rows=[["Pouls",`${nfr(PER.parties)} parties en ${J.length} jours`],["Tension",`${nfr(DV.distincts_1000)} decks différents / 1000 (nov. : ${nfr(RV.distincts_1000)})`],
+    ["Types",`${cnt("équilibré")} équilibrés · ${cnt("en forme")} en forme · ${cnt("affaibli")} affaibli${cnt("affaibli")>1?"s":""}`],["Traitement","aucun : constat seulement"]];
+  rows.forEach(([k,v],i)=>{const t=p(u,.6+i*.4,1+i*.4);if(t<=0)return;const ly=y+148+i*48;
+    text(k,x+30,ly,{size:22,weight:900,color:C.teal,alpha:t});text(v,x+170,ly,{size:22,weight:700,color:C.ink,alpha:t,maxW:w-200});});
+  g.restore();
+  // tampon du constat
+  const st=p(u,P_.constat+.3,P_.constat+.7);if(st>0){const ok=!ALERTE.length,col=ok?"#1d9a5a":"#d63339",sc=lerp(2,.8,eOut(st));
+    g.save();g.translate(s.x+s.w-170,s.y+s.h-70);g.rotate(-.1);g.scale(sc,sc);g.globalAlpha=clamp(st*2);
+    const l1=ok?"BONNE SANTÉ":"À SURVEILLER",l2=ok?"":ALERTE.map(t=>t.type).join(" · "),ww=Math.max(mw(l1,38,900),mw(l2,24,900))+60;
+    rr(-ww/2,-60,ww,l2?116:90,14);g.fillStyle="rgba(255,255,255,.85)";g.fill();g.lineWidth=6;g.strokeStyle=col;g.stroke();
+    text(l1,0,-6,{size:38,weight:900,color:col,align:"center",font:F.disp,spacing:2});if(l2)text(l2,0,36,{size:24,weight:900,color:C.ink,align:"center"});g.restore();}
+  bug();chatte(u>P_.constat-.2&&u<P_.constat+.6?"tampon_frappe":(u<P_.constat-.2?"tampon":(u>D-1.2?"satisfaite":"neutre")),T,talk(P_,CO_IDS,u));
+  bubbles(P_,CO_IDS,u);
+  lowerThird("LE CONSTAT",ALERTE.length?`À surveiller : ${ALERTE.map(t=>t.type).join(", ")}`:"Méta en bonne santé","règle fixe : victoires hors de 48 – 52 % avec la marge, type joué dans 5 % des decks ou plus",p(u,.3,.7));
+}
+function sceneOutro(u,D,T){
+  set("cabinet",T);screenClip();const s=SCR;
+  text("SOURCES & MÉTHODE",s.x+s.w/2,s.y+70,{size:40,weight:900,color:C.mint,align:"center",font:F.disp,maxW:s.w-60});
+  const Ls=["Données : API officielle Clash Royale (archive de la collecte)",`Path of Legends ${PERIODE} : ${nfr(PER.parties)} parties`,
+    `joueurs classés et adversaires ; Top 1000 incomplet jusqu'au ${dFR(J[J.indexOf(FULL)-1].day)}`,"parts brutes, non pondérées · marges à 95 %",
+    `référence : novembre, du ${dFR(REF.debut)} au ${dFR(REF.fin)}`,"Types de deck : règles fixes (choix éditorial)","Contenu de fan, non affilié à Supercell ni approuvé par Supercell"];
+  Ls.forEach((l,i)=>text(l,s.x+s.w/2,s.y+124+i*38,{size:22,weight:600,color:i===6?C.mint:C.dim,align:"center",alpha:p(u,.4+i*.12,.8+i*.12),maxW:s.w-50}));
+  g.restore();
+  bug();chatte(u>D-2.6?"salut":"neutre",T,talk({outro:.5},["outro"],u));
+  BUB(L.outro,p(u,.3,.6));
+  lowerThird("LE BILAN DE SANTÉ DE LA MÉTA","À bientôt !","Clash Royale Meta Tracker",1);
+  const f=p(u,D-.8,D);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
+}
+
+// ---- Déroulé : chaque scène dure au moins le temps de ses répliques ----
+const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
+const VOICE=[];const say=(id,u0)=>VOICE.push({id,t:T0+u0});
+add(sceneGenerique,4.5);
+{const P_=plan(IN_IDS,IN_SAY);IN_IDS.forEach(id=>say(id,P_[id]));add(sceneIntro,Math.max(8,P_.end+1.3));}
+say("pouls",SAY);add(scenePouls,Math.max(8,SAY+vd("pouls")+1.4));
+say("tension",SAY);add(sceneTension,Math.max(8,SAY+vd("tension")+1.4));
+say("sang",SAY);add(sceneSang,Math.max(9,SAY+vd("sang")+2));
+{const P_=plan(DG_IDS,SAY-.6);DG_IDS.forEach(id=>say(id,P_[id]));add(sceneDiag,Math.max(8,P_.end+1.3));}
+{const P_=plan(CO_IDS,SAY);CO_IDS.forEach(id=>say(id,P_[id]));add(sceneConstat,Math.max(8,P_.end+1.4));}
+say("outro",.5);add(sceneOutro,Math.max(7,.5+vd("outro")+2.6));
+const T_END=T0;
+const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
+  if(n==="sceneGenerique"){CUES.push({t:sc.t0+.2,k:"fanfare"});CUES.push({t:sc.t0+sc.D-1,k:"whoosh"});}
+  else CUES.push({t:sc.t0,k:"whoosh"});
+  if(n==="sceneIntro") EXAMS.forEach((_,i)=>CUES.push({t:sc.t0+1+i*.5,k:"beep"}));
+  if(n==="scenePouls") J.forEach((_,i)=>CUES.push({t:sc.t0+.6+i*.35,k:"beep"}));
+  if(n==="sceneSang") CUES.push({t:sc.t0+.5,k:"up"});
+  if(n==="sceneConstat"){const P_=plan(CO_IDS,SAY);CUES.push({t:sc.t0+P_.constat+.6,k:"stamp"});CUES.push({t:sc.t0+P_.constat+.7,k:ALERTE.length?"down":"up"});}});
+window.TIMELINE={T_END,CUES,VOICE:Object.keys(VX).length?VOICE:[],scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
+function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
+  const sc=SC.find(s=>T>=s.t0&&T<s.t0+s.D)||SC[SC.length-1];sc.fn(T-sc.t0,sc.D,T,...sc.args);}
+window.render=render;
+window.ready=Promise.all([load("cabinet","art/cabinet.jpg"),load("bloc","art/bloc.jpg"),...POSES.map(k=>load("chatte_"+k,`art/chatte_${k}.png`)),
+  ...CARDS.map(c=>load("card_"+c.key,`../portrait/img/${c.key}.png`)),
+  ...["500","600","700","800","900"].map(w=>document.fonts.load(`${w} 40px Inter`)),document.fonts.load('900 40px "Inter Display"')]).then(()=>true);
+if(!location.search.includes('render')) window.ready.then(()=>{const t0=performance.now();(function loop(){render(((performance.now()-t0)/1000)%T_END);requestAnimationFrame(loop)})();});
+</script></body></html>

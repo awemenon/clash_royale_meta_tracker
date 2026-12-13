@@ -26,6 +26,9 @@ VOIX = {
     # Tigre du Labo (D149) : « Tom » (choisi à l'écoute parmi Pierre, Tom, Gilles), même diction que la Biche
     "tigre": {"modele": "fr/fr_FR/tom/medium/fr_FR-tom-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
               "relief": 1.0},
+    # Chatte du Dr Moustache (D156) : « Siwis », voix de femme distincte de la Biche, même diction
+    "chatte": {"modele": "fr/fr_FR/siwis/medium/fr_FR-siwis-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
+               "relief": 1.0},
 }
 FPS = 30
 
