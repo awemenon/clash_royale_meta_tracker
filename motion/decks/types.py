@@ -13,7 +13,7 @@ Règles, dans l'ordre (la première qui s'applique l'emporte) :
 Coût moyen : cartes du catalogue de l'API ayant un coût (Miroir et cartes d'événement exclus).
 
 Mesure : `python3 -I motion/decks/types.py 2026-12-11 2026-12-12` (archive brute de la collecte, comme les Pionniers :
-combats Path of Legends du jour, dédoublonnés, deux decks par combat, sans pondération).
+combats Path of Legends du jour, dédoublonnés, deux decks par combat, sans pondération ; passages de J − 8 h à J+1 + 8 h).
 """
 import datetime as dt, json, sys
 from collections import Counter
@@ -50,12 +50,15 @@ def classify(deck):
 
 def mesure(days):
     sys.path.insert(0, str(ROOT / "motion" / "pionniers")); import jour as P
-    days = [dt.date.fromisoformat(d) for d in days]; start = P.season_start(days[0])
-    files = P.runs(dt.datetime.combine(days[0], dt.time(0), dt.timezone.utc) - P.LAG,
-                   dt.datetime.combine(days[-1] + dt.timedelta(days=1), dt.time(0), dt.timezone.utc) + P.LAG)
+    days = [dt.date.fromisoformat(d) for d in days]
+    files = P.runs(dt.datetime.combine(min(days), dt.time(0), dt.timezone.utc) - P.LAG,
+                   dt.datetime.combine(max(days) + dt.timedelta(days=1), dt.time(0), dt.timezone.utc) + P.LAG)
     fr = lambda c: META.get(str(c), {}).get("fr") or str(c)
     for d in days:
-        nb, decks = P.day_decks(d, start, files)
+        # fenêtre fixe par jour (comme les Pionniers) : passages de J 00:00 − 8 h à J+1 00:00 + 8 h, quelles que soient
+        # les autres dates demandées (sinon un jour gagne les combats relevés tard par les passages suivants)
+        lo = dt.datetime.combine(d, dt.time(0), dt.timezone.utc); w = [f for f in files if lo - P.LAG <= P.stamp(f.name) < lo + dt.timedelta(days=1) + P.LAG]
+        nb, decks = P.day_decks(d, P.season_start(d), w)
         decks = [list(x) for x in decks if len(x) == 8]; cl = [classify(x) for x in decks]; n = len(decks)
         print(f"{d} : {nb} parties, {n} decks ; hybrides {sum(h for _, h, _ in cl) / n * 100:.1f} %")
         T = Counter(t for t, _, _ in cl)
