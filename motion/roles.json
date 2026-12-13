@@ -1,0 +1,40 @@
+{
+ "_doc": "Rôles des cartes (choix éditorial, D154) : chaque carte a UN rôle principal (catégories exclusives : leurs parts de decks se comparent). Noms anglais de l'API, comme motion/labo/familles.json. Cartes à double rôle : rangées selon leur usage le plus fréquent, le second rôle dans `secondaire`. Champion : étiquette (rareté de l'API), pas une catégorie. `a_verifier` : cartes d'événement ou récentes dont le comportement n'est pas documenté dans le projet.",
+ "groupes": [
+  {"id": "win", "nom": "Win conditions", "categories": [
+   {"id": "bulldozers", "nom": "Bulldozers", "desc": "poids lourds qui avancent lentement vers la tour",
+    "cartes": ["Giant", "Giant Skeleton", "Golem", "Electro Giant", "Lava Hound", "Three Musketeers", "Royal Giant", "Elixir Golem", "Goblin Giant", "Rune Giant", "Super Lava Hound", "Minion Giant"]},
+   {"id": "beliers", "nom": "Béliers", "desc": "rapides, ils foncent sur la tour par le pont",
+    "cartes": ["Battle Ram", "Hog Rider", "Balloon", "Royal Hogs", "Wall Breakers", "Ram Rider", "Suspicious Bush", "Boss Bandit", "Goblin Machine", "Santa Hog Rider"]},
+   {"id": "artificiers", "nom": "Artificiers", "desc": "ils frappent par sort ou sous terre",
+    "cartes": ["Graveyard", "Miner", "Goblin Barrel", "Goblin Drill", "Skeleton Barrel"]},
+   {"id": "siege", "nom": "Siège", "desc": "ils frappent la tour depuis leur camp",
+    "cartes": ["X-Bow", "Mortar"]}]},
+  {"id": "sorts", "nom": "Sorts", "categories": [
+   {"id": "petits-sorts", "nom": "Petits sorts", "desc": "nettoyage, 3 élixir ou moins",
+    "cartes": ["Zap", "The Log", "Arrows", "Barbarian Barrel", "Giant Snowball", "Royal Delivery"]},
+   {"id": "gros-sorts", "nom": "Gros sorts", "desc": "dégâts lourds",
+    "cartes": ["Fireball", "Poison", "Lightning", "Rocket", "Earthquake", "Void", "Party Rocket"]},
+   {"id": "sorts-utilitaires", "nom": "Sorts utilitaires", "desc": "un effet plutôt que des dégâts",
+    "cartes": ["Freeze", "Rage", "Tornado", "Clone", "Mirror"]}]},
+  {"id": "batiments", "nom": "Bâtiments", "categories": [
+   {"id": "defense", "nom": "Bâtiments de défense", "desc": "attirent et abattent l'attaque adverse",
+    "cartes": ["Cannon", "Tesla", "Inferno Tower", "Bomb Tower", "Goblin Cage", "Tombstone"]},
+   {"id": "production", "nom": "Bâtiments de production", "desc": "génèrent des unités ou de l'élixir",
+    "cartes": ["Goblin Hut", "Barbarian Hut", "Furnace", "Elixir Collector", "Party Hut"]}]},
+  {"id": "soutien", "nom": "Troupes de soutien", "categories": [
+   {"id": "mini-tanks", "nom": "Mini-tanks", "desc": "encaissent devant",
+    "cartes": ["Knight", "Ice Golem", "Guards", "Royal Recruits", "Royal Ghost", "Bandit", "Rascals", "Fisherman", "Golden Knight", "Monk", "Battle Healer", "Super Ice Golem", "Terry"]},
+   {"id": "tueurs-de-tanks", "nom": "Tueurs de tanks", "desc": "gros dégâts sur une cible",
+    "cartes": ["P.E.K.K.A", "Mini P.E.K.K.A", "Hunter", "Lumberjack", "Prince", "Elite Barbarians", "Barbarians", "Mighty Miner", "Barbarian King", "Raging Prince", "Night Witch", "Cannon Cart", "Super Mini P.E.K.K.A"]},
+   {"id": "zone", "nom": "Dégâts de zone", "desc": "frappent plusieurs unités à la fois",
+    "cartes": ["Valkyrie", "Wizard", "Baby Dragon", "Executioner", "Bomber", "Bowler", "Mega Knight", "Firecracker", "Witch", "Ice Wizard", "Princess", "Dark Prince", "Sparky", "Electro Dragon", "Skeleton King", "Skeleton Dragons", "Super Witch"]},
+   {"id": "anti-air", "nom": "Anti-air à distance", "desc": "abattent ce qui vole",
+    "cartes": ["Musketeer", "Archers", "Mega Minion", "Minions", "Minion Horde", "Dart Goblin", "Electro Wizard", "Inferno Dragon", "Magic Archer", "Flying Machine", "Zappies", "Archer Queen", "Mother Witch", "Phoenix", "Super Archers", "Super Magic Archer"]},
+   {"id": "cycle", "nom": "Cycle et essaims", "desc": "pas chers, pour tourner ou submerger",
+    "cartes": ["Skeletons", "Ice Spirit", "Fire Spirit", "Electro Spirit", "Heal Spirit", "Goblins", "Spear Goblins", "Skeleton Army", "Goblin Gang", "Bats"]}]}
+ ],
+ "secondaire": {"Valkyrie": "mini-tanks", "Mega Knight": "bulldozers", "Bandit": "tueurs-de-tanks", "Electro Spirit": "zone",
+                "Night Witch": "anti-air", "Archer Queen": "tueurs-de-tanks", "Dark Prince": "mini-tanks", "Princess": "cycle"},
+ "a_verifier": ["Terry", "Minion Giant", "Party Rocket", "Party Hut", "Santa Hog Rider"]
+}
