@@ -249,7 +249,8 @@ function drawGen(u){
   { const top=CARDS.slice(0,5),sp=lerp(.55,1,eOut(p(u,0,.6))),ch=270,cw_=ch*285/420;
     [3,4,1,2,0].forEach(i=>{const c=top[i];if(!c)return;const o=[0,-1,1,-2,2][i],a=o*.17*sp;
       g.save();g.translate(cx+o*155*sp,500+Math.abs(o)*24*sp);g.rotate(a);g.shadowColor="rgba(0,0,0,.35)";g.shadowBlur=18;
-      g.drawImage(IMG["card_"+c.key],-cw_/2,-ch/2,cw_,ch);g.restore();}); }
+      if(MYST&&i===0)g.filter="brightness(0)";   // carte mystère : le n°1 reste caché jusqu'à sa scène
+      g.drawImage(IMG["card_"+c.key],-cw_/2,-ch/2,cw_,ch);g.filter="none";g.restore();}); }
   // « LE TOP 10 » visible dès la 1re image, avec un léger rebond
   text("LE",cx,cy-205,{size:56,weight:900,color:P.white,align:"center",font:"Inter Display",spacing:12});
   const k=lerp(.82,1,eBack(p(u,0,.5)));
@@ -430,12 +431,16 @@ const ptsDit=d=>{const v=Math.abs(d)*100,f_=Math.floor(v);return v<1?"moins d'un
 // 1. nouveau n°1 ; 2. entrée la mieux classée ; 3. plus forte variation d'usage hors marge ; 4. le n°1 qui garde la tête.
 const ENT=CARDS.filter(c=>c.v.rank.kind==="new").sort((a,b)=>a.rank-b.rank);
 const MV=CARDS.filter(c=>c.v.usage!=="flat").sort((a,b)=>Math.abs(b.usage-b.prev.usage)-Math.abs(a.usage-a.prev.usage));
-const HOOK=CARDS[0].v.rank.kind!=="flat"?{c:CARDS[0],k:"tete"}:ENT.length?{c:ENT[0],k:"entree"}:MV.length?{c:MV[0],k:MV[0].v.usage}:{c:CARDS[0],k:"garde"};
+// 0. carte mystère : le n°1 du Top 1000 est aussi n°1 du Top 100, et nettement plus joué en haut (essai.py) ; révélée au n°1.
+const NV=J.NIVEAUX, MYST=!!(NV&&NV["100"].rank===1&&NV.verdict_100==="up");
+const HOOK=MYST?{c:CARDS[0],k:"mystere"}:CARDS[0].v.rank.kind!=="flat"?{c:CARDS[0],k:"tete"}:ENT.length?{c:ENT[0],k:"entree"}:MV.length?{c:MV[0],k:MV[0].v.usage}:{c:CARDS[0],k:"garde"};
 
 // ---- Répliques : bulle (lue à l'écran) et phrase dite ----
 const L={}, OUTS=J.OUT_OF_TOP||[];
 {const c=HOOK.c,n=c.name,pl=plur(n),V=(a,b)=>pl?b:a,dp=Math.abs(c.usage-c.prev.usage),pts=Math.max(1,Math.round(dp*100));
- L.accroche=HOOK.k==="tete"?line("accroche",[Au(n),K(V(" prend"," prennent")+" la tête du Top 10 !")],`Nouveau numéro un ! ${n} ${V("prend","prennent")} la tête du Top 10 !`)
+ L.accroche=HOOK.k==="mystere"?line("accroche",[K("Une carte "),Au("écrase le Top 100"),K(" : "),Au(pct(NV["100"].usage)),K(" des decks ! "),K("Laquelle ? Réponse au n°1 !")],
+    `Une carte écrase complètement le Top 100 ! Elle est dans ${environ(NV["100"].usage)} des decks... Mais laquelle ? Réponse au moment du numéro un !`)
+  :HOOK.k==="tete"?line("accroche",[Au(n),K(V(" prend"," prennent")+" la tête du Top 10 !")],`Nouveau numéro un ! ${n} ${V("prend","prennent")} la tête du Top 10 !`)
   :HOOK.k==="entree"?line("accroche",[Au(n),K(V(" débarque"," débarquent")+" dans le Top 10, directement "),Au(`n°${c.rank}`),K(" !")],
     `Grosse surprise ! ${n} ${V("débarque","débarquent")} dans le Top 10, directement ${c.rank}e ! Avec ${ptsDit(c.usage-c.prev.usage)} de plus en un jour.`)
   :HOOK.k==="up"?line("accroche",[Au(n),K(" : "),Gd(dpt(c.usage-c.prev.usage)),K(" en un jour !")],`${n} ${V("explose","explosent")} ! Près de ${pts} points de decks en plus, en un seul jour !`)
@@ -451,16 +456,17 @@ const L={}, OUTS=J.OUT_OF_TOP||[];
  if(F===R.length){seg.push(Au("rien ne bouge"));say.push("rien ne bouge !");}
  else if(F>0) say.push(F>1?"Les autres ne bougent pas.":"Le reste ne bouge pas.");
  seg.push(K(" !"));L.rapide=line("rapide",seg,say.join(" "));}
-for(let r=5;r>=1;r--){const c=CARDS[r-1];L["card"+r]=line("card"+r,quote(c),
+for(let r=5;r>=1;r--){const c=CARDS[r-1];L["card"+r]=MYST&&r===1?line("card1",[K("La carte mystère ? "),Au(c.name),K(" !")],
+  `Et la carte mystère, c'est elle ! ${c.name}, numéro un du Top 10 !`+serieDit(c)):line("card"+r,quote(c),
   r===1&&serieDit(c)&&c.v.rank.kind==="flat"?`Et qui garde la couronne ? ${c.name}, encore et toujours !`+serieDit(c):dit(c)+serieDit(c));}
 L.fin=line("fin",(OUTS.length?[K(OUTS.length>1?"Sortent : ":"Sort : "),Rd(OUTS.map(o=>o.name).join(", ")),K(". ")]:[K("Aucune sortie. ")]).concat([Au("Nouveau format"),K(" : vous préférez ? Dites-le en commentaire !")]),
   (OUTS.length?`Côté sorties, on dit au revoir à ${OUTS.map(o=>o.name).join(" et à ")} ! `:"Personne ne quitte le Top 10 aujourd'hui ! ")+"Au fait, c'est un nouveau format ! Vous préférez ? Dites-le en commentaire !");
-const NV=J.NIVEAUX;
 if(NV){const c=CARDS[0],n=c.name,pl=plur(n),V=(a,b)=>pl?b:a,u100=NV["100"].usage,k=NV.verdict_100;
  L.niveaux=line("niveaux",k==="up"?[K("Top 100 : "),Au(pct(u100)),K(" des decks ! Plus on monte, plus "),Au(n),K(V(" domine."," dominent."))]
    :k==="down"?[K("Top 100 : "),Au(pct(u100)),K(" des decks. Les 100 meilleurs en jouent "),Rd("moins"),K(".")]
    :[K("Top 100 : "),Au(pct(u100)),K(" des decks : pas de différence nette avec le Top 1000.")],
-  k==="up"?`Et chez les 100 meilleurs joueurs ? Encore plus : ${environ(u100)} des decks ! Plus on monte, plus ${n} ${V("domine","dominent")} !`
+  k==="up"&&MYST?`Comme promis : ${environ(u100)} des decks du Top 100, contre ${environ(NV["1000"].usage)} dans le Top 1000. Plus on monte, plus ${n} ${V("domine","dominent")} !`
+  :k==="up"?`Et chez les 100 meilleurs joueurs ? Encore plus : ${environ(u100)} des decks ! Plus on monte, plus ${n} ${V("domine","dominent")} !`
   :k==="down"?`Et chez les 100 meilleurs joueurs ? Un peu moins : ${environ(u100)} des decks.`
   :`Et chez les 100 meilleurs joueurs ? À peu près pareil : ${environ(u100)} des decks.`);}
 const HS=J.HAUSSE;
@@ -476,10 +482,25 @@ function sceneAccroche(u,D,T){
   g.drawImage(IMG.plateau,0,0,W,H);screenBase();
   g.save();rr(s.x,s.y,s.w,s.h,6);g.clip();
   const cx=s.x+165,cy=s.y+265,cw=230,ch=cw*420/285,ta=eOut(p(u,0,.35));
-  const hg=g.createRadialGradient(cx,cy,0,cx,cy,320);hg.addColorStop(0,R.a+"66");hg.addColorStop(1,"transparent");g.fillStyle=hg;g.fillRect(s.x,s.y,s.w,s.h);
+  const hg=g.createRadialGradient(cx,cy,0,cx,cy,320);hg.addColorStop(0,(HOOK.k==="mystere"?"#7a5cff":R.a)+"66");hg.addColorStop(1,"transparent");g.fillStyle=hg;g.fillRect(s.x,s.y,s.w,s.h);
   g.save();g.translate(cx,cy+Math.sin(T*1.6)*5);g.scale(lerp(1.5,1,ta),lerp(1.5,1,ta));g.rotate((1-ta)*-.2);
-  g.shadowColor=R.a;g.shadowBlur=50;g.drawImage(IMG["card_"+c.key],-cw/2,-ch/2,cw,ch);g.shadowBlur=0;g.restore();
+  if(HOOK.k==="mystere"){g.shadowColor="#7a5cff";g.shadowBlur=60;g.filter="brightness(0)";g.drawImage(IMG["card_"+c.key],-cw/2,-ch/2,cw,ch);g.filter="none";g.shadowBlur=0;
+    const qa=.75+.25*Math.sin(T*5);text("?",0,40,{size:190,weight:900,align:"center",color:GOLD,font:"Inter Display",alpha:qa});}
+  else{g.shadowColor=R.a;g.shadowBlur=50;g.drawImage(IMG["card_"+c.key],-cw/2,-ch/2,cw,ch);g.shadowBlur=0;}
+  g.restore();
   const X=s.x+330,mx=SAFE_R-X-20;
+  if(HOOK.k==="mystere"){
+    text("LA CARTE MYSTÈRE",X,s.y+95,{size:40,weight:900,color:GOLD,spacing:3,alpha:p(u,.1,.35),maxW:mx});
+    text("domine le Top 100",X,s.y+170,{size:56,weight:900,font:"Inter Display",alpha:p(u,.2,.45),maxW:mx});
+    const ba=eBack(p(u,.3,.7)),uv=NV["100"].usage*eOut(p(u,.3,1.6));
+    g.save();g.translate(X,s.y+320);g.scale(ba,ba);g.shadowColor=GOLD;g.shadowBlur=30;text(pct(uv),0,0,{size:130,weight:900,color:GOLD,font:"Inter Display"});g.restore();
+    text("des decks des 100 meilleurs joueurs",X,s.y+375,{size:28,weight:600,color:MUTED,alpha:p(u,.5,.8),maxW:mx});
+    text("Laquelle ? Réponse au n°1",X,s.y+435,{size:30,weight:800,color:TXT,alpha:p(u,1.2,1.6),maxW:mx});
+    g.restore();bug();
+    biche(u<.2?"surprise":(u>D-.6?"clin":"neutre"),T,spk("accroche",.2,u,u>.25&&u<D-.6));
+    bubble(L.accroche,330,990,SAFE_R-330,SOLO.mouth,p(u,.15,.4));
+    lowerThird("LA CARTE MYSTÈRE",DLONG(J.DAY),"Le Top 10 du jour · Top 100 mondial · Path of Legends",p(u,0,.3));
+    return;}
   const kick={tete:"NOUVEAU N°1",entree:"NOUVELLE ENTRÉE",up:"EN FORTE HAUSSE",down:"EN CHUTE",garde:"TOUJOURS N°1"}[HOOK.k];
   const kc=HOOK.k==="down"?MOVE.down.color:HOOK.k==="up"||HOOK.k==="entree"?MOVE.up.color:GOLD;
   text(kick,X,s.y+95,{size:40,weight:900,color:kc,spacing:3,alpha:p(u,.1,.35),maxW:mx});
