@@ -1,5 +1,8 @@
 # Essai de la règle D154 (choix du « Deck à copier ») sur les archives brutes téléchargées dans le dossier courant (releases archive-AAAA-MM).
 import json,gzip,glob,collections,math
+fam=json.load(open('/home/user/clash_royale_meta_tracker/data/cards/win_conditions.json'))['families']
+WC={n for f in fam for n in f['card_names']}
+cost={}
 B={}
 for f in glob.glob('run-*.gz'):
     for l in gzip.open(f,'rt'):
@@ -15,10 +18,14 @@ for b in B.values():
     d=b['battleTime'][:8]
     for s,x in ((a,o),(o,a)):
         k=frozenset(c['name'] for c in s['cards'])
+        for c in s['cards']: cost[c['name']]=c.get('elixirCost',0)
         if len(k)!=8: continue
         e=byday[d][k]; e[0]+=s['crowns']>x['crowns']; e[1]+=1; e[2].add(s['tag'])
 MIN_N,MIN_P,MIN_WR=40,5,0.55
 chosen=[]
+def wincon(k):
+    w=[c for c in k if c in WC]
+    return max(w,key=lambda c:(cost[c],c)) if w else None
 for d in sorted(byday):
     if not '20261208'<=d<='20261213': continue
     recent=[k for dd,k in chosen if int(d)-int(dd)<=7]
@@ -26,6 +33,6 @@ for d in sorted(byday):
     cands.sort(key=lambda c:-c[0])
     excl=0
     for n,wr,p,k in cands:
-        if any(len(k&r)>=7 for r in recent): excl+=1; continue
-        chosen.append((d,k)); print(f"{d}: {n} parties, {wr:.0%}, {p} joueurs | candidats {len(cands)}, écartés car déjà vus {excl}\n   {', '.join(sorted(k))}"); break
+        if any(len(k&r)>=7 or (wincon(k) and wincon(k)==wincon(r)) for r in recent): excl+=1; continue
+        chosen.append((d,k)); print(f"{d}: [{wincon(k)}] {n} parties, {wr:.0%}, {p} joueurs | candidats {len(cands)}, écartés car déjà vus {excl}\n   {', '.join(sorted(k))}"); break
     else: print(d,'aucun deck')
