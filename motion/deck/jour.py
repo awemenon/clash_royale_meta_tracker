@@ -8,8 +8,10 @@ combat (joueurs du Top 1000 observés et leurs adversaires), égalités exclues,
 - Choix (D154) : decks exacts (8 cartes) du jour J (UTC) avec au moins MIN_GAMES parties et MIN_PLAYERS joueurs, taux de
   victoire ≥ MIN_WR et borne basse de Wilson (95 %) > 50 % ; on prend celui qui a le plus de parties.
 - Anti-redite (D154 (3), D155) : écarté s'il a ≥ 7 cartes communes avec un deck présenté dans les 7 jours précédents,
-  ou la même win condition principale (carte de data/cards/win_conditions.json la plus chère, puis plus petit id).
+  ou la même win condition principale (carte de data/cards/win_conditions.json la plus chère, puis plus petit id),
+  les 7 jours comptés avant comme après J (un épisode fabriqué après coup ne répète pas un épisode déjà fait).
   Historique : motion/deck/historique.json ({date: [8 ids]}), complété par `--enregistrer`.
+- Miroirs exclus partout (M34) : combat contre le même deck exact (choix) ou contre le deck ou une variante (le reste).
 - Forces et faiblesses : sur les 7 derniers jours (sans franchir le début de saison), deck et variantes à une carte près ;
   par win condition principale adverse (au moins MIN_MATCHUP parties) ; force si la borne basse de Wilson dépasse le taux
   moyen du deck, faiblesse si la borne haute est en dessous.
@@ -87,9 +89,10 @@ def main(day, enregistrer=False):
     assert J, f"aucun combat le {day}"
     # ---- choix du deck (D154, D155)
     hist = json.loads(HIST.read_text()) if HIST.exists() else {}
-    recent = [(d, frozenset(v)) for d, v in hist.items() if 1 <= (day - dt.date.fromisoformat(d)).days <= REDITE_DAYS]
+    recent = [(d, frozenset(v)) for d, v in hist.items() if 1 <= abs((day - dt.date.fromisoformat(d)).days) <= REDITE_DAYS]   # avant ou après : épisodes faits après coup
     by = defaultdict(lambda: [0, 0, set()])
     for s in J:
+        if s["opp"] == s["ids"]: continue                              # miroir exclu (M34)
         e = by[s["ids"]]; e[0] += s["win"]; e[1] += 1; e[2].add(s["tag"])
     cands = sorted(((n, w, len(p), k) for k, (w, n, p) in by.items()
                     if len(k) == 8 and n >= MIN_GAMES and len(p) >= MIN_PLAYERS and w / n >= MIN_WR and wilson(w, n)[0] > .5),
@@ -104,7 +107,8 @@ def main(day, enregistrer=False):
     else:
         raise SystemExit(f"aucun deck ne passe les règles le {day} ({len(cands)} candidats)")
     # ---- deck : cartes, évolutions et héros (jour J, deck exact)
-    JK = [s for s in J if s["ids"] == K]
+    mir = lambda s: len(s["opp"] & K) >= NEAR                          # miroir : adversaire = le deck ou une variante (M34)
+    JK = [s for s in J if s["ids"] == K and not mir(s)]
     evo = Counter(i for s in JK for i, e in s["evo"].items() if e == 1)
     hero = Counter(i for s in JK for i, e in s["evo"].items() if e == 2)
     cards = sorted((card(i, evo_share=round(evo[i] / len(JK), 4), hero_share=round(hero[i] / len(JK), 4)) for i in K),
@@ -114,13 +118,13 @@ def main(day, enregistrer=False):
         for share, suf in ((c["evo_share"], "-ev1"), (c["hero_share"], "-hero")):
             if share >= .5 and c["key"] and (img / f"{c['key']}{suf}.png").exists(): c["img"] = c["key"] + suf
     # ---- 7 jours : deck et variantes à une carte près
-    V = [s for s in S if len(s["ids"] & K) >= NEAR]
+    V = [s for s in S if len(s["ids"] & K) >= NEAR and not mir(s)]
     base_w, base_n = sum(s["win"] for s in V), len(V); base = base_w / base_n
-    exact = [s for s in S if s["ids"] == K]
+    exact = [s for s in S if s["ids"] == K and not mir(s)]
     swaps = Counter((tuple(K - s["ids"]), tuple(s["ids"] - K)) for s in V if s["ids"] != K and len(s["ids"]) == 8)
     variantes = []
     for (out, inn), n in swaps.most_common(3):
-        T = (K - set(out)) | set(inn); vs = [s for s in S if s["ids"] == T]; w = sum(s["win"] for s in vs)
+        T = (K - set(out)) | set(inn); vs = [s for s in S if s["ids"] == T and not mir(s)]; w = sum(s["win"] for s in vs)
         lo, hi = wilson(w, len(vs))
         variantes.append({"out": card(out[0]), "in": card(inn[0]), "games": len(vs), "wr": round(w / len(vs), 4),
                           "lo": round(lo, 4), "hi": round(hi, 4)})

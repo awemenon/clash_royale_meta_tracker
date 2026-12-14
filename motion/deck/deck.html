@@ -333,7 +333,7 @@ const EVOS=DK.filter(c=>c.evo_share>=.5);
 const de=n=>(/^[AEIOUYÂÉÈÊÎÔaeiouyéèêh]/.test(n)?"d'":"de ")+n;   // élision : « d'Extracteur », « de Rage »
 const FORCES=D.MATCHUPS.filter(m=>m.verdict==="force").slice(0,3);
 const FAIBLES=D.MATCHUPS.filter(m=>m.verdict==="faiblesse").sort((a,b)=>a.wr-b.wr).slice(0,2);
-const VAR=(D.VARIANTES||[]).find(v=>v.games>=50&&v.in.key)||null;
+const VAR=(D.VARIANTES||[]).filter(v=>v.games>=50&&v.in.key&&v.wr>=.5).sort((a,b)=>b.wr-a.wr)[0]||null;   // la meilleure des 3 plus jouées, si elle gagne
 const listFr=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" et "+a[a.length-1];
 const dicible=s=>/^[A-Za-zÀ-ÿ0-9 '._-]{2,}$/.test(s);   // pseudo prononçable par la voix
 const Lg={};
@@ -358,7 +358,7 @@ Lg.faiblesses=line("faiblesses",FAIBLES.length?[K("Mais attention : "),...FAIBLE
   FAIBLES.length?`Mais attention ! Si l'adversaire joue ${FAIBLES.map((m,i)=>`${i?"Et ":""}${m.name} : ${i?"":"seulement "}${environ(m.wr)}`).join(". ")}.`
     :"Et aucune faiblesse nette cette semaine !");
 if(VAR) Lg.variante=line("variante",[K(`Pas ${de(VAR.out.name)} ? `),Y(VAR.in.name),K(" : "),VAR.wr>=.5?Gr(pct(VAR.wr)):Rd(pct(VAR.wr)),K(" de victoires.")],
-  `Pas ${de(VAR.out.name)} ? Joue ${VAR.in.name} à la place : ${environ(VAR.wr)} de victoires${VAR.wr>=D.WEEK.wr-.02?", presque pareil":""} !`);
+  `Pas ${de(VAR.out.name)} ? Joue ${VAR.in.name} à la place : ${environ(VAR.wr)} de victoires${VAR.wr>D.WEEK.wr+.005?", encore mieux":VAR.wr>=D.WEEK.wr-.02?", presque pareil":""} !`);
 Lg.outro=line("outro",[K("Copie-la, teste-la, et "),Y("dis-moi ton score"),K(" en commentaire !")],
   "Copie-la, teste-la, et dis-moi ton score en commentaire ! Demain, une nouvelle compo. Salut !");
 window.LINES=LINES;
