@@ -765,5 +765,10 @@
 "type": "spell",
 "en": "Void",
 "fr": "Néant"
+},
+"28000026": {
+"key": "vines",
+"type": "spell",
+"en": "Vines"
 }
 }
