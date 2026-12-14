@@ -15,7 +15,9 @@ from num2words import num2words
 
 def lettres(s):
     s = re.sub(r"(\d+),(\d+)", lambda m: f"{num2words(int(m.group(1)), lang='fr')} virgule {num2words(int(m.group(2)), lang='fr')}", s)
+    s = re.sub(r"\b(\d+)(?:er|re|e)\b", lambda m: num2words(int(m.group(1)), lang="fr", to="ordinal"), s)   # 463e, 1er
     s = re.sub(r"\d+", lambda m: num2words(int(m.group(0)), lang="fr"), s)
+    s = re.sub(r"\bun (heures?|minutes?|victoires?|défaites?|parties?)\b", r"une \1", s)   # accord : vingt et une heures
     return s.replace("%", "pour cent")
 
 

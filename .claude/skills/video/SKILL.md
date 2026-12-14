@@ -23,6 +23,7 @@ Les deux émissions sont décrites dans `docs/studio/DECISIONS.md` (D119). Tout 
   un jour sans deck qui passe les règles : prévenir l'humain. Commiter `jour_<J>.js`, `voix_<J>.js`, `historique.json` et le `.mp4`.
   Voix du Coach = voix clonée de l'humain (D157) : ajouter le dépôt privé `awemenon/voix-coach` à la session et le cloner à côté
   de ce dépôt (`../voix-coach`) ; sans lui, voix Piper. Ne jamais copier `reference.wav` dans ce dépôt.
+- **Compo du jour – spécial marathon <J>** (D159) : `motion/fabriquer.sh marathon <J> --pseudo "<pseudo>"` (sortie `motion/deck/compo_marathon_<J>.mp4`, voix clonée comme la Compo). Ton neutre : jamais de soupçon de triche ou de robot sur un pseudo (D153).
 - **Pionniers <J>** (D152, début de saison, tant que le Top 1000 n'est pas valide) : `motion/fabriquer.sh pionniers <J>` ;
   lit l'archive brute de la collecte (releases du dépôt, via `gh api`), refuse si la nouveauté a moins de 30 decks.
 - **Diagnostic <J>** (D130, mi-saison) : snapshot du jour J. Écrire d'abord `motion/docteur/ordonnances/<J>.json`

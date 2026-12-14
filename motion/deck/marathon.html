@@ -1,0 +1,370 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>La Compo du jour – spécial marathon</title>
+<style>
+@font-face{font-family:"Oswald";src:url("../bourse/fonts/Oswald.ttf");font-weight:200 700}
+@font-face{font-family:"JBMono";src:url("../bourse/fonts/JetBrainsMono.ttf");font-weight:100 800}
+html,body{margin:0;background:#1b1b1b;overflow:hidden}canvas{display:block}
+</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Date des données : ?d=<AAAA-MM-JJ> ; charge marathon_<date>.js (motion/deck/marathon.py) et voix_marathon_<date>.js.
+window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-12-13";
+document.write('<script src="marathon_'+window.DATE+'.js"><\/script><script src="voix_marathon_'+window.DATE+'.js"><\/script>');
+</script>
+<script>
+// « La Compo du jour – spécial marathon » (D159) : la journée d'un compte du Top 1000 qui a enchaîné les parties, par le Coach.
+// Données : window.MARATHON (motion/deck/marathon.py ; aucun chiffre calculé ici, P2). Ton sportif et neutre (D153).
+// Zone sûre TikTok : rien d'important sous SAFE_B ni à droite de SAFE_R entre y 700 et SAFE_B ; rien au-dessus de y ≈ 130.
+// Rendu : motion/fabriquer.sh marathon <date> --pseudo "<pseudo>".
+const W=1080, H=1920, SAFE_B=1480, SAFE_R=920;
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+const M=window.MARATHON, D=M, DK=M.DECKS[0].cards;
+
+// ---- Charte vestiaire : craie sur tableau noir, rouge des casiers ----
+const C={chalk:"#f1efe6", dim:"rgba(241,239,230,.6)", yel:"#ffe27a", grn:"#8fe39a", red:"#ff8c80", board:"#1d2627",
+  lock:"#d23b33", navy:"#1f2c4c", ink:"#1b1b1b", wood:"#8a5a33", gold:"#e8b64a"};
+const F={title:'"Oswald", sans-serif', mono:'"JBMono", monospace'};
+
+// ---- Utilitaires ----
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t, p=(t,a,b)=>clamp((t-a)/(b-a));
+const eOut=t=>1-Math.pow(1-t,3), eIO=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2, eBack=t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const fr=(x,d=1)=>x.toFixed(d).replace('.',','), pct=(x,d=0)=>fr(x*100,d)+"\u00a0%";
+const nfr=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ");
+const MOIS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const JOUR=(()=>{const a=D.DAY.split('-');return `${+a[2]} ${MOIS[+a[1]-1]}`;})();
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function text(s,x,y,{size=40,weight=600,color=C.chalk,align="left",base="alphabetic",font=F.title,alpha=1,maxW=0,spacing=0}={}){
+  g.save();g.globalAlpha*=alpha;if(spacing)g.letterSpacing=spacing+"px";g.font=`${weight} ${size}px ${font}`;
+  if(maxW){const w=g.measureText(s).width;if(w>maxW){size*=maxW/w;g.font=`${weight} ${size}px ${font}`;}}
+  g.fillStyle=color;g.textAlign=align;g.textBaseline=base;g.fillText(s,x,y);g.restore();}
+function chalk(s,x,y,o={}){  // texte à la craie : léger halo poudreux
+  g.save();g.shadowColor="rgba(255,255,255,.35)";g.shadowBlur=6;text(s,x,y,o);g.restore();}
+function mw(s,size,weight,font=F.title){g.save();g.font=`${weight} ${size}px ${font}`;const w=g.measureText(s).width;g.restore();return w;}
+function underline(x,y,w,color,a=1){  // trait de craie tracé à la main
+  if(a<=0)return;g.save();g.strokeStyle=color;g.lineWidth=5;g.lineCap="round";g.globalAlpha*=.85;g.beginPath();
+  const n=12;for(let i=0;i<=n*a;i++){const xx=x+w*i/n,yy=y+Math.sin(i*1.7)*2.2;i?g.lineTo(xx,yy):g.moveTo(xx,yy);}g.stroke();g.restore();}
+
+// ---- Images ----
+const IMG={};
+const load=(k,src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error(src));im.src=src;});
+const POSES=["neutre","p_repos","parle1","parle2","parle3","montre1","montre2","index1","index2","lit1","lit2","lit3","lit4",
+  "content1","content2","pouce1","pouce2","r_repos","reflechit1","reflechit2","reflechit3","s_repos","sifflet1","sifflet2","sifflet3",
+  "sa_repos","salut1","salut2","salut3"];
+const imgKey=c=>c.img||c.key;
+const CARD_IMGS=[...new Set(D.CARDS.map(c=>c.key).concat(DK.map(imgKey)))];
+
+// ---- Décor : vestiaire ; tableau noir = écran ----
+const SCR={x:196,y:212,w:696,h:618};
+function set(T){g.drawImage(IMG.set,0,0,W,H);}
+function boardClear(u){  // coup d'éponge : le tableau s'efface de gauche à droite avant d'écrire
+  const k=eOut(p(u,0,.45));g.save();g.beginPath();g.rect(SCR.x,SCR.y,SCR.w,SCR.h);g.clip();
+  g.fillStyle="rgba(200,205,200,.05)";for(let i=0;i<6;i++){g.beginPath();g.ellipse(SCR.x+SCR.w*k-60+i*8,SCR.y+80+i*100,70,40,.3,0,7);g.fill();}g.restore();}
+function boardTitle(s,color,u,y=SCR.y+70){chalk(s,SCR.x+SCR.w/2,y,{size:50,weight:700,color,align:"center",spacing:3,alpha:p(u,.2,.5)});
+  const w=Math.min(SCR.w-80,mw(s,50,700)+3*s.length);underline(SCR.x+SCR.w/2-w/2,y+16,w,color,p(u,.4,.9));}
+function clipBoard(){g.beginPath();g.rect(SCR.x,SCR.y,SCR.w,SCR.h);g.clip();}
+
+// ---- Cartes : illustration officielle, goutte d'élixir, badge évolution ----
+function elixirDrop(cx,cy,r,n){g.save();g.translate(cx,cy);
+  g.beginPath();g.moveTo(0,-r*1.35);g.bezierCurveTo(r*.9,-r*.35,r,r*.2,r,r*.35);g.arc(0,r*.35,r,0,Math.PI);g.bezierCurveTo(-r,r*.2,-r*.9,-r*.35,0,-r*1.35);g.closePath();
+  const gr=g.createLinearGradient(0,-r,0,r*1.3);gr.addColorStop(0,"#ff7cf0");gr.addColorStop(1,"#a11bd8");g.fillStyle=gr;g.fill();g.lineWidth=r*.12;g.strokeStyle="#fff3";g.stroke();
+  g.font=`900 ${r*1.15}px Inter`;g.textAlign="center";g.textBaseline="middle";g.fillStyle="#fff";g.lineWidth=r*.18;g.strokeStyle="#4a0670";g.strokeText(n,0,r*.32);g.fillText(n,0,r*.32);g.restore();}
+function cardImg(c,cx,top,h,{drop=true,badge=true,glow=null,dark=false}={}){
+  const w=h*285/420,im=IMG["card_"+(c.img&&IMG["card_"+c.img]?c.img:c.key)];
+  g.save();if(glow){g.shadowColor=glow;g.shadowBlur=28;}else{g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=14;}
+  if(dark)g.filter="brightness(0)";g.drawImage(im,cx-w/2,top,w,h);g.filter="none";g.restore();
+  if(dark){text("?",cx,top+h*.66,{size:h*.5,weight:700,color:C.yel,align:"center"});return;}   // carte mystère (accroche)
+  if(drop) elixirDrop(cx-w/2+h*.07,top+h*.09,h*.07,c.elixir);
+  const lab=c.evo_share>=.5?"ÉVO":c.hero_share>=.5?"HÉROS":null;   // joué ainsi par la majorité (illustration évoluée si elle existe)
+  if(badge&&lab){const bw=mw(lab,h*.09,700)+h*.08;rr(cx+w/2-bw+4,top-6,bw,h*.13,h*.04);g.fillStyle="#9b3dff";g.fill();
+    text(lab,cx+w/2-bw/2+4,top-6+h*.1,{size:h*.09,weight:700,color:"#fff",align:"center"});}}
+
+// ---- Coach : buste 1024², pattes sur le bureau ; bouche sur la voix ; gestes en séquences ----
+const SOLO={x:-120,desk:1225,s:.66,mouth:[292,948]};   // pointe de la bulle : joue droite (sans traverser le museau)
+const SEQ={sifflet:["s_repos","sifflet1","sifflet2","sifflet3"],montre:["montre1","montre2"],index:["index1","index2"],
+  lit:["lit1","lit2","lit3","lit4"],pouce:["content1","content2","pouce1","pouce2"],reflechit:["r_repos","reflechit1","reflechit2","reflechit3"],
+  salut:["sa_repos","salut1","salut2","salut3"]};
+function mouth(t){return Math.sin(t*21)+Math.sin(t*33+1.3)*.8>-.2;}
+// geste : [nom, début (temps local), fin] ; hors geste, le Coach parle ou se repose
+function coach(T,u,talking,gest){
+  let k="p_repos";
+  const open=talking==="o"||(talking===true&&mouth(T));
+  if(open) k=["parle1","parle2","parle3","parle2"][Math.floor(T*8)%4];
+  if(gest&&u>=gest[1]&&u<gest[2]){const s=SEQ[gest[0]],i=Math.floor((u-gest[1])*9);
+    k=gest[0]==="salut"&&i>=s.length?(Math.floor(u*3.4)%2?"salut2":"salut3"):s[Math.min(i,s.length-1)];
+    const back=Math.floor((gest[2]-u)*9);if(back<s.length-1&&gest[0]!=="salut") k=s[Math.max(0,back)];}  // retour du geste
+  const im=IMG["panda_"+k],sz=1024*SOLO.s,br=1+.006*Math.sin(T*2.1);
+  g.save();g.translate(SOLO.x+sz/2,SOLO.desk);g.scale(1,br);g.drawImage(im,-sz/2,-830*SOLO.s,sz,sz);g.restore();}
+
+// ---- Habillage ----
+function bug(T){ // logo, haut gauche
+  const t1="LA COMPO",t2="DU JOUR",w1=mw(t1,38,700),w2=mw(t2,38,400),bw=w1+w2+76;
+  g.save();g.shadowColor="rgba(0,0,0,.4)";g.shadowBlur=12;rr(40,138,bw,66,10);g.fillStyle=C.navy;g.fill();g.restore();
+  g.fillStyle=C.lock;g.fillRect(40,198,bw,8);
+  text(t1,64,186,{size:38,weight:700,color:C.yel});text(t2,64+w1+12,186,{size:38,weight:400,color:C.chalk});
+  const ds=JOUR.toUpperCase(),dw=mw(ds,22,600,F.mono)+30;rr(56+bw,150,dw,44,8);g.fillStyle=C.lock;g.fill();
+  text(ds,56+bw+dw/2,179,{size:22,weight:600,color:"#fff",font:F.mono,align:"center"});}
+function lowerThird(kicker,title,sub,a=1){
+  const x=40-(1-eOut(clamp(a)))*960,y=1300,w=860,h=150;
+  g.save();g.shadowColor="rgba(0,0,0,.45)";g.shadowBlur=20;rr(x,y,w,h,12);g.fillStyle=C.chalk;g.fill();g.restore();
+  g.save();rr(x,y,w,h,12);g.clip();g.fillStyle=C.lock;g.fillRect(x,y,w,14);g.restore();
+  rr(x,y,w,h,12);g.strokeStyle=C.navy;g.lineWidth=4;g.stroke();
+  const kw=mw(kicker,28,700)+40;rr(x+40,y-28,kw,50,8);g.fillStyle=C.navy;g.fill();text(kicker,x+60,y+8,{size:28,weight:700,color:C.yel,spacing:2});
+  text(title,x+40,y+92,{size:56,weight:700,color:C.ink,maxW:w-70});
+  text(sub,x+40,y+130,{size:24,weight:400,color:"#4d4a44",font:F.mono,maxW:w-70});}
+function bubble(segs,x,y,w,tail,a=1,size=40){
+  if(a<=0)return; segs=segs.map(([s,c])=>[s.replace(/ ([!?;:%])/g," $1"),c]);
+  const words=[];segs.forEach(([s,c])=>s.split(/( +)/).forEach(t=>{if(t)words.push([t,c]);}));
+  const lines=[[]];let lw=0;const maxw=w-56;
+  words.forEach(([t,c])=>{const tw=mw(t,size,600);if(/^ +$/.test(t)){if(lw>0){lines[lines.length-1].push([t,c]);lw+=tw;}return;}
+    if(lw+tw>maxw&&lw>0){const Ln=lines[lines.length-1];while(Ln.length&&/^ +$/.test(Ln[Ln.length-1][0]))Ln.pop();lines.push([]);lw=0;}
+    lines[lines.length-1].push([t,c]);lw+=tw;});
+  const lh=size*1.2,h=lines.length*lh+40,s=eBack(clamp(a)),bx=clamp(tail[0]+30,x+44,x+w-44);
+  g.save();g.translate(tail[0],tail[1]);g.scale(s,s);g.translate(-tail[0],-tail[1]);g.globalAlpha*=clamp(a*3);
+  g.fillStyle="#fffdf6";g.strokeStyle=C.navy;g.lineWidth=5;rr(x,y,w,h,16);g.fill();g.stroke();
+  g.beginPath();g.moveTo(bx-30,y+4);g.lineTo(tail[0],tail[1]);g.lineTo(bx+30,y+4);g.closePath();g.fill();
+  g.beginPath();g.moveTo(bx-30,y);g.lineTo(tail[0],tail[1]);g.lineTo(bx+30,y);g.stroke();
+  lines.forEach((Ln,i)=>{let xx=x+28;Ln.forEach(([t,c])=>{text(t,xx,y+18+size+i*lh-6,{size,weight:600,color:c});xx+=mw(t,size,600);});});
+  g.restore();}
+const K=s=>[s,C.ink], Y=s=>[s,"#b07800"], Gr=s=>[s,"#1f9d55"], Rd=s=>[s,"#c0392b"];
+const BUB=(segs,a)=>bubble(segs,330,985,SAFE_R-330,SOLO.mouth,a);
+
+// =====================================================================================
+// Scènes (u : temps local, D : durée, T : temps global)
+// =====================================================================================
+// ---- Repère « Clash Royale » dès la 1re image (commun aux émissions, D124) : titre dans l'esprit du jeu, sans logo officiel ----
+function crTitle(cx,y,u,scale=1){
+  const ck=lerp(1.12,1,eOut(p(u,0,.4)))*scale;g.save();g.translate(cx,y);g.scale(ck,ck);g.rotate(-.02);
+  const word=(t,yy,size,c0,c1,c2)=>{g.font=`900 ${size}px "Inter Display", Inter`;g.textAlign="center";g.lineJoin="round";
+    g.lineWidth=size*.28;g.strokeStyle="#1d1a2e";g.strokeText(t,0,yy+size*.06);
+    g.lineWidth=size*.2;g.strokeStyle="#2b2236";g.strokeText(t,0,yy);
+    const top=yy-size*.74,gr=g.createLinearGradient(0,top,0,yy);gr.addColorStop(0,c0);gr.addColorStop(.42,c1);gr.addColorStop(.46,c2);gr.addColorStop(1,c1);
+    g.fillStyle=gr;g.fillText(t,0,yy);
+    g.lineWidth=size*.035;g.strokeStyle="rgba(255,255,255,.55)";g.save();g.beginPath();g.rect(-W,top-10,2*W,size*.22);g.clip();g.strokeText(t,0,yy);g.restore();};
+  word("CLASH",-40,104,"#ffffff","#e4e7ee","#a7adbb");word("ROYALE",65,120,"#fff1a8","#ffcc33","#e08a0c");
+  g.restore();}
+// =====================================================================================
+// Scènes « spécial marathon » (D159) — ton sportif et neutre : rien sur la façon de jouer (D153)
+// =====================================================================================
+const HOURS=M.HOURS, RANKS=M.RANKS, DECK=M.DECKS[0], DECK2=M.DECKS[1];
+const hfr=s=>{const [h,m]=s.split(':');return `${+h} h ${m}`;};                  // « 3 h 23 »
+const rg=n=>n+(n===1?"er":"e");
+const clock=t=>{const [h,m]=M.FIRST.split(':').map(Number),x=(h*60+m+Math.round(t*60))%1440;return `${Math.floor(x/60)} h`;};
+function drawGen(u,T){
+  g.fillStyle=C.board;g.fillRect(0,0,W,H);
+  g.save();g.globalAlpha=.05;g.fillStyle="#fff";for(let i=0;i<40;i++){g.beginPath();g.ellipse((i*277)%W,(i*613)%H,160,60,i,0,7);g.fill();}g.restore();
+  g.fillStyle=C.lock;g.fillRect(0,0,W,26);g.fillRect(0,H-26,W,26);g.fillStyle=C.navy;g.fillRect(0,26,W,10);g.fillRect(0,H-36,W,10);
+  crTitle(W/2,215,u);
+  // chronomètre à la craie
+  const k=p(u,.1,1.6);g.save();g.translate(W/2,600);g.strokeStyle="rgba(241,239,230,.7)";g.lineWidth=10;g.lineCap="round";
+  g.beginPath();g.arc(0,0,150,0,7);g.stroke();g.beginPath();g.moveTo(-30,-185);g.lineTo(30,-185);g.moveTo(0,-185);g.lineTo(0,-152);g.stroke();
+  g.strokeStyle=C.yel;g.beginPath();g.moveTo(0,0);const a=-Math.PI/2+k*Math.PI*2*1.8;g.lineTo(Math.cos(a)*120,Math.sin(a)*120);g.stroke();
+  g.restore();
+  const t=eBack(p(u,.15,.6));g.save();g.translate(W/2,960);g.scale(t,t);
+  chalk("LA COMPO",0,0,{size:160,weight:700,color:C.yel,align:"center",spacing:6});
+  chalk("DU JOUR",0,140,{size:130,weight:700,color:C.chalk,align:"center",spacing:6});g.restore();
+  underline(W/2-330,1135,660,C.lock,p(u,.5,.9));
+  const da=p(u,.7,1.0);if(da>0){const ds="SPÉCIAL MARATHON",dw=mw(ds,40,700,F.mono)+70;
+    g.save();g.globalAlpha=da;g.translate(W/2,1222);g.rotate(-.03);rr(-dw/2,-40,dw,80,10);g.fillStyle=C.lock;g.fill();
+    text(ds,0,14,{size:40,weight:700,color:"#fff",font:F.mono,align:"center"});g.restore();}
+  text(`Dimanche ${JOUR} · Top 1000 mondial`,W/2,1330,{size:34,weight:400,color:C.chalk,align:"center",alpha:p(u,.9,1.2)});
+}
+function sceneGenerique(u,D_,T){
+  const t0=D_-.7;if(u<t0){drawGen(u,T);return;}
+  sceneJournee(0,JOUR_D,T);g.save();g.globalAlpha=1-eIO(p(u,t0,D_));drawGen(t0,T);g.restore();}
+
+// ---- 0. Accroche : le chiffre, avant le générique ----
+function sceneAccroche(u,D_,T){
+  set(T);g.save();clipBoard();
+  crTitle(SCR.x+SCR.w/2,SCR.y+105,u,.62);
+  const cx=SCR.x+SCR.w/2,a=eBack(p(u,.3,.7));
+  g.save();g.translate(cx,SCR.y+380);g.scale(a,a);
+  chalk(nfr(M.GAMES*eOut(p(u,.3,1.6))),0,0,{size:200,weight:700,color:C.yel,align:"center"});g.restore();
+  chalk("PARTIES EN UNE JOURNÉE",cx,SCR.y+445,{size:44,weight:700,color:C.chalk,align:"center",spacing:3,alpha:p(u,.8,1.1)});
+  const b=p(u,1.7,2.1);if(b>0){g.save();g.translate(cx,SCR.y+535);g.rotate(-.05);g.scale(lerp(1.6,1,eOut(b)),lerp(1.6,1,eOut(b)));g.globalAlpha=b;
+    const s=`DE ${rg(M.RANK_START).toUpperCase()} À ${rg(M.RANK_BEST).toUpperCase()} MONDIAL`,w=mw(s,40,700)+60;
+    rr(-w/2,-40,w,72,12);g.strokeStyle=C.grn;g.lineWidth=6;g.stroke();
+    chalk(s,0,14,{size:40,weight:700,color:C.grn,align:"center"});g.restore();}
+  g.restore();
+  bug(T);
+  coach(T,u,spk("accroche",ACC_SAY,u,u>ACC_SAY&&u<D_-1.1),["sifflet",D_-1.0,D_+1]);
+  BUB(Lg.accroche,p(u,ACC_SAY-.05,ACC_SAY+.25));
+  lowerThird("SPÉCIAL MARATHON",`Dimanche ${JOUR}`,"Clash Royale · Top 1000 mondial · Path of Legends",p(u,0,.3));
+}
+// ---- 1. Sa journée : parties heure par heure ----
+function sceneJournee(u,D_,T){
+  set(T);g.save();clipBoard();boardClear(u);
+  boardTitle("SA JOURNÉE",C.yel,u);
+  chalk(M.NAME,SCR.x+SCR.w/2,SCR.y+150,{size:46,weight:700,color:C.chalk,align:"center",alpha:p(u,.4,.8),maxW:SCR.w-80});
+  const x0=SCR.x+50,w=SCR.w-100,base=SCR.y+500,hmax=250,n=HOURS.length,bw=w/n,mx=Math.max(...HOURS.map(h=>h[1]));
+  HOURS.forEach(([h,c],i)=>{const k=eOut(p(u,.8+i*.05,1.2+i*.05)),bh=hmax*c/mx*k;
+    g.fillStyle=c?C.yel+"cc":"transparent";rr(x0+i*bw+3,base-bh,bw-6,Math.max(bh,0.1),4);g.fill();
+    if(i%3===0) text(`${h} h`,x0+i*bw+bw/2,base+32,{size:20,weight:500,color:C.dim,font:F.mono,align:"center"});});
+  g.strokeStyle=C.chalk;g.lineWidth=3;g.beginPath();g.moveTo(x0,base+2);g.lineTo(x0+w,base+2);g.stroke();
+  const a=p(u,2.2,2.6);
+  text(`1re partie ${hfr(M.FIRST)}`,x0,SCR.y+215,{size:24,weight:600,color:C.grn,font:F.mono,alpha:a});
+  text(`dernière ${hfr(M.LAST)}`,x0+w,SCR.y+215,{size:24,weight:600,color:C.red,font:F.mono,align:"right",alpha:a});
+  text("parties par heure · heure de Paris",SCR.x+SCR.w/2,base+70,{size:20,weight:500,color:C.dim,font:F.mono,align:"center",alpha:p(u,1,1.4)});
+  g.restore();
+  bug(T);
+  coach(T,u,spk("journee",JOUR_SAY,u,u>JOUR_SAY&&u<D_-1),["lit",.1,JOUR_SAY-.1]);
+  BUB(Lg.journee,p(u,JOUR_SAY,JOUR_SAY+.3));
+  lowerThird("SA JOURNÉE",`${Math.floor(M.SPAN_H)} h ${String(Math.round(M.SPAN_H%1*60)).padStart(2,"0")} de jeu`,`une partie toutes les ${fr(M.MEDIAN_GAP_MIN,0)} min en moyenne · pause la plus longue : ${M.MAX_PAUSE_MIN} min`,p(u,.2,.7));
+}
+// ---- 2. La remontée : rang mondial au fil de la journée (échelle logarithmique) ----
+function sceneRemontee(u,D_,T){
+  set(T);g.save();clipBoard();boardClear(u);
+  boardTitle("LA REMONTÉE",C.grn,u);
+  const x0=SCR.x+110,x1=SCR.x+SCR.w-50,y0=SCR.y+150,y1=SCR.y+470,tmax=M.SPAN_H;
+  const ly=r=>y0+(y1-y0)*Math.log10(r)/Math.log10(600),lx=t=>x0+(x1-x0)*t/tmax;
+  const ga=p(u,.4,.8);
+  [1,10,100,500].forEach(r=>{g.save();g.globalAlpha*=ga*.5;g.setLineDash([5,9]);g.strokeStyle=C.chalk;g.lineWidth=2;g.beginPath();g.moveTo(x0,ly(r));g.lineTo(x1,ly(r));g.stroke();g.restore();
+    text(rg(r),x0-16,ly(r)+8,{size:22,weight:600,color:C.dim,font:F.mono,align:"right",alpha:ga});});
+  [0,6,12,18].filter(t=>t<=tmax).forEach(t=>text(clock(t),lx(t),y1+36,{size:20,weight:500,color:C.dim,font:F.mono,align:"center",alpha:ga}));
+  const k=eIO(p(u,.9,3.6)),tk=k*tmax;
+  g.save();g.strokeStyle=C.grn;g.lineWidth=7;g.lineJoin="round";g.lineCap="round";g.shadowColor="rgba(143,227,154,.5)";g.shadowBlur=10;g.beginPath();
+  let last=null;RANKS.forEach(([t,r],i)=>{if(t>tk)return;const x=lx(t),y=ly(r);i?g.lineTo(x,y):g.moveTo(x,y);last=[x,y,r];});g.stroke();g.restore();
+  if(last){g.fillStyle=C.yel;g.beginPath();g.arc(last[0],last[1],10,0,7);g.fill();}
+  const bi=RANKS.findIndex(r=>r[1]===M.RANK_BEST),b=RANKS[bi],ba=p(u,3.0,3.4);
+  if(ba>0&&b){const x=lx(b[0]),y=ly(b[1]);g.save();g.globalAlpha=ba;g.strokeStyle=C.yel;g.lineWidth=5;g.beginPath();g.arc(x,y,24,0,7);g.stroke();g.restore();
+    chalk(`${rg(M.RANK_BEST)} à ${hfr(M.BEST_AT)}`,Math.min(x,x1-140),y-40,{size:38,weight:700,color:C.yel,align:"center",alpha:ba});}
+  chalk(rg(M.RANK_START),lx(RANKS[0][0])+20,ly(RANKS[0][1])-24,{size:32,weight:700,color:C.chalk,alpha:p(u,1,1.3)});
+  g.restore();
+  bug(T);
+  coach(T,u,spk("remontee",REM_SAY,u,u>REM_SAY&&u<D_-1.6),["pouce",D_-1.5,D_]);
+  BUB(Lg.remontee,p(u,REM_SAY,REM_SAY+.3));
+  lowerThird("LA REMONTÉE",`De ${rg(M.RANK_START)} à ${rg(M.RANK_BEST)} mondial`,`rang mondial relevé à chaque partie · fin de journée : ${rg(M.RANK_END)}`,p(u,.2,.7));
+}
+// ---- 3. Son arme : le deck qui lui a le plus rapporté ----
+function sceneDeck(u,D_,T){
+  set(T);g.save();clipBoard();boardClear(u);
+  boardTitle("SON ARME",C.yel,u);
+  const cw=SCR.w/4,h=150;
+  DK.forEach((c,i)=>{const r=Math.floor(i/4),col=i%4,t0=.5+i*.2,a=p(u,t0,t0+.35);if(a<=0)return;
+    const cx=SCR.x+cw*col+cw/2,top=SCR.y+110+r*200;
+    g.save();g.translate(cx,top+h/2);g.scale(eBack(a),eBack(a));g.translate(-cx,-(top+h/2));
+    cardImg(c,cx,top,h);text(c.name,cx,top+h+28,{size:21,weight:600,color:C.chalk,align:"center",maxW:cw-12});g.restore();});
+  const a=p(u,2.4,2.8);
+  chalk(`${DECK.wins} V – ${DECK.losses} D`,SCR.x+SCR.w/2,SCR.y+555,{size:58,weight:700,color:C.grn,align:"center",alpha:a});
+  g.restore();
+  bug(T);
+  coach(T,u,spk("deck",DECK_SAY,u,u>DECK_SAY&&u<D_-1),["montre",.2,DECK_SAY+1.4]);
+  BUB(Lg.deck,p(u,DECK_SAY,DECK_SAY+.3));
+  lowerThird("SON ARME",`${DECK.games} parties avec ce deck`,DECK2?`et ${DECK2.games} avec un 2e deck (${DECK2.wins} V – ${DECK2.losses} D)`:`${fr(DECK.elixir_avg,1)} d'élixir en moyenne`,p(u,.2,.7));
+}
+// ---- 4. Le bilan de la journée ----
+function sceneBilan(u,D_,T){
+  set(T);g.save();clipBoard();boardClear(u);
+  boardTitle("LE BILAN",C.yel,u);
+  const cx=SCR.x+SCR.w/2,n=M.WINS+M.LOSSES,wr=M.WINS/n;
+  chalk(`${M.WINS}`,cx-40,SCR.y+230,{size:120,weight:700,color:C.grn,align:"right",alpha:p(u,.5,.9)});
+  chalk("VICTOIRES",cx-20,SCR.y+230,{size:40,weight:700,color:C.grn,alpha:p(u,.5,.9)});
+  chalk(`${M.LOSSES}`,cx-40,SCR.y+360,{size:120,weight:700,color:C.red,align:"right",alpha:p(u,.9,1.3)});
+  chalk("DÉFAITES",cx-20,SCR.y+360,{size:40,weight:700,color:C.red,alpha:p(u,.9,1.3)});
+  const x0=SCR.x+60,w=SCR.w-120,y=SCR.y+410,k=eOut(p(u,1.3,2.3));
+  g.save();g.globalAlpha*=p(u,1.3,1.5);rr(x0,y,w,30,15);g.strokeStyle=C.chalk;g.lineWidth=3;g.stroke();rr(x0+4,y+4,(w-8)*wr*k,22,11);g.fillStyle=C.grn+"cc";g.fill();g.restore();
+  text(`${pct(wr)} de victoires`,x0,y+62,{size:24,weight:600,color:C.chalk,font:F.mono,alpha:p(u,1.8,2.2)});
+  const s=p(u,2.4,2.8);if(s>0){g.save();g.translate(cx,SCR.y+545);g.rotate(-.04);g.scale(lerp(1.5,1,eOut(s)),lerp(1.5,1,eOut(s)));g.globalAlpha=s;
+    const t=`MEILLEURE SÉRIE : ${M.STREAK} VICTOIRES`,tw=mw(t,34,700)+50;rr(-tw/2,-36,tw,62,10);g.strokeStyle=C.yel;g.lineWidth=5;g.stroke();
+    chalk(t,0,10,{size:34,weight:700,color:C.yel,align:"center"});g.restore();}
+  g.restore();
+  bug(T);
+  coach(T,u,spk("bilan",BIL_SAY,u,u>BIL_SAY&&u<D_-1.6),["pouce",D_-1.5,D_]);
+  BUB(Lg.bilan,p(u,BIL_SAY,BIL_SAY+.3));
+  lowerThird("LE BILAN",`${pct(wr)} sur ${M.GAMES} parties`,`au moins ${M.GAMES} parties vues dans les historiques · ${M.DRAWS} égalité${M.DRAWS>1?"s":""}`,p(u,.2,.7));
+}
+// ---- 5. Les autres marathoniens ----
+function sceneAutres(u,D_,T){
+  set(T);g.save();clipBoard();boardClear(u);
+  boardTitle("LES MARATHONIENS",C.yel,u);
+  const cx=SCR.x+SCR.w/2;
+  chalk(`${O.count} JOUEURS`,cx,SCR.y+175,{size:72,weight:700,color:C.chalk,align:"center",alpha:p(u,.4,.8)});
+  text(`du Top 1000 au-dessus de ${O.min_games} parties`,cx,SCR.y+215,{size:24,weight:500,color:C.dim,font:F.mono,align:"center",alpha:p(u,.6,1)});
+  const rows=O.top.slice();if(!rows.some(r=>r.me))rows.push({name:M.NAME,games:M.GAMES,me:true,pos:O.position});
+  rows.forEach((r,i)=>{const y=SCR.y+300+i*78,a=p(u,1+i*.4,1.4+i*.4);if(a<=0)return;
+    g.save();g.globalAlpha*=a;g.translate(lerp(-40,0,eOut(a)),0);const col=r.me?C.yel:C.chalk;
+    text(`${r.pos||i+1}.`,SCR.x+70,y,{size:34,weight:700,color:C.dim,align:"right"});
+    chalk(r.name,SCR.x+90,y,{size:40,weight:700,color:col,maxW:SCR.w-330});
+    chalk(`${r.games}`,SCR.x+SCR.w-60,y,{size:44,weight:700,color:col,align:"right"});g.restore();});
+  g.restore();
+  bug(T);
+  coach(T,u,spk("autres",AUT_SAY,u,u>AUT_SAY&&u<D_-1),["reflechit",.1,AUT_SAY-.1]);
+  BUB(Lg.autres,p(u,AUT_SAY,AUT_SAY+.3));
+  lowerThird("IL N'EST PAS SEUL",`Record du jour : ${O.record} parties`,"parties vues dans les historiques du Top 1000 ce jour-là",p(u,.2,.7));
+}
+// ---- 6. Fin : le conseil du Coach ----
+function sceneOutro(u,D_,T){
+  set(T);g.save();clipBoard();boardClear(u);
+  boardTitle("LE CONSEIL DU COACH",C.yel,u);
+  chalk("PENSE AUX PAUSES !",SCR.x+SCR.w/2,SCR.y+250,{size:70,weight:700,color:C.chalk,align:"center",alpha:p(u,.5,.9),maxW:SCR.w-60});
+  chalk("Bois de l'eau, étire-toi,",SCR.x+SCR.w/2,SCR.y+340,{size:40,weight:500,color:C.dim,align:"center",alpha:p(u,.9,1.3)});
+  chalk("et reviens plus fort.",SCR.x+SCR.w/2,SCR.y+390,{size:40,weight:500,color:C.dim,align:"center",alpha:p(u,1.1,1.5)});
+  ["Données : API officielle Clash Royale","Top 1000 · Path of Legends · heure de Paris",
+   "Fan, non affilié à Supercell"].forEach((l,i)=>text(l,SCR.x+180,SCR.y+520+i*30,{size:19,weight:500,color:C.dim,font:F.mono,alpha:p(u,.6+i*.1,.9+i*.1),maxW:SCR.w-200}));
+  g.restore();
+  bug(T);
+  coach(T,u,spk("outro",OUT_SAY,u,u>OUT_SAY&&u<D_-2.4),["salut",D_-2.3,D_]);
+  BUB(Lg.outro,p(u,OUT_SAY,OUT_SAY+.3));
+  lowerThird("LA COMPO DU JOUR","Spécial marathon","Clash Royale Meta Tracker",1);
+  const f=p(u,D_-.8,D_);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
+}
+
+// ---- Voix du Coach (D156, D157) ----
+const VX=(window.VOIX&&window.VOIX.lines)||{}, LINES=[];
+const plain=segs=>segs.map(x=>x[0]).join("");
+function line(id,segs,dit){LINES.push({id,texte:dit||plain(segs),voix:"coach"});return segs;}
+const vd=id=>VX[id]?VX[id].d:LINES.find(l=>l.id===id).texte.length*.06;
+function spk(id,u0,u,fb){const v=VX[id];if(!v)return fb;const k=Math.floor((u-u0)*30);return k>=0&&k<v.env.length&&v.env[k]==="1"?"o":"c";}
+const O=M.OTHERS;
+const oral=s=>s.replace(/[^\p{L}\p{N}' ]+/gu," ").replace(/ +/g," ").trim();   // « Hoop • Angel » → « Hoop Angel »
+const hdit=s=>{const [h,m]=s.split(':').map(Number);return `${h===0?"minuit":h+" heures"}${m?" "+m:""}`;};
+const span=M.SPAN_H, spanDit=`${Math.floor(span)} heures${span%1>=.4&&span%1<.6?" et demie":""}`;
+const STARS=(()=>{const t=DECK.cards.filter(c=>c.type!=="spell").sort((a,b)=>(b.elixir||0)-(a.elixir||0));   // win condition + troupe la plus chère
+  const w=DECK.wincon&&DECK.cards.find(c=>c.id===DECK.wincon.id);return (w?[w,...t.filter(c=>c!==w)]:t).slice(0,2).map(c=>c.name);})();
+const Lg={};
+Lg.accroche=line("accroche",[K("Clash Royale : "),Y(`${M.GAMES} parties`),K(" en une seule journée. Et à l'arrivée : "),Gr(`${rg(M.RANK_BEST)} mondial !`)],
+  `Clash Royale : ${M.GAMES} parties en une seule journée ! Et à l'arrivée : ${rg(M.RANK_BEST)} mondial !`);
+Lg.journee=line("journee",[K("Première partie à "),Y(hfr(M.FIRST)),K(", dernière à "),Y(hfr(M.LAST)),K(". Un vrai marathon !")],
+  `Dimanche, ${oral(M.NAME)} lance sa première partie à ${hdit(M.FIRST)}. La dernière ? À ${hdit(M.LAST)}. ${spanDit}, et jamais plus de deux heures de pause !`);
+Lg.remontee=line("remontee",[K("Le matin : "),K(rg(M.RANK_START)),K(". À "),Y(hfr(M.BEST_AT)),K(" : "),Gr(`${rg(M.RANK_BEST)} mondial !`)],
+  `Le matin, il est ${rg(M.RANK_START)}. Et à ${hdit(M.BEST_AT)}, il touche la ${rg(M.RANK_BEST)} place mondiale ! Il finit la journée ${rg(M.RANK_END)}.`);
+Lg.deck=line("deck",[K("Son arme : "),Y(listFrS(STARS)),K(". "),Gr(`${DECK.wins} victoires`),K(` pour ${DECK.losses} défaites !`)],
+  `Son arme ? ${listFrS(STARS)}. Avec ce deck : ${DECK.wins} victoires pour ${DECK.losses} défaites !`);
+function listFrS(a){return a.length<2?a.join(""):a.slice(0,-1).join(", ")+" et "+a[a.length-1];}
+Lg.bilan=line("bilan",[K("Bilan : "),Gr(`${M.WINS} victoires`),K(", "),Rd(`${M.LOSSES} défaites`),K(", et "),Y(`${M.STREAK} victoires d'affilée`),K(" !")],
+  `Au total : ${M.WINS} victoires, ${M.LOSSES} défaites. Et une série de ${M.STREAK} victoires d'affilée !`);
+Lg.autres=line("autres",[K("Et il n'est pas seul : "),Y(`${O.count} joueurs`),K(` au-dessus de ${O.min_games} parties. Record : `),Y(`${O.record} !`)],
+  `Et il n'est pas le seul ! Ce dimanche, ${O.count} joueurs du Top 1000 ont dépassé ${O.min_games} parties. Le record : ${O.record} !`);
+Lg.outro=line("outro",[K("Pense aux pauses ! Et toi, "),Y("ton record en une journée"),K(" ? Dis-le en commentaire !")],
+  "Le conseil du coach : pense aux pauses ! Et toi, ton record de parties en une journée ? Dis-le en commentaire. Salut !");
+window.LINES=LINES;
+
+// ---- Déroulé ----
+const ACC_SAY=.2,JOUR_SAY=.9,REM_SAY=1.0,DECK_SAY=.6,BIL_SAY=.8,AUT_SAY=.9,OUT_SAY=.5,T_MIN=62;
+const ACC_D=Math.max(4.5,ACC_SAY+vd("accroche")+1.1),JOUR_D=Math.max(6.5,JOUR_SAY+vd("journee")+1);
+const SC=[];let T0=0;const add=(fn,D_,...args)=>{SC.push({fn,D:D_,t0:T0,args});T0+=D_;};
+const VOICE=[];const say=(id,u0)=>VOICE.push({id,t:T0+u0});
+say("accroche",ACC_SAY);add(sceneAccroche,ACC_D);add(sceneGenerique,2.6);
+say("journee",JOUR_SAY);add(sceneJournee,JOUR_D);
+say("remontee",REM_SAY);add(sceneRemontee,Math.max(6.5,REM_SAY+vd("remontee")+1.8));
+say("deck",DECK_SAY);add(sceneDeck,Math.max(6,DECK_SAY+vd("deck")+1));
+say("bilan",BIL_SAY);add(sceneBilan,Math.max(6,BIL_SAY+vd("bilan")+1.8));
+say("autres",AUT_SAY);add(sceneAutres,Math.max(6,AUT_SAY+vd("autres")+1));
+say("outro",OUT_SAY);add(sceneOutro,Math.max(6,OUT_SAY+vd("outro")+2.6,T_MIN-T0));
+const T_END=T0;
+const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
+  if(n==="sceneAccroche"){CUES.push({t:sc.t0+.05,k:"up"});CUES.push({t:sc.t0+sc.D-.9,k:"sifflet"});return;}
+  if(n==="sceneGenerique"){CUES.push({t:sc.t0+.1,k:"fanfare"});CUES.push({t:sc.t0+sc.D-.7,k:"whoosh"});}
+  else CUES.push({t:sc.t0,k:"whoosh"});
+  if(n==="sceneDeck") DK.forEach((c,i)=>CUES.push({t:sc.t0+.5+i*.2,k:"tick"}));
+  if(n==="sceneRemontee") CUES.push({t:sc.t0+3.0,k:"up"});
+  if(n==="sceneBilan") CUES.push({t:sc.t0+2.4,k:"up"});
+  if(n==="sceneOutro") CUES.push({t:sc.t0+sc.D-2.3,k:"sifflet"});});
+window.TIMELINE={T_END,CUES,VOICE:Object.keys(VX).length?VOICE:[],scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
+function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
+  const sc=SC.find(s=>T>=s.t0&&T<s.t0+s.D)||SC[SC.length-1];sc.fn(T-sc.t0,sc.D,T,...sc.args);}
+window.render=render;
+window.ready=Promise.all([document.fonts.load('900 40px "Inter Display"'),load("set","art/vestiaire.jpg"),...POSES.map(k=>load("panda_"+k,`art/panda_${k}.png`)),
+  ...CARD_IMGS.filter(Boolean).map(k=>load("card_"+k,`../portrait/img/${k}.png`)),
+  ...["400","500","600","700"].map(w=>document.fonts.load(`${w} 40px "Oswald"`)),...["500","600","700"].map(w=>document.fonts.load(`${w} 40px "JBMono"`))]).then(()=>true);
+if(!location.search.includes('render')) window.ready.then(()=>{const t0=performance.now();(function loop(){render(((performance.now()-t0)/1000)%T_END);requestAnimationFrame(loop)})();});
+</script></body></html>

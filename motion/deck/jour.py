@@ -5,7 +5,7 @@
 Source : l'archive brute des passages de collecte (release `archive-AAAA-MM`, un `run-*.jsonl.gz` par passage, téléchargé
 dans motion/pionniers/cache/, non versionné). Combats `pathOfLegend` dédoublonnés par `battle_id`, les deux côtés de chaque
 combat (joueurs du Top 1000 observés et leurs adversaires), égalités exclues, **sans pondération**.
-- Choix (D154) : decks exacts (8 cartes) du jour J (UTC) avec au moins MIN_GAMES parties et MIN_PLAYERS joueurs, taux de
+- Choix (D154) : decks exacts (8 cartes) du jour J (UTC) avec au moins MIN_GAMES parties et MIN_PLAYERS joueurs dont aucun ne pèse plus de MAX_SHARE des parties (D158), taux de
   victoire ≥ MIN_WR et borne basse de Wilson (95 %) > 50 % ; on prend celui qui a le plus de parties.
 - Anti-redite (D154 (3), D155) : écarté s'il a ≥ 7 cartes communes avec un deck présenté dans les 7 jours précédents,
   ou la même win condition principale (carte de data/cards/win_conditions.json la plus chère, puis plus petit id),
@@ -32,6 +32,7 @@ FAMILLES = json.loads((ROOT / "data" / "cards" / "win_conditions.json").read_tex
 FAM = {cid: f["label"] for f in FAMILLES for cid in f["card_ids"]}
 HIST = ROOT / "motion" / "deck" / "historique.json"
 MIN_GAMES, MIN_PLAYERS, MIN_WR = 40, 5, .55
+MAX_SHARE = .5                         # D158 : un joueur ne pèse pas plus de la moitié des parties du deck
 NEAR, REDITE_DAYS, WINDOW_DAYS, MIN_MATCHUP = 7, 7, 7, 20
 LAG = dt.timedelta(hours=8)
 
@@ -90,12 +91,12 @@ def main(day, enregistrer=False):
     # ---- choix du deck (D154, D155)
     hist = json.loads(HIST.read_text()) if HIST.exists() else {}
     recent = [(d, frozenset(v)) for d, v in hist.items() if 1 <= abs((day - dt.date.fromisoformat(d)).days) <= REDITE_DAYS]   # avant ou après : épisodes faits après coup
-    by = defaultdict(lambda: [0, 0, set()])
+    by = defaultdict(lambda: [0, 0, Counter()])
     for s in J:
         if s["opp"] == s["ids"]: continue                              # miroir exclu (M34)
-        e = by[s["ids"]]; e[0] += s["win"]; e[1] += 1; e[2].add(s["tag"])
+        e = by[s["ids"]]; e[0] += s["win"]; e[1] += 1; e[2][s["tag"]] += 1
     cands = sorted(((n, w, len(p), k) for k, (w, n, p) in by.items()
-                    if len(k) == 8 and n >= MIN_GAMES and len(p) >= MIN_PLAYERS and w / n >= MIN_WR and wilson(w, n)[0] > .5),
+                    if len(k) == 8 and n >= MIN_GAMES and len(p) >= MIN_PLAYERS and max(p.values()) <= MAX_SHARE * n and w / n >= MIN_WR and wilson(w, n)[0] > .5),
                    key=lambda c: (-c[0], sorted(c[3])))
     ecartes = []
     for n, w, p, k in cands:
@@ -150,7 +151,7 @@ def main(day, enregistrer=False):
                 "role": "classe" if e in classe else "gagne"} for e in classe + gagne]
     data = {"DAY": day.isoformat(), "SEASON_START": start.isoformat().replace("+00:00", "Z"),
             "WINDOW": {"from": w0.date().isoformat(), "to": day.isoformat(), "days": (d1 - w0).days},
-            "RULES": {"min_games": MIN_GAMES, "min_players": MIN_PLAYERS, "min_wr": MIN_WR, "near": NEAR, "redite_days": REDITE_DAYS},
+            "RULES": {"min_games": MIN_GAMES, "min_players": MIN_PLAYERS, "max_share": MAX_SHARE, "min_wr": MIN_WR, "near": NEAR, "redite_days": REDITE_DAYS},
             "CANDIDATES": len(cands), "EXCLUDED": ecartes,
             "DECK": {"cards": cards, "ids": sorted(K), "elixir_avg": round(sum(c["elixir"] for c in cards) / 8, 2),
                      "cycle4": sum(sorted(c["elixir"] for c in cards)[:4]), "wincon": card(wincon(K)) if wincon(K) else None},
