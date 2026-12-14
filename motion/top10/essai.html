@@ -424,6 +424,8 @@ function seriePill(lab,x,cy,a){if(a<=0)return;const fs=24,w=mw(lab,fs,800)+36,h=
 const serieDit=c=>{const s_=c.serie;if(!(c.rank===1&&s_&&s_.rang>=2))return "";
   return ` ${s_.rang}e jour d'affilée en tête`+(s_.debut_rang?", depuis le début de la saison !":" !");};
 
+// Écart d'usage dit à voix haute : « presque 4 points », « un peu plus de 2 points », « moins d'un point »
+const ptsDit=d=>{const v=Math.abs(d)*100,f_=Math.floor(v);return v<1?"moins d'un point":v-f_<.5?`un peu plus de ${f_} point${f_>1?"s":""}`:`presque ${f_+1} points`;};
 // ---- ESSAI : le fait du jour (règle fixe, dans l'ordre) ----
 // 1. nouveau n°1 ; 2. entrée la mieux classée ; 3. plus forte variation d'usage hors marge ; 4. le n°1 qui garde la tête.
 const ENT=CARDS.filter(c=>c.v.rank.kind==="new").sort((a,b)=>a.rank-b.rank);
@@ -435,14 +437,14 @@ const L={}, OUTS=J.OUT_OF_TOP||[];
 {const c=HOOK.c,n=c.name,pl=plur(n),V=(a,b)=>pl?b:a,dp=Math.abs(c.usage-c.prev.usage),pts=Math.max(1,Math.round(dp*100));
  L.accroche=HOOK.k==="tete"?line("accroche",[Au(n),K(V(" prend"," prennent")+" la tête du Top 10 !")],`Nouveau numéro un ! ${n} ${V("prend","prennent")} la tête du Top 10 !`)
   :HOOK.k==="entree"?line("accroche",[Au(n),K(V(" débarque"," débarquent")+" dans le Top 10, directement "),Au(`n°${c.rank}`),K(" !")],
-    `Grosse surprise ! ${n} ${V("débarque","débarquent")} dans le Top 10, directement ${c.rank}e !`)
+    `Grosse surprise ! ${n} ${V("débarque","débarquent")} dans le Top 10, directement ${c.rank}e ! Avec ${ptsDit(c.usage-c.prev.usage)} de plus en un jour.`)
   :HOOK.k==="up"?line("accroche",[Au(n),K(" : "),Gd(dpt(c.usage-c.prev.usage)),K(" en un jour !")],`${n} ${V("explose","explosent")} ! Près de ${pts} points de decks en plus, en un seul jour !`)
   :HOOK.k==="down"?line("accroche",[Au(n),K(" : "),Rd(dpt(c.usage-c.prev.usage)),K(" en un jour !")],`Coup dur pour ${n} ! Près de ${pts} points de decks en moins, en un seul jour !`)
   :line("accroche",[Au(n),K(V(" tient"," tiennent")+" toujours la tête !")],`${n} ${V("tient","tiennent")} toujours la tête du Top 10 !`+serieDit(c));}
 {const R=CARDS.slice(5).reverse(), E=R.filter(c=>c.v.rank.kind==="new"), U=R.filter(c=>c.v.rank.kind==="up"), Dn=R.filter(c=>c.v.rank.kind==="down");
  const et=a=>a.length>1?a.slice(0,-1).join(", ")+" et "+a[a.length-1]:a[0], nb=["","une","deux","trois","quatre","cinq"];
  const nm=a=>a.map(c=>c.name), seg=[K("De la 10e à la 6e place : ")], say=["De la 10e à la 6e place :"];
- if(E.length){seg.push(Gd(`${E.length} entrée${E.length>1?"s":""}`),K(" ("+et(nm(E))+")"));say.push(`${nb[E.length]} entrée${E.length>1?"s":""} ! ${et(nm(E))}.`);}
+ if(E.length){seg.push(Gd(`${E.length} entrée${E.length>1?"s":""}`),K(" ("+et(E.map(c=>`${c.name} ${dpt(c.usage-c.prev.usage)}`))+")"));say.push(`${nb[E.length]} entrée${E.length>1?"s":""} ! `+E.map(c=>`${c.name}, avec ${ptsDit(c.usage-c.prev.usage)} de plus`).join(", et ")+".");}
  if(U.length){seg.push(K(E.length?", ":""),Gd(`${U.length} en hausse`));say.push(`${et(nm(U))} ${U.length>1||plur(U[0].name)?"montent":"monte"}.`);}
  if(Dn.length){seg.push(K(E.length||U.length?", ":""),Rd(`${Dn.length} en baisse`));say.push(`${et(nm(Dn))} ${Dn.length>1||plur(Dn[0].name)?"reculent":"recule"}.`);}
  const F=R.length-E.length-U.length-Dn.length;
@@ -477,6 +479,7 @@ function sceneAccroche(u,D,T){
   const big=HOOK.k==="up"||HOOK.k==="down"?dpt(c.usage-c.prev.usage):`N°${c.rank}`, ba=eBack(p(u,.3,.7));
   g.save();g.translate(X,s.y+330);g.scale(ba,ba);g.shadowColor=GOLD;g.shadowBlur=30;text(big,0,0,{size:130,weight:900,color:GOLD,font:"Inter Display"});g.restore();
   text(HOOK.k==="up"||HOOK.k==="down"?"de part des decks, en un jour":`du Top 10 · ${pct(c.usage)} des decks`,X,s.y+385,{size:28,weight:600,color:MUTED,alpha:p(u,.5,.8),maxW:mx});
+  if(HOOK.k==="entree"||HOOK.k==="tete"){const lab=dpt(c.usage-c.prev.usage);movePill(c.v.usage,lab+" en un jour",X+pillW(lab+" en un jour",30)/2,s.y+440,{size:30,alpha:eOut(p(u,.8,1.2))});}
   g.restore();
   bug();
   biche(u<.2?"surprise":(u>D-.6?poseFor(c):"neutre"),T,spk("accroche",.2,u,u>.25&&u<D-.6));
@@ -488,15 +491,16 @@ function sceneRapide(u,D,T){
   const s=SCR,CXs=s.x+s.w/2,R5=CARDS.slice(5);   // n°6 en haut, n°10 en bas ; révélés du bas vers le haut
   g.save();rr(s.x,s.y,s.w,s.h,6);g.clip();g.save();wipe(u);
   text("PLACES 10 À 6",CXs,s.y+58,{size:44,weight:900,align:"center",font:"Inter Display",alpha:p(u,.1,.4),spacing:2});
-  const rowH=66,y0=s.y+82,x0=s.x+230,xr=SAFE_R-15;
+  const rowH=66,y0=s.y+82,x0=s.x+175,xr=SAFE_R-15;
   R5.forEach((c,i)=>{const k=4-i,a=eOut(p(u,.3+k*ROW_T,.6+k*ROW_T));if(a<=0)return;const yy=y0+i*rowH,dx=(1-a)*80;
     g.save();g.globalAlpha*=a;g.translate(dx,0);
     rr(s.x+20,yy+3,s.w-40-(W-SAFE_R),rowH-6,14);g.fillStyle=c.v.rank.kind==="new"?"rgba(62,224,127,.12)":"rgba(255,255,255,.05)";g.fill();
     text("#"+c.rank,s.x+70,yy+rowH/2+2,{size:34,weight:900,align:"center",base:"middle",color:MUTED,font:"Inter Display"});
     const th=56,tw=th*285/420;g.drawImage(IMG["card_"+c.key],s.x+120,yy+(rowH-th)/2,tw,th);
-    text(c.name,x0-60,yy+rowH/2+2,{size:32,weight:800,base:"middle",maxW:330});
-    const rm=c.v.rank,lab=rankLabel(rm);movePill(rm.kind,lab,x0+330+pillW(lab,24)/2,yy+rowH/2,{size:24});
-    text(pct(c.usage),xr,yy+rowH/2+2,{size:34,weight:900,align:"right",base:"middle",color:TXT,font:"Inter Display"});
+    text(c.name,x0,yy+rowH/2+2,{size:30,weight:800,base:"middle",maxW:250});
+    const rm=c.v.rank,lab=rankLabel(rm),pr=x0+262;movePill(rm.kind,lab,pr+pillW(lab,22)/2,yy+rowH/2,{size:22});
+    const pl=dpt(c.usage-c.prev.usage);movePill(c.v.usage,pl,pr+pillW("NOUV.",22)+10+pillW(pl,22)/2,yy+rowH/2,{size:22});
+    text(pct(c.usage),xr,yy+rowH/2+2,{size:32,weight:900,align:"right",base:"middle",color:TXT,font:"Inter Display"});
     g.restore();});
   g.restore();g.restore();
   bug();rail(6);
