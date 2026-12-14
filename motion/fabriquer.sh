@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Fabrique une vidéo du projet à partir des snapshots (méthode : .claude/skills/video/SKILL.md).
 #   motion/fabriquer.sh top10 <AAAA-MM-JJ> [--apercu] [--fin-de-saison|--premier] « Le Top 10 du jour » (la Biche) ; --fin-de-saison : D151 ; --premier : D153
+#   motion/fabriquer.sh essai <AAAA-MM-JJ> [--apercu]                     ESSAI de format court du Top 10 (accroche, 10→6 groupés, séries)
 #   motion/fabriquer.sh flash <AAAA-MM-JJ> [--apercu] [--a-suivre ID,ID]    « Flash Bourse du Méta » (semaine finissant ce jour)
 #   motion/fabriquer.sh labo <dimanche AAAA-MM-JJ> [--apercu]               « Le Labo de Démolition » (week-end samedi + dimanche)
 #   motion/fabriquer.sh curios <AAAA-MM-JJ> [--apercu] [--evo ID]                    « Les Bizarreries du mois » (mois de jeu jusqu'à ce jour)
@@ -18,6 +19,8 @@ TMP=$(mktemp -d)
 case "$EMISSION" in
   top10) DIR=motion/top10; PAGE=journal.html; DATA=$DIR/jour_$D.js; OUT=$DIR/top10_du_jour_$D.mp4
          python3 -I motion/top10/jour.py "$D" $FIN > "$DATA";;
+  essai) DIR=motion/top10; PAGE=essai.html; DATA=$DIR/essai_$D.js; OUT=$DIR/essai_top10_$D.mp4   # ESSAI format court du Top 10 (pas une décision)
+         python3 -I motion/top10/essai.py "$D" > "$DATA";;
   flash) DIR=motion/bourse; PAGE=flash.html; DATA=$DIR/semaine_$D.js; OUT=$DIR/flash_bourse_$D.mp4
          python3 -I motion/bourse/semaine.py "$D" --js ${A_SUIVRE:+--a-suivre "$A_SUIVRE"} > "$DATA";;
   labo)  DIR=motion/labo; PAGE=labo.html; DATA=$DIR/weekend_$D.js; OUT=$DIR/labo_demolition_$D.mp4
@@ -63,8 +66,8 @@ if en: print('ATTENTION nom français inconnu (ajouter dans motion/cartes.json) 
 if bad: print('ERREUR illustration manquante dans motion/portrait/img/ :',', '.join(bad)); sys.exit(1)
 PY
 # Voix (D133, D149, D156) : les répliques de la page sont lues par motion/voix.py (Top 10, Labo, Pionniers, Bilan)
-VOIXJS=$DIR/voix_$D.js
-if [ "$EMISSION" = top10 ] || [ "$EMISSION" = labo ] || [ "$EMISSION" = pionniers ] || [ "$EMISSION" = bilan ]; then
+VOIXJS=$DIR/voix_$D.js; [ "$EMISSION" = essai ] && VOIXJS=$DIR/voix_essai_$D.js
+if [ "$EMISSION" = top10 ] || [ "$EMISSION" = essai ] || [ "$EMISSION" = labo ] || [ "$EMISSION" = pionniers ] || [ "$EMISSION" = bilan ]; then
   echo "window.VOIX = null;" > "$VOIXJS"
   node motion/outils.js lignes "$DIR/$PAGE?d=$D" > "$TMP/lignes.json"
   python3 -c "import piper, parselmouth" 2>/dev/null || pip install -q piper-tts praat-parselmouth   # parselmouth : relief (désactivé, D137)
