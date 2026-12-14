@@ -12,7 +12,7 @@ document.write('<script src="essai_'+window.DATE+'.js"><\/script><script src="vo
 //  1. une accroche d'ouverture (le fait du jour, choisi par règle fixe) avant le générique ;
 //  2. les places 10 → 6 en une seule scène, détail seulement pour le top 5 ; résumé final remplacé par sorties + question ;
 //  3. les séries (jours de suite au même rang), calculées par motion/top10/essai.py ;
-//  4. la plus grosse hausse hors Top 10 (essai.py) ; fin : sorties + « nouveau format, vous préférez ? » ; au moins 60 s.
+//  4. le n°1 selon le niveau (Top 100 / 500 / 1000, essai.py) ; la plus grosse hausse hors Top 10 (essai.py) ; fin : sorties + « nouveau format, vous préférez ? » ; au moins 60 s.
 // « Le Top 10 du jour » : le Top 10 quotidien en plateau, présenté par la Biche.
 // Données : window.JOUR, produit par motion/top10/jour.py (aucun chiffre calculé ici hors verdicts de Wilson, P2).
 // L'écran du plateau reprend la charte néon du Top 10 portrait (Inter Display, or, couleurs de rareté) ;
@@ -455,6 +455,14 @@ for(let r=5;r>=1;r--){const c=CARDS[r-1];L["card"+r]=line("card"+r,quote(c),
   r===1&&serieDit(c)&&c.v.rank.kind==="flat"?`Et qui garde la couronne ? ${c.name}, encore et toujours !`+serieDit(c):dit(c)+serieDit(c));}
 L.fin=line("fin",(OUTS.length?[K(OUTS.length>1?"Sortent : ":"Sort : "),Rd(OUTS.map(o=>o.name).join(", ")),K(". ")]:[K("Aucune sortie. ")]).concat([Au("Nouveau format"),K(" : vous préférez ? Dites-le en commentaire !")]),
   (OUTS.length?`Côté sorties, on dit au revoir à ${OUTS.map(o=>o.name).join(" et à ")} ! `:"Personne ne quitte le Top 10 aujourd'hui ! ")+"Au fait, c'est un nouveau format ! Vous préférez ? Dites-le en commentaire !");
+const NV=J.NIVEAUX;
+if(NV){const c=CARDS[0],n=c.name,pl=plur(n),V=(a,b)=>pl?b:a,u100=NV["100"].usage,k=NV.verdict_100;
+ L.niveaux=line("niveaux",k==="up"?[K("Top 100 : "),Au(pct(u100)),K(" des decks ! Plus on monte, plus "),Au(n),K(V(" domine."," dominent."))]
+   :k==="down"?[K("Top 100 : "),Au(pct(u100)),K(" des decks. Les 100 meilleurs en jouent "),Rd("moins"),K(".")]
+   :[K("Top 100 : "),Au(pct(u100)),K(" des decks : pas de différence nette avec le Top 1000.")],
+  k==="up"?`Et chez les 100 meilleurs joueurs ? Encore plus : ${environ(u100)} des decks ! Plus on monte, plus ${n} ${V("domine","dominent")} !`
+  :k==="down"?`Et chez les 100 meilleurs joueurs ? Un peu moins : ${environ(u100)} des decks.`
+  :`Et chez les 100 meilleurs joueurs ? À peu près pareil : ${environ(u100)} des decks.`);}
 const HS=J.HAUSSE;
 if(HS){const n=HS.name,pl=plur(n),V=(a,b)=>pl?b:a,r0=Math.round(HS.prev_usage*100),r1=Math.round(HS.usage*100);
  L.hausse=line("hausse",[K("Plus grosse hausse hors Top 10 : "),Au(n),K(", "),Gd(dpt(HS.usage-HS.prev_usage)),K(" !")],
@@ -507,6 +515,25 @@ function sceneRapide(u,D,T){
   biche(u>D-1?"clin":"neutre",T,spk("rapide",.4,u,u>.4&&u<D-1));
   bubble(L.rapide,330,990,SAFE_R-330,SOLO.mouth,p(u,.4,.7),36);
   lowerThird("LE TOP 10 DU JOUR","N°10 à n°6","part des decks du Top 1000 · places gagnées / perdues depuis la veille",p(u,.1,.5));
+}
+function sceneNiveaux(u,D,T){
+  const c=CARDS[0],R=RAR[c.rarity]||RAR.common,s=SCR,CXs=s.x+s.w/2;
+  g.drawImage(IMG.plateau,0,0,W,H);screenBase();
+  g.save();rr(s.x,s.y,s.w,s.h,6);g.clip();g.save();wipe(u);
+  const th=110,tw=th*285/420;g.save();g.globalAlpha*=p(u,.1,.4);g.drawImage(IMG["card_"+c.key],s.x+40,s.y+22,tw,th);g.restore();
+  text(`${c.name.toUpperCase()} SELON LE NIVEAU`,s.x+60+tw,s.y+70,{size:34,weight:900,font:"Inter Display",alpha:p(u,.1,.4),spacing:1,maxW:SAFE_R-s.x-80-tw});
+  text("part des decks · le Top 100 fait partie du Top 500 et du Top 1000",s.x+60+tw,s.y+108,{size:22,weight:600,color:MUTED,alpha:p(u,.2,.5),maxW:SAFE_R-s.x-80-tw});
+  const rows=[["TOP 100","100"],["TOP 500","500"],["TOP 1000","1000"]],x0=s.x+230,bw=SAFE_R-x0-130,max=Math.max(...rows.map(r=>NV[r[1]].usage))*1.05;
+  rows.forEach(([lab,k],i)=>{const v=NV[k],yy=s.y+170+i*80,a=eOut(p(u,.4+i*.35,1.2+i*.35));
+    text(lab,s.x+50,yy+30,{size:30,weight:900,color:i===0?GOLD:TXT,alpha:p(u,.3+i*.35,.6+i*.35)});
+    rr(x0,yy+6,bw,36,12);g.fillStyle="rgba(255,255,255,.06)";g.fill();
+    if(a>0){const w_=Math.max(4,v.usage/max*bw*a);rr(x0,yy+6,w_,36,12);const gr=g.createLinearGradient(x0,0,x0+w_,0);gr.addColorStop(0,R.a+"88");gr.addColorStop(1,i===0?GOLD:R.a);g.fillStyle=gr;g.fill();
+      text(pct(v.usage*a),x0+bw+120,yy+36,{size:34,weight:900,align:"right",color:i===0?GOLD:TXT,font:"Inter Display"});}});
+  g.restore();g.restore();
+  bug();
+  biche(u>D-1?(NV.verdict_100==="up"?"enthousiaste":"clin"):"neutre",T,spk("niveaux",.4,u,u>.4&&u<D-1));
+  bubble(L.niveaux,330,990,SAFE_R-330,SOLO.mouth,p(u,.4,.7));
+  lowerThird("LE N°1 SELON LE NIVEAU",c.name,`Top 100 : ${nfr(NV["100"].decks)} decks · Top 1000 : ${nfr(NV["1000"].decks)} decks · pondérés`,p(u,.1,.5));
 }
 function sceneHausse(u,D,T){
   const c=HS,R=RAR[c.rarity]||RAR.common,s=SCR,CXs=s.x+s.w/2;
@@ -561,6 +588,7 @@ say("accroche",.2);add(sceneAccroche,Math.max(3.5,.2+vd("accroche")+.7));
 add(sceneGenerique,2.4);
 say("rapide",.4);add(sceneRapide,Math.max(.6+5*ROW_T+1,.4+vd("rapide")+1.1));
 for(let r=5;r>=1;r--){say("card"+r,CARD_SAY);add(sceneCard,Math.max(r<=3?4.8:4,CARD_SAY+vd("card"+r)+1),CARDS[r-1]);}
+if(NV){say("niveaux",.4);add(sceneNiveaux,Math.max(5,.4+vd("niveaux")+1.2));}
 // TikTok : au moins 60 s (T_MIN, avec marge) ; s'il manque du temps, la fin le prend (la Biche salue plus longtemps)
 const T_MIN=62;
 if(HS){say("hausse",.4);add(sceneHausse,Math.max(5,.4+vd("hausse")+1.2));}
@@ -576,6 +604,7 @@ const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
     if(c.v.usage!=="flat") CUES.push({t:sc.t0+2.2,k:c.v.usage});
     if(c.rank===1) CUES.push({t:sc.t0+.3,k:"fanfare"});}
   if(n==="sceneHausse") CUES.push({t:sc.t0+2,k:"up"});
+  if(n==="sceneNiveaux"&&NV.verdict_100!=="flat") CUES.push({t:sc.t0+.6,k:NV.verdict_100});
   if(n==="sceneFin"&&OUTS.length) CUES.push({t:sc.t0+.5,k:"down"});});
 window.TIMELINE={T_END,CUES,VOICE:Object.keys(VX).length?VOICE:[],scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
 function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);

@@ -8,6 +8,9 @@ Mêmes données que jour.py (fonction main, sortie reprise telle quelle), plus, 
 - `serie.debut` : vrai si la série remonte au premier jour valide de la saison (elle ne peut pas être plus longue).
 `HAUSSE` : la plus forte hausse d'usage (en points) hors marge (Wilson 95 %) parmi les cartes jouées HORS du Top 10
 (le Top 10 a déjà ses scènes) ; null si aucune.
+`NIVEAUX` : usage du n°1 du Top 1000 dans les segments Top 100, Top 500 et Top 1000 (même fenêtre 1 jour ; segments
+emboîtés : le Top 100 fait partie du Top 500, qui fait partie du Top 1000), avec le nombre de decks pondéré et le
+verdict Top 100 contre Top 1000 (Wilson 95 %, chaque segment à son propre n) ; null si un segment n'affiche pas l'usage.
 On remonte jour par jour tant que le snapshot existe et est certifié, valide, complet et de la même saison : une série
 arrêtée par un jour invalide est donc une borne basse (« au moins »), jamais une valeur gonflée.
 """
@@ -85,6 +88,19 @@ def hausse(day, prev):
     return out[0] if out else None
 
 
+def niveaux(day, cid):
+    s = jour.load(day); out = {}
+    for seg in ("100", "500", "1000"):
+        w = s["segments"][seg]["windows"]["1"]; c = {x["card_id"]: x for x in w["cards"]}.get(cid)
+        if not c or c["display"]["usage"] != "shown": return None
+        out[seg] = {"usage": round(c["usage"], 6), "decks": round(w["totals"]["decks"], 1),
+                    "rank": sorted(w["cards"], key=lambda x: -x["usage"]).index(c) + 1}
+    a, b = out["100"], out["1000"]
+    lo100, hi100 = wilson(a["usage"], a["decks"]); lo, hi = wilson(b["usage"], b["decks"])
+    out["verdict_100"] = "up" if lo100 > hi else "down" if hi100 < lo else "flat"
+    return out
+
+
 def main(day):
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
@@ -97,6 +113,7 @@ def main(day):
         c["serie"] = {"top10": s["top10"], "rang": s["rang"],
                       "debut_top10": first and s["top10"] == days, "debut_rang": first and s["rang"] == days}
     data["HAUSSE"] = hausse(day, data["PREV"])
+    data["NIVEAUX"] = niveaux(day, data["CARDS"][0]["id"])
     data["ESSAI"] = True
     print("window.JOUR = " + json.dumps(data, ensure_ascii=False, indent=1) + ";")
 

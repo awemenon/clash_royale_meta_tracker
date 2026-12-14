@@ -352,5 +352,23 @@ window.JOUR = {
   "usage": 0.115679,
   "prev_usage": 0.085958
  },
+ "NIVEAUX": {
+  "100": {
+   "usage": 0.600689,
+   "decks": 888.0,
+   "rank": 1
+  },
+  "500": {
+   "usage": 0.445379,
+   "decks": 4573.7,
+   "rank": 1
+  },
+  "1000": {
+   "usage": 0.402119,
+   "decks": 11059,
+   "rank": 1
+  },
+  "verdict_100": "up"
+ },
  "ESSAI": true
 };
