@@ -438,8 +438,8 @@ const HOOK=MYST?{c:CARDS[0],k:"mystere"}:CARDS[0].v.rank.kind!=="flat"?{c:CARDS[
 // ---- Répliques : bulle (lue à l'écran) et phrase dite ----
 const L={}, OUTS=J.OUT_OF_TOP||[];
 {const c=HOOK.c,n=c.name,pl=plur(n),V=(a,b)=>pl?b:a,dp=Math.abs(c.usage-c.prev.usage),pts=Math.max(1,Math.round(dp*100));
- L.accroche=HOOK.k==="mystere"?line("accroche",[K("Une carte "),Au("écrase le Top 100"),K(" : "),Au(pct(NV["100"].usage)),K(" des decks ! "),K("Laquelle ? Réponse au n°1 !")],
-    `Une carte écrase complètement le Top 100 ! Elle est dans ${environ(NV["100"].usage)} des decks... Mais laquelle ? Réponse au moment du numéro un !`)
+ L.accroche=HOOK.k==="mystere"?line("accroche",[K("Clash Royale : une carte "),Au("écrase le Top 100"),K(" : "),Au(pct(NV["100"].usage)),K(" des decks ! "),K("Laquelle ? Réponse au n°1 !")],
+    `Dans Clash Royale, une carte écrase complètement le Top 100 ! Elle est dans ${environ(NV["100"].usage)} des decks... Mais laquelle ? Réponse au moment du numéro un !`)
   :HOOK.k==="tete"?line("accroche",[Au(n),K(V(" prend"," prennent")+" la tête du Top 10 !")],`Nouveau numéro un ! ${n} ${V("prend","prennent")} la tête du Top 10 !`)
   :HOOK.k==="entree"?line("accroche",[Au(n),K(V(" débarque"," débarquent")+" dans le Top 10, directement "),Au(`n°${c.rank}`),K(" !")],
     `Grosse surprise ! ${n} ${V("débarque","débarquent")} dans le Top 10, directement ${c.rank}e ! Avec ${ptsDit(c.usage-c.prev.usage)} de plus en un jour.`)
@@ -477,6 +477,13 @@ window.LINES=LINES;
 const CARD_SAY=1.2, ROW_T=.75, INTRO_SAY=1.1;   // INTRO_SAY : sceneIntro reste dessinée derrière le générique
 
 // ---- ESSAI : scènes ----
+// Titre « CLASH ROYALE » sur une ligne, même style que le générique (argent + or, contour épais ; ni logo ni blason officiels)
+function titreCR(x,y,size,a=1){if(a<=0)return;g.save();g.globalAlpha*=a;g.translate(x,y);
+  const word=(t,dx,c0,c1,c2)=>{g.font=`900 ${size}px "Inter Display", Inter`;g.textAlign="left";g.lineJoin="round";
+    g.lineWidth=size*.28;g.strokeStyle="#1d1a2e";g.strokeText(t,dx,size*.06);g.lineWidth=size*.2;g.strokeStyle="#2b2236";g.strokeText(t,dx,0);
+    const gr=g.createLinearGradient(0,-size*.74,0,0);gr.addColorStop(0,c0);gr.addColorStop(.42,c1);gr.addColorStop(.46,c2);gr.addColorStop(1,c1);g.fillStyle=gr;g.fillText(t,dx,0);};
+  const w1=mw("CLASH ",size,900,"Inter Display"),w2=mw("ROYALE",size,900,"Inter Display"),x0=-(w1+w2)/2;
+  word("CLASH ",x0,"#ffffff","#e4e7ee","#a7adbb");word("ROYALE",x0+w1,"#fff1a8","#ffcc33","#e08a0c");g.restore();}
 function sceneAccroche(u,D,T){
   const c=HOOK.c,R=RAR[c.rarity]||RAR.common,s=SCR;
   g.drawImage(IMG.plateau,0,0,W,H);screenBase();
@@ -496,10 +503,10 @@ function sceneAccroche(u,D,T){
     g.save();g.translate(X,s.y+320);g.scale(ba,ba);g.shadowColor=GOLD;g.shadowBlur=30;text(pct(uv),0,0,{size:130,weight:900,color:GOLD,font:"Inter Display"});g.restore();
     text("des decks des 100 meilleurs joueurs",X,s.y+375,{size:28,weight:600,color:MUTED,alpha:p(u,.5,.8),maxW:mx});
     text("Laquelle ? Réponse au n°1",X,s.y+435,{size:30,weight:800,color:TXT,alpha:p(u,1.2,1.6),maxW:mx});
-    g.restore();bug();
+    g.restore();bug();titreCR(W/2+120,296,74);
     biche(u<.2?"surprise":(u>D-.6?"clin":"neutre"),T,spk("accroche",.2,u,u>.25&&u<D-.6));
     bubble(L.accroche,330,990,SAFE_R-330,SOLO.mouth,p(u,.15,.4));
-    lowerThird("LA CARTE MYSTÈRE",DLONG(J.DAY),"Le Top 10 du jour · Top 100 mondial · Path of Legends",p(u,0,.3));
+    lowerThird("LA CARTE MYSTÈRE",DLONG(J.DAY),"Clash Royale · Top 100 mondial · Path of Legends",p(u,0,.3));
     return;}
   const kick={tete:"NOUVEAU N°1",entree:"NOUVELLE ENTRÉE",up:"EN FORTE HAUSSE",down:"EN CHUTE",garde:"TOUJOURS N°1"}[HOOK.k];
   const kc=HOOK.k==="down"?MOVE.down.color:HOOK.k==="up"||HOOK.k==="entree"?MOVE.up.color:GOLD;
@@ -510,10 +517,10 @@ function sceneAccroche(u,D,T){
   text(HOOK.k==="up"||HOOK.k==="down"?"de part des decks, en un jour":`du Top 10 · ${pct(c.usage)} des decks`,X,s.y+385,{size:28,weight:600,color:MUTED,alpha:p(u,.5,.8),maxW:mx});
   if(HOOK.k==="entree"||HOOK.k==="tete"){const lab=dpt(c.usage-c.prev.usage);movePill(c.v.usage,lab+" en un jour",X+pillW(lab+" en un jour",30)/2,s.y+440,{size:30,alpha:eOut(p(u,.8,1.2))});}
   g.restore();
-  bug();
+  bug();titreCR(W/2+120,296,74);
   biche(u<.2?"surprise":(u>D-.6?poseFor(c):"neutre"),T,spk("accroche",.2,u,u>.25&&u<D-.6));
   bubble(L.accroche,330,990,SAFE_R-330,SOLO.mouth,p(u,.15,.4));
-  lowerThird("LE FAIT DU JOUR",DLONG(J.DAY),"Le Top 10 du jour · Top 1000 mondial · Path of Legends",p(u,0,.3));
+  lowerThird("LE FAIT DU JOUR",DLONG(J.DAY),"Clash Royale · Top 1000 mondial · Path of Legends",p(u,0,.3));
 }
 function sceneRapide(u,D,T){
   g.drawImage(IMG.plateau,0,0,W,H);screenBase();
