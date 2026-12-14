@@ -6,10 +6,12 @@ Mêmes données que jour.py (fonction main, sortie reprise telle quelle), plus, 
 - `serie.top10` : nombre de jours valides consécutifs (jour compris) où la carte est dans le Top 10 ;
 - `serie.rang`  : nombre de jours valides consécutifs (jour compris) où elle occupe exactement ce rang ;
 - `serie.debut` : vrai si la série remonte au premier jour valide de la saison (elle ne peut pas être plus longue).
+`HAUSSE` : la plus forte hausse d'usage (en points) hors marge (Wilson 95 %) parmi les cartes jouées HORS du Top 10
+(le Top 10 a déjà ses scènes) ; null si aucune.
 On remonte jour par jour tant que le snapshot existe et est certifié, valide, complet et de la même saison : une série
 arrêtée par un jour invalide est donc une borne basse (« au moins »), jamais une valeur gonflée.
 """
-import contextlib, datetime as dt, io, json, sys
+import contextlib, datetime as dt, io, json, math, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -57,6 +59,32 @@ def series(day, ids):
     return res, first, oldest.isoformat()
 
 
+def wilson(p, n, z=1.96):
+    """Même formule que la page (journal.html, verdicts) : n = nombre de decks pondéré du jour."""
+    d = 1 + z * z / n; c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(max(0, p * (1 - p)) / n + z * z / (4 * n * n)) / d
+    return c - h, c + h
+
+
+def hausse(day, prev):
+    """Plus forte hausse d'usage (en points) parmi les cartes jouées hors Top 10, seulement hors marge (Wilson 95 %)."""
+    s, sp = jour.load(day), jour.load(prev)
+    w, rk, _ = jour.ranked(s); wp, rkp, _ = jour.ranked(sp)
+    n, n_p = w["totals"]["decks"], wp["totals"]["decks"]
+    out = []
+    for cid, (r, c) in rk.items():
+        if r <= 10 or cid not in rkp: continue
+        rp, cp = rkp[cid]
+        if wilson(c["usage"], n)[0] <= wilson(cp["usage"], n_p)[1]: continue
+        m = jour.META.get(str(cid), {}); api = s["cards"][str(cid)]
+        out.append({"id": cid, "key": m.get("key") or jour.slug(api["name"]), "name": m.get("fr") or api["name"],
+                    "name_fr": bool(m.get("fr")), "elixir": api["elixirCost"], "rarity": api["rarity"],
+                    "type": m.get("type", "troop"), "rank": r, "prev_rank": rp,
+                    "usage": round(c["usage"], 6), "prev_usage": round(cp["usage"], 6)})
+    out.sort(key=lambda x: x["prev_usage"] - x["usage"])
+    return out[0] if out else None
+
+
 def main(day):
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
@@ -68,6 +96,7 @@ def main(day):
         s = ser[c["id"]]
         c["serie"] = {"top10": s["top10"], "rang": s["rang"],
                       "debut_top10": first and s["top10"] == days, "debut_rang": first and s["rang"] == days}
+    data["HAUSSE"] = hausse(day, data["PREV"])
     data["ESSAI"] = True
     print("window.JOUR = " + json.dumps(data, ensure_ascii=False, indent=1) + ";")
 

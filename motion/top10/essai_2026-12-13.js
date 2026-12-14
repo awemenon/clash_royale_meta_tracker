@@ -339,5 +339,18 @@ window.JOUR = {
    "usage": 0.178446
   }
  ],
+ "HAUSSE": {
+  "id": 28000018,
+  "key": "royal-delivery",
+  "name": "Colis royal",
+  "name_fr": true,
+  "elixir": 3,
+  "rarity": "common",
+  "type": "spell",
+  "rank": 17,
+  "prev_rank": 24,
+  "usage": 0.115679,
+  "prev_usage": 0.085958
+ },
  "ESSAI": true
 };

@@ -11,7 +11,8 @@ document.write('<script src="essai_'+window.DATE+'.js"><\/script><script src="vo
 // ESSAI (pas encore une décision) : format court du Top 10 du jour, copie de journal.html avec
 //  1. une accroche d'ouverture (le fait du jour, choisi par règle fixe) avant le générique ;
 //  2. les places 10 → 6 en une seule scène, détail seulement pour le top 5 ; résumé final remplacé par sorties + question ;
-//  3. les séries (jours de suite au même rang), calculées par motion/top10/essai.py.
+//  3. les séries (jours de suite au même rang), calculées par motion/top10/essai.py ;
+//  4. la plus grosse hausse hors Top 10 (essai.py) ; fin : sorties + « nouveau format, vous préférez ? » ; au moins 60 s.
 // « Le Top 10 du jour » : le Top 10 quotidien en plateau, présenté par la Biche.
 // Données : window.JOUR, produit par motion/top10/jour.py (aucun chiffre calculé ici hors verdicts de Wilson, P2).
 // L'écran du plateau reprend la charte néon du Top 10 portrait (Inter Display, or, couleurs de rareté) ;
@@ -131,7 +132,8 @@ function bubble(segs,x,y,w,tail,a=1,size=40){
 // ---- Phrases de la Biche (modèles remplis avec les données) ----
 const K=s=>[s,P.ink], Gd=s=>[s,"#1f9d55"], Rd=s=>[s,"#c0392b"], Au=s=>[s,"#b8860b"];
 // Pluriel : le premier mot décide (« Squelettes », « Flèches » ; « Roi des barbares », « Hutte de gobelins » restent au singulier).
-const plur=n=>/^[^ ]*s$/i.test(n.split(" ")[0]);
+// Mots en « s » invariables au singulier (« Colis royal ») : jamais pluriels.
+const SING_S=["colis"], plur=n=>{const w=n.split(" ")[0].toLowerCase();return /s$/.test(w)&&!SING_S.includes(w);};
 function quote(c){const rm=c.v.rank,pl=plur(c.name);
   if(FIRST&&c.rank===1) return [Au(c.name),K(pl?" ouvrent la saison en tête, dans ":" ouvre la saison en tête, dans "),Au(pct(c.usage)),K(" des decks !")];
   if(FIRST) return [Au(c.name),K(pl?` démarrent la saison n°${c.rank}, dans `:` démarre la saison n°${c.rank}, dans `),Au(pct(c.usage)),K(" des decks.")];
@@ -449,8 +451,12 @@ const L={}, OUTS=J.OUT_OF_TOP||[];
  seg.push(K(" !"));L.rapide=line("rapide",seg,say.join(" "));}
 for(let r=5;r>=1;r--){const c=CARDS[r-1];L["card"+r]=line("card"+r,quote(c),
   r===1&&serieDit(c)&&c.v.rank.kind==="flat"?`Et qui garde la couronne ? ${c.name}, encore et toujours !`+serieDit(c):dit(c)+serieDit(c));}
-L.fin=line("fin",(OUTS.length?[K(OUTS.length>1?"Sortent : ":"Sort : "),Rd(OUTS.map(o=>o.name).join(", ")),K(". ")]:[K("Aucune sortie. ")]).concat([K("Qui sera "),Au("n°1 demain"),K(" ? Dis-le en commentaire !")]),
-  (OUTS.length?`Côté sorties, on dit au revoir à ${OUTS.map(o=>o.name).join(" et à ")} ! `:"Personne ne quitte le Top 10 aujourd'hui ! ")+"Et demain, qui sera numéro un ? Dis-le en commentaire !");
+L.fin=line("fin",(OUTS.length?[K(OUTS.length>1?"Sortent : ":"Sort : "),Rd(OUTS.map(o=>o.name).join(", ")),K(". ")]:[K("Aucune sortie. ")]).concat([Au("Nouveau format"),K(" : vous préférez ? Dites-le en commentaire !")]),
+  (OUTS.length?`Côté sorties, on dit au revoir à ${OUTS.map(o=>o.name).join(" et à ")} ! `:"Personne ne quitte le Top 10 aujourd'hui ! ")+"Au fait, c'est un nouveau format ! Vous préférez ? Dites-le en commentaire !");
+const HS=J.HAUSSE;
+if(HS){const n=HS.name,pl=plur(n),V=(a,b)=>pl?b:a,r0=Math.round(HS.prev_usage*100),r1=Math.round(HS.usage*100);
+ L.hausse=line("hausse",[K("Plus grosse hausse hors Top 10 : "),Au(n),K(", "),Gd(dpt(HS.usage-HS.prev_usage)),K(" !")],
+  `Et en dehors du Top 10 ? La plus grosse hausse du jour, c'est ${n} ! De ${r0} à ${r1} % des decks, et une montée jusqu'à la ${HS.rank}e place.`);}
 window.LINES=LINES;
 const CARD_SAY=1.2, ROW_T=.75, INTRO_SAY=1.1;   // INTRO_SAY : sceneIntro reste dessinée derrière le générique
 
@@ -498,6 +504,29 @@ function sceneRapide(u,D,T){
   bubble(L.rapide,330,990,SAFE_R-330,SOLO.mouth,p(u,.4,.7),36);
   lowerThird("LE TOP 10 DU JOUR","N°10 à n°6","part des decks du Top 1000 · places gagnées / perdues depuis la veille",p(u,.1,.5));
 }
+function sceneHausse(u,D,T){
+  const c=HS,R=RAR[c.rarity]||RAR.common,s=SCR,CXs=s.x+s.w/2;
+  g.drawImage(IMG.plateau,0,0,W,H);screenBase();
+  g.save();rr(s.x,s.y,s.w,s.h,6);g.clip();g.save();wipe(u);
+  text("LA PLUS GROSSE HAUSSE",CXs,s.y+60,{size:40,weight:900,align:"center",color:MOVE.up.color,font:"Inter Display",spacing:2,alpha:p(u,.1,.4)});
+  text("hors Top 10 · part des decks du Top 1000",CXs,s.y+96,{size:24,weight:600,color:MUTED,align:"center",alpha:p(u,.2,.5)});
+  const cw=150,ch=cw*420/285,cx=s.x+190,cy=s.y+250,ta=eOut(p(u,.2,.8));
+  const hg=g.createRadialGradient(cx,cy,0,cx,cy,220);hg.addColorStop(0,R.a+"55");hg.addColorStop(1,"transparent");g.fillStyle=hg;g.fillRect(s.x,s.y,s.w,s.h);
+  g.save();g.translate(cx,cy+(1-ta)*120+Math.sin(T*1.6)*4);g.globalAlpha*=ta;g.shadowColor=R.a;g.shadowBlur=36;g.drawImage(IMG["card_"+c.key],-cw/2,-ch/2,cw,ch);g.shadowBlur=0;
+  elixirDrop(-cw/2+16,-ch/2+20,20,c.elixir);g.restore();
+  const X=s.x+310,mx=SAFE_R-X-20;
+  text(c.name,X,s.y+180,{size:62,weight:900,font:"Inter Display",alpha:p(u,.4,.8),maxW:mx});
+  const uv=lerp(c.prev_usage,c.usage,eOut(p(u,.9,1.9)));
+  text(`${pct(c.prev_usage)}  →`,X,s.y+255,{size:40,weight:800,color:MUTED,alpha:p(u,.6,.9)});
+  g.save();g.shadowColor=GOLD;g.shadowBlur=25;text(pct(uv),X+mw(`${pct(c.prev_usage)}  →`,40,800)+20,s.y+258,{size:72,weight:900,color:GOLD,font:"Inter Display",alpha:p(u,.6,.9)});g.restore();
+  const lab=dpt(c.usage-c.prev_usage);movePill("up",lab,X+pillW(lab,30)/2,s.y+320,{size:30,alpha:eOut(p(u,1.9,2.3))});
+  movePill("up",`n°${c.prev_rank} → n°${c.rank}`,X+pillW(lab,30)+16+pillW(`n°${c.prev_rank} → n°${c.rank}`,30)/2,s.y+320,{size:30,alpha:eOut(p(u,2.1,2.5))});
+  g.restore();g.restore();
+  bug();
+  biche(u>D-1?"rire":"neutre",T,spk("hausse",.4,u,u>.4&&u<D-1));
+  bubble(L.hausse,330,990,SAFE_R-330,SOLO.mouth,p(u,.4,.7));
+  lowerThird("LA CARTE QUI MONTE",c.name,`${pct(c.prev_usage)} → ${pct(c.usage)} des decks · hausse hors de la marge d'incertitude (95 %)`,p(u,.1,.5));
+}
 function sceneFin(u,D,T){
   g.drawImage(IMG.plateau,0,0,W,H);screenBase();
   const s=SCR,CXs=s.x+s.w/2,O=OUTS;
@@ -509,10 +538,10 @@ function sceneFin(u,D,T){
     text(o.name,cx,cy+ch/2+32,{size:26,weight:800,align:"center",maxW:cw+gap-10,alpha:clamp(a)});
     text(`n°${o.prev_rank} → ${o.rank}e`,cx,cy+ch/2+62,{size:22,weight:800,align:"center",color:MOVE.down.color,alpha:clamp(a)});});
   // sources, en petit, à droite de la tête de la Biche (la mention « non affilié » reste obligatoire)
-  const SXc=(400+SAFE_R)/2;
+  const SXc=CXs;   // tout centré sur l'écran ; dernière ligne à y < 738 (au-dessus des oreilles de la Biche)
   [`API officielle Clash Royale · Top 1000 · ${DSHORT(J.DAY)}`,`${nfr(J.BATTLES)} parties · ${nfr(J.SIDES)} decks · % pondérés`,
    "Contenu de fan, non affilié à Supercell"].forEach((l,i)=>
-    text(l,SXc,s.y+330+i*30,{size:20,weight:500,color:i===2?MUTED:TXT,align:"center",alpha:p(u,.8,1.2),maxW:SAFE_R-400-10}));
+    text(l,SXc,s.y+340+i*30,{size:21,weight:500,color:i===2?MUTED:TXT,align:"center",alpha:p(u,.8,1.2),maxW:s.w-80}));
   g.restore();g.restore();
   bug();
   biche(u>D-2.2?"salut":"neutre",T,spk("fin",.4,u,u>.4&&u<D-2.3));
@@ -528,7 +557,10 @@ say("accroche",.2);add(sceneAccroche,Math.max(3.5,.2+vd("accroche")+.7));
 add(sceneGenerique,2.4);
 say("rapide",.4);add(sceneRapide,Math.max(.6+5*ROW_T+1,.4+vd("rapide")+1.1));
 for(let r=5;r>=1;r--){say("card"+r,CARD_SAY);add(sceneCard,Math.max(r<=3?4.8:4,CARD_SAY+vd("card"+r)+1),CARDS[r-1]);}
-say("fin",.4);add(sceneFin,Math.max(5.5,.4+vd("fin")+2.4));
+// TikTok : au moins 60 s (T_MIN, avec marge) ; s'il manque du temps, la fin le prend (la Biche salue plus longtemps)
+const T_MIN=62;
+if(HS){say("hausse",.4);add(sceneHausse,Math.max(5,.4+vd("hausse")+1.2));}
+say("fin",.4);add(sceneFin,Math.max(5.5,.4+vd("fin")+2.4,T_MIN-T0));
 const T_END=T0;
 const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
   if(n==="sceneAccroche"){CUES.push({t:sc.t0+.05,k:"up"});return;}
@@ -539,6 +571,7 @@ const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
     if(rm!=="flat"&&rm!=="first") CUES.push({t:sc.t0+.55,k:rm==="down"?"down":"up"});
     if(c.v.usage!=="flat") CUES.push({t:sc.t0+2.2,k:c.v.usage});
     if(c.rank===1) CUES.push({t:sc.t0+.3,k:"fanfare"});}
+  if(n==="sceneHausse") CUES.push({t:sc.t0+2,k:"up"});
   if(n==="sceneFin"&&OUTS.length) CUES.push({t:sc.t0+.5,k:"down"});});
 window.TIMELINE={T_END,CUES,VOICE:Object.keys(VX).length?VOICE:[],scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
 function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
@@ -548,7 +581,7 @@ window.render=render;
 
 window.key=n=>{g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);sceneCard(3.6,5,40,CARDS[n-1]);};
 window.ready=Promise.all([load("plateau","art/plateau.jpg"),...POSES.map(k=>load("biche_"+k,`art/biche_${k}.png`)),
-  ...CARDS.map(c=>load("card_"+c.key,`../portrait/img/${c.key}.png`)),...(J.OUT_OF_TOP||[]).map(o=>load("card_"+o.key,`../portrait/img/${o.key}.png`)),
+  ...CARDS.map(c=>load("card_"+c.key,`../portrait/img/${c.key}.png`)),...(J.OUT_OF_TOP||[]).map(o=>load("card_"+o.key,`../portrait/img/${o.key}.png`)),...(J.HAUSSE?[J.HAUSSE]:[]).map(o=>load("card_"+o.key,`../portrait/img/${o.key}.png`)),
   ...["500","700","800","900"].map(w=>document.fonts.load(`${w} 40px Inter`)),document.fonts.load('900 40px "Inter Display"'),document.fonts.load('600 40px "Inter Display"')]).then(()=>true);
 if(!location.search.includes('render')) window.ready.then(()=>{const t0=performance.now();(function loop(){render(((performance.now()-t0)/1000)%T_END);requestAnimationFrame(loop)})();});
 </script></body></html>

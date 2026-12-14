@@ -47,7 +47,7 @@ cat={c['id']:c for c in json.load(open('data/cards/catalog.json'))['items']}
 kid={v['key']:int(k) for k,v in json.load(open('motion/cartes.json')).items()}
 PROV='motion/portrait/img/PROVISOIRES.txt'   # images provisoires : on retente la source officielle à chaque fois
 prov={l.split()[0] for l in open(PROV) if l.strip() and not l.startswith('#')} if os.path.exists(PROV) else set()
-for c in cards+d.get('OUT_OF_TOP',[]):
+for c in cards+d.get('OUT_OF_TOP',[])+([d['HAUSSE']] if d.get('HAUSSE') else []):
     f=f"motion/portrait/img/{c['key']}.png"; cid=c.get('id') or kid.get(c['key'])
     url=(cat.get(cid,{}).get('iconUrls') or {}).get('medium')
     if (os.path.exists(f) and c['key'] not in prov) or not url: continue
@@ -59,7 +59,7 @@ for c in cards+d.get('OUT_OF_TOP',[]):
                 prov.discard(c['key']); open(PROV,'w').writelines(l for l in open(PROV).readlines() if not l.startswith(c['key']+' '))
         else: print('illustration non publiée par la source officielle :',url)
     except Exception as e: print('illustration non publiée par la source officielle' + (' (provisoire gardée)' if c['key'] in prov else ''),':',c['key'],e)
-bad=[c['key'] for c in cards+d.get('OUT_OF_TOP',[]) if not os.path.exists(f"motion/portrait/img/{c['key']}.png")]
+bad=[c['key'] for c in cards+d.get('OUT_OF_TOP',[])+([d['HAUSSE']] if d.get('HAUSSE') else []) if not os.path.exists(f"motion/portrait/img/{c['key']}.png")]
 en=[c['name'] for c in cards if not c.get('name_fr',True)]
 print('cartes :',', '.join(c['name'] for c in cards))
 if en: print('ATTENTION nom français inconnu (ajouter dans motion/cartes.json) :',', '.join(en))

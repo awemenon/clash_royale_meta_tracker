@@ -127,7 +127,8 @@ function bubble(segs,x,y,w,tail,a=1,size=40){
 // ---- Phrases de la Biche (modèles remplis avec les données) ----
 const K=s=>[s,P.ink], Gd=s=>[s,"#1f9d55"], Rd=s=>[s,"#c0392b"], Au=s=>[s,"#b8860b"];
 // Pluriel : le premier mot décide (« Squelettes », « Flèches » ; « Roi des barbares », « Hutte de gobelins » restent au singulier).
-const plur=n=>/^[^ ]*s$/i.test(n.split(" ")[0]);
+// Mots en « s » invariables au singulier (« Colis royal ») : jamais pluriels.
+const SING_S=["colis"], plur=n=>{const w=n.split(" ")[0].toLowerCase();return /s$/.test(w)&&!SING_S.includes(w);};
 function quote(c){const rm=c.v.rank,pl=plur(c.name);
   if(FIRST&&c.rank===1) return [Au(c.name),K(pl?" ouvrent la saison en tête, dans ":" ouvre la saison en tête, dans "),Au(pct(c.usage)),K(" des decks !")];
   if(FIRST) return [Au(c.name),K(pl?` démarrent la saison n°${c.rank}, dans `:` démarre la saison n°${c.rank}, dans `),Au(pct(c.usage)),K(" des decks.")];
