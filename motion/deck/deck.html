@@ -68,10 +68,11 @@ function elixirDrop(cx,cy,r,n){g.save();g.translate(cx,cy);
   g.beginPath();g.moveTo(0,-r*1.35);g.bezierCurveTo(r*.9,-r*.35,r,r*.2,r,r*.35);g.arc(0,r*.35,r,0,Math.PI);g.bezierCurveTo(-r,r*.2,-r*.9,-r*.35,0,-r*1.35);g.closePath();
   const gr=g.createLinearGradient(0,-r,0,r*1.3);gr.addColorStop(0,"#ff7cf0");gr.addColorStop(1,"#a11bd8");g.fillStyle=gr;g.fill();g.lineWidth=r*.12;g.strokeStyle="#fff3";g.stroke();
   g.font=`900 ${r*1.15}px Inter`;g.textAlign="center";g.textBaseline="middle";g.fillStyle="#fff";g.lineWidth=r*.18;g.strokeStyle="#4a0670";g.strokeText(n,0,r*.32);g.fillText(n,0,r*.32);g.restore();}
-function cardImg(c,cx,top,h,{drop=true,badge=true,glow=null}={}){
+function cardImg(c,cx,top,h,{drop=true,badge=true,glow=null,dark=false}={}){
   const w=h*285/420,im=IMG["card_"+(c.img&&IMG["card_"+c.img]?c.img:c.key)];
   g.save();if(glow){g.shadowColor=glow;g.shadowBlur=28;}else{g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=14;}
-  g.drawImage(im,cx-w/2,top,w,h);g.restore();
+  if(dark)g.filter="brightness(0)";g.drawImage(im,cx-w/2,top,w,h);g.filter="none";g.restore();
+  if(dark){text("?",cx,top+h*.66,{size:h*.5,weight:700,color:C.yel,align:"center"});return;}   // carte mystère (accroche)
   if(drop) elixirDrop(cx-w/2+h*.07,top+h*.09,h*.07,c.elixir);
   const lab=c.evo_share>=.5?"ÉVO":c.hero_share>=.5?"HÉROS":null;   // joué ainsi par la majorité (illustration évoluée si elle existe)
   if(badge&&lab){const bw=mw(lab,h*.09,700)+h*.08;rr(cx+w/2-bw+4,top-6,bw,h*.13,h*.04);g.fillStyle="#9b3dff";g.fill();
@@ -144,51 +145,57 @@ function crTitle(cx,y,u,scale=1){
 // Éventail des cartes du deck : win condition au centre, évolutions à côté
 const FAN=(()=>{const wc=D.DECK.wincon&&DK.find(c=>c.id===D.DECK.wincon.id),ev=DK.filter(c=>c.img&&c!==wc),rest=DK.filter(c=>c!==wc&&!ev.includes(c));
   return [wc,...ev,...rest].filter(Boolean).slice(0,5);})();
-function fan(cx,cy,u,ch=230){
+function fan(cx,cy,u,ch=230,dark=false){
   const sp=lerp(.55,1,eOut(p(u,0,.6))),n=FAN.length,off=[0,-1,1,-2,2].slice(0,n);
   const order=off.map((o,i)=>[Math.abs(o),i]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
   order.forEach(i=>{const o=off[i];g.save();g.translate(cx+o*ch*.6*sp,cy+Math.abs(o)*ch*.09*sp);g.rotate(o*.17*sp);
-    cardImg(FAN[i],0,-ch/2,ch,{drop:false,badge:false});g.restore();});}
+    cardImg(FAN[i],0,-ch/2,ch,{drop:false,badge:false,dark});g.restore();});}
 function drawGen(u,T){
   g.fillStyle=C.board;g.fillRect(0,0,W,H);
   g.save();g.globalAlpha=.05;g.fillStyle="#fff";for(let i=0;i<40;i++){g.beginPath();g.ellipse((i*277)%W,(i*613)%H,160,60,i,0,7);g.fill();}g.restore();
   // cadre rouge et bleu des casiers
   g.fillStyle=C.lock;g.fillRect(0,0,W,26);g.fillRect(0,H-26,W,26);g.fillStyle=C.navy;g.fillRect(0,26,W,10);g.fillRect(0,H-36,W,10);
-  crTitle(W/2,215,u);fan(W/2,590,u,220);
+  crTitle(W/2,215,u);fan(W/2,590,u,220,true);   // silhouettes : le deck n'est révélé qu'aux titulaires
   // tactique tracée à la craie qui apparaît (croix, ronds, flèche)
-  const k=p(u,.3,1.6);g.save();g.strokeStyle="rgba(241,239,230,.55)";g.lineWidth=6;g.lineCap="round";
+  const k=p(u,.1,1.2);g.save();g.strokeStyle="rgba(241,239,230,.55)";g.lineWidth=6;g.lineCap="round";
   [[150,1500],[260,1610],[880,1520]].forEach(([x,y],i)=>{if(k>i*.2){g.beginPath();g.arc(x,y,30,0,7*Math.min(1,(k-i*.2)*3));g.stroke();}});
   [[820,1640],[930,1700]].forEach(([x,y],i)=>{if(k>.4+i*.2){g.beginPath();g.moveTo(x-25,y-25);g.lineTo(x+25,y+25);g.moveTo(x+25,y-25);g.lineTo(x-25,y+25);g.stroke();}});
   if(k>.6){const q=p(k,.6,1);g.beginPath();g.moveTo(260,1610);g.quadraticCurveTo(540,1440,lerp(260,800,q),lerp(1610,1560,q));g.stroke();}
   g.restore();
-  const t=eBack(p(u,1.0,1.5));g.save();g.translate(W/2,960);g.scale(t,t);
+  const t=eBack(p(u,.15,.6));g.save();g.translate(W/2,960);g.scale(t,t);
   chalk("LA COMPO",0,0,{size:160,weight:700,color:C.yel,align:"center",spacing:6});
   chalk("DU JOUR",0,140,{size:130,weight:700,color:C.chalk,align:"center",spacing:6});g.restore();
-  underline(W/2-330,1135,660,C.lock,p(u,1.4,1.9));
-  const da=p(u,1.8,2.2);if(da>0){const ds=`LE DECK DU ${JOUR.toUpperCase()}`,dw=mw(ds,32,700,F.mono)+60;
+  underline(W/2-330,1135,660,C.lock,p(u,.5,.9));
+  const da=p(u,.7,1.0);if(da>0){const ds=`LE DECK DU ${JOUR.toUpperCase()}`,dw=mw(ds,32,700,F.mono)+60;
     g.save();g.globalAlpha=da;rr(W/2-dw/2,1190,dw,66,10);g.fillStyle=C.lock;g.fill();
     text(ds,W/2,1234,{size:32,weight:700,color:"#fff",font:F.mono,align:"center"});g.restore();}
-  text("Top 1000 mondial · Path of Legends",W/2,1320,{size:34,weight:400,color:C.chalk,align:"center",alpha:p(u,2.3,2.7)});
+  text("Top 1000 mondial · Path of Legends",W/2,1320,{size:34,weight:400,color:C.chalk,align:"center",alpha:p(u,.9,1.2)});
 }
 function sceneGenerique(u,D_,T){
   const t0=D_-.7;if(u<t0){drawGen(u,T);return;}
-  sceneAccroche(0,ACC_D,T);g.save();g.globalAlpha=1-eIO(p(u,t0,D_));drawGen(t0,T);g.restore();}
+  sceneCompo(0,COMPO_D,T);g.save();g.globalAlpha=1-eIO(p(u,t0,D_));drawGen(t0,T);g.restore();}
 
-// ---- 1. L'accroche : combien de parties hier ----
+// ---- 0. L'accroche, avant le générique (comme le nouveau Top 10) : le deck mystère, Clash Royale visible et dit ----
 function sceneAccroche(u,D_,T){
-  set(T);g.save();clipBoard();boardClear(u);
-  const cx=SCR.x+SCR.w/2;
-  chalk("HIER · TOP 1000",cx,SCR.y+80,{size:34,weight:500,color:C.dim,align:"center",spacing:6,alpha:p(u,.2,.6)});
-  chalk(nfr(D.DAY_STATS.games*eOut(p(u,.4,2.0))),cx,SCR.y+250,{size:180,weight:700,color:C.yel,align:"center",alpha:p(u,.3,.6)});
-  chalk("PARTIES AVEC CE DECK",cx,SCR.y+310,{size:40,weight:600,color:C.chalk,align:"center",spacing:4,alpha:p(u,.6,1)});
-  const a=p(u,2.2,2.6);if(a>0){g.save();g.translate(cx+120,SCR.y+430);g.rotate(-.06);g.scale(lerp(1.6,1,eOut(a)),lerp(1.6,1,eOut(a)));g.globalAlpha=a;
-    rr(-200,-52,400,96,14);g.strokeStyle=C.grn;g.lineWidth=7;g.stroke();
-    chalk(`${pct(D.DAY_STATS.wr)} DE VICTOIRES`,0,18,{size:46,weight:700,color:C.grn,align:"center"});g.restore();}
+  set(T);g.save();clipBoard();
+  crTitle(SCR.x+SCR.w/2,SCR.y+105,u,.62);
+  const cw=SCR.w/4,h=100;
+  DK.forEach((c,i)=>{const r=Math.floor(i/4),col=i%4,a=p(u,.15+i*.07,.4+i*.07);if(a<=0)return;
+    const cx=SCR.x+cw*col+cw/2,top=SCR.y+180+r*118+Math.sin(T*2+i)*3;
+    g.save();g.globalAlpha*=a;cardImg(c,cx,top,h,{drop:false,badge:false,dark:true});g.restore();});
+  const cx=SCR.x+SCR.w/2+70,a=eBack(p(u,.6,1.0));
+  g.save();g.translate(cx,SCR.y+500);g.scale(a,a);
+  chalk(nfr(D.DAY_STATS.games*eOut(p(u,.6,1.8))),-20,0,{size:110,weight:700,color:C.yel,align:"right"});
+  chalk("PARTIES HIER",0,-38,{size:34,weight:600,color:C.chalk,spacing:2});
+  chalk("DANS LE TOP 1000",0,2,{size:30,weight:500,color:C.dim,spacing:2});g.restore();
+  const b=p(u,1.6,2.0);if(b>0){g.save();g.translate(cx,SCR.y+584);g.rotate(-.05);g.scale(lerp(1.6,1,eOut(b)),lerp(1.6,1,eOut(b)));g.globalAlpha=b;
+    rr(-210,-40,420,72,12);g.strokeStyle=C.grn;g.lineWidth=6;g.stroke();
+    chalk(`${pct(D.DAY_STATS.wr)} DE VICTOIRES`,0,14,{size:40,weight:700,color:C.grn,align:"center"});g.restore();}
   g.restore();
   bug(T);
-  coach(T,u,spk("accroche",ACC_SAY,u,u>ACC_SAY&&u<D_-1),["sifflet",.1,ACC_SAY-.1]);
-  BUB(Lg.accroche,p(u,ACC_SAY,ACC_SAY+.3));
-  lowerThird("LA COMPO DU JOUR",`Le deck du ${JOUR}`,`le plus joué parmi ceux qui gagnent · Top 1000`,p(u,.2,.7));
+  coach(T,u,spk("accroche",ACC_SAY,u,u>ACC_SAY&&u<D_-1.1),["sifflet",D_-1.0,D_+1]);
+  BUB(Lg.accroche,p(u,ACC_SAY-.05,ACC_SAY+.25));
+  lowerThird("LA COMPO DU JOUR",`Le deck du ${JOUR}`,"Clash Royale · Top 1000 mondial · Path of Legends",p(u,0,.3));
 }
 // ---- 2. La compo : les 8 cartes ----
 function sceneCompo(u,D_,T){
@@ -330,11 +337,11 @@ const VAR=(D.VARIANTES||[]).find(v=>v.games>=50&&v.in.key)||null;
 const listFr=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" et "+a[a.length-1];
 const dicible=s=>/^[A-Za-zÀ-ÿ0-9 '._-]{2,}$/.test(s);   // pseudo prononçable par la voix
 const Lg={};
-Lg.accroche=line("accroche",[K("Hier, ce deck a été joué "),Y(`${nfr(D.DAY_STATS.games)} fois`),K(" dans le Top 1000. Et il gagne !")],
-  `Coup de sifflet ! Hier, dans le Top 1000, un deck a été joué ${D.DAY_STATS.games} fois. Et il gagne ! Voici la compo du jour.`);
-Lg.compo=line("compo",EVOS.length?[K("Les titulaires ! "),...EVOS.flatMap((c,i)=>[...(i?[K(" et ")]:[]),Y(c.name)]),K(` en évolution, ${fr(D.DECK.elixir_avg,1)} d'élixir en moyenne.`)]
-    :[K("Les titulaires ! "),Y(`${fr(D.DECK.elixir_avg,1)} d'élixir`),K(" en moyenne.")],
-  `Les titulaires ! ${EVOS.length?listFr(EVOS.map(c=>c.name))+" en évolution. ":""}Coût moyen : ${fr(D.DECK.elixir_avg,1)} d'élixir.`);
+Lg.accroche=line("accroche",[K("Clash Royale : ce deck a été joué "),Y(`${nfr(D.DAY_STATS.games)} fois`),K(" hier dans le Top 1000, et il gagne. "),Y("Lequel ?")],
+  `Clash Royale : ce deck a été joué ${D.DAY_STATS.games} fois hier dans le Top 1000. Et il gagne ! Lequel ?`);
+Lg.compo=line("compo",EVOS.length?[K("Le voici ! "),...EVOS.flatMap((c,i)=>[...(i?[K(" et ")]:[]),Y(c.name)]),K(` en évolution, ${fr(D.DECK.elixir_avg,1)} d'élixir en moyenne.`)]
+    :[K("Le voici ! "),Y(`${fr(D.DECK.elixir_avg,1)} d'élixir`),K(" en moyenne.")],
+  `Le voici ! Les titulaires : ${EVOS.length?listFr(EVOS.map(c=>c.name))+" en évolution. ":""}Coût moyen : ${fr(D.DECK.elixir_avg,1)} d'élixir.`);
 Lg.chiffres=line("chiffres",[Gr(pct(D.DAY_STATS.wr)),K(" de victoires hier, "),Gr(pct(D.WEEK.wr)),K(` sur ${D.WINDOW.days} jours. Pas un coup de chance !`)],
   `${environ(D.DAY_STATS.wr)} de victoires hier. Et ${environ(D.WEEK.wr)} sur ${D.WINDOW.days} jours, sur près de ${Math.round(D.WEEK.games/100)*100} parties. Ce n'est pas un coup de chance !`);
 {const j=D.JOUEURS[0];
@@ -357,23 +364,23 @@ Lg.outro=line("outro",[K("Copie-la, teste-la, et "),Y("dis-moi ton score"),K(" e
 window.LINES=LINES;
 
 // ---- Déroulé : chaque scène dure au moins le temps de sa réplique ----
-const ACC_SAY=1.0,COMPO_SAY=.6,CHIF_SAY=.7,JOU_SAY=.6,FOR_SAY=.9,FAI_SAY=.9,VAR_SAY=.8,OUT_SAY=.5;
-const ACC_D=Math.max(6,ACC_SAY+vd("accroche")+1.2);
+const ACC_SAY=.2,COMPO_SAY=.6,CHIF_SAY=.7,JOU_SAY=.6,FOR_SAY=.9,FAI_SAY=.9,VAR_SAY=.8,OUT_SAY=.5,T_MIN=62;   // ≥ 62 s pour TikTok
+const ACC_D=Math.max(4.5,ACC_SAY+vd("accroche")+1.1),COMPO_D=Math.max(6.5,COMPO_SAY+vd("compo")+1);
 const SC=[];let T0=0;const add=(fn,D_,...args)=>{SC.push({fn,D:D_,t0:T0,args});T0+=D_;};
 const VOICE=[];const say=(id,u0)=>VOICE.push({id,t:T0+u0});
-add(sceneGenerique,4.2);say("accroche",ACC_SAY);add(sceneAccroche,ACC_D);
-say("compo",COMPO_SAY);add(sceneCompo,Math.max(6.5,COMPO_SAY+vd("compo")+1));
+say("accroche",ACC_SAY);add(sceneAccroche,ACC_D);add(sceneGenerique,2.6);
+say("compo",COMPO_SAY);add(sceneCompo,COMPO_D);
 say("chiffres",CHIF_SAY);add(sceneChiffres,Math.max(6,CHIF_SAY+vd("chiffres")+1));
 say("joueurs",JOU_SAY);add(sceneJoueurs,Math.max(6,JOU_SAY+vd("joueurs")+1.8));
 say("forces",FOR_SAY);add(sceneForces,Math.max(6,FOR_SAY+vd("forces")+1.8));
 say("faiblesses",FAI_SAY);add(sceneFaiblesses,Math.max(5.5,FAI_SAY+vd("faiblesses")+1));
 if(VAR){say("variante",VAR_SAY);add(sceneVariante,Math.max(5.5,VAR_SAY+vd("variante")+1));}
-say("outro",OUT_SAY);add(sceneOutro,Math.max(6,OUT_SAY+vd("outro")+2.6));
+say("outro",OUT_SAY);add(sceneOutro,Math.max(6,OUT_SAY+vd("outro")+2.6,T_MIN-T0));
 const T_END=T0;
 const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
-  if(n==="sceneGenerique"){CUES.push({t:sc.t0+1.0,k:"fanfare"});CUES.push({t:sc.t0+sc.D-.7,k:"whoosh"});}
+  if(n==="sceneAccroche"){CUES.push({t:sc.t0+.05,k:"up"});CUES.push({t:sc.t0+sc.D-.9,k:"sifflet"});return;}
+  if(n==="sceneGenerique"){CUES.push({t:sc.t0+.1,k:"fanfare"});CUES.push({t:sc.t0+sc.D-.7,k:"whoosh"});}
   else CUES.push({t:sc.t0,k:"whoosh"});
-  if(n==="sceneAccroche") CUES.push({t:sc.t0+.25,k:"sifflet"});
   if(n==="sceneCompo") DK.forEach((c,i)=>CUES.push({t:sc.t0+.5+i*.22,k:"tick"}));
   if(n==="sceneForces") FORCES.forEach((m,i)=>CUES.push({t:sc.t0+.6+i*.5,k:"up"}));
   if(n==="sceneFaiblesses"&&FAIBLES.length) CUES.push({t:sc.t0+.6,k:"down"});
