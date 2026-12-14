@@ -5,14 +5,15 @@
 #   motion/fabriquer.sh labo <dimanche AAAA-MM-JJ> [--apercu]               « Le Labo de Démolition » (week-end samedi + dimanche)
 #   motion/fabriquer.sh curios <AAAA-MM-JJ> [--apercu] [--evo ID]                    « Les Bizarreries du mois » (mois de jeu jusqu'à ce jour)
 #   motion/fabriquer.sh pionniers <AAAA-MM-JJ> [--apercu]                   « Les Pionniers de la saison » (D152, début de saison, la Biche)
+#   motion/fabriquer.sh deck <AAAA-MM-JJ> [--apercu] [--enregistrer]      « La Compo du jour » (D154–D156, le Coach ; combats du jour J)
 #   motion/fabriquer.sh docteur <AAAA-MM-JJ> [--apercu]                    « Le Diagnostic du Dr Moustache » (mi-saison ; ordonnance dans motion/docteur/ordonnances/<date>.json)
 # --apercu : données + contrôles + planche d'aperçu seulement (pas de rendu, ~15 s).
 # Sortie : motion/top10/top10_du_jour_<date>.mp4, motion/bourse/flash_bourse_<date>.mp4 ou motion/labo/labo_demolition_<date>.mp4 (≈ 3 min de rendu).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 EMISSION=${1:?émission : top10 ou flash}; D=${2:?date AAAA-MM-JJ}; shift 2
-APERCU=0; A_SUIVRE=""; EVO=""; FIN=""
-while [ $# -gt 0 ]; do case "$1" in --apercu) APERCU=1;; --a-suivre) A_SUIVRE="$2"; shift;; --evo) EVO="$2"; shift;; --fin-de-saison) FIN="--fin-de-saison";; *) echo "option inconnue : $1"; exit 2;; esac; shift; done
+APERCU=0; A_SUIVRE=""; EVO=""; FIN=""; ENREG=""
+while [ $# -gt 0 ]; do case "$1" in --apercu) APERCU=1;; --a-suivre) A_SUIVRE="$2"; shift;; --evo) EVO="$2"; shift;; --fin-de-saison) FIN="--fin-de-saison";; --enregistrer) ENREG="--enregistrer";; *) echo "option inconnue : $1"; exit 2;; esac; shift; done
 TMP=$(mktemp -d)
 case "$EMISSION" in
   top10) DIR=motion/top10; PAGE=journal.html; DATA=$DIR/jour_$D.js; OUT=$DIR/top10_du_jour_$D.mp4
@@ -23,11 +24,13 @@ case "$EMISSION" in
          python3 -I motion/labo/weekend.py "$D" > "$DATA";;
   curios) DIR=motion/curios; PAGE=curios.html; DATA=$DIR/mois_$D.js; OUT=$DIR/bizarreries_$D.mp4
          python3 -I motion/curios/mois.py "$D" ${EVO:+--evo "$EVO"} > "$DATA";;
+  deck)  DIR=motion/deck; PAGE=deck.html; DATA=$DIR/jour_$D.js; OUT=$DIR/compo_du_jour_$D.mp4
+         python3 motion/deck/jour.py "$D" $ENREG > "$DATA";;   # sans -I : lit les archives avec gh api (comme pionniers)
   docteur) DIR=motion/docteur; PAGE=docteur.html; DATA=$DIR/diagnostic_$D.js; OUT=$DIR/diagnostic_dr_moustache_$D.mp4
          python3 -I motion/docteur/diagnostic.py "$D" > "$DATA";;
   pionniers) DIR=motion/pionniers; PAGE=pionniers.html; DATA=$DIR/jour_$D.js; OUT=$DIR/pionniers_$D.mp4
          python3 -I motion/pionniers/jour.py "$D" > "$DATA";;
-  *) echo "émission inconnue : $EMISSION (top10 | flash | labo | curios | docteur | pionniers)"; exit 2;;
+  *) echo "émission inconnue : $EMISSION (top10 | flash | labo | curios | docteur | pionniers | deck)"; exit 2;;
 esac
 echo "données : $DATA"
 # Contrôles : illustration présente pour chaque carte, nom français connu (sinon nom anglais de l'API à l'écran)
@@ -61,7 +64,7 @@ if bad: print('ERREUR illustration manquante dans motion/portrait/img/ :',', '.j
 PY
 # Voix (D133, D149) : les répliques de la page sont lues par motion/voix.py (Top 10, Labo, Pionniers)
 VOIXJS=$DIR/voix_$D.js
-if [ "$EMISSION" = top10 ] || [ "$EMISSION" = labo ] || [ "$EMISSION" = pionniers ]; then
+if [ "$EMISSION" = top10 ] || [ "$EMISSION" = labo ] || [ "$EMISSION" = pionniers ] || [ "$EMISSION" = deck ]; then
   echo "window.VOIX = null;" > "$VOIXJS"
   node motion/outils.js lignes "$DIR/$PAGE?d=$D" > "$TMP/lignes.json"
   python3 -c "import piper, parselmouth" 2>/dev/null || pip install -q piper-tts praat-parselmouth   # parselmouth : relief (désactivé, D137)

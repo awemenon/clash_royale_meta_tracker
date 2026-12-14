@@ -26,6 +26,9 @@ VOIX = {
     # Tigre du Labo (D149) : « Tom » (choisi à l'écoute parmi Pierre, Tom, Gilles), même diction que la Biche
     "tigre": {"modele": "fr/fr_FR/tom/medium/fr_FR-tom-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
               "relief": 1.0},
+    # Coach panda du Deck à copier (D156) : « Pierre » (upmc, locuteur 1), provisoire en attendant la voix de l'humain
+    "coach": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 1, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
+              "relief": 1.0},
 }
 FPS = 30
 

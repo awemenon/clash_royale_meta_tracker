@@ -539,6 +539,11 @@
 "en": "Boss Bandit",
 "fr": "Boss bandit"
 },
+"26000106": {
+"key": "ronin",
+"type": "troop",
+"en": "Ronin"
+},
 "26000107": {
 "key": "minion-giant",
 "type": "troop",
