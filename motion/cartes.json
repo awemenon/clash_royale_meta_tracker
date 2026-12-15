@@ -542,7 +542,8 @@
 "26000106": {
 "key": "ronin",
 "type": "troop",
-"en": "Ronin"
+"en": "Ronin",
+"fr": "Ronin"
 },
 "26000107": {
 "key": "minion-giant",
