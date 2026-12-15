@@ -10,6 +10,8 @@
   la hauteur (ffmpeg atempo) ; plus de coupe dans les silences internes (effet saccadé), seulement aux deux bouts.
 - Intonation (D136) : les montées et descentes de la voix sont amplifiées (Praat, via praat-parselmouth) avant l'accélération.
 Le modèle de voix (~75 Mo) est téléchargé au premier usage dans motion/voix/modeles/ (non versionné).
+- Voix clonée (D157) : une voix qui a "clone" et dont la référence privée existe est lue par motion/voix_clone.py (Chatterbox)
+  au lieu de Piper ; mêmes coupes de silence et même enveloppe de bouche, tempo propre.
 """
 import json, os, re, subprocess, sys, urllib.request, wave, warnings
 import numpy as np
@@ -26,6 +28,10 @@ VOIX = {
     # Tigre du Labo (D149) : « Tom » (choisi à l'écoute parmi Pierre, Tom, Gilles), même diction que la Biche
     "tigre": {"modele": "fr/fr_FR/tom/medium/fr_FR-tom-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
               "relief": 1.0},
+    # Coach de la Compo du jour (D156, D157) : **voix de l'humain clonée** (motion/voix_clone.py) si sa référence privée est
+    # présente (dépôt awemenon/voix-coach à côté de ce dépôt) ; sinon « Pierre » (upmc, locuteur 1). Tempo du clone : 1,05.
+    "coach": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 1, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
+              "relief": 1.0, "clone": {"reference": "../voix-coach/reference.wav", "tempo": 1.05}},
 }
 FPS = 30
 
@@ -135,13 +141,46 @@ def enveloppe(a, sr):
         if not o[i] and o[i - 1] and o[i + 1]: o[i] = True
     return "".join("1" if x else "0" for x in o)
 
+def clone_ref(cfg):
+    """Référence de la voix clonée si elle est utilisable : fichier présent et Python du clonage installé."""
+    c = cfg.get("clone")
+    if not c: return None
+    ref = os.path.normpath(os.path.join(HERE, "..", c["reference"]))
+    py = os.environ.get("VOIX_CLONE_PY", os.path.expanduser("~/.cache/voix-clone/bin/python"))
+    if not os.path.exists(ref): return None
+    if not os.path.exists(py):
+        print(f"ATTENTION voix clonée : {py} absent (motion/fabriquer.sh l'installe) — voix Piper à la place", file=sys.stderr); return None
+    return ref, py
+
+def clones(lignes, dossier):
+    """Répliques des voix clonées, lues en un seul appel (le modèle se charge une fois) : {id: (tableau int16, sr)}."""
+    par_ref = {}
+    for L in lignes:
+        r = clone_ref(VOIX[L.get("voix", "biche")])
+        if r: par_ref.setdefault(r, []).append({"id": L["id"], "texte": oral(L["texte"])})
+    out = {}
+    for (ref, py), ls in par_ref.items():
+        f = os.path.join(dossier, "_clone.json"); json.dump(ls, open(f, "w"), ensure_ascii=False)
+        subprocess.run([py, os.path.join(HERE, "voix_clone.py"), f, dossier, ref], check=True)
+        for L in ls:
+            with wave.open(os.path.join(dossier, L["id"] + "_brut.wav")) as w:
+                out[L["id"]] = (np.frombuffer(w.readframes(w.getnframes()), np.int16), w.getframerate())
+    return out
+
 def main():
     lignes = json.load(open(sys.argv[1])); sortie, dossier = sys.argv[2], sys.argv[3]
     os.makedirs(dossier, exist_ok=True)
     from piper import PiperVoice, SynthesisConfig
-    charges = {}; res = {}
+    charges = {}; res = {}; cl = clones(lignes, dossier)
     for L in lignes:
         cfg = VOIX[L.get("voix", "biche")]
+        if L["id"] in cl:                                              # voix clonée (D157)
+            a, sr = cl[L["id"]]; texte = oral(L["texte"])
+            a = accelere(rogne(a, sr), sr, cfg["clone"].get("tempo", 1))
+            with wave.open(os.path.join(dossier, L["id"] + ".wav"), "wb") as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(a.tobytes())
+            res[L["id"]] = {"d": round(len(a) / sr, 3), "env": enveloppe(a, sr), "oral": texte, "clone": True}
+            print(f"{L['id']:>10} {len(a) / sr:5.2f} s  (voix clonée)", file=sys.stderr); continue
         if cfg["modele"] not in charges: charges[cfg["modele"]] = PiperVoice.load(modele(cfg["modele"]))
         v = charges[cfg["modele"]]; texte = oral(L["texte"])
         chunks = list(v.synthesize(texte, syn_config=SynthesisConfig(speaker_id=cfg["locuteur"], length_scale=cfg["debit"],

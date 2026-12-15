@@ -1,7 +1,7 @@
 # Vision — Clash Royale Meta Tracker
 
 > Propriétaire : **director**. Toute modification demande l'accord de l'humain.
-> Statut : **amendée le 2026-11-12 à la demande de l'humain** (P4 et anti-objectifs : Supabase + Vercel + GitHub Actions, D5). **Validée par l'humain le 2026-11-15** (Q1, D69).
+> Statut : **amendée le 2026-11-12 à la demande de l'humain** (P4 et anti-objectifs : Supabase + Vercel + GitHub Actions, D5). **Validée par l'humain le 2026-11-15** (Q1, D69). Anti-objectif « suivi de joueurs » amendé le 2026-12-14 à la demande de l'humain (D153).
 > Document source : `docs/source/architecture_initiale.md`
 
 ## Intention
@@ -24,7 +24,7 @@ Chaque matin, un rapport court répond à la question « qu'est-ce qui bouge dan
 - Pas de dépassement silencieux des quotas gratuits : la taille de la base est mesurée à chaque collecte.
 - Pas d'outil temps réel : la granularité est le jour, avec plusieurs collectes par jour.
 - Pas de LLM pour compter, moyenner ou classer. Pas d'envoi de battlelogs bruts à Claude.
-- Pas de suivi de joueurs individuels pour eux-mêmes : les joueurs sont un échantillon, pas un sujet.
+- Pas de suivi de joueurs individuels pour eux-mêmes : pas de fiche, d'historique ni de profil par joueur. **Amendé le 2026-12-14 (D153)** : les vidéos peuvent citer le **pseudo** d'un joueur du Top 1000 pour raconter un fait de jeu (exploit, match serré, montée au classement) ; le site, lui, reste sans donnée de joueur.
 - Pas de prédiction avant d'avoir plusieurs semaines d'historique propre.
 
 ## Public et plateforme
