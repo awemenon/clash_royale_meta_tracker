@@ -1,0 +1,396 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>La Compo du jour</title>
+<style>
+@font-face{font-family:"Oswald";src:url("../bourse/fonts/Oswald.ttf");font-weight:200 700}
+@font-face{font-family:"JBMono";src:url("../bourse/fonts/JetBrainsMono.ttf");font-weight:100 800}
+html,body{margin:0;background:#1b1b1b;overflow:hidden}canvas{display:block}
+</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Date des données : ?d=<AAAA-MM-JJ> (jour J des combats) ; charge jour_<date>.js (motion/deck/jour.py) et voix_<date>.js.
+window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-12-13";
+document.write('<script src="jour_'+window.DATE+'.js"><\/script><script src="voix_'+window.DATE+'.js"><\/script>');
+</script>
+<script>
+// « La Compo du jour » (D154–D156) : un deck très joué et gagnant de la veille, présenté par le Coach (panda) au vestiaire.
+// Données : window.DECK (aucun chiffre calculé ici, P2). Force / faiblesse seulement hors de la marge à 95 % (P3).
+// Zone sûre TikTok : rien d'important sous SAFE_B ni à droite de SAFE_R entre y 700 et SAFE_B ; rien au-dessus de y ≈ 130.
+// Rendu : motion/fabriquer.sh deck <date>.
+const W=1080, H=1920, SAFE_B=1480, SAFE_R=920;
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+const D=window.DECK, DK=D.DECK.cards;
+
+// ---- Charte vestiaire : craie sur tableau noir, rouge des casiers ----
+const C={chalk:"#f1efe6", dim:"rgba(241,239,230,.6)", yel:"#ffe27a", grn:"#8fe39a", red:"#ff8c80", board:"#1d2627",
+  lock:"#d23b33", navy:"#1f2c4c", ink:"#1b1b1b", wood:"#8a5a33", gold:"#e8b64a"};
+const F={title:'"Oswald", sans-serif', mono:'"JBMono", monospace'};
+
+// ---- Utilitaires ----
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t, p=(t,a,b)=>clamp((t-a)/(b-a));
+const eOut=t=>1-Math.pow(1-t,3), eIO=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2, eBack=t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const fr=(x,d=1)=>x.toFixed(d).replace('.',','), pct=(x,d=0)=>fr(x*100,d)+"\u00a0%";
+const nfr=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ");
+const MOIS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const JOUR=(()=>{const a=D.DAY.split('-');return `${+a[2]} ${MOIS[+a[1]-1]}`;})();
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function text(s,x,y,{size=40,weight=600,color=C.chalk,align="left",base="alphabetic",font=F.title,alpha=1,maxW=0,spacing=0}={}){
+  g.save();g.globalAlpha*=alpha;if(spacing)g.letterSpacing=spacing+"px";g.font=`${weight} ${size}px ${font}`;
+  if(maxW){const w=g.measureText(s).width;if(w>maxW){size*=maxW/w;g.font=`${weight} ${size}px ${font}`;}}
+  g.fillStyle=color;g.textAlign=align;g.textBaseline=base;g.fillText(s,x,y);g.restore();}
+function chalk(s,x,y,o={}){  // texte à la craie : léger halo poudreux
+  g.save();g.shadowColor="rgba(255,255,255,.35)";g.shadowBlur=6;text(s,x,y,o);g.restore();}
+function mw(s,size,weight,font=F.title){g.save();g.font=`${weight} ${size}px ${font}`;const w=g.measureText(s).width;g.restore();return w;}
+function underline(x,y,w,color,a=1){  // trait de craie tracé à la main
+  if(a<=0)return;g.save();g.strokeStyle=color;g.lineWidth=5;g.lineCap="round";g.globalAlpha*=.85;g.beginPath();
+  const n=12;for(let i=0;i<=n*a;i++){const xx=x+w*i/n,yy=y+Math.sin(i*1.7)*2.2;i?g.lineTo(xx,yy):g.moveTo(xx,yy);}g.stroke();g.restore();}
+
+// ---- Images ----
+const IMG={};
+const load=(k,src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error(src));im.src=src;});
+const POSES=["neutre","p_repos","parle1","parle2","parle3","montre1","montre2","index1","index2","lit1","lit2","lit3","lit4",
+  "content1","content2","pouce1","pouce2","r_repos","reflechit1","reflechit2","reflechit3","s_repos","sifflet1","sifflet2","sifflet3",
+  "sa_repos","salut1","salut2","salut3"];
+const imgKey=c=>c.img||c.key;
+const CARD_IMGS=[...new Set(D.CARDS.map(c=>c.key).concat(DK.map(imgKey)))];
+
+// ---- Décor : vestiaire ; tableau noir = écran ----
+const SCR={x:196,y:212,w:696,h:618};
+function set(T){g.drawImage(IMG.set,0,0,W,H);}
+function boardClear(u){  // coup d'éponge : le tableau s'efface de gauche à droite avant d'écrire
+  const k=eOut(p(u,0,.45));g.save();g.beginPath();g.rect(SCR.x,SCR.y,SCR.w,SCR.h);g.clip();
+  g.fillStyle="rgba(200,205,200,.05)";for(let i=0;i<6;i++){g.beginPath();g.ellipse(SCR.x+SCR.w*k-60+i*8,SCR.y+80+i*100,70,40,.3,0,7);g.fill();}g.restore();}
+function boardTitle(s,color,u,y=SCR.y+70){chalk(s,SCR.x+SCR.w/2,y,{size:50,weight:700,color,align:"center",spacing:3,alpha:p(u,.2,.5)});
+  const w=Math.min(SCR.w-80,mw(s,50,700)+3*s.length);underline(SCR.x+SCR.w/2-w/2,y+16,w,color,p(u,.4,.9));}
+function clipBoard(){g.beginPath();g.rect(SCR.x,SCR.y,SCR.w,SCR.h);g.clip();}
+
+// ---- Cartes : illustration officielle, goutte d'élixir, badge évolution ----
+function elixirDrop(cx,cy,r,n){g.save();g.translate(cx,cy);
+  g.beginPath();g.moveTo(0,-r*1.35);g.bezierCurveTo(r*.9,-r*.35,r,r*.2,r,r*.35);g.arc(0,r*.35,r,0,Math.PI);g.bezierCurveTo(-r,r*.2,-r*.9,-r*.35,0,-r*1.35);g.closePath();
+  const gr=g.createLinearGradient(0,-r,0,r*1.3);gr.addColorStop(0,"#ff7cf0");gr.addColorStop(1,"#a11bd8");g.fillStyle=gr;g.fill();g.lineWidth=r*.12;g.strokeStyle="#fff3";g.stroke();
+  g.font=`900 ${r*1.15}px Inter`;g.textAlign="center";g.textBaseline="middle";g.fillStyle="#fff";g.lineWidth=r*.18;g.strokeStyle="#4a0670";g.strokeText(n,0,r*.32);g.fillText(n,0,r*.32);g.restore();}
+function cardImg(c,cx,top,h,{drop=true,badge=true,glow=null,dark=false}={}){
+  const w=h*285/420,im=IMG["card_"+(c.img&&IMG["card_"+c.img]?c.img:c.key)];
+  g.save();if(glow){g.shadowColor=glow;g.shadowBlur=28;}else{g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=14;}
+  if(dark)g.filter="brightness(0)";g.drawImage(im,cx-w/2,top,w,h);g.filter="none";g.restore();
+  if(dark){text("?",cx,top+h*.66,{size:h*.5,weight:700,color:C.yel,align:"center"});return;}   // carte mystère (accroche)
+  if(drop) elixirDrop(cx-w/2+h*.07,top+h*.09,h*.07,c.elixir);
+  const lab=c.evo_share>=.5?"ÉVO":c.hero_share>=.5?"HÉROS":null;   // joué ainsi par la majorité (illustration évoluée si elle existe)
+  if(badge&&lab){const bw=mw(lab,h*.09,700)+h*.08;rr(cx+w/2-bw+4,top-6,bw,h*.13,h*.04);g.fillStyle="#9b3dff";g.fill();
+    text(lab,cx+w/2-bw/2+4,top-6+h*.1,{size:h*.09,weight:700,color:"#fff",align:"center"});}}
+
+// ---- Coach : buste 1024², pattes sur le bureau ; bouche sur la voix ; gestes en séquences ----
+const SOLO={x:-120,desk:1225,s:.66,mouth:[292,948]};   // pointe de la bulle : joue droite (sans traverser le museau)
+const SEQ={sifflet:["s_repos","sifflet1","sifflet2","sifflet3"],montre:["montre1","montre2"],index:["index1","index2"],
+  lit:["lit1","lit2","lit3","lit4"],pouce:["content1","content2","pouce1","pouce2"],reflechit:["r_repos","reflechit1","reflechit2","reflechit3"],
+  salut:["sa_repos","salut1","salut2","salut3"]};
+function mouth(t){return Math.sin(t*21)+Math.sin(t*33+1.3)*.8>-.2;}
+// geste : [nom, début (temps local), fin] ; hors geste, le Coach parle ou se repose
+function coach(T,u,talking,gest){
+  let k="p_repos";
+  const open=talking==="o"||(talking===true&&mouth(T));
+  if(open) k=["parle1","parle2","parle3","parle2"][Math.floor(T*8)%4];
+  if(gest&&u>=gest[1]&&u<gest[2]){const s=SEQ[gest[0]],i=Math.floor((u-gest[1])*9);
+    k=gest[0]==="salut"&&i>=s.length?(Math.floor(u*3.4)%2?"salut2":"salut3"):s[Math.min(i,s.length-1)];
+    const back=Math.floor((gest[2]-u)*9);if(back<s.length-1&&gest[0]!=="salut") k=s[Math.max(0,back)];}  // retour du geste
+  const im=IMG["panda_"+k],sz=1024*SOLO.s,br=1+.006*Math.sin(T*2.1);
+  g.save();g.translate(SOLO.x+sz/2,SOLO.desk);g.scale(1,br);g.drawImage(im,-sz/2,-830*SOLO.s,sz,sz);g.restore();}
+
+// ---- Habillage ----
+function bug(T){ // logo, haut gauche
+  const t1="LA COMPO",t2="DU JOUR",w1=mw(t1,38,700),w2=mw(t2,38,400),bw=w1+w2+76;
+  g.save();g.shadowColor="rgba(0,0,0,.4)";g.shadowBlur=12;rr(40,138,bw,66,10);g.fillStyle=C.navy;g.fill();g.restore();
+  g.fillStyle=C.lock;g.fillRect(40,198,bw,8);
+  text(t1,64,186,{size:38,weight:700,color:C.yel});text(t2,64+w1+12,186,{size:38,weight:400,color:C.chalk});
+  const ds=JOUR.toUpperCase(),dw=mw(ds,22,600,F.mono)+30;rr(56+bw,150,dw,44,8);g.fillStyle=C.lock;g.fill();
+  text(ds,56+bw+dw/2,179,{size:22,weight:600,color:"#fff",font:F.mono,align:"center"});}
+function lowerThird(kicker,title,sub,a=1){
+  const x=40-(1-eOut(clamp(a)))*960,y=1300,w=860,h=150;
+  g.save();g.shadowColor="rgba(0,0,0,.45)";g.shadowBlur=20;rr(x,y,w,h,12);g.fillStyle=C.chalk;g.fill();g.restore();
+  g.save();rr(x,y,w,h,12);g.clip();g.fillStyle=C.lock;g.fillRect(x,y,w,14);g.restore();
+  rr(x,y,w,h,12);g.strokeStyle=C.navy;g.lineWidth=4;g.stroke();
+  const kw=mw(kicker,28,700)+40;rr(x+40,y-28,kw,50,8);g.fillStyle=C.navy;g.fill();text(kicker,x+60,y+8,{size:28,weight:700,color:C.yel,spacing:2});
+  text(title,x+40,y+92,{size:56,weight:700,color:C.ink,maxW:w-70});
+  text(sub,x+40,y+130,{size:24,weight:400,color:"#4d4a44",font:F.mono,maxW:w-70});}
+function bubble(segs,x,y,w,tail,a=1,size=40){
+  if(a<=0)return; segs=segs.map(([s,c])=>[s.replace(/ ([!?;:%])/g," $1"),c]);
+  const words=[];segs.forEach(([s,c])=>s.split(/( +)/).forEach(t=>{if(t)words.push([t,c]);}));
+  const lines=[[]];let lw=0;const maxw=w-56;
+  words.forEach(([t,c])=>{const tw=mw(t,size,600);if(/^ +$/.test(t)){if(lw>0){lines[lines.length-1].push([t,c]);lw+=tw;}return;}
+    if(lw+tw>maxw&&lw>0){const Ln=lines[lines.length-1];while(Ln.length&&/^ +$/.test(Ln[Ln.length-1][0]))Ln.pop();lines.push([]);lw=0;}
+    lines[lines.length-1].push([t,c]);lw+=tw;});
+  const lh=size*1.2,h=lines.length*lh+40,s=eBack(clamp(a)),bx=clamp(tail[0]+30,x+44,x+w-44);
+  g.save();g.translate(tail[0],tail[1]);g.scale(s,s);g.translate(-tail[0],-tail[1]);g.globalAlpha*=clamp(a*3);
+  g.fillStyle="#fffdf6";g.strokeStyle=C.navy;g.lineWidth=5;rr(x,y,w,h,16);g.fill();g.stroke();
+  g.beginPath();g.moveTo(bx-30,y+4);g.lineTo(tail[0],tail[1]);g.lineTo(bx+30,y+4);g.closePath();g.fill();
+  g.beginPath();g.moveTo(bx-30,y);g.lineTo(tail[0],tail[1]);g.lineTo(bx+30,y);g.stroke();
+  lines.forEach((Ln,i)=>{let xx=x+28;Ln.forEach(([t,c])=>{text(t,xx,y+18+size+i*lh-6,{size,weight:600,color:c});xx+=mw(t,size,600);});});
+  g.restore();}
+const K=s=>[s,C.ink], Y=s=>[s,"#b07800"], Gr=s=>[s,"#1f9d55"], Rd=s=>[s,"#c0392b"];
+const BUB=(segs,a)=>bubble(segs,330,985,SAFE_R-330,SOLO.mouth,a);
+
+// =====================================================================================
+// Scènes (u : temps local, D : durée, T : temps global)
+// =====================================================================================
+// ---- Repère « Clash Royale » dès la 1re image (commun aux émissions, D124) : titre dans l'esprit du jeu, sans logo officiel ----
+function crTitle(cx,y,u,scale=1){
+  const ck=lerp(1.12,1,eOut(p(u,0,.4)))*scale;g.save();g.translate(cx,y);g.scale(ck,ck);g.rotate(-.02);
+  const word=(t,yy,size,c0,c1,c2)=>{g.font=`900 ${size}px "Inter Display", Inter`;g.textAlign="center";g.lineJoin="round";
+    g.lineWidth=size*.28;g.strokeStyle="#1d1a2e";g.strokeText(t,0,yy+size*.06);
+    g.lineWidth=size*.2;g.strokeStyle="#2b2236";g.strokeText(t,0,yy);
+    const top=yy-size*.74,gr=g.createLinearGradient(0,top,0,yy);gr.addColorStop(0,c0);gr.addColorStop(.42,c1);gr.addColorStop(.46,c2);gr.addColorStop(1,c1);
+    g.fillStyle=gr;g.fillText(t,0,yy);
+    g.lineWidth=size*.035;g.strokeStyle="rgba(255,255,255,.55)";g.save();g.beginPath();g.rect(-W,top-10,2*W,size*.22);g.clip();g.strokeText(t,0,yy);g.restore();};
+  word("CLASH",-40,104,"#ffffff","#e4e7ee","#a7adbb");word("ROYALE",65,120,"#fff1a8","#ffcc33","#e08a0c");
+  g.restore();}
+// Éventail des cartes du deck : win condition au centre, évolutions à côté
+const FAN=(()=>{const wc=D.DECK.wincon&&DK.find(c=>c.id===D.DECK.wincon.id),ev=DK.filter(c=>c.img&&c!==wc),rest=DK.filter(c=>c!==wc&&!ev.includes(c));
+  return [wc,...ev,...rest].filter(Boolean).slice(0,5);})();
+function fan(cx,cy,u,ch=230,dark=false){
+  const sp=lerp(.55,1,eOut(p(u,0,.6))),n=FAN.length,off=[0,-1,1,-2,2].slice(0,n);
+  const order=off.map((o,i)=>[Math.abs(o),i]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+  order.forEach(i=>{const o=off[i];g.save();g.translate(cx+o*ch*.6*sp,cy+Math.abs(o)*ch*.09*sp);g.rotate(o*.17*sp);
+    cardImg(FAN[i],0,-ch/2,ch,{drop:false,badge:false,dark});g.restore();});}
+function drawGen(u,T){
+  g.fillStyle=C.board;g.fillRect(0,0,W,H);
+  g.save();g.globalAlpha=.05;g.fillStyle="#fff";for(let i=0;i<40;i++){g.beginPath();g.ellipse((i*277)%W,(i*613)%H,160,60,i,0,7);g.fill();}g.restore();
+  // cadre rouge et bleu des casiers
+  g.fillStyle=C.lock;g.fillRect(0,0,W,26);g.fillRect(0,H-26,W,26);g.fillStyle=C.navy;g.fillRect(0,26,W,10);g.fillRect(0,H-36,W,10);
+  crTitle(W/2,215,u);fan(W/2,590,u,220,true);   // silhouettes : le deck n'est révélé qu'aux titulaires
+  // tactique tracée à la craie qui apparaît (croix, ronds, flèche)
+  const k=p(u,.1,1.2);g.save();g.strokeStyle="rgba(241,239,230,.55)";g.lineWidth=6;g.lineCap="round";
+  [[150,1500],[260,1610],[880,1520]].forEach(([x,y],i)=>{if(k>i*.2){g.beginPath();g.arc(x,y,30,0,7*Math.min(1,(k-i*.2)*3));g.stroke();}});
+  [[820,1640],[930,1700]].forEach(([x,y],i)=>{if(k>.4+i*.2){g.beginPath();g.moveTo(x-25,y-25);g.lineTo(x+25,y+25);g.moveTo(x+25,y-25);g.lineTo(x-25,y+25);g.stroke();}});
+  if(k>.6){const q=p(k,.6,1);g.beginPath();g.moveTo(260,1610);g.quadraticCurveTo(540,1440,lerp(260,800,q),lerp(1610,1560,q));g.stroke();}
+  g.restore();
+  const t=eBack(p(u,.15,.6));g.save();g.translate(W/2,960);g.scale(t,t);
+  chalk("LA COMPO",0,0,{size:160,weight:700,color:C.yel,align:"center",spacing:6});
+  chalk("DU JOUR",0,140,{size:130,weight:700,color:C.chalk,align:"center",spacing:6});g.restore();
+  underline(W/2-330,1135,660,C.lock,p(u,.5,.9));
+  const da=p(u,.7,1.0);if(da>0){const ds=`LE DECK DU ${JOUR.toUpperCase()}`,dw=mw(ds,32,700,F.mono)+60;
+    g.save();g.globalAlpha=da;rr(W/2-dw/2,1190,dw,66,10);g.fillStyle=C.lock;g.fill();
+    text(ds,W/2,1234,{size:32,weight:700,color:"#fff",font:F.mono,align:"center"});g.restore();}
+  text("Top 1000 mondial · Path of Legends",W/2,1320,{size:34,weight:400,color:C.chalk,align:"center",alpha:p(u,.9,1.2)});
+}
+function sceneGenerique(u,D_,T){
+  const t0=D_-.7;if(u<t0){drawGen(u,T);return;}
+  sceneCompo(0,COMPO_D,T);g.save();g.globalAlpha=1-eIO(p(u,t0,D_));drawGen(t0,T);g.restore();}
+
+// ---- 0. L'accroche, avant le générique (comme le nouveau Top 10) : le deck mystère, Clash Royale visible et dit ----
+function sceneAccroche(u,D_,T){
+  set(T);g.save();clipBoard();
+  crTitle(SCR.x+SCR.w/2,SCR.y+105,u,.62);
+  const cw=SCR.w/4,h=100;
+  DK.forEach((c,i)=>{const r=Math.floor(i/4),col=i%4,a=p(u,.15+i*.07,.4+i*.07);if(a<=0)return;
+    const cx=SCR.x+cw*col+cw/2,top=SCR.y+180+r*118+Math.sin(T*2+i)*3;
+    g.save();g.globalAlpha*=a;cardImg(c,cx,top,h,{drop:false,badge:false,dark:true});g.restore();});
+  const cx=SCR.x+SCR.w/2+70,a=eBack(p(u,.6,1.0));
+  g.save();g.translate(cx,SCR.y+500);g.scale(a,a);
+  chalk(nfr(D.DAY_STATS.games*eOut(p(u,.6,1.8))),-20,0,{size:110,weight:700,color:C.yel,align:"right"});
+  chalk("PARTIES HIER",0,-38,{size:34,weight:600,color:C.chalk,spacing:2});
+  chalk("DANS LE TOP 1000",0,2,{size:30,weight:500,color:C.dim,spacing:2});g.restore();
+  const b=p(u,1.6,2.0);if(b>0){g.save();g.translate(cx,SCR.y+584);g.rotate(-.05);g.scale(lerp(1.6,1,eOut(b)),lerp(1.6,1,eOut(b)));g.globalAlpha=b;
+    rr(-210,-40,420,72,12);g.strokeStyle=C.grn;g.lineWidth=6;g.stroke();
+    chalk(`${pct(D.DAY_STATS.wr)} DE VICTOIRES`,0,14,{size:40,weight:700,color:C.grn,align:"center"});g.restore();}
+  g.restore();
+  bug(T);
+  coach(T,u,spk("accroche",ACC_SAY,u,u>ACC_SAY&&u<D_-1.1),["sifflet",D_-1.0,D_+1]);
+  BUB(Lg.accroche,p(u,ACC_SAY-.05,ACC_SAY+.25));
+  lowerThird("LA COMPO DU JOUR",`Le deck du ${JOUR}`,"Clash Royale · Top 1000 mondial · Path of Legends",p(u,0,.3));
+}
+// ---- 2. La compo : les 8 cartes ----
+function sceneCompo(u,D_,T){
+  set(T);g.save();clipBoard();boardClear(u);
+  boardTitle("LES 8 TITULAIRES",C.yel,u);
+  const cw=SCR.w/4,h=172;   // 2e rangée au-dessus des oreilles du Coach (y ≈ 750)
+  DK.forEach((c,i)=>{const r=Math.floor(i/4),col=i%4,t0=.5+i*.22,a=p(u,t0,t0+.35);if(a<=0)return;
+    const cx=SCR.x+cw*col+cw/2,top=SCR.y+112+r*222;
+    g.save();g.translate(cx,top+h/2);g.scale(eBack(a),eBack(a));g.translate(-cx,-(top+h/2));
+    cardImg(c,cx,top,h);text(c.name,cx,top+h+30,{size:22,weight:600,color:C.chalk,align:"center",maxW:cw-12});g.restore();});
+  g.restore();
+  bug(T);
+  coach(T,u,spk("compo",COMPO_SAY,u,u>COMPO_SAY&&u<D_-1),["montre",.2,COMPO_SAY+1.4]);
+  BUB(Lg.compo,p(u,COMPO_SAY,COMPO_SAY+.3));
+  lowerThird("LES TITULAIRES",`${fr(D.DECK.elixir_avg,1)} d'élixir en moyenne`,`cycle de 4 cartes : ${D.DECK.cycle4} élixirs${EVOS.length?" · évolutions : "+EVOS.map(c=>c.name).join(", "):""}`,p(u,.2,.7));
+}
+// ---- 3. Les chiffres : hier et sur la semaine ----
+function gauge(label,wr,sub,y,u,t0){
+  const x0=SCR.x+50,w=SCR.w-100,a=p(u,t0,t0+.4);if(a<=0)return;
+  chalk(label,x0,y,{size:34,weight:600,color:C.dim,spacing:4,alpha:a});
+  chalk(pct(wr),x0+w,y+4,{size:72,weight:700,color:C.grn,align:"right",alpha:a});
+  g.save();g.globalAlpha*=a;rr(x0,y+30,w,34,17);g.strokeStyle=C.chalk;g.lineWidth=3;g.stroke();
+  const k=eOut(p(u,t0+.2,t0+1.2));rr(x0+4,y+34,(w-8)*wr*k,26,13);g.fillStyle=C.grn+"cc";g.fill();
+  g.setLineDash([6,8]);g.beginPath();g.moveTo(x0+w*.5,y+20);g.lineTo(x0+w*.5,y+74);g.strokeStyle=C.chalk;g.stroke();g.setLineDash([]);g.restore();
+  text("50 %",x0+w*.5,y+98,{size:20,weight:500,color:C.dim,font:F.mono,align:"center",alpha:a});
+  chalk(sub,x0,y+132,{size:26,weight:500,color:C.chalk,font:F.mono,alpha:p(u,t0+.4,t0+.8),maxW:w});}
+function sceneChiffres(u,D_,T){
+  set(T);g.save();clipBoard();boardClear(u);
+  boardTitle("LES CHIFFRES",C.yel,u);
+  gauge("HIER",D.DAY_STATS.wr,`${nfr(D.DAY_STATS.games)} parties · ${D.DAY_STATS.players} joueurs`,SCR.y+180,u,.5);
+  gauge(`SUR ${D.WINDOW.days} JOURS`,D.WEEK.wr,`${nfr(D.WEEK.games)} parties · ${D.WEEK.players} joueurs`,SCR.y+410,u,1.4);
+  g.restore();
+  bug(T);
+  coach(T,u,spk("chiffres",CHIF_SAY,u,u>CHIF_SAY&&u<D_-1),["lit",.1,CHIF_SAY-.1]);
+  BUB(Lg.chiffres,p(u,CHIF_SAY,CHIF_SAY+.3));
+  lowerThird("LES CHIFFRES","Ce n'est pas un coup de chance",`victoires sur ${D.WINDOW.days} jours : deck et variantes à une carte près`,p(u,.2,.7));
+}
+// ---- 4. Qui le joue : pseudos (D153) ----
+function sceneJoueurs(u,D_,T){
+  set(T);g.save();clipBoard();boardClear(u);
+  boardTitle("ILS L'ONT JOUÉ HIER",C.yel,u);
+  const cx=SCR.x+SCR.w/2;
+  chalk(`${D.DAY_STATS.players} JOUEURS`,cx,SCR.y+190,{size:80,weight:700,color:C.chalk,align:"center",alpha:p(u,.4,.8)});
+  D.JOUEURS.forEach((j,i)=>{const y=SCR.y+300+i*150,a=p(u,1+i*.6,1.4+i*.6);if(a<=0)return;
+    g.save();g.globalAlpha*=a;g.translate(lerp(-40,0,eOut(a)),0);
+    text(j.role==="classe"?"LE MIEUX CLASSÉ":"LE MEILLEUR BILAN",SCR.x+60,y,{size:22,weight:700,color:C.yel,font:F.mono,spacing:2});
+    chalk(j.name,SCR.x+60,y+58,{size:52,weight:700,color:C.chalk,maxW:SCR.w-120});
+    const sub=`${j.rank?j.rank+(j.rank===1?"er":"e")+" mondial · ":""}${j.wins} V – ${j.losses} D avec ce deck`;
+    text(sub,SCR.x+60,y+96,{size:24,weight:500,color:C.grn,font:F.mono,maxW:SCR.w-120});g.restore();});
+  g.restore();
+  bug(T);
+  coach(T,u,spk("joueurs",JOU_SAY,u,u>JOU_SAY&&u<D_-1.6),["pouce",D_-1.5,D_]);
+  BUB(Lg.joueurs,p(u,JOU_SAY,JOU_SAY+.3));
+  lowerThird("QUI LE JOUE ?",`${D.DAY_STATS.players} joueurs du Top 1000`,"pseudos du jeu · bilan avec ce deck, hier",p(u,.2,.7));
+}
+// ---- 5 et 6. Forces et faiblesses : win condition adverse ----
+function matchCols(list,color,u,t0){
+  const n=list.length,cw=SCR.w/Math.max(n,2),h=190;
+  list.forEach((m,i)=>{const a=p(u,t0+i*.5,t0+i*.5+.35);if(a<=0)return;
+    const cx=n===1?SCR.x+SCR.w/2:SCR.x+cw*i+cw/2+(n===2?0:0),top=SCR.y+130;
+    g.save();g.translate(cx,top+h/2);g.scale(eBack(a),eBack(a));g.translate(-cx,-(top+h/2));
+    text("EN FACE",cx,top-10,{size:18,weight:700,color:C.dim,font:F.mono,align:"center",spacing:2});
+    cardImg(m,cx,top,h,{drop:false,badge:false,glow:color});
+    text(m.name,cx,top+h+34,{size:24,weight:600,color:C.chalk,align:"center",maxW:cw-16});
+    chalk(pct(m.wr),cx,top+h+108,{size:68,weight:700,color,align:"center"});
+    text(`sur ${nfr(m.games)} parties`,cx,top+h+142,{size:20,weight:500,color:C.dim,font:F.mono,align:"center"});g.restore();});}
+function sceneForces(u,D_,T){
+  set(T);g.save();clipBoard();boardClear(u);
+  boardTitle("SES FORCES",C.grn,u);matchCols(FORCES,C.grn,u,.6);
+  g.restore();
+  bug(T);
+  coach(T,u,spk("forces",FOR_SAY,u,u>FOR_SAY&&u<D_-1.6),u<FOR_SAY?["index",.1,FOR_SAY-.1]:["pouce",D_-1.5,D_]);
+  BUB(Lg.forces,p(u,FOR_SAY,FOR_SAY+.3));
+  lowerThird("SES FORCES",`Il gagne ${pct(D.WEEK.wr)} en moyenne`,"victoires selon la carte d'attaque adverse · au-dessus de la marge",p(u,.2,.7));
+}
+function sceneFaiblesses(u,D_,T){
+  set(T);g.save();clipBoard();boardClear(u);
+  boardTitle(FAIBLES.length>1?"SES FAIBLESSES":"SA FAIBLESSE",C.red,u);
+  if(FAIBLES.length) matchCols(FAIBLES,C.red,u,.6);
+  else chalk("Aucune faiblesse nette",SCR.x+SCR.w/2,SCR.y+330,{size:54,weight:700,color:C.chalk,align:"center",alpha:p(u,.6,1)});
+  g.restore();
+  bug(T);
+  coach(T,u,spk("faiblesses",FAI_SAY,u,u>FAI_SAY&&u<D_-1),["reflechit",.1,FAI_SAY-.1]);
+  BUB(Lg.faiblesses,p(u,FAI_SAY,FAI_SAY+.3));
+  lowerThird(FAIBLES.length>1?"SES FAIBLESSES":"SA FAIBLESSE","Attention à ces cartes en face","victoires selon la carte d'attaque adverse · sous la marge",p(u,.2,.7));
+}
+// ---- 7. La variante la plus jouée ----
+function sceneVariante(u,D_,T){
+  set(T);g.save();clipBoard();boardClear(u);
+  boardTitle("LA VARIANTE",C.yel,u);
+  const h=230,y=SCR.y+150,xo=SCR.x+SCR.w*.27,xi=SCR.x+SCR.w*.73;
+  const a1=p(u,.5,.9),a2=p(u,1.3,1.7);
+  if(a1>0){g.save();g.globalAlpha*=a1;cardImg(VAR.out,xo,y,h,{badge:false});g.restore();
+    const k=p(u,.9,1.2);if(k>0){g.save();g.strokeStyle=C.red;g.lineWidth=10;g.lineCap="round";const w=h*285/420;
+      g.beginPath();g.moveTo(xo-w/2,y);g.lineTo(lerp(xo-w/2,xo+w/2,k),lerp(y,y+h,k));g.stroke();g.restore();}
+    text(VAR.out.name,xo,y+h+36,{size:24,weight:600,color:C.dim,align:"center",maxW:SCR.w*.42});}
+  if(a2>0){g.save();g.globalAlpha*=a2;
+    g.strokeStyle=C.chalk;g.lineWidth=7;g.lineCap="round";const ax=SCR.x+SCR.w/2;g.beginPath();g.moveTo(ax-40,y+h/2);g.lineTo(ax+40,y+h/2);g.moveTo(ax+18,y+h/2-22);g.lineTo(ax+40,y+h/2);g.lineTo(ax+18,y+h/2+22);g.stroke();
+    g.translate(xi,y+h/2);g.scale(eBack(a2),eBack(a2));g.translate(-xi,-(y+h/2));cardImg(VAR.in,xi,y,h,{badge:false,glow:C.yel});g.restore();
+    text(VAR.in.name,xi,y+h+36,{size:24,weight:600,color:C.chalk,align:"center",maxW:SCR.w*.42});
+    chalk(pct(VAR.wr),xi,y+h+108,{size:64,weight:700,color:VAR.wr>=.5?C.grn:C.red,align:"center",alpha:p(u,1.8,2.2)});
+    text(`sur ${nfr(VAR.games)} parties`,xi,y+h+142,{size:20,weight:500,color:C.dim,font:F.mono,align:"center",alpha:p(u,1.8,2.2)});}
+  g.restore();
+  bug(T);
+  coach(T,u,spk("variante",VAR_SAY,u,u>VAR_SAY&&u<D_-1),["montre",.1,VAR_SAY-.1]);
+  BUB(Lg.variante,p(u,VAR_SAY,VAR_SAY+.3));
+  lowerThird("LA VARIANTE",`${VAR.in.name} à la place ${de(VAR.out.name)}`,`même deck à une carte près · ${D.WINDOW.days} derniers jours`,p(u,.2,.7));
+}
+// ---- 8. Fin : le deck entier, prêt à copier ----
+function sceneOutro(u,D_,T){
+  set(T);g.save();clipBoard();boardClear(u);
+  boardTitle("À TOI DE JOUER !",C.yel,u);
+  const cw=SCR.w/4,h=150;
+  DK.forEach((c,i)=>{const r=Math.floor(i/4),col=i%4;cardImg(c,SCR.x+cw*col+cw/2,SCR.y+120+r*180,h);});
+  ["Données : API officielle Clash Royale","Top 1000 · Path of Legends · sans les égalités",
+   "Fan, non affilié à Supercell"].forEach((l,i)=>text(l,SCR.x+180,SCR.y+520+i*30,{size:19,weight:500,color:C.dim,font:F.mono,alpha:p(u,.6+i*.1,.9+i*.1),maxW:SCR.w-200}));
+  g.restore();
+  bug(T);
+  coach(T,u,spk("outro",OUT_SAY,u,u>OUT_SAY&&u<D_-2.4),["salut",D_-2.3,D_]);
+  BUB(Lg.outro,p(u,OUT_SAY,OUT_SAY+.3));
+  lowerThird("LA COMPO DU JOUR","À demain pour une nouvelle compo !","Clash Royale Meta Tracker",1);
+  const f=p(u,D_-.8,D_);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
+}
+
+// ---- Voix du Coach (D156) : répliques lues par motion/voix.py ; sans voix_<date>.js, durées estimées ----
+const VX=(window.VOIX&&window.VOIX.lines)||{}, LINES=[];
+const plain=segs=>segs.map(x=>x[0]).join("");
+function line(id,segs,dit){LINES.push({id,texte:dit||plain(segs),voix:"coach"});return segs;}
+const vd=id=>VX[id]?VX[id].d:LINES.find(l=>l.id===id).texte.length*.06;
+function spk(id,u0,u,fb){const v=VX[id];if(!v)return fb;const k=Math.floor((u-u0)*30);return k>=0&&k<v.env.length&&v.env[k]==="1"?"o":"c";}
+
+// ---- Ce que dit le Coach : phrases courtes, chiffres arrondis à l'oral = ceux de la bulle (P2) ----
+const environ=x=>{const v=x*100,f=Math.floor(v);return v-f<.5?`${f} %`:`presque ${f+1} %`;};
+const EVOS=DK.filter(c=>c.evo_share>=.5);
+const de=n=>(/^[AEIOUYÂÉÈÊÎÔaeiouyéèêh]/.test(n)?"d'":"de ")+n;   // élision : « d'Extracteur », « de Rage »
+const FORCES=D.MATCHUPS.filter(m=>m.verdict==="force").slice(0,3);
+const FAIBLES=D.MATCHUPS.filter(m=>m.verdict==="faiblesse").sort((a,b)=>a.wr-b.wr).slice(0,2);
+const VAR=(D.VARIANTES||[]).filter(v=>v.games>=50&&v.in.key&&v.wr>=.5).sort((a,b)=>b.wr-a.wr)[0]||null;   // la meilleure des 3 plus jouées, si elle gagne
+const listFr=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" et "+a[a.length-1];
+const dicible=s=>/^[A-Za-zÀ-ÿ0-9 '._-]{2,}$/.test(s);   // pseudo prononçable par la voix
+const Lg={};
+Lg.accroche=line("accroche",[K("Clash Royale : ce deck a été joué "),Y(`${nfr(D.DAY_STATS.games)} fois`),K(" hier dans le Top 1000, et il gagne. "),Y("Lequel ?")],
+  `Clash Royale : ce deck a été joué ${D.DAY_STATS.games} fois hier dans le Top 1000. Et il gagne ! Lequel ?`);
+Lg.compo=line("compo",EVOS.length?[K("Le voici ! "),...EVOS.flatMap((c,i)=>[...(i?[K(" et ")]:[]),Y(c.name)]),K(` en évolution, ${fr(D.DECK.elixir_avg,1)} d'élixir en moyenne.`)]
+    :[K("Le voici ! "),Y(`${fr(D.DECK.elixir_avg,1)} d'élixir`),K(" en moyenne.")],
+  `Le voici ! Les titulaires : ${EVOS.length?listFr(EVOS.map(c=>c.name))+" en évolution. ":""}Coût moyen : ${fr(D.DECK.elixir_avg,1)} d'élixir.`);
+Lg.chiffres=line("chiffres",[Gr(pct(D.DAY_STATS.wr)),K(" de victoires hier, "),Gr(pct(D.WEEK.wr)),K(` sur ${D.WINDOW.days} jours. Pas un coup de chance !`)],
+  `${environ(D.DAY_STATS.wr)} de victoires hier. Et ${environ(D.WEEK.wr)} sur ${D.WINDOW.days} jours, sur près de ${Math.round(D.WEEK.games/100)*100} parties. Ce n'est pas un coup de chance !`);
+{const j=D.JOUEURS[0];
+ Lg.joueurs=line("joueurs",j?[K(`${D.DAY_STATS.players} joueurs l'ont lancé hier, dont `),Y(j.name),K(j.rank?`, ${j.rank}e mondial !`:" !")]
+     :[K(`${D.DAY_STATS.players} joueurs du Top 1000 l'ont lancé hier !`)],
+   j&&dicible(j.name)?`Hier, ${D.DAY_STATS.players} joueurs l'ont lancé. Dont ${j.name}${j.rank?`, ${j.rank}e mondial`:""} : ${j.wins} victoires pour ${j.losses} défaites !`
+   :`Hier, ${D.DAY_STATS.players} joueurs du Top 1000 l'ont lancé !`);}
+Lg.forces=line("forces",FORCES.length?[K("Ses points forts : "),...FORCES.flatMap((m,i)=>[...(i?[K(", ")]:[]),K(m.name+" "),Gr(pct(m.wr))]),K(" !")]
+    :[K("Pas de point fort net : il gagne partout pareil !")],
+  FORCES.length?`Ses points forts ? Quand l'adversaire joue ${FORCES.map((m,i)=>`${i===FORCES.length-1&&i?"Et ":""}${m.name} : ${environ(m.wr)}${i?"":" de victoires"}`).join(". ")} !`
+    :"Pas de point fort net : il gagne à peu près partout pareil !");
+Lg.faiblesses=line("faiblesses",FAIBLES.length?[K("Mais attention : "),...FAIBLES.flatMap((m,i)=>[...(i?[K(", ")]:[]),K(m.name+" "),Rd(pct(m.wr))]),K(".")]
+    :[K("Et aucune faiblesse nette cette semaine !")],
+  FAIBLES.length?`Mais attention ! Si l'adversaire joue ${FAIBLES.map((m,i)=>`${i?"Et ":""}${m.name} : ${i?"":"seulement "}${environ(m.wr)}`).join(". ")}.`
+    :"Et aucune faiblesse nette cette semaine !");
+if(VAR) Lg.variante=line("variante",[K(`Pas ${de(VAR.out.name)} ? `),Y(VAR.in.name),K(" : "),VAR.wr>=.5?Gr(pct(VAR.wr)):Rd(pct(VAR.wr)),K(" de victoires.")],
+  `Pas ${de(VAR.out.name)} ? Joue ${VAR.in.name} à la place : ${environ(VAR.wr)} de victoires${VAR.wr>D.WEEK.wr+.005?", encore mieux":VAR.wr>=D.WEEK.wr-.02?", presque pareil":""} !`);
+Lg.outro=line("outro",[K("Copie-la, teste-la, et "),Y("dis-moi ton score"),K(" en commentaire !")],
+  "Copie-la, teste-la, et dis-moi ton score en commentaire ! Demain, une nouvelle compo. Salut !");
+window.LINES=LINES;
+
+// ---- Déroulé : chaque scène dure au moins le temps de sa réplique ----
+const ACC_SAY=.2,COMPO_SAY=.6,CHIF_SAY=.7,JOU_SAY=.6,FOR_SAY=.9,FAI_SAY=.9,VAR_SAY=.8,OUT_SAY=.5,T_MIN=62;   // ≥ 62 s pour TikTok
+const ACC_D=Math.max(4.5,ACC_SAY+vd("accroche")+1.1),COMPO_D=Math.max(6.5,COMPO_SAY+vd("compo")+1);
+const SC=[];let T0=0;const add=(fn,D_,...args)=>{SC.push({fn,D:D_,t0:T0,args});T0+=D_;};
+const VOICE=[];const say=(id,u0)=>VOICE.push({id,t:T0+u0});
+say("accroche",ACC_SAY);add(sceneAccroche,ACC_D);add(sceneGenerique,2.6);
+say("compo",COMPO_SAY);add(sceneCompo,COMPO_D);
+say("chiffres",CHIF_SAY);add(sceneChiffres,Math.max(6,CHIF_SAY+vd("chiffres")+1));
+say("joueurs",JOU_SAY);add(sceneJoueurs,Math.max(6,JOU_SAY+vd("joueurs")+1.8));
+say("forces",FOR_SAY);add(sceneForces,Math.max(6,FOR_SAY+vd("forces")+1.8));
+say("faiblesses",FAI_SAY);add(sceneFaiblesses,Math.max(5.5,FAI_SAY+vd("faiblesses")+1));
+if(VAR){say("variante",VAR_SAY);add(sceneVariante,Math.max(5.5,VAR_SAY+vd("variante")+1));}
+say("outro",OUT_SAY);add(sceneOutro,Math.max(6,OUT_SAY+vd("outro")+2.6,T_MIN-T0));
+const T_END=T0;
+const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
+  if(n==="sceneAccroche"){CUES.push({t:sc.t0+.05,k:"up"});CUES.push({t:sc.t0+sc.D-.9,k:"sifflet"});return;}
+  if(n==="sceneGenerique"){CUES.push({t:sc.t0+.1,k:"fanfare"});CUES.push({t:sc.t0+sc.D-.7,k:"whoosh"});}
+  else CUES.push({t:sc.t0,k:"whoosh"});
+  if(n==="sceneCompo") DK.forEach((c,i)=>CUES.push({t:sc.t0+.5+i*.22,k:"tick"}));
+  if(n==="sceneForces") FORCES.forEach((m,i)=>CUES.push({t:sc.t0+.6+i*.5,k:"up"}));
+  if(n==="sceneFaiblesses"&&FAIBLES.length) CUES.push({t:sc.t0+.6,k:"down"});
+  if(n==="sceneOutro") CUES.push({t:sc.t0+sc.D-2.3,k:"sifflet"});});
+window.TIMELINE={T_END,CUES,VOICE:Object.keys(VX).length?VOICE:[],scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
+function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
+  const sc=SC.find(s=>T>=s.t0&&T<s.t0+s.D)||SC[SC.length-1];sc.fn(T-sc.t0,sc.D,T,...sc.args);}
+window.render=render;
+window.ready=Promise.all([document.fonts.load('900 40px "Inter Display"'),load("set","art/vestiaire.jpg"),...POSES.map(k=>load("panda_"+k,`art/panda_${k}.png`)),
+  ...CARD_IMGS.filter(Boolean).map(k=>load("card_"+k,`../portrait/img/${k}.png`)),
+  ...["400","500","600","700"].map(w=>document.fonts.load(`${w} 40px "Oswald"`)),...["500","600","700"].map(w=>document.fonts.load(`${w} 40px "JBMono"`))]).then(()=>true);
+if(!location.search.includes('render')) window.ready.then(()=>{const t0=performance.now();(function loop(){render(((performance.now()-t0)/1000)%T_END);requestAnimationFrame(loop)})();});
+</script></body></html>

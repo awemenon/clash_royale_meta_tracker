@@ -539,6 +539,12 @@
 "en": "Boss Bandit",
 "fr": "Boss bandit"
 },
+"26000106": {
+"key": "ronin",
+"type": "troop",
+"en": "Ronin",
+"fr": "Ronin"
+},
 "26000107": {
 "key": "minion-giant",
 "type": "troop",
@@ -760,5 +766,17 @@
 "type": "spell",
 "en": "Void",
 "fr": "Néant"
+},
+"28000024": {
+"key": "goblin-curse",
+"type": "spell",
+"en": "Goblin Curse",
+"fr": "Malédiction gobeline"
+},
+"28000026": {
+"key": "vines",
+"type": "spell",
+"en": "Vines",
+"fr": "Ronces"
 }
 }
