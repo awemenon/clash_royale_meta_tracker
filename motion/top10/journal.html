@@ -384,7 +384,7 @@ const places=k=>`${k} place${k>1?"s":""}`;
 // Ponctuation au service du ton (D138) : « ! » pour l'entrain, « ? » pour une montée (question puis réponse),
 // phrases courtes ; jamais de ponctuation au milieu d'un nombre ou d'un rang (diction des chiffres intacte).
 function dit(c){const rm=c.v.rank,pl=plur(c.name),n=c.name,V=(a,b)=>pl?b:a,r=c.rank,sa=pl?"leur":"sa";
-  if(rm.kind==="new") return pick([`Grosse surprise ! ${n} ${V("fait","font")} son entrée, directement à la ${r}e place !`,
+  if(rm.kind==="new") return pick([`Grosse surprise ! ${n} ${V("fait son","font leur")} entrée, directement à la ${r}e place !`,
     `Ça bouge ! ${n} ${V("débarque","débarquent")} dans le Top 10, directement à la ${r}e place !`],r);
   if(r===1&&rm.kind==="flat") return `Et qui garde la couronne ? ${n}, encore et toujours ! Avec ${environ(c.usage)} des decks.`;
   if(r===1) return `Et qui prend la tête du classement ? ${n} ! Avec ${environ(c.usage)} des decks.`;
