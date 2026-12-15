@@ -14,7 +14,8 @@
     26000060,
     26000067,
     26000085,
-    26000101
+    26000101,
+    26000107
    ],
    "card_names": [
     "Giant",
@@ -26,7 +27,8 @@
     "Goblin Giant",
     "Elixir Golem",
     "Electro Giant",
-    "Rune Giant"
+    "Rune Giant",
+    "Minion Giant"
    ]
   },
   {
