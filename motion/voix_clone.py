@@ -21,12 +21,49 @@ def lettres(s):
     return s.replace("%", "pour cent")
 
 
+def trames(w, sr, pas=0.05):
+    """Énergie (RMS) par trame de 50 ms, rapportée à la médiane des trames parlées."""
+    a = w.squeeze().numpy(); n = int(pas * sr)
+    r = [float((a[i:i + n] ** 2).mean() ** 0.5) for i in range(0, len(a) - n + 1, n)]
+    parle = sorted(x for x in r if x > 0.01)
+    med = parle[len(parle) // 2] if parle else 1.0
+    return [x / med for x in r], n
+
+
+def fin_coupee(w, sr):
+    """Défaut du modèle (D162) : il continue parfois après le texte (murmure qui monte) jusqu'à être coupé net.
+    Signe : la dernière trame est encore forte (> 25 % de la médiane parlée)."""
+    r, _ = trames(w, sr)
+    return r[-1] > 0.25
+
+
+def queue(w, sr):
+    """Coupe un îlot de son final court (≤ 0,4 s), faible (< 60 % de la médiane parlée : un vrai mot final comme « Salut ! »
+    est plus fort) et isolé par un silence (≥ 0,25 s) : souffle ou bruit après la phrase."""
+    r, n = trames(w, sr); fort = [x > 0.3 for x in r]
+    if not any(fort): return w
+    fin = len(fort) - 1 - fort[::-1].index(True)                # dernière trame forte
+    debut = fin
+    while debut > 0 and fort[debut - 1]: debut -= 1             # début de l'îlot final
+    trou = 0
+    while debut - 1 - trou >= 0 and not fort[debut - 1 - trou]: trou += 1
+    if fin - debut + 1 <= 8 and trou >= 5 and debut - trou > 0 and max(r[debut:fin + 1]) < 0.6:
+        return w[..., :(debut - trou // 2) * n]
+    return w
+
+
 def main(lignes, dossier, ref):
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
     m = ChatterboxMultilingualTTS.from_pretrained(device="cpu")
     for L in json.load(open(lignes)):
         t = lettres(L["texte"])
-        w = m.generate(t, language_id="fr", audio_prompt_path=ref)
+        for essai in range(3):                                   # jusqu'à 3 tirages si la fin est coupée (D162)
+            w = m.generate(t, language_id="fr", audio_prompt_path=ref)
+            if not fin_coupee(w, m.sr): break
+            print(f"{L['id']:>10} fin coupée (essai {essai + 1}), nouveau tirage", file=sys.stderr, flush=True)
+        else:
+            print(f"ATTENTION {L['id']} : fin encore coupée après 3 tirages — à écouter", file=sys.stderr, flush=True)
+        w = queue(w, m.sr)
         ta.save(os.path.join(dossier, L["id"] + "_brut.wav"), w, m.sr, encoding="PCM_S", bits_per_sample=16)
         print(f"{L['id']:>10} (clonée)  {t}", file=sys.stderr, flush=True)
 
