@@ -767,6 +767,12 @@
 "en": "Void",
 "fr": "Néant"
 },
+"28000024": {
+"key": "goblin-curse",
+"type": "spell",
+"en": "Goblin Curse",
+"fr": "Malédiction gobeline"
+},
 "28000026": {
 "key": "vines",
 "type": "spell",
