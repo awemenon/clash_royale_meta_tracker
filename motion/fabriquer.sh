@@ -71,10 +71,11 @@ if [ "$EMISSION" = top10 ] || [ "$EMISSION" = labo ] || [ "$EMISSION" = pionnier
   echo "window.VOIX = null;" > "$VOIXJS"
   node motion/outils.js lignes "$DIR/$PAGE?d=$D" > "$TMP/lignes.json"
   python3 -c "import piper, parselmouth" 2>/dev/null || pip install -q piper-tts praat-parselmouth   # parselmouth : relief (désactivé, D137)
-  # Voix clonée du Coach (D157) : si la référence privée (dépôt awemenon/voix-coach à côté de celui-ci) est là, environnement
-  # Python séparé pour Chatterbox (~6 Go, hors du dépôt), installé une fois par machine.
+  # Voix clonées du Coach (D157) et de la Biche (D161) : si la référence privée (dépôt awemenon/voix-coach à côté de celui-ci)
+  # est là, environnement Python séparé pour Chatterbox (~6 Go, hors du dépôt), installé une fois par machine.
   CLONE_PY=${VOIX_CLONE_PY:-$HOME/.cache/voix-clone/bin/python}
-  if { [ "$EMISSION" = deck ] || [ "$EMISSION" = marathon ]; } && [ -f ../voix-coach/reference.wav ] && [ ! -x "$CLONE_PY" ]; then
+  REF=; case $EMISSION in deck|marathon) REF=../voix-coach/reference.wav;; top10) REF=../voix-coach/biche/reference.wav;; esac
+  if [ -n "$REF" ] && [ -f "$REF" ] && [ ! -x "$CLONE_PY" ]; then
     PYV=$(command -v python3.11 || command -v python3.12); echo "installation de la voix clonée ($PYV, ~6 Go, quelques minutes)"
     "$PYV" -m venv "$(dirname "$(dirname "$CLONE_PY")")" && "$CLONE_PY" -m pip install -q chatterbox-tts num2words
   fi

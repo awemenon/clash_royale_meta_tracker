@@ -57,6 +57,7 @@ Le script écrit `motion/<top10|bourse>/apercu_<J>.jpg` (une image par scène ; 
 ## 3. Rendu (≈ 3 min), puis contrôle
 ```
 motion/fabriquer.sh top10 <J>        # → motion/top10/top10_du_jour_<J>.mp4 (≈ 110 s, avec la voix de la Biche)
+#   voix de la Biche = voix clonée (D161) si ../voix-coach/biche/reference.wav est là (dépôt privé à ajouter), sinon Piper
 motion/fabriquer.sh flash <J> ...    # → motion/bourse/flash_bourse_<J>.mp4 (≈ 95 s)
 motion/fabriquer.sh labo <dimanche>  # → motion/labo/labo_demolition_<dimanche>.mp4 (≈ 65 s)
 motion/fabriquer.sh curios <J>       # → motion/curios/bizarreries_<J>.mp4 (≈ 64 s)

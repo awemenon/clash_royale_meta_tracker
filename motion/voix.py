@@ -23,8 +23,11 @@ HF = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
 # Une voix par présentateur : modèle, locuteur, débit (length_scale < 1 = plus rapide).
 VOIX = {
     # « Jessica » : diction presque naturelle (debit 0,9, rythme régulier), puis tout le son accéléré de 15 % (D135)
+    # Biche du Top 10 (D161) : **voix clonée** d'un extrait fourni par l'humain (dépôt privé awemenon/voix-coach, biche/) si la
+    # référence est présente ; sinon « Jessica » comme avant.
     "biche": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
-              "relief": 1.0},   # 1 = intonation d'origine ; ×1,6 essayé puis retiré : nombres et rangs mal dits (D137)
+              "relief": 1.0,    # 1 = intonation d'origine ; ×1,6 essayé puis retiré : nombres et rangs mal dits (D137)
+              "clone": {"reference": "../voix-coach/biche/reference.wav", "tempo": 1.05}},
     # Tigre du Labo (D149) : « Tom » (choisi à l'écoute parmi Pierre, Tom, Gilles), même diction que la Biche
     "tigre": {"modele": "fr/fr_FR/tom/medium/fr_FR-tom-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
               "relief": 1.0},
