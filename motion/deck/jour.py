@@ -18,6 +18,7 @@ combat (joueurs du Top 1000 observés et leurs adversaires), égalités exclues,
 - Joueurs (D153) : pseudos du jour J avec un bilan positif sur le deck (le mieux classé, puis le meilleur bilan),
   dessinables par les polices du rendu ; jamais de tag.
 """
+import re
 import datetime as dt, gzip, json, math, sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -51,6 +52,11 @@ def card(cid, **kw):
     m, c = META.get(str(cid), {}), CATALOG[cid]
     return {"id": cid, "key": m.get("key"), "name": m.get("fr") or c["name"], "name_fr": bool(m.get("fr")),
             "elixir": c["elixirCost"], "rarity": c["rarity"], "type": m.get("type", "troop"), **kw}
+
+
+def propre(nom):
+    """Pseudo tel qu'affiché en jeu : sans les balises de couleur du jeu (« <c9>NeedMoVodka » → « NeedMoVodka »)."""
+    return re.sub(r"</?c\d*>", "", nom or "").strip()
 
 
 def affichable(nom):
@@ -142,7 +148,7 @@ def main(day, enregistrer=False):
     # ---- joueurs du jour (pseudos, D153) : bilan positif sur le deck exact
     pl = defaultdict(lambda: {"w": 0, "n": 0, "rank": None, "name": None})
     for s in JK:
-        e = pl[s["tag"]]; e["w"] += s["win"]; e["n"] += 1; e["name"] = s["name"]
+        e = pl[s["tag"]]; e["w"] += s["win"]; e["n"] += 1; e["name"] = propre(s["name"])
         if s["rank"]: e["rank"] = min(e["rank"] or s["rank"], s["rank"])
     ok = [e for e in pl.values() if e["w"] * 2 > e["n"] and affichable(e["name"])]
     classe = sorted((e for e in ok if e["rank"]), key=lambda e: e["rank"])[:1]

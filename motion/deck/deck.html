@@ -337,30 +337,72 @@ const VAR=(D.VARIANTES||[]).filter(v=>v.games>=50&&v.in.key&&v.wr>=.5).sort((a,b
 const listFr=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" et "+a[a.length-1];
 const dicible=s=>/^[A-Za-zÀ-ÿ0-9 '._-]{2,}$/.test(s);   // pseudo prononçable par la voix
 const Lg={};
+// Phrases dites variées (demande de l'humain) : plusieurs tournures par réplique, choisies selon le jour ;
+// numéro du jour + décalage par réplique → jamais la même tournure deux jours de suite. Bulles inchangées (comme D134).
+const NJ=Math.round(Date.parse(D.DAY+"T12:00:00Z")/864e5);
+const pick=(k,a)=>a[(NJ+k)%a.length];
+const ix=(k,n)=>(NJ+k)%n;   // même tournure pour la bulle et la voix
+const sous=x=>{const v=x*100,f=Math.floor(v);return v-f<.5?`seulement ${f} %`:`moins de ${f+1} %`;};   // pas « seulement presque »
 Lg.accroche=line("accroche",[K("Clash Royale : ce deck a été joué "),Y(`${nfr(D.DAY_STATS.games)} fois`),K(" hier dans le Top 1000, et il gagne. "),Y("Lequel ?")],
-  `Clash Royale : ce deck a été joué ${D.DAY_STATS.games} fois hier dans le Top 1000. Et il gagne ! Lequel ?`);
-Lg.compo=line("compo",EVOS.length?[K("Le voici ! "),...EVOS.flatMap((c,i)=>[...(i?[K(" et ")]:[]),Y(c.name)]),K(` en évolution, ${fr(D.DECK.elixir_avg,1)} d'élixir en moyenne.`)]
-    :[K("Le voici ! "),Y(`${fr(D.DECK.elixir_avg,1)} d'élixir`),K(" en moyenne.")],
-  `Le voici ! Les titulaires : ${EVOS.length?listFr(EVOS.map(c=>c.name))+" en évolution. ":""}Coût moyen : ${fr(D.DECK.elixir_avg,1)} d'élixir.`);
-Lg.chiffres=line("chiffres",[Gr(pct(D.DAY_STATS.wr)),K(" de victoires hier, "),Gr(pct(D.WEEK.wr)),K(` sur ${D.WINDOW.days} jours. Pas un coup de chance !`)],
-  `${environ(D.DAY_STATS.wr)} de victoires hier. Et ${environ(D.WEEK.wr)} sur ${D.WINDOW.days} jours, sur près de ${Math.round(D.WEEK.games/100)*100} parties. Ce n'est pas un coup de chance !`);
+  pick(0,[`Clash Royale : ce deck a été joué ${D.DAY_STATS.games} fois hier dans le Top 1000. Et il gagne ! Lequel ?`,
+    `Clash Royale : hier, le Top 1000 a sorti ce deck ${D.DAY_STATS.games} fois. Et il gagne ! Tu devines lequel ?`,
+    `Clash Royale : ${D.DAY_STATS.games} parties hier chez les meilleurs joueurs du monde, et ça gagne ! Lequel ?`,
+    `Clash Royale : un deck, ${D.DAY_STATS.games} parties hier dans le Top 1000, et des victoires à la pelle. Lequel ?`]));
+const OC=K(["Le voici ! ","Rideau ! ","Voici l'équipe ! ","Feuille de match : ","Tadam ! "][ix(1,5)]);
+Lg.compo=line("compo",EVOS.length?[OC,...EVOS.flatMap((c,i)=>[...(i?[K(" et ")]:[]),Y(c.name)]),K(` en évolution, ${fr(D.DECK.elixir_avg,1)} d'élixir en moyenne.`)]
+    :[OC,Y(`${fr(D.DECK.elixir_avg,1)} d'élixir`),K(" en moyenne.")],
+  (()=>{const ev=EVOS.length?listFr(EVOS.map(c=>c.name)):"",el=fr(D.DECK.elixir_avg,1);
+   return pick(1,[`Le voici ! Les titulaires : ${ev?ev+" en évolution. ":""}Coût moyen : ${el} d'élixir.`,
+    `Rideau ! Voilà les huit titulaires. ${ev?"En évolution : "+ev+". ":""}Et tout ça tourne à ${el} d'élixir.`,
+    `Sortez les crampons, voici l'équipe ! ${ev?ev+" évolués, ":""}${el} d'élixir de moyenne.`,
+    `Feuille de match ! ${ev?ev+" en évolution, ":""}et ${el} d'élixir en moyenne.`,
+    `Tadam ! Huit cartes, ${el} d'élixir de moyenne${ev?", avec "+ev+" en évolution":""}.`]);})());
+Lg.chiffres=line("chiffres",[Gr(pct(D.DAY_STATS.wr)),K(" de victoires hier, "),Gr(pct(D.WEEK.wr)),K(` sur ${D.WINDOW.days} jours. `+["Pas un coup de chance !","Quelle régularité !","Pas un feu de paille !","Les chiffres ne mentent pas !"][ix(2,4)])],
+  (()=>{const h=environ(D.DAY_STATS.wr),w=environ(D.WEEK.wr),n=D.WINDOW.days,g=Math.round(D.WEEK.games/100)*100;
+   return pick(2,[`${h} de victoires hier. Et ${w} sur ${n} jours, sur près de ${g} parties. Ce n'est pas un coup de chance !`,
+    `Hier, ${h} de victoires. Sur ${n} jours et près de ${g} parties : ${w}. Ça, c'est de la régularité !`,
+    `${h} de victoires hier, et ${w} sur ${n} jours, sur près de ${g} parties. Pas un feu de paille !`,
+    `Le tableau d'affichage : ${h} de victoires hier, ${w} sur ${n} jours, près de ${g} parties. Les chiffres ne mentent pas !`]);})());
 {const j=D.JOUEURS[0];
  Lg.joueurs=line("joueurs",j?[K(`${D.DAY_STATS.players} joueurs l'ont lancé hier, dont `),Y(j.name),K(j.rank?`, ${j.rank}e mondial !`:" !")]
      :[K(`${D.DAY_STATS.players} joueurs du Top 1000 l'ont lancé hier !`)],
-   j&&dicible(j.name)?`Hier, ${D.DAY_STATS.players} joueurs l'ont lancé. Dont ${j.name}${j.rank?`, ${j.rank}e mondial`:""} : ${j.wins} victoires pour ${j.losses} défaites !`
-   :`Hier, ${D.DAY_STATS.players} joueurs du Top 1000 l'ont lancé !`);}
-Lg.forces=line("forces",FORCES.length?[K("Ses points forts : "),...FORCES.flatMap((m,i)=>[...(i?[K(", ")]:[]),K(m.name+" "),Gr(pct(m.wr))]),K(" !")]
+   (()=>{const P=D.DAY_STATS.players;
+    if(j&&dicible(j.name)){const r=j.rank?`, ${j.rank}e mondial`:"",b=`${j.wins} victoires pour ${j.losses} défaites`;
+     return pick(3,[`Hier, ${P} joueurs l'ont lancé. Dont ${j.name}${r} : ${b} !`,
+      `${P} joueurs sur le terrain hier. Mention spéciale à ${j.name}${r} : ${b} !`,
+      `Hier, ${P} joueurs l'ont essayé. Parmi eux, ${j.name}${r}, avec ${b} !`]);}
+    return pick(3,[`Hier, ${P} joueurs du Top 1000 l'ont lancé !`,
+      `Hier, ils étaient ${P} du Top 1000 à le sortir !`,
+      `${P} joueurs du Top 1000 l'ont mis sur le terrain hier !`]);})());}
+Lg.forces=line("forces",FORCES.length?[K(["Ses points forts : ","Ses proies préférées : ","Souris si tu croises : ","Il régale contre : "][ix(4,4)]),...FORCES.flatMap((m,i)=>[...(i?[K(", ")]:[]),K(m.name+" "),Gr(pct(m.wr))]),K(" !")]
     :[K("Pas de point fort net : il gagne partout pareil !")],
-  FORCES.length?`Ses points forts ? Quand l'adversaire joue ${FORCES.map((m,i)=>`${i===FORCES.length-1&&i?"Et ":""}${m.name} : ${environ(m.wr)}${i?"":" de victoires"}`).join(". ")} !`
+  FORCES.length?(()=>{const L=FORCES.map((m,i)=>`${i===FORCES.length-1&&i?"Et ":""}${m.name} : ${environ(m.wr)}${i?"":" de victoires"}`).join(". ");
+    return pick(4,[`Ses points forts ? Quand l'adversaire joue ${L} !`,
+      `Ses proies préférées ? En face de ${L} !`,
+      `Tu croises ces cartes en face ? Souris ! ${L} !`,
+      `Là où il régale : quand l'adversaire sort ${L} !`]);})()
     :"Pas de point fort net : il gagne à peu près partout pareil !");
-Lg.faiblesses=line("faiblesses",FAIBLES.length?[K("Mais attention : "),...FAIBLES.flatMap((m,i)=>[...(i?[K(", ")]:[]),K(m.name+" "),Rd(pct(m.wr))]),K(".")]
+Lg.faiblesses=line("faiblesses",FAIBLES.length?[K(["Mais attention : ","Carton jaune : ","Son talon d'Achille : ","Ça se corse contre : "][ix(6,4)]),...FAIBLES.flatMap((m,i)=>[...(i?[K(", ")]:[]),K(m.name+" "),Rd(pct(m.wr))]),K(".")]
     :[K("Et aucune faiblesse nette cette semaine !")],
-  FAIBLES.length?`Mais attention ! Si l'adversaire joue ${FAIBLES.map((m,i)=>`${i?"Et ":""}${m.name} : ${i?"":"seulement "}${environ(m.wr)}`).join(". ")}.`
+  FAIBLES.length?(()=>{const L=FAIBLES.map((m,i)=>`${i?"Et ":""}${m.name} : ${i?environ(m.wr):sous(m.wr)}`).join(". ");
+    return pick(6,[`Mais attention ! Si l'adversaire joue ${L}.`,
+      `Par contre, carton jaune ! Si l'adversaire joue ${L}.`,
+      `Son talon d'Achille ? Quand l'adversaire sort ${L}.`,
+      `Et là, ça se corse ! Contre ${L}.`]);})()
     :"Et aucune faiblesse nette cette semaine !");
-if(VAR) Lg.variante=line("variante",[K(`Pas ${de(VAR.out.name)} ? `),Y(VAR.in.name),K(" : "),VAR.wr>=.5?Gr(pct(VAR.wr)):Rd(pct(VAR.wr)),K(" de victoires.")],
-  `Pas ${de(VAR.out.name)} ? Joue ${VAR.in.name} à la place : ${environ(VAR.wr)} de victoires${VAR.wr>D.WEEK.wr+.005?", encore mieux":VAR.wr>=D.WEEK.wr-.02?", presque pareil":""} !`);
-Lg.outro=line("outro",[K("Copie-la, teste-la, et "),Y("dis-moi ton score"),K(" en commentaire !")],
-  "Copie-la, teste-la, et dis-moi ton score en commentaire ! Demain, une nouvelle compo. Salut !");
+if(VAR) Lg.variante=line("variante",[...[[K(`Pas ${de(VAR.out.name)} ? `),Y(VAR.in.name),K(" : ")],[K("Changement ! "),Y(VAR.in.name),K(` à la place ${de(VAR.out.name)} : `)],
+    [K(`Il te manque ${VAR.out.name} ? `),Y(VAR.in.name),K(" : ")],[K("Remplaçant de luxe : "),Y(VAR.in.name),K(` à la place ${de(VAR.out.name)}, `)]][ix(7,4)],VAR.wr>=.5?Gr(pct(VAR.wr)):Rd(pct(VAR.wr)),K(" de victoires.")],
+  (()=>{const q=VAR.wr>D.WEEK.wr+.005?", encore mieux":VAR.wr>=D.WEEK.wr-.02?", presque pareil":"",w=environ(VAR.wr);
+   return pick(7,[`Pas ${de(VAR.out.name)} ? Joue ${VAR.in.name} à la place : ${w} de victoires${q} !`,
+    `Changement de joueur ! ${VAR.in.name} entre, à la place ${de(VAR.out.name)} : ${w} de victoires${q} !`,
+    `Il te manque ${VAR.out.name} ? Sur le banc, ${VAR.in.name} fait le job : ${w} de victoires${q} !`,
+    `Le remplaçant de luxe : ${VAR.in.name}, à la place ${de(VAR.out.name)}. ${w} de victoires${q} !`]);})());
+Lg.outro=line("outro",[[K("Copie-la, teste-la, et "),Y("dis-moi ton score"),K(" en commentaire !")],[K("Au vestiaire ! Teste-la et "),Y("raconte-moi"),K(" en commentaire !")],
+    [K("Fin de l'entraînement ! Copie, gagne, et "),Y("donne ton score"),K(" en commentaire !")],[K("Coup de sifflet final ! "),Y("Ton score"),K(" en commentaire !")]][ix(8,4)],
+  pick(8,["Copie-la, teste-la, et dis-moi ton score en commentaire ! Demain, une nouvelle compo. Salut !",
+    "Allez, tout le monde au vestiaire ! Tu la testes, et tu me racontes en commentaire. À demain pour une nouvelle compo !",
+    "Fin de l'entraînement ! Copie la compo, va gagner, et viens me donner ton score en commentaire. À demain !",
+    "Coup de sifflet final ! Ton score en commentaire, et rendez-vous demain pour la prochaine compo. Salut !"]));
 window.LINES=LINES;
 
 // ---- Déroulé : chaque scène dure au moins le temps de sa réplique ----
