@@ -10,6 +10,8 @@ installé par motion/fabriquer.sh) : `python motion/voix_clone.py <lignes.json> 
 import json, os, re, sys
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 import torchaudio as ta
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from son import grondements  # noqa: E402  (D164)
 from num2words import num2words
 
 
@@ -57,12 +59,18 @@ def main(lignes, dossier, ref):
     m = ChatterboxMultilingualTTS.from_pretrained(device="cpu")
     for L in json.load(open(lignes)):
         t = lettres(L["texte"])
-        for essai in range(3):                                   # jusqu'à 3 tirages si la fin est coupée (D162)
-            w = m.generate(t, language_id="fr", audio_prompt_path=ref)
-            if not fin_coupee(w, m.sr): break
-            print(f"{L['id']:>10} fin coupée (essai {essai + 1}), nouveau tirage", file=sys.stderr, flush=True)
+        # « energie » (D164) : expressivité de Chatterbox (0,5 par défaut) ; plus haut = plus d'élan (accroche)
+        e = float(L.get("energie", 0.5)); opts = {"exaggeration": e, "cfg_weight": 0.5 if e <= 0.5 else 0.35}
+        meilleur = None
+        for essai in range(3):                                   # jusqu'à 3 tirages si la fin est coupée (D162) ou si ça gronde (D164)
+            w = m.generate(t, language_id="fr", audio_prompt_path=ref, **opts)
+            g = grondements(w.squeeze().numpy(), m.sr); fc = fin_coupee(w, m.sr)
+            if meilleur is None or len(g) + fc < meilleur[0]: meilleur = (len(g) + fc, w)
+            if not fc and not g: break
+            print(f"{L['id']:>10} {'grondement ' + str(g) if g else 'fin coupée'} (essai {essai + 1}), nouveau tirage", file=sys.stderr, flush=True)
         else:
-            print(f"ATTENTION {L['id']} : fin encore coupée après 3 tirages — à écouter", file=sys.stderr, flush=True)
+            w = meilleur[1]
+            print(f"ATTENTION {L['id']} : défaut encore là après 3 tirages — corrigé par voix.py, à écouter", file=sys.stderr, flush=True)
         w = queue(w, m.sr)
         ta.save(os.path.join(dossier, L["id"] + "_brut.wav"), w, m.sr, encoding="PCM_S", bits_per_sample=16)
         print(f"{L['id']:>10} (clonée)  {t}", file=sys.stderr, flush=True)

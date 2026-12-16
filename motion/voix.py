@@ -15,6 +15,8 @@ Le modèle de voix (~75 Mo) est téléchargé au premier usage dans motion/voix/
 """
 import json, os, re, subprocess, sys, urllib.request, wave, warnings
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import son  # noqa: E402  (règle du son, D164)
 
 warnings.filterwarnings("ignore")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -160,7 +162,7 @@ def clones(lignes, dossier):
     par_ref = {}
     for L in lignes:
         r = clone_ref(VOIX[L.get("voix", "biche")])
-        if r: par_ref.setdefault(r, []).append({"id": L["id"], "texte": oral(L["texte"])})
+        if r: par_ref.setdefault(r, []).append({"id": L["id"], "texte": oral(L["texte"]), **({"energie": L["energie"]} if "energie" in L else {})})
     out = {}
     for (ref, py), ls in par_ref.items():
         f = os.path.join(dossier, "_clone.json"); json.dump(ls, open(f, "w"), ensure_ascii=False)
@@ -169,6 +171,14 @@ def clones(lignes, dossier):
             with wave.open(os.path.join(dossier, L["id"] + "_brut.wav")) as w:
                 out[L["id"]] = (np.frombuffer(w.readframes(w.getnframes()), np.int16), w.getframerate())
     return out
+
+def propre(a, sr, ident):
+    """Règle du son (D164), pour toute réplique : grondement grave restant (< 80 Hz) rendu muet, puis passe-haut à 70 Hz."""
+    g = son.grondements(a, sr)
+    if g:
+        a = son.efface(a, sr, [(max(0, t0 - .1), t1 + .1) for t0, t1 in g])
+        print(f"{ident:>10} SON : grondement effacé {g}", file=sys.stderr)
+    return son.passe_haut(a, sr)
 
 def main():
     lignes = json.load(open(sys.argv[1])); sortie, dossier = sys.argv[2], sys.argv[3]
@@ -179,7 +189,7 @@ def main():
         cfg = VOIX[L.get("voix", "biche")]
         if L["id"] in cl:                                              # voix clonée (D157)
             a, sr = cl[L["id"]]; texte = oral(L["texte"])
-            a = accelere(rogne(a, sr), sr, cfg["clone"].get("tempo", 1))
+            a = accelere(rogne(propre(a, sr, L["id"]), sr), sr, cfg["clone"].get("tempo", 1))
             with wave.open(os.path.join(dossier, L["id"] + ".wav"), "wb") as w:
                 w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(a.tobytes())
             res[L["id"]] = {"d": round(len(a) / sr, 3), "env": enveloppe(a, sr), "oral": texte, "clone": True}
@@ -191,7 +201,7 @@ def main():
         sr = chunks[0].sample_rate
         pause = np.zeros(int(.25 * sr), np.int16)                  # entre deux phrases
         a = np.concatenate([np.concatenate([c.audio_int16_array, pause]) for c in chunks])
-        a = accelere(relief(rogne(a, sr), sr, cfg.get("relief", 1)), sr, cfg.get("tempo", 1))
+        a = accelere(relief(rogne(propre(a, sr, L["id"]), sr), sr, cfg.get("relief", 1)), sr, cfg.get("tempo", 1))
         with wave.open(os.path.join(dossier, L["id"] + ".wav"), "wb") as w:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(a.tobytes())
         res[L["id"]] = {"d": round(len(a) / sr, 3), "env": enveloppe(a, sr), "oral": texte}

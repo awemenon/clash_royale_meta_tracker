@@ -343,12 +343,19 @@ const NJ=Math.round(Date.parse(D.DAY+"T12:00:00Z")/864e5);
 const pick=(k,a)=>a[(NJ+k)%a.length];
 const ix=(k,n)=>(NJ+k)%n;   // même tournure pour la bulle et la voix
 const sous=x=>{const v=x*100,f=Math.floor(v);return v-f<.5?`seulement ${f} %`:`moins de ${f+1} %`;};   // pas « seulement presque »
-Lg.accroche=line("accroche",[K("Clash Royale : ce deck a été joué "),Y(`${nfr(D.DAY_STATS.games)} fois`),K(" hier dans le Top 1000, et il gagne. "),Y("Lequel ?")],
-  pick(0,[`Clash Royale : ce deck a été joué ${D.DAY_STATS.games} fois hier dans le Top 1000. Et il gagne ! Lequel ?`,
-    `Clash Royale : hier, le Top 1000 a sorti ce deck ${D.DAY_STATS.games} fois. Et il gagne ! Tu devines lequel ?`,
-    `Clash Royale : ${D.DAY_STATS.games} parties hier chez les meilleurs joueurs du monde, et ça gagne ! Lequel ?`,
-    `Clash Royale : un deck, ${D.DAY_STATS.games} parties hier dans le Top 1000, et des victoires à la pelle. Lequel ?`]));
-const OC=K(["Le voici ! ","Rideau ! ","Voici l'équipe ! ","Feuille de match : ","Tadam ! "][ix(1,5)]);
+// Accroche (revue D164) : courte, qui interpelle le joueur ; dite avec plus d'élan (energie, voix clonée)
+{const g=D.DAY_STATS.games,w=D.DAY_STATS.wr,k=ix(0,4)===2&&(D.EXCLUDED||[]).length?3:ix(0,4);   // « le plus joué » : vrai seulement sans deck écarté
+ const A=[
+  [[K("Clash Royale : tu cherches un deck qui gagne ? "),Y(`${nfr(g)} parties`),K(" hier dans le Top 1000 !")],
+   `Clash Royale ! Tu cherches un deck qui gagne ? Celui-ci a été joué ${g} fois hier dans le Top 1000, avec ${environ(w)} de victoires !`],
+  [[K("Clash Royale : avant ta prochaine partie, regarde ce deck ! "),Y(`${nfr(g)} parties`),K(" hier, et il gagne !")],
+   `Clash Royale ! Stop ! Avant ta prochaine partie, regarde ce deck : ${g} parties hier dans le Top 1000, et il gagne !`],
+  [[K("Clash Royale : le deck gagnant "),Y("le plus joué"),K(` hier dans le Top 1000 ! ${nfr(g)} parties.`)],
+   `Clash Royale ! Voici le deck gagnant le plus joué hier dans le Top 1000 : ${g} parties ! Tu devines lequel ?`],
+  [[K("Clash Royale : "),Y(`${nfr(g)} parties`),K(" hier chez les meilleurs, "),Gr(pct(w)),K(" de victoires !")],
+   `Clash Royale ! ${g} parties hier chez les meilleurs joueurs du monde, et ${environ(w)} de victoires ! Ce deck, tu vas le copier !`]][k];
+ Lg.accroche=line("accroche",A[0],A[1]);LINES.find(l=>l.id==="accroche").energie=1;}
+const OC=K(["Le voici ! ","Rideau ! ","Voici l'équipe ! ","Feuille de match : ","Et voilà le travail ! "][ix(1,5)]);
 Lg.compo=line("compo",EVOS.length?[OC,...EVOS.flatMap((c,i)=>[...(i?[K(" et ")]:[]),Y(c.name)]),K(` en évolution, ${fr(D.DECK.elixir_avg,1)} d'élixir en moyenne.`)]
     :[OC,Y(`${fr(D.DECK.elixir_avg,1)} d'élixir`),K(" en moyenne.")],
   (()=>{const ev=EVOS.length?listFr(EVOS.map(c=>c.name)):"",el=fr(D.DECK.elixir_avg,1);
@@ -356,7 +363,7 @@ Lg.compo=line("compo",EVOS.length?[OC,...EVOS.flatMap((c,i)=>[...(i?[K(" et ")]:
     `Rideau ! Voilà les huit titulaires. ${ev?"En évolution : "+ev+". ":""}Et tout ça tourne à ${el} d'élixir.`,
     `Sortez les crampons, voici l'équipe ! ${ev?ev+" évolués, ":""}${el} d'élixir de moyenne.`,
     `Feuille de match ! ${ev?ev+" en évolution, ":""}et ${el} d'élixir en moyenne.`,
-    `Tadam ! Huit cartes, ${el} d'élixir de moyenne${ev?", avec "+ev+" en évolution":""}.`]);})());
+    `Et voilà le travail ! Huit cartes, ${el} d'élixir de moyenne${ev?", avec "+ev+" en évolution":""}.`]);})());
 Lg.chiffres=line("chiffres",[Gr(pct(D.DAY_STATS.wr)),K(" de victoires hier, "),Gr(pct(D.WEEK.wr)),K(` sur ${D.WINDOW.days} jours. `+["Pas un coup de chance !","Quelle régularité !","Pas un feu de paille !","Les chiffres ne mentent pas !"][ix(2,4)])],
   (()=>{const h=environ(D.DAY_STATS.wr),w=environ(D.WEEK.wr),n=D.WINDOW.days,g=Math.round(D.WEEK.games/100)*100;
    return pick(2,[`${h} de victoires hier. Et ${w} sur ${n} jours, sur près de ${g} parties. Ce n'est pas un coup de chance !`,
@@ -403,6 +410,7 @@ Lg.outro=line("outro",[[K("Copie-la, teste-la, et "),Y("dis-moi ton score"),K(" 
     "Allez, tout le monde au vestiaire ! Tu la testes, et tu me racontes en commentaire. À demain pour une nouvelle compo !",
     "Fin de l'entraînement ! Copie la compo, va gagner, et viens me donner ton score en commentaire. À demain !",
     "Coup de sifflet final ! Ton score en commentaire, et rendez-vous demain pour la prochaine compo. Salut !"]));
+for(const l of LINES) if(l.id==="compo"||l.id==="outro") l.energie=.7;   // un peu d'élan (D164)
 window.LINES=LINES;
 
 // ---- Déroulé : chaque scène dure au moins le temps de sa réplique ----
