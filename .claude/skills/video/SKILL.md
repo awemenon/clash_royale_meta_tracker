@@ -7,10 +7,10 @@ argument-hint: "deck <AAAA-MM-JJ> | top10 <AAAA-MM-JJ> | labo <dimanche> | flash
 Consigne : **$ARGUMENTS**
 
 Les deux émissions sont décrites dans `docs/studio/DECISIONS.md` (D119). Tout chiffre vient du code (pilier P2) :
-`motion/top10/jour.py` et `motion/bourse/semaine.py` lisent `data/snapshots/` ; les pages ne font que mettre en scène.
+`motion/top10/court.py` (appuyé sur `jour.py`) et `motion/bourse/semaine.py` lisent `data/snapshots/` ; les pages ne font que mettre en scène.
 
 ## 1. Vérifier que les données existent
-- **Top 10 du jour <J>** : `data/snapshots/<J>.json` et `<J−1>.json`. Jour de changement de saison (premier lundi, invalide) : sur demande de l'humain seulement, `--fin-de-saison` (D151, tranche 0 h – 8 h). Le script refuse une journée non certifiée,
+- **Top 10 du jour <J>** : `data/snapshots/<J>.json` et `<J−1>.json`. Jour de changement de saison (premier lundi, invalide) : sur demande de l'humain seulement, `motion/fabriquer.sh top10-long <J> --fin-de-saison` (D151, tranche 0 h – 8 h, ancien format long). Le script refuse une journée non certifiée,
   invalide ou partielle : dans ce cas, ne pas forcer, prévenir l'humain.
 - **Labo <dimanche>** : snapshots du samedi et du dimanche, tous deux certifiés ; familles dans
   `motion/labo/familles.json` (choix éditorial D121, modifiable).
@@ -56,7 +56,7 @@ Le script écrit `motion/<top10|bourse>/apercu_<J>.jpg` (une image par scène ; 
 
 ## 3. Rendu (≈ 3 min), puis contrôle
 ```
-motion/fabriquer.sh top10 <J>        # → motion/top10/top10_du_jour_<J>.mp4 (≈ 110 s, avec la voix de la Biche)
+motion/fabriquer.sh top10 <J>        # → motion/top10/top10_du_jour_<J>.mp4 (format court D165, ≈ 90 s, voix de la Biche)
 #   voix de la Biche = voix clonée (D161) si ../voix-coach/biche/reference.wav est là (dépôt privé à ajouter), sinon Piper
 motion/fabriquer.sh flash <J> ...    # → motion/bourse/flash_bourse_<J>.mp4 (≈ 95 s)
 motion/fabriquer.sh labo <dimanche>  # → motion/labo/labo_demolition_<dimanche>.mp4 (≈ 65 s)
@@ -64,8 +64,9 @@ motion/fabriquer.sh curios <J>       # → motion/curios/bizarreries_<J>.mp4 (�
 motion/fabriquer.sh docteur <J>      # → motion/docteur/diagnostic_dr_moustache_<J>.mp4 (≈ 93 s)
 ```
 Extraire 3 ou 4 images (`ffmpeg -ss <t> -i <mp4> -frames:v 1 ...`) et les regarder : générique, une carte, classement.
-Son (D164) : la sortie de `voix.py` ne doit contenir ni « SON : grondement effacé » ni « ATTENTION » ; sinon, écouter la
-réplique citée (ou relancer le rendu : nouveau tirage). La règle (`motion/son.py`) s'applique seule à toutes les voix.
+Son (D164, D165) : la règle (`motion/son.py`) s'applique seule à toutes les voix : nouveau tirage si grondement ou fin coupée,
+puis grondement et bruit isolé dans une pause rendus muets. « SON : bruit dans une pause effacé » sur quelques centièmes
+de seconde (clic) est normal ; « grondement effacé » ou « ATTENTION » : écouter la réplique citée, ou relancer le rendu.
 
 ## 4. Livrer
 - Commiter le `.js` de données et le `.mp4` (pas l'aperçu), message `motion/<top10|bourse>: vidéo du <J>`. Top 10 et Labo : commiter aussi `voix_<J>.js`.
@@ -77,8 +78,8 @@ réplique citée (ou relancer le rendu : nouveau tirage). La règle (`motion/son
 ## Fichiers
 | Rôle | Top 10 du jour | Flash Bourse | Labo de Démolition |
 |---|---|---|---|
-| Données | `motion/top10/jour.py` → `jour_<J>.js` | `motion/bourse/semaine.py` → `semaine_<J>.js` | `motion/labo/weekend.py` → `weekend_<dim>.js` |
-| Mise en scène | `motion/top10/journal.html?d=<J>` | `motion/bourse/flash.html?d=<J>` | `motion/labo/labo.html?d=<dim>` |
+| Données | `motion/top10/court.py` → `jour_<J>.js` | `motion/bourse/semaine.py` → `semaine_<J>.js` | `motion/labo/weekend.py` → `weekend_<dim>.js` |
+| Mise en scène | `motion/top10/court.html?d=<J>` (format court, D165 ; ancien : `journal.html`) | `motion/bourse/flash.html?d=<J>` | `motion/labo/labo.html?d=<dim>` |
 | Bande-son | `motion/top10/audio.py` | `motion/bourse/audio.py` | `motion/labo/audio.py` |
 | Art | `motion/top10/art/` (Biche, studio) | `motion/bourse/art/` (Taureau, Ours, salle des marchés) | `motion/labo/art/` (Tigre, chantier) |
 | Communs | `motion/fabriquer.sh`, `motion/outils.js` (aperçu, timeline), `motion/portrait/render.js` (rendu), `motion/portrait/img/` (cartes), `motion/cartes.json` (noms FR, types) |

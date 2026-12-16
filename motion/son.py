@@ -53,3 +53,34 @@ def efface(a, sr, ilots, fondu=0.02):
         g[max(0, i - m):i] = np.minimum(g[max(0, i - m):i], np.linspace(1, 0, i - max(0, i - m)))
         g[j:j + m] = np.minimum(g[j:j + m], np.linspace(0, 1, len(g[j:j + m])))
     return (a * g).astype(a.dtype)
+
+
+def bruits_isoles(a, sr, pas=0.02, silence=0.15):
+    """Bruits dans les pauses (D165) : îlot sonore entouré de silences (≥ 0,15 s de chaque côté, ou au bord de la réplique)
+    sans aucune voix voisée (moins de 40 ms de hauteur détectée) : souffle, clic, murmure, pas un mot.
+    Un mot a toujours une voyelle, donc de la hauteur ; une consonne sourde (« s », « t ») colle à un mot, elle n'est pas isolée.
+    Renvoie [(début s, fin s)]. Demande parselmouth (environnement principal, motion/voix.py)."""
+    import parselmouth
+    a = np.asarray(a, float).reshape(-1)
+    if np.abs(a).max() > 1.5: a = a / 32768
+    n = int(pas * sr); r = np.array([np.sqrt((a[i:i + n] ** 2).mean()) for i in range(0, len(a) - n + 1, n)])
+    if not len(r): return []
+    parle = r[r > .01 * np.abs(a).max()]; med = np.median(parle) if len(parle) else 1.0
+    sonore = r > .06 * med
+    p = parselmouth.Sound(a, sr).to_pitch(0.01, 75, 500); ts = p.xs(); f0 = p.selected_array["frequency"]
+    out, i = [], 0
+    while i < len(sonore):
+        if not sonore[i]: i += 1; continue
+        j = i
+        while j < len(sonore) and sonore[j]: j += 1
+        k = i
+        while k > 0 and not sonore[k - 1]: k -= 1
+        av = (i - k) * pas
+        k = j
+        while k < len(sonore) and not sonore[k]: k += 1
+        ap = (k - j) * pas
+        isole = (av >= silence or i == 0) and (ap >= silence or j == len(sonore)) and not (i == 0 and j == len(sonore))
+        t0, t1 = i * pas, j * pas; m = (ts >= t0) & (ts < t1)
+        if isole and (f0[m] > 0).sum() * 0.01 < 0.04: out.append((round(t0, 2), round(t1, 2)))
+        i = j
+    return out

@@ -1,18 +1,18 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>Le Top 10 du jour — essai format court</title>
+<html><head><meta charset="utf-8"><title>Le Top 10 du jour</title>
 <style>html,body{margin:0;background:#0d1a2e;overflow:hidden}canvas{display:block}</style>
 </head><body><canvas id="c" width="1080" height="1920"></canvas>
 <script>
 // Date des données : ?d=AAAA-MM-JJ (défaut : 2026-11-28) ; charge jour_<date>.js produit par le script de données.
 window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-11-28";
-document.write('<script src="essai_'+window.DATE+'.js"><\/script><script src="voix_essai_'+window.DATE+'.js"><\/script>');
+document.write('<script src="jour_'+window.DATE+'.js"><\/script><script src="voix_'+window.DATE+'.js"><\/script>');
 </script>
 <script>
-// ESSAI (pas encore une décision) : format court du Top 10 du jour, copie de journal.html avec
+// Format court du Top 10 du jour (essai du 14/12, adopté : D165), dérivé de journal.html avec
 //  1. une accroche d'ouverture (le fait du jour, choisi par règle fixe) avant le générique ;
 //  2. les places 10 → 6 en une seule scène, détail seulement pour le top 5 ; résumé final remplacé par sorties + question ;
-//  3. les séries (jours de suite au même rang), calculées par motion/top10/essai.py ;
-//  4. le n°1 selon le niveau (Top 100 / 500 / 1000, essai.py) ; la plus grosse hausse hors Top 10 (essai.py) ; fin : sorties + « nouveau format, vous préférez ? » ; au moins 60 s.
+//  3. les séries (jours de suite au même rang), calculées par motion/top10/court.py ;
+//  4. le n°1 selon le niveau (Top 100 / 500 / 1000, court.py) ; la plus grosse hausse hors Top 10 (court.py) ; fin : sorties + rendez-vous du lendemain ; au moins 60 s.
 // « Le Top 10 du jour » : le Top 10 quotidien en plateau, présenté par la Biche.
 // Données : window.JOUR, produit par motion/top10/jour.py (aucun chiffre calculé ici hors verdicts de Wilson, P2).
 // L'écran du plateau reprend la charte néon du Top 10 portrait (Inter Display, or, couleurs de rareté) ;
@@ -415,7 +415,7 @@ function dit(c){const rm=c.v.rank,pl=plur(c.name),n=c.name,V=(a,b)=>pl?b:a,r=c.r
   if(c.v.usage!=="flat") return `${n} ne ${V("bouge","bougent")} pas ! Par contre, ${sa} part des decks ${c.v.usage==="up"?"monte":"baisse"} un peu.`;
   return pick([`${n} ${V("reste","restent")} ${r}e ! Avec ${environ(c.usage)} des decks.`,`Toujours ${r}e pour ${n} ! Avec ${environ(c.usage)} des decks.`],r);}
 
-// ---- ESSAI : séries (motion/top10/essai.py) ----
+// ---- séries (motion/top10/court.py) ----
 // Pastille dorée « 3E JOUR » quand une carte du top 5 garde son rang depuis au moins 2 jours valides.
 function serieLabel(c){const n=c.serie&&c.serie.rang;if(!(c.rank<=5&&n>=2))return null;return c.rank===1?`EN TÊTE · ${n}E JOUR`:`N°${c.rank} · ${n}E JOUR`;}
 function seriePill(lab,x,cy,a){if(a<=0)return;const fs=24,w=mw(lab,fs,800)+36,h=44;
@@ -426,12 +426,12 @@ const serieDit=c=>{const s_=c.serie;if(!(c.rank===1&&s_&&s_.rang>=2))return "";
   return ` ${s_.rang}e jour d'affilée en tête`+(s_.debut_rang?", depuis le début de la saison !":" !");};
 
 // Écart d'usage dit à voix haute : « presque 4 points », « un peu plus de 2 points », « moins d'un point »
-const ptsDit=d=>{const v=Math.abs(d)*100,f_=Math.floor(v);return v<1?"moins d'un point":v-f_<.5?`un peu plus de ${f_} point${f_>1?"s":""}`:`presque ${f_+1} points`;};
-// ---- ESSAI : le fait du jour (règle fixe, dans l'ordre) ----
+const ptsDit=d=>{const v=Math.abs(d)*100,f_=Math.floor(v);return v<1?"moins d'un point":v-f_<.5?(f_===1?"un peu plus d'un point":`un peu plus de ${f_} points`):`presque ${f_+1} points`;};
+// ---- le fait du jour (règle fixe, dans l'ordre) ----
 // 1. nouveau n°1 ; 2. entrée la mieux classée ; 3. plus forte variation d'usage hors marge ; 4. le n°1 qui garde la tête.
 const ENT=CARDS.filter(c=>c.v.rank.kind==="new").sort((a,b)=>a.rank-b.rank);
 const MV=CARDS.filter(c=>c.v.usage!=="flat").sort((a,b)=>Math.abs(b.usage-b.prev.usage)-Math.abs(a.usage-a.prev.usage));
-// 0. carte mystère : le n°1 du Top 1000 est aussi n°1 du Top 100, et nettement plus joué en haut (essai.py) ; révélée au n°1.
+// 0. carte mystère : le n°1 du Top 1000 est aussi n°1 du Top 100, et nettement plus joué en haut (court.py) ; révélée au n°1.
 const NV=J.NIVEAUX, MYST=!!(NV&&NV["100"].rank===1&&NV.verdict_100==="up");
 const HOOK=MYST?{c:CARDS[0],k:"mystere"}:CARDS[0].v.rank.kind!=="flat"?{c:CARDS[0],k:"tete"}:ENT.length?{c:ENT[0],k:"entree"}:MV.length?{c:MV[0],k:MV[0].v.usage}:{c:CARDS[0],k:"garde"};
 
@@ -442,14 +442,14 @@ const L={}, OUTS=J.OUT_OF_TOP||[];
     `Dans Clash Royale, une carte écrase complètement le Top 100 ! Elle est dans ${environ(NV["100"].usage)} des decks... Mais laquelle ? Réponse au moment du numéro un !`)
   :HOOK.k==="tete"?line("accroche",[Au(n),K(V(" prend"," prennent")+" la tête du Top 10 !")],`Nouveau numéro un ! ${n} ${V("prend","prennent")} la tête du Top 10 !`)
   :HOOK.k==="entree"?line("accroche",[Au(n),K(V(" débarque"," débarquent")+" dans le Top 10, directement "),Au(`n°${c.rank}`),K(" !")],
-    `Grosse surprise ! ${n} ${V("débarque","débarquent")} dans le Top 10, directement ${c.rank}e ! Avec ${ptsDit(c.usage-c.prev.usage)} de plus en un jour.`)
+    `Grosse surprise ! ${n} ${V("débarque","débarquent")} dans le Top 10, directement ${c.rank}e ! ${V("Sa","Leur")} part des decks gagne ${ptsDit(c.usage-c.prev.usage)} en un jour.`)
   :HOOK.k==="up"?line("accroche",[Au(n),K(" : "),Gd(dpt(c.usage-c.prev.usage)),K(" en un jour !")],`${n} ${V("explose","explosent")} ! Près de ${pts} points de decks en plus, en un seul jour !`)
   :HOOK.k==="down"?line("accroche",[Au(n),K(" : "),Rd(dpt(c.usage-c.prev.usage)),K(" en un jour !")],`Coup dur pour ${n} ! Près de ${pts} points de decks en moins, en un seul jour !`)
   :line("accroche",[Au(n),K(V(" tient"," tiennent")+" toujours la tête !")],`${n} ${V("tient","tiennent")} toujours la tête du Top 10 !`+serieDit(c));}
 {const R=CARDS.slice(5).reverse(), E=R.filter(c=>c.v.rank.kind==="new"), U=R.filter(c=>c.v.rank.kind==="up"), Dn=R.filter(c=>c.v.rank.kind==="down");
  const et=a=>a.length>1?a.slice(0,-1).join(", ")+" et "+a[a.length-1]:a[0], nb=["","une","deux","trois","quatre","cinq"];
  const nm=a=>a.map(c=>c.name), seg=[K("De la 10e à la 6e place : ")], say=["De la 10e à la 6e place :"];
- if(E.length){seg.push(Gd(`${E.length} entrée${E.length>1?"s":""}`),K(" ("+et(E.map(c=>`${c.name} ${dpt(c.usage-c.prev.usage)}`))+")"));say.push(`${nb[E.length]} entrée${E.length>1?"s":""} ! `+E.map(c=>`${c.name}, avec ${ptsDit(c.usage-c.prev.usage)} de plus`).join(", et ")+".");}
+ if(E.length){seg.push(Gd(`${E.length} entrée${E.length>1?"s":""}`),K(" ("+et(E.map(c=>`${c.name} ${dpt(c.usage-c.prev.usage)}`))+")"));say.push(`${nb[E.length]} entrée${E.length>1?"s":""} ! `+E.map(c=>`${c.name}, qui gagne ${ptsDit(c.usage-c.prev.usage)}`).join(", et ")+".");}
  if(U.length){seg.push(K(E.length?", ":""),Gd(`${U.length} en hausse`));say.push(`${et(nm(U))} ${U.length>1||plur(U[0].name)?"montent":"monte"}.`);}
  if(Dn.length){seg.push(K(E.length||U.length?", ":""),Rd(`${Dn.length} en baisse`));say.push(`${et(nm(Dn))} ${Dn.length>1||plur(Dn[0].name)?"reculent":"recule"}.`);}
  const F=R.length-E.length-U.length-Dn.length;
@@ -459,8 +459,8 @@ const L={}, OUTS=J.OUT_OF_TOP||[];
 for(let r=5;r>=1;r--){const c=CARDS[r-1];L["card"+r]=MYST&&r===1?line("card1",[K("La carte mystère ? "),Au(c.name),K(" !")],
   `Et la carte mystère, c'est elle ! ${c.name}, numéro un du Top 10 !`+serieDit(c)):line("card"+r,quote(c),
   r===1&&serieDit(c)&&c.v.rank.kind==="flat"?`Et qui garde la couronne ? ${c.name}, encore et toujours !`+serieDit(c):dit(c)+serieDit(c));}
-L.fin=line("fin",(OUTS.length?[K(OUTS.length>1?"Sortent : ":"Sort : "),Rd(OUTS.map(o=>o.name).join(", ")),K(". ")]:[K("Aucune sortie. ")]).concat([Au("Nouveau format"),K(" : vous préférez ? Dites-le en commentaire !")]),
-  (OUTS.length?`Côté sorties, on dit au revoir à ${OUTS.map(o=>o.name).join(" et à ")} ! `:"Personne ne quitte le Top 10 aujourd'hui ! ")+"Au fait, c'est un nouveau format ! Vous préférez ? Dites-le en commentaire !");
+L.fin=line("fin",(OUTS.length?[K(OUTS.length>1?"Sortent : ":"Sort : "),Rd(OUTS.map(o=>o.name).join(", ")),K(". ")]:[K("Aucune sortie. ")]).concat([K("À "),Au("demain"),K(" pour un nouveau Top 10 !")]),
+  (OUTS.length?`Côté sorties, on dit au revoir à ${OUTS.map(o=>o.name).join(" et à ")} ! `:"Personne ne quitte le Top 10 aujourd'hui ! ")+"C'est tout pour aujourd'hui ! On se retrouve demain pour un nouveau Top 10. Salut !");
 if(NV){const c=CARDS[0],n=c.name,pl=plur(n),V=(a,b)=>pl?b:a,u100=NV["100"].usage,k=NV.verdict_100;
  L.niveaux=line("niveaux",k==="up"?[K("Top 100 : "),Au(pct(u100)),K(" des decks ! Plus on monte, plus "),Au(n),K(V(" domine."," dominent."))]
    :k==="down"?[K("Top 100 : "),Au(pct(u100)),K(" des decks. Les 100 meilleurs en jouent "),Rd("moins"),K(".")]
@@ -476,7 +476,7 @@ if(HS){const n=HS.name,pl=plur(n),V=(a,b)=>pl?b:a,r0=Math.round(HS.prev_usage*10
 window.LINES=LINES;
 const CARD_SAY=1.2, ROW_T=.75, INTRO_SAY=1.1;   // INTRO_SAY : sceneIntro reste dessinée derrière le générique
 
-// ---- ESSAI : scènes ----
+// ---- scènes ----
 // Titre « CLASH ROYALE » sur une ligne, même style que le générique (argent + or, contour épais ; ni logo ni blason officiels)
 function titreCR(x,y,size,a=1){if(a<=0)return;g.save();g.globalAlpha*=a;g.translate(x,y);
   const word=(t,dx,c0,c1,c2)=>{g.font=`900 ${size}px "Inter Display", Inter`;g.textAlign="left";g.lineJoin="round";
@@ -609,7 +609,7 @@ function sceneFin(u,D,T){
   const f=p(u,D-.7,D);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
 }
 
-// ---- Déroulé (ESSAI) : accroche → générique court → places 10-6 → top 5 → sorties + question ----
+// ---- Déroulé : accroche → générique court → places 10-6 → top 5 → sorties + à demain ----
 const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
 const VOICE=[];const say=(id,u0)=>VOICE.push({id,t:T0+u0});
 say("accroche",.2);add(sceneAccroche,Math.max(3.5,.2+vd("accroche")+.7));

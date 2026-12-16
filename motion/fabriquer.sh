@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fabrique une vidéo du projet à partir des snapshots (méthode : .claude/skills/video/SKILL.md).
-#   motion/fabriquer.sh top10 <AAAA-MM-JJ> [--apercu] [--fin-de-saison]     « Le Top 10 du jour » (la Biche) ; --fin-de-saison : D151
-#   motion/fabriquer.sh essai <AAAA-MM-JJ> [--apercu]                     ESSAI de format court du Top 10 (accroche, 10→6 groupés, séries)
+#   motion/fabriquer.sh top10 <AAAA-MM-JJ> [--apercu]                     « Le Top 10 du jour » (la Biche), format court (D165)
+#   motion/fabriquer.sh top10-long <AAAA-MM-JJ> [--apercu] [--fin-de-saison]  ancien format long du Top 10 (avant D165)
 #   motion/fabriquer.sh flash <AAAA-MM-JJ> [--apercu] [--a-suivre ID,ID]    « Flash Bourse du Méta » (semaine finissant ce jour)
 #   motion/fabriquer.sh labo <dimanche AAAA-MM-JJ> [--apercu]               « Le Labo de Démolition » (week-end samedi + dimanche)
 #   motion/fabriquer.sh curios <AAAA-MM-JJ> [--apercu] [--evo ID]                    « Les Bizarreries du mois » (mois de jeu jusqu'à ce jour)
@@ -18,10 +18,10 @@ APERCU=0; A_SUIVRE=""; EVO=""; FIN=""; ENREG=""; PSEUDO=""
 while [ $# -gt 0 ]; do case "$1" in --apercu) APERCU=1;; --a-suivre) A_SUIVRE="$2"; shift;; --evo) EVO="$2"; shift;; --fin-de-saison) FIN="--fin-de-saison";; --enregistrer) ENREG="--enregistrer";; --pseudo) PSEUDO="$2"; shift;; *) echo "option inconnue : $1"; exit 2;; esac; shift; done
 TMP=$(mktemp -d)
 case "$EMISSION" in
-  top10) DIR=motion/top10; PAGE=journal.html; DATA=$DIR/jour_$D.js; OUT=$DIR/top10_du_jour_$D.mp4
+  top10) DIR=motion/top10; PAGE=court.html; DATA=$DIR/jour_$D.js; OUT=$DIR/top10_du_jour_$D.mp4   # format court (D165)
+         python3 -I motion/top10/court.py "$D" > "$DATA";;
+  top10-long) DIR=motion/top10; PAGE=journal.html; DATA=$DIR/jour_$D.js; OUT=$DIR/top10_du_jour_$D.mp4   # ancien format (fin de saison, D151)
          python3 -I motion/top10/jour.py "$D" $FIN > "$DATA";;
-  essai) DIR=motion/top10; PAGE=essai.html; DATA=$DIR/essai_$D.js; OUT=$DIR/essai_top10_$D.mp4   # ESSAI format court du Top 10 (pas une décision)
-         python3 -I motion/top10/essai.py "$D" > "$DATA";;
   flash) DIR=motion/bourse; PAGE=flash.html; DATA=$DIR/semaine_$D.js; OUT=$DIR/flash_bourse_$D.mp4
          python3 -I motion/bourse/semaine.py "$D" --js ${A_SUIVRE:+--a-suivre "$A_SUIVRE"} > "$DATA";;
   labo)  DIR=motion/labo; PAGE=labo.html; DATA=$DIR/weekend_$D.js; OUT=$DIR/labo_demolition_$D.mp4
@@ -36,7 +36,7 @@ case "$EMISSION" in
          python3 -I motion/docteur/diagnostic.py "$D" > "$DATA";;
   pionniers) DIR=motion/pionniers; PAGE=pionniers.html; DATA=$DIR/jour_$D.js; OUT=$DIR/pionniers_$D.mp4
          python3 -I motion/pionniers/jour.py "$D" > "$DATA";;
-  *) echo "émission inconnue : $EMISSION (top10 | flash | labo | curios | docteur | pionniers | deck | marathon)"; exit 2;;
+  *) echo "émission inconnue : $EMISSION (top10 | top10-long | flash | labo | curios | docteur | pionniers | deck | marathon)"; exit 2;;
 esac
 echo "données : $DATA"
 # Contrôles : illustration présente pour chaque carte, nom français connu (sinon nom anglais de l'API à l'écran)
@@ -69,15 +69,15 @@ if en: print('ATTENTION nom français inconnu (ajouter dans motion/cartes.json) 
 if bad: print('ERREUR illustration manquante dans motion/portrait/img/ :',', '.join(bad)); sys.exit(1)
 PY
 # Voix (D133, D149) : les répliques de la page sont lues par motion/voix.py (Top 10, Labo, Pionniers)
-VOIXJS=$DIR/voix_$D.js; [ "$EMISSION" = marathon ] && VOIXJS=$DIR/voix_marathon_$D.js; [ "$EMISSION" = essai ] && VOIXJS=$DIR/voix_essai_$D.js
-if [ "$EMISSION" = top10 ] || [ "$EMISSION" = essai ] || [ "$EMISSION" = labo ] || [ "$EMISSION" = pionniers ] || [ "$EMISSION" = deck ] || [ "$EMISSION" = marathon ]; then
+VOIXJS=$DIR/voix_$D.js; [ "$EMISSION" = marathon ] && VOIXJS=$DIR/voix_marathon_$D.js; 
+if [ "$EMISSION" = top10 ] || [ "$EMISSION" = top10-long ] || [ "$EMISSION" = labo ] || [ "$EMISSION" = pionniers ] || [ "$EMISSION" = deck ] || [ "$EMISSION" = marathon ]; then
   echo "window.VOIX = null;" > "$VOIXJS"
   node motion/outils.js lignes "$DIR/$PAGE?d=$D" > "$TMP/lignes.json"
   python3 -c "import piper, parselmouth" 2>/dev/null || pip install -q piper-tts praat-parselmouth   # parselmouth : relief (désactivé, D137)
   # Voix clonées du Coach (D157) et de la Biche (D161) : si la référence privée (dépôt awemenon/voix-coach à côté de celui-ci)
   # est là, environnement Python séparé pour Chatterbox (~6 Go, hors du dépôt), installé une fois par machine.
   CLONE_PY=${VOIX_CLONE_PY:-$HOME/.cache/voix-clone/bin/python}
-  REF=; case $EMISSION in deck|marathon) REF=../voix-coach/reference.wav;; top10|essai) REF=../voix-coach/biche/reference.wav;; esac
+  REF=; case $EMISSION in deck|marathon) REF=../voix-coach/reference.wav;; top10|top10-long) REF=../voix-coach/biche/reference.wav;; esac
   if [ -n "$REF" ] && [ -f "$REF" ] && [ ! -x "$CLONE_PY" ]; then
     PYV=$(command -v python3.11 || command -v python3.12); echo "installation de la voix clonée ($PYV, ~6 Go, quelques minutes)"
     "$PYV" -m venv "$(dirname "$(dirname "$CLONE_PY")")" && "$CLONE_PY" -m pip install -q chatterbox-tts num2words

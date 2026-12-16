@@ -173,11 +173,16 @@ def clones(lignes, dossier):
     return out
 
 def propre(a, sr, ident):
-    """Règle du son (D164), pour toute réplique : grondement grave restant (< 80 Hz) rendu muet, puis passe-haut à 70 Hz."""
+    """Règle du son (D164, D165), pour toute réplique : grondement grave restant (< 80 Hz) et bruit isolé dans une pause
+    (sans voix voisée) rendus muets, puis passe-haut à 70 Hz."""
     g = son.grondements(a, sr)
     if g:
         a = son.efface(a, sr, [(max(0, t0 - .1), t1 + .1) for t0, t1 in g])
         print(f"{ident:>10} SON : grondement effacé {g}", file=sys.stderr)
+    b = son.bruits_isoles(a, sr)                                   # bruit dans une pause (D165)
+    if b:
+        a = son.efface(a, sr, [(max(0, t0 - .02), t1 + .02) for t0, t1 in b])
+        print(f"{ident:>10} SON : bruit dans une pause effacé {b}", file=sys.stderr)
     return son.passe_haut(a, sr)
 
 def main():

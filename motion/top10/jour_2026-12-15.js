@@ -35,6 +35,12 @@ window.JOUR = {
     "app": 4849.335585,
     "evo": 0.972219,
     "hero": 0.0
+   },
+   "serie": {
+    "top10": 5,
+    "rang": 5,
+    "debut_top10": true,
+    "debut_rang": true
    }
   },
   {
@@ -60,6 +66,12 @@ window.JOUR = {
     "app": 4341.021138,
     "evo": 0.11448,
     "hero": 0.0
+   },
+   "serie": {
+    "top10": 5,
+    "rang": 5,
+    "debut_top10": true,
+    "debut_rang": true
    }
   },
   {
@@ -85,6 +97,12 @@ window.JOUR = {
     "app": 3070.915836,
     "evo": 0.0,
     "hero": 0.040196
+   },
+   "serie": {
+    "top10": 5,
+    "rang": 5,
+    "debut_top10": true,
+    "debut_rang": true
    }
   },
   {
@@ -110,6 +128,12 @@ window.JOUR = {
     "app": 2488.00609,
     "evo": 0.0,
     "hero": 0.0
+   },
+   "serie": {
+    "top10": 5,
+    "rang": 1,
+    "debut_top10": true,
+    "debut_rang": false
    }
   },
   {
@@ -135,6 +159,12 @@ window.JOUR = {
     "app": 2942.950064,
     "evo": 0.0,
     "hero": 0.0
+   },
+   "serie": {
+    "top10": 5,
+    "rang": 1,
+    "debut_top10": true,
+    "debut_rang": false
    }
   },
   {
@@ -160,6 +190,12 @@ window.JOUR = {
     "app": 2606.174874,
     "evo": 0.196453,
     "hero": 0.218001
+   },
+   "serie": {
+    "top10": 5,
+    "rang": 1,
+    "debut_top10": true,
+    "debut_rang": false
    }
   },
   {
@@ -185,6 +221,12 @@ window.JOUR = {
     "app": 2348.469216,
     "evo": 0.0,
     "hero": 0.0
+   },
+   "serie": {
+    "top10": 5,
+    "rang": 2,
+    "debut_top10": true,
+    "debut_rang": false
    }
   },
   {
@@ -210,6 +252,12 @@ window.JOUR = {
     "app": 2111.089832,
     "evo": 0.0,
     "hero": 0.0
+   },
+   "serie": {
+    "top10": 2,
+    "rang": 2,
+    "debut_top10": false,
+    "debut_rang": false
    }
   },
   {
@@ -235,6 +283,12 @@ window.JOUR = {
     "app": 1959.812039,
     "evo": 0.0,
     "hero": 0.0
+   },
+   "serie": {
+    "top10": 1,
+    "rang": 1,
+    "debut_top10": false,
+    "debut_rang": false
    }
   },
   {
@@ -260,6 +314,12 @@ window.JOUR = {
     "app": 1824.84438,
     "evo": 0.0,
     "hero": 0.0
+   },
+   "serie": {
+    "top10": 1,
+    "rang": 1,
+    "debut_top10": false,
+    "debut_rang": false
    }
   }
  ],
@@ -278,5 +338,37 @@ window.JOUR = {
    "prev_rank": 10,
    "usage": 0.175827
   }
- ]
+ ],
+ "HAUSSE": {
+  "id": 27000004,
+  "key": "bomb-tower",
+  "name": "Tour à bombes",
+  "name_fr": true,
+  "elixir": 4,
+  "rarity": "rare",
+  "type": "building",
+  "rank": 38,
+  "prev_rank": 68,
+  "usage": 0.066016,
+  "prev_usage": 0.037255
+ },
+ "NIVEAUX": {
+  "100": {
+   "usage": 0.676565,
+   "decks": 857.6,
+   "rank": 1
+  },
+  "500": {
+   "usage": 0.526549,
+   "decks": 5126.5,
+   "rank": 1
+  },
+  "1000": {
+   "usage": 0.450371,
+   "decks": 15321,
+   "rank": 1
+  },
+  "verdict_100": "up"
+ },
+ "FORMAT": "court"
 };

@@ -1,6 +1,6 @@
-"""ESSAI de format court du Top 10 du jour (accroche, places 10→6 en une scène, séries) — pas encore une décision.
+"""Données du Top 10 du jour, format court (accroche, places 10→6 en une scène, séries ; essai du 14/12 adopté, D165).
 
-`python motion/top10/essai.py 2026-12-13 > motion/top10/essai_2026-12-13.js` (chargé par essai.html)
+`python motion/top10/court.py 2026-12-13 > motion/top10/jour_2026-12-13.js` (chargé par court.html)
 
 Mêmes données que jour.py (fonction main, sortie reprise telle quelle), plus, par carte du Top 10 :
 - `serie.top10` : nombre de jours valides consécutifs (jour compris) où la carte est dans le Top 10 ;
@@ -114,7 +114,7 @@ def main(day):
                       "debut_top10": first and s["top10"] == days, "debut_rang": first and s["rang"] == days}
     data["HAUSSE"] = hausse(day, data["PREV"])
     data["NIVEAUX"] = niveaux(day, data["CARDS"][0]["id"])
-    data["ESSAI"] = True
+    data["FORMAT"] = "court"
     print("window.JOUR = " + json.dumps(data, ensure_ascii=False, indent=1) + ";")
 
 
