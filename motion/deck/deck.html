@@ -216,9 +216,10 @@ function sceneCompo(u,D_,T){
 function gauge(label,wr,sub,y,u,t0){
   const x0=SCR.x+50,w=SCR.w-100,a=p(u,t0,t0+.4);if(a<=0)return;
   chalk(label,x0,y,{size:34,weight:600,color:C.dim,spacing:4,alpha:a});
-  chalk(pct(wr),x0+w,y+4,{size:72,weight:700,color:C.grn,align:"right",alpha:a});
+  const col=wr>=.5?C.grn:C.red;   // sous 50 % : rouge (D166)
+  chalk(pct(wr),x0+w,y+4,{size:72,weight:700,color:col,align:"right",alpha:a});
   g.save();g.globalAlpha*=a;rr(x0,y+30,w,34,17);g.strokeStyle=C.chalk;g.lineWidth=3;g.stroke();
-  const k=eOut(p(u,t0+.2,t0+1.2));rr(x0+4,y+34,(w-8)*wr*k,26,13);g.fillStyle=C.grn+"cc";g.fill();
+  const k=eOut(p(u,t0+.2,t0+1.2));rr(x0+4,y+34,(w-8)*wr*k,26,13);g.fillStyle=col+"cc";g.fill();
   g.setLineDash([6,8]);g.beginPath();g.moveTo(x0+w*.5,y+20);g.lineTo(x0+w*.5,y+74);g.strokeStyle=C.chalk;g.stroke();g.setLineDash([]);g.restore();
   text("50 %",x0+w*.5,y+98,{size:20,weight:500,color:C.dim,font:F.mono,align:"center",alpha:a});
   chalk(sub,x0,y+132,{size:26,weight:500,color:C.chalk,font:F.mono,alpha:p(u,t0+.4,t0+.8),maxW:w});}
@@ -231,7 +232,7 @@ function sceneChiffres(u,D_,T){
   bug(T);
   coach(T,u,spk("chiffres",CHIF_SAY,u,u>CHIF_SAY&&u<D_-1),["lit",.1,CHIF_SAY-.1]);
   BUB(Lg.chiffres,p(u,CHIF_SAY,CHIF_SAY+.3));
-  lowerThird("LES CHIFFRES","Ce n'est pas un coup de chance",`victoires sur ${D.WINDOW.days} jours : deck et variantes à une carte près`,p(u,.2,.7));
+  lowerThird("LES CHIFFRES",CHIF_TITRE,`victoires sur ${D.WINDOW.days} jours : deck et variantes à une carte près`,p(u,.2,.7));
 }
 // ---- 4. Qui le joue : pseudos (D153) ----
 function sceneJoueurs(u,D_,T){
@@ -364,20 +365,29 @@ Lg.compo=line("compo",EVOS.length?[OC,...EVOS.flatMap((c,i)=>[...(i?[K(" et ")]:
     `Sortez les crampons, voici l'équipe ! ${ev?ev+" évolués, ":""}${el} d'élixir de moyenne.`,
     `Feuille de match ! ${ev?ev+" en évolution, ":""}et ${el} d'élixir en moyenne.`,
     `Et voilà le travail ! Huit cartes, ${el} d'élixir de moyenne${ev?", avec "+ev+" en évolution":""}.`]);})());
-Lg.chiffres=line("chiffres",[Gr(pct(D.DAY_STATS.wr)),K(" de victoires hier, "),Gr(pct(D.WEEK.wr)),K(` sur ${D.WINDOW.days} jours. `+["Pas un coup de chance !","Quelle régularité !","Pas un feu de paille !","Les chiffres ne mentent pas !"][ix(2,4)])],
+// Chiffres (D166) : la conclusion suit le taux sur 7 jours ; « pas un coup de chance » seulement s'il gagne aussi sur la durée
+const SEMAINE=D.WEEK.wr>=.52?"solide":D.WEEK.wr>=.48?"serre":"faible";
+const CHIF_TITRE={solide:"Ce n'est pas un coup de chance",serre:"Hier, il était en forme",faible:"Un bon jour, pas encore une habitude"}[SEMAINE];
+Lg.chiffres=line("chiffres",[Gr(pct(D.DAY_STATS.wr)),K(" de victoires hier, "),(D.WEEK.wr>=.5?Gr:Rd)(pct(D.WEEK.wr)),K(` sur ${D.WINDOW.days} jours. `+(
+    SEMAINE==="solide"?["Pas un coup de chance !","Quelle régularité !","Pas un feu de paille !","Les chiffres ne mentent pas !"][ix(2,4)]
+    :SEMAINE==="serre"?"Plus serré sur la durée !":"À jouer avec prudence !"))],
   (()=>{const h=environ(D.DAY_STATS.wr),w=environ(D.WEEK.wr),n=D.WINDOW.days,g=Math.round(D.WEEK.games/100)*100;
+   if(SEMAINE==="serre") return pick(2,[`${h} de victoires hier ! Mais sur ${n} jours, c'est plus serré : ${w}, sur près de ${g} parties. Hier, il était en forme !`,
+    `Hier, ${h} de victoires. Sur ${n} jours, il tourne autour de la moitié : ${w}, sur près de ${g} parties. À toi de le faire gagner !`]);
+   if(SEMAINE==="faible") return `${h} de victoires hier. Attention quand même : sur ${n} jours, seulement ${w}, sur près de ${g} parties. Un bon jour, pas encore une habitude !`;
    return pick(2,[`${h} de victoires hier. Et ${w} sur ${n} jours, sur près de ${g} parties. Ce n'est pas un coup de chance !`,
     `Hier, ${h} de victoires. Sur ${n} jours et près de ${g} parties : ${w}. Ça, c'est de la régularité !`,
     `${h} de victoires hier, et ${w} sur ${n} jours, sur près de ${g} parties. Pas un feu de paille !`,
     `Le tableau d'affichage : ${h} de victoires hier, ${w} sur ${n} jours, près de ${g} parties. Les chiffres ne mentent pas !`]);})());
+const dire=s=>s.replace(/^[^A-Za-zÀ-ÿ0-9]+|[^A-Za-zÀ-ÿ0-9]+$/g,"");   // pseudo à l'oral : « -diego- » → « diego »
 {const j=D.JOUEURS[0];
  Lg.joueurs=line("joueurs",j?[K(`${D.DAY_STATS.players} joueurs l'ont lancé hier, dont `),Y(j.name),K(j.rank?`, ${j.rank}e mondial !`:" !")]
      :[K(`${D.DAY_STATS.players} joueurs du Top 1000 l'ont lancé hier !`)],
    (()=>{const P=D.DAY_STATS.players;
-    if(j&&dicible(j.name)){const r=j.rank?`, ${j.rank}e mondial`:"",b=`${j.wins} victoires pour ${j.losses} défaites`;
-     return pick(3,[`Hier, ${P} joueurs l'ont lancé. Dont ${j.name}${r} : ${b} !`,
-      `${P} joueurs sur le terrain hier. Mention spéciale à ${j.name}${r} : ${b} !`,
-      `Hier, ${P} joueurs l'ont essayé. Parmi eux, ${j.name}${r}, avec ${b} !`]);}
+    if(j&&dicible(j.name)&&dire(j.name)){const r=j.rank?`, ${j.rank}e mondial`:"",b=`${j.wins} victoires pour ${j.losses} défaites`,jn=dire(j.name);
+     return pick(3,[`Hier, ${P} joueurs l'ont lancé. Dont ${jn}${r} : ${b} !`,
+      `${P} joueurs sur le terrain hier. Mention spéciale à ${jn}${r} : ${b} !`,
+      `Hier, ${P} joueurs l'ont essayé. Parmi eux, ${jn}${r}, avec ${b} !`]);}
     return pick(3,[`Hier, ${P} joueurs du Top 1000 l'ont lancé !`,
       `Hier, ils étaient ${P} du Top 1000 à le sortir !`,
       `${P} joueurs du Top 1000 l'ont mis sur le terrain hier !`]);})());}

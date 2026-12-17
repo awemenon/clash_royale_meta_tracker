@@ -59,12 +59,17 @@ def cardinal(n):
     if d in (7, 9): return (DIZ[d - 1] if d == 7 else "quatre-vingt") + ("-et-" if n == 71 else "-") + cardinal(10 + u)
     if u == 0: return DIZ[d] + ("s" if d == 8 else "")
     return DIZ[d] + ("-et-un" if u == 1 and d != 8 else "-" + UNITES[u])
+def centaines(n):
+    """100 ≤ n < 1000 en lettres : 184 → « cent quatre-vingt-quatre », 300 → « trois cents » (pour les ordinaux)."""
+    h, r = divmod(n, 100)
+    return (cardinal(h) + " " if h > 1 else "") + "cent" + (" " + cardinal(r) if r else ("s" if h > 1 else ""))
+
 def ordinal(n):
     if n == 1: return "premier"
-    c = cardinal(n) if n < 100 else str(n)
+    c = cardinal(n) if n < 100 else centaines(n) if n < 1000 else str(n)
     if c.endswith("cinq"): return c + "uième"
     if c.endswith("neuf"): return c[:-1] + "vième"
-    if c.endswith("e") or c.endswith("vingts"): c = c[:-1]     # quatre → quatrième, quatre-vingts → quatre-vingtième (trois garde son s)
+    if c.endswith("e") or c.endswith("vingts") or c.endswith("cents"): c = c[:-1]     # quatre → quatrième, quatre-vingts → quatre-vingtième (trois garde son s)
     return c + "ième"
 
 def oral(s):
