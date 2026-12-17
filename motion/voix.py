@@ -75,6 +75,7 @@ def oral(s):
     s = re.sub(r"\bde (une?)\b", r"d'\1", s)                         # « recule de une place » → « recule d'une place »
     s = re.sub(r"n°\s*(\d+)", r"numéro \1", s)
     s = re.sub(r"\((\d+)(?:e|re)\)", lambda m: ", " + ordinal(int(m.group(1))) + ",", s)
+    s = re.sub(r"\b(\d+)(?:e|re)s\b", lambda m: ordinal(int(m.group(1))) + "s", s)   # accord : « Squelettes restent 2es » → deuxièmes
     s = re.sub(r"\b(\d+)(?:e|re)\b", lambda m: ordinal(int(m.group(1))), s)
     s = re.sub(r"(\d+(?:,\d+)?) pt\b", lambda m: m.group(1) + (" points" if float(m.group(1).replace(",", ".")) >= 2 else " point"), s)
     s = re.sub(r"(^|\s)\+(\d)", r"\1plus \2", s); s = re.sub(r"(^|\s)-(\d)", r"\1moins \2", s)

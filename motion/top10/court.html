@@ -413,7 +413,7 @@ function dit(c){const rm=c.v.rank,pl=plur(c.name),n=c.name,V=(a,b)=>pl?b:a,r=c.r
   if(rm.kind==="down") return pick([`Aïe ! ${n} ${V("recule","reculent")} de ${places(-rm.d)}, et ${V("se retrouve","se retrouvent")} ${r}e.`,
     `Petite baisse pour ${n}, qui ${V("perd","perdent")} ${places(-rm.d)}.`],r);
   if(c.v.usage!=="flat") return `${n} ne ${V("bouge","bougent")} pas ! Par contre, ${sa} part des decks ${c.v.usage==="up"?"monte":"baisse"} un peu.`;
-  return pick([`${n} ${V("reste","restent")} ${r}e ! Avec ${environ(c.usage)} des decks.`,`Toujours ${r}e pour ${n} ! Avec ${environ(c.usage)} des decks.`],r);}
+  return pick([`${n} ${V("reste","restent")} ${r}e${V("","s")} ! Avec ${environ(c.usage)} des decks.`,`Toujours ${r}e pour ${n} ! Avec ${environ(c.usage)} des decks.`],r);}
 
 // ---- séries (motion/top10/court.py) ----
 // Pastille dorée « 3E JOUR » quand une carte du top 5 garde son rang depuis au moins 2 jours valides.
