@@ -1,0 +1,381 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Le Diagnostic du Dr Moustache – spécial urgences</title>
+<style>html,body{margin:0;background:#0d1b22;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Date du patch : ?d=AAAA-MM-JJ (défaut : 2026-12-16) ; charge urgence_<date>.js (motion/docteur/urgence.py) et voix_urgence_<date>.js.
+window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-12-16";
+document.write('<script src="urgence_'+window.DATE+'.js"><\/script><script src="voix_urgence_'+window.DATE+'.js"><\/script>');
+</script>
+<script>
+// « Le Diagnostic du Dr Moustache – spécial urgences » (D168) : la Chatte examine un équilibrage d'urgence de Supercell.
+// Changements OFFICIELS (urgences/<date>.json, sourcés), stats avant / après du Top 1000 (window.URG, aucun chiffre
+// calculé ici, P2). Accroche avant le générique (D156, D165), voix clonée de la Chatte (motion/voix.py, voix « chatte »).
+// Mêmes décors, mêmes poses et même zone sûre TikTok que docteur.html. Rendu : motion/fabriquer.sh urgence <date> --apres <J>.
+
+const W=1080, H=1920, SAFE_B=1480, SAFE_R=920;
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+const C={ink:"#14303a",teal:"#1d9a92",tealD:"#0f5f5a",mint:"#9be7d8",paper:"#f7fbfa",dim:"rgba(232,246,243,.72)",
+  scr:"#0c1a21",nerf:"#ff5a5f",buff:"#35d07f",ecg:"#4dff9a",grid:"rgba(77,255,154,.12)",post:"#ffe98a",gold:"#ffd447"};
+const F={body:'Inter, sans-serif',disp:'"Inter Display", Inter, sans-serif'};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t, p=(t,a,b)=>clamp((t-a)/(b-a));
+const eOut=t=>1-Math.pow(1-t,3), eIO=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2, eBack=t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const fr=(x,d=1)=>x.toFixed(d).replace('.',',');
+const pct=(x,d=1)=>fr(x*100,d)+" %";
+const pts=x=>(x>=0?"+":"−")+fr(Math.abs(x*100))+" pt";
+const marge=c=>"±"+fr((c[1]-c[0])/2*100)+" pt";
+const MOIS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const dFR=d=>{const [y,m,j]=d.split('-');return `${+j} ${MOIS[+m-1]}`;};
+const nom=c=>c.name+(c.variante?` (${c.variante})`:"");
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function text(s,x,y,{size=40,weight=700,color=C.paper,align="left",base="alphabetic",font=F.body,alpha=1,maxW=0,spacing=0}={}){
+  g.save();g.globalAlpha*=alpha;if(spacing)g.letterSpacing=spacing+"px";g.font=`${weight} ${size}px ${font}`;
+  if(maxW){const w=g.measureText(s).width;if(w>maxW){size*=maxW/w;g.font=`${weight} ${size}px ${font}`;}}
+  g.fillStyle=color;g.textAlign=align;g.textBaseline=base;g.fillText(s,x,y);g.restore();}
+function mw(s,size,weight,font=F.body){g.save();g.font=`${weight} ${size}px ${font}`;const w=g.measureText(s).width;g.restore();return w;}
+
+const IMG={};
+const load=(k,src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error(src));im.src=src;});
+const POSES=["neutre","parle","cligne","clin","salut1","salut2","tampon","tampon_frappe","serieuse","ecoute","satisfaite","surprise","bloc_neutre","bloc_parle"];
+
+// ---- Repère « Clash Royale » dès la 1re image (D124) ----
+function crTitle(cx,y,u,scale=1){
+  const ck=lerp(1.12,1,eOut(p(u,0,.4)))*scale;g.save();g.translate(cx,y);g.scale(ck,ck);g.rotate(-.02);
+  const word=(t,yy,size,c0,c1,c2)=>{g.font=`900 ${size}px "Inter Display", Inter`;g.textAlign="center";g.lineJoin="round";
+    g.lineWidth=size*.28;g.strokeStyle="#1d1a2e";g.strokeText(t,0,yy+size*.06);g.lineWidth=size*.2;g.strokeStyle="#2b2236";g.strokeText(t,0,yy);
+    const top=yy-size*.74,gr=g.createLinearGradient(0,top,0,yy);gr.addColorStop(0,c0);gr.addColorStop(.42,c1);gr.addColorStop(.46,c2);gr.addColorStop(1,c1);
+    g.fillStyle=gr;g.fillText(t,0,yy);g.lineWidth=size*.035;g.strokeStyle="rgba(255,255,255,.55)";g.save();g.beginPath();g.rect(-W,top-10,2*W,size*.22);g.clip();g.strokeText(t,0,yy);g.restore();};
+  word("CLASH",-40,104,"#ffffff","#e4e7ee","#a7adbb");word("ROYALE",65,120,"#fff1a8","#ffcc33","#e08a0c");g.restore();}
+function crFan(keys,cx,cy,u,ch=230){
+  const sp=lerp(.55,1,eOut(p(u,0,.6))),cw=ch*285/420,off=[0,-1,1,-2,2,-3].slice(0,keys.length);
+  off.map((o,i)=>[Math.abs(o),i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{const o=off[i];g.save();g.translate(cx+o*ch*.55*sp,cy+Math.abs(o)*ch*.09*sp);g.rotate(o*.15*sp);
+    g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=18;g.drawImage(IMG["card_"+keys[i]],-cw/2,-ch/2,cw,ch);g.restore();});}
+
+// ---- Deux décors : le cabinet (buffs, ordonnance) et le bloc opératoire (nerfs) ----
+const SETS={cabinet:{scr:{x:184,y:364,w:712,h:486},glow:[{x:540,y:150,r:260,c:"255,214,140",f:0}]},
+  bloc:{scr:{x:100,y:342,w:880,h:526},glow:[{x:540,y:150,r:330,c:"190,240,255",f:.8},{x:960,y:985,r:90,c:"77,255,154",f:6}]}};
+let SCR=SETS.cabinet.scr;
+function set(name,T){const S=SETS[name];SCR=S.scr;g.drawImage(IMG[name],0,0,W,H);
+  g.save();g.globalCompositeOperation="screen";
+  S.glow.forEach((q,i)=>{const k=q.f?(.6+.25*Math.sin(T*q.f*3+i)):.55;const rg=g.createRadialGradient(q.x,q.y,0,q.x,q.y,q.r);
+    rg.addColorStop(0,`rgba(${q.c},${.32*k})`);rg.addColorStop(1,`rgba(${q.c},0)`);g.fillStyle=rg;g.fillRect(q.x-q.r,q.y-q.r,2*q.r,2*q.r);});
+  g.restore();
+  rr(SCR.x,SCR.y,SCR.w,SCR.h,6);g.fillStyle=C.scr;g.fill();
+  const sh=g.createLinearGradient(0,SCR.y,0,SCR.y+SCR.h);sh.addColorStop(0,"rgba(155,231,216,.07)");sh.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=sh;g.fill();}
+function screenClip(){g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,6);g.clip();}
+// rideau d'hôpital qui s'ouvre au changement de décor
+function curtain(u){const k=eIO(p(u,0,.7));if(k>=1)return;const w=W/2*(1-k);
+  [0,1].forEach(s=>{const x=s?W-w:0;const gr=g.createLinearGradient(x,0,x+w,0);gr.addColorStop(0,"#5e9c8a");gr.addColorStop(.5,"#7dbba8");gr.addColorStop(1,"#4f8a79");
+    g.fillStyle=gr;g.fillRect(x,0,w,H);g.strokeStyle="rgba(0,0,0,.18)";g.lineWidth=3;for(let i=1;i<6;i++){const xx=x+w*i/6;g.beginPath();g.moveTo(xx,0);g.lineTo(xx,H);g.stroke();}});}
+
+// ---- La Chatte : buste 1024², mains sur le bureau (même cadrage que les autres présentateurs) ----
+const SOLO={x:-90,desk:1232,s:.66,mouth:[248,943]};   // 60 px plus à droite que les autres présentateurs : le tampon reste dans l'image
+function mouth(t){return Math.sin(t*21)+Math.sin(t*33+1.3)*.8>-.2;}
+function blink(t){return (t%3.8)<.13;}
+function chatte(pose,t,talking){let k=pose;
+  if(pose==="neutre") k=OUV(talking,t)?"parle":(blink(t)?"cligne":"neutre");
+  if(pose==="bloc") k=OUV(talking,t)?"bloc_parle":"bloc_neutre";          // tenue de bloc (pas de clignement)
+  if(pose==="salut") k=Math.floor(t*3.2)%2?"salut2":"salut1";
+  const im=IMG["chatte_"+k],sz=1024*SOLO.s,br=1+.006*Math.sin(t*2.1);
+  g.save();g.translate(SOLO.x+sz/2,SOLO.desk);g.scale(1,br);g.drawImage(im,-sz/2,-830*SOLO.s,sz,sz);g.restore();}
+
+// ---- Habillage ----
+function bug(){const t1="LE DIAGNOSTIC",t2="DR MOUSTACHE",w1=mw(t1,30,900,F.disp),w2=mw(t2,22,800),bw=w1+48;
+  rr(40,140,bw,64,10);g.fillStyle=C.ink;g.fill();g.strokeStyle=C.mint;g.lineWidth=3;g.stroke();
+  text(t1,64,183,{size:30,weight:900,color:C.paper,font:F.disp});
+  rr(56+bw,150,w2+30,44,22);g.fillStyle=C.teal;g.fill();text(t2,56+bw+(w2+30)/2,180,{size:22,weight:800,color:"#fff",align:"center"});
+  // rappel permanent : ici, ce sont les changements officiels de Supercell (D168)
+  const t3=BANDEAU,w3=mw(t3,20,900)+36;
+  rr(40,216,w3,40,20);g.fillStyle=C.gold;g.fill();text(t3,40+w3/2,243,{size:20,weight:900,color:C.ink,align:"center"});}
+function lowerThird(kicker,title,sub,a=1,kc=C.teal){
+  const x=40-(1-eOut(clamp(a)))*960,y=1300,w=860,h=150;
+  g.save();g.shadowColor="rgba(0,0,0,.4)";g.shadowBlur=22;rr(x,y,w,h,14);g.fillStyle=C.paper;g.fill();g.restore();
+  rr(x,y,w,h,14);g.strokeStyle=kc;g.lineWidth=5;g.stroke();
+  const kw=mw(kicker,24,900)+44;rr(x+40,y-26,kw,48,24);g.fillStyle=kc;g.fill();text(kicker,x+62,y+7,{size:24,weight:900,color:"#fff"});
+  text(title,x+40,y+88,{size:52,weight:900,color:C.ink,font:F.disp,maxW:w-70});
+  text(sub,x+40,y+128,{size:24,weight:600,color:"#4c6670",maxW:w-70});}
+function bubble(segs,x,y,w,tail,a=1,size=38){
+  if(a<=0)return; segs=segs.map(([s,c])=>[s.replace(/ ([!?;:%])/g," $1"),c]);
+  const words=[];segs.forEach(([s,c])=>s.split(/( +)/).forEach(t=>{if(t)words.push([t,c]);}));
+  const lines=[[]];let lw=0;const maxw=w-56;
+  words.forEach(([t,c])=>{const tw=mw(t,size,700);if(/^ +$/.test(t)){if(lw>0){lines[lines.length-1].push([t,c]);lw+=tw;}return;}
+    if(lw+tw>maxw&&lw>0){const Ln=lines[lines.length-1];while(Ln.length&&/^ +$/.test(Ln[Ln.length-1][0]))Ln.pop();lines.push([]);lw=0;}
+    lines[lines.length-1].push([t,c]);lw+=tw;});
+  const lh=size*1.22,h=lines.length*lh+40,s=eBack(clamp(a)),bx=clamp(tail[0]+30,x+44,x+w-44);
+  g.save();g.translate(tail[0],tail[1]);g.scale(s,s);g.translate(-tail[0],-tail[1]);g.globalAlpha*=clamp(a*3);
+  g.fillStyle="#ffffff";g.strokeStyle=C.ink;g.lineWidth=5;rr(x,y,w,h,24);g.fill();g.stroke();
+  g.beginPath();g.moveTo(bx-30,y+4);g.lineTo(tail[0],tail[1]);g.lineTo(bx+30,y+4);g.closePath();g.fill();
+  g.beginPath();g.moveTo(bx-30,y);g.lineTo(tail[0],tail[1]);g.lineTo(bx+30,y);g.stroke();
+  lines.forEach((Ln,i)=>{let xx=x+28;Ln.forEach(([t,c])=>{text(t,xx,y+18+size+i*lh-6,{size,weight:700,color:c});xx+=mw(t,size,700);});});
+  g.restore();}
+const K=s=>[s,C.ink], V=s=>[s,C.tealD], R=s=>[s,"#d63339"], G=s=>[s,"#1d9a5a"];
+const BUB=(segs,a)=>bubble(segs,300,1000,SAFE_R-300,SOLO.mouth,a);
+
+// =====================================================================================
+// Spécial urgences : données, voix, scènes
+const U=window.URG, PTS=U.PATIENTS, ALL=PTS;
+const BANDEAU=`PATCH OFFICIEL DE SUPERCELL · ${dFR(U.PATCH).toUpperCase()}`;
+const fem=c=>/^(Reine|Princesse|Sorcière|Mamie|Valkyrie|Chevalière|Gargouille|Fusée|Bûcheronne|Voleuse|Pêcheuse|Machine)/.test(c.name);
+const nomC=c=>c.name+(c.variante==="évolution"?(fem(c)?" évoluée":" évolué"):c.variante?` (${c.variante})`:"");
+const valeur=v=>typeof v==="number"?fr(v,Number.isInteger(v)?0:1):v;
+const chg=x=>`${valeur(x.avant)}${x.unite?" "+x.unite:""} → ${valeur(x.apres)}${x.unite?" "+x.unite:""}`;
+const VERD={fort:c=>fem(c)?"TROP FORTE":"TROP FORT",faible:()=>"TROP FAIBLE",normal:()=>"DANS LA NORMALE"};
+const VCOL={fort:C.nerf,faible:"#ffb347",normal:C.buff};
+const jours=w=>w.start===w.end?dFR(w.end):`${+w.start.slice(8)}–${dFR(w.end)}`;
+const AV=jours(U.AVANT), AP=jours(U.APRES);
+const environ=x=>{const v=x*100,f=Math.floor(v);return v-f<.5?`${f} %`:`presque ${f+1} %`;};
+const fois=(a,b)=>{const r=b/a;return r>=2?`plus de ${["","","deux","trois","quatre","cinq","six","sept","huit","neuf"][Math.min(9,Math.floor(r))]} fois plus qu'avant`:null;};
+
+// ---- Voix de la Chatte (D168) : répliques lues par motion/voix.py ; sans voix_<date>.js, durées estimées ----
+const VX=(window.VOIX&&window.VOIX.lines)||{}, LINES=[];
+const plain=segs=>segs.map(x=>x[0]).join("");
+function line(id,segs,dit,energie){LINES.push({id,texte:dit||plain(segs),voix:"chatte",...(energie!=null?{energie}:{})});return segs;}
+const vd=id=>VX[id]?VX[id].d:LINES.find(l=>l.id===id).texte.length*.062;
+// bouche : enveloppe de la voix si elle existe, sinon mouvement simulé pendant la réplique
+function spk(id,u0,u){const v=VX[id];if(!v)return u>u0&&u<u0+vd(id)?"m":"c";const k=Math.floor((u-u0)*30);return k>=0&&k<v.env.length&&v.env[k]==="1"?"o":"c";}
+function OUV(s,t){return s==="o"||(s==="m"&&mouth(t))||(s===true&&mouth(t));}
+
+const NERF=PTS.find(c=>c.sens==="nerf"), BUFF=PTS.find(c=>c.sens==="buff");
+const Lg={};
+// Accroche avant le générique (D156, D165) : « Clash Royale » visible et dit, le fait le plus fort d'abord
+{const tombe=NERF&&NERF.avant.rank===1&&NERF.apres.rank>1;
+ Lg.accroche=line("accroche",tombe?[K("Clash Royale : "),R("équilibrage d'urgence"),K(" ! "),V(nomC(NERF)),K(" n'est plus la carte la plus jouée.")]
+     :[K("Clash Royale : "),R("équilibrage d'urgence"),K(` ! ${PTS.length} patients au bloc.`)],
+   tombe?`Clash Royale ! Urgence au bloc ! Supercell a opéré ${PTS.length===2?"deux":PTS.length} cartes en pleine saison… et la ${nomC(NERF)} n'est plus la carte la plus jouée !`
+     :`Clash Royale ! Urgence au bloc ! Supercell a opéré ${PTS.length===2?"deux":PTS.length} cartes en pleine saison. Le patient a-t-il survécu ?`,1);}
+Lg.intro=line("intro",[K(`Le ${dFR(U.PATCH)}, Supercell a opéré en urgence. Cette fois, `),R("ce n'est pas mon ordonnance"),K(" : c'est "),V("officiel"),K(" !")],
+  `Le ${dFR(U.PATCH)}, Supercell a sorti le bistouri en urgence. Cette fois, ce n'est pas mon ordonnance : c'est officiel ! Alors, on regarde les stats du Top 1000, avant et après.`,.7);
+function lignesPatient(c,i){
+  const isN=c.sens==="nerf",n=nomC(c),A=c.avant,P=c.apres;
+  const etatAv=A.verdict==="fort"?"et elle gagnait plus que la normale":A.verdict==="faible"?"et des victoires sous la normale":"avec des victoires dans la normale";
+  const dits=isN?`${["Premier","Deuxième"][i]||"Patient suivant"} patient : la ${n}. Avant le patch, ${environ(A.usage)} des decks, ${etatAv.replace("elle",fem(c)?"elle":"il")} ! Le traitement : ${c.motif.charAt(0).toLowerCase()+c.motif.slice(1)}`
+    :`${["Premier","Deuxième"][i]||"Patient suivant"} patient : le ${n}, le petit nouveau de la saison. À peine ${environ(A.usage).replace("presque ","")} des decks, ${etatAv}. Le traitement : ${c.motif.charAt(0).toLowerCase()+c.motif.slice(1)}`;
+  Lg["mal"+i]=line("mal"+i,[V(n),K(` : ${pct(A.usage)} des decks, `),A.verdict==="normal"?K("victoires dans la normale."):R(A.verdict==="fort"?"gagne trop.":"perd trop."),K(" Traitement : "),isN?R(c.court+"."):G(c.court+".")],dits);
+  const x=fois(A.usage,P.usage), mieux=P.verdict==="normal"&&A.verdict!=="normal";
+  const quand=U.APRES.days_used===1?`Le ${dFR(U.APRES.end).replace(/^1 /,"1er ")}`:`Sur ${U.APRES.days_used} jours`;
+  const debut=P.usage<A.usage?`Résultat ? ${quand}, ${fem(c)?"elle":"il"} tombe sous les ${Math.ceil(P.usage*100)} % des decks`
+    :`Et là, c'est le réveil ! ${quand}, plus de ${Math.floor(P.usage*100)} % des decks${x?", "+x:""}`;
+  const fin=mieux?`, et des victoires revenues dans la normale. ${isN?"Opération réussie !":"Il est guéri !"}`
+    :P.verdict===A.verdict?`, mais ${P.verdict==="fort"?"il gagne encore trop":P.verdict==="faible"?"il perd encore trop":"des victoires toujours dans la normale"}.`:`, et des victoires ${P.verdict==="fort"?"au-dessus":"sous"} la normale.`;
+  Lg["apres"+i]=line("apres"+i,[K(`Après (${AP}) : `),V(pct(P.usage)),K(" des decks, "),P.verdict==="normal"?G("victoires dans la normale"):R(VERD[P.verdict](c).toLowerCase()),K(mieux?(isN?". Opération réussie !":". Guéri !"):".")],
+    (debut+fin).replace(/\s+/g," "),.7);
+}
+PTS.forEach(lignesPatient);
+{const tous=PTS.every(c=>c.apres.verdict==="normal"),n=U.APRES.days_used;
+ Lg.bilan=line("bilan",[K("Mon diagnostic : "),tous?G("tous les patients dans la normale"):R("pas encore guéris"),K(`. Mais seulement ${n} jour${n>1?"s":""} de recul : je surveille !`)],
+   `${tous?"Mon diagnostic : les deux patients sont revenus dans la normale.":"Mon diagnostic : tout n'est pas encore réglé."} Mais attention, ${n===1?"un seul jour":n+" jours"} de recul ! Je garde un œil sur le moniteur.`);}
+Lg.question=line("question",[K("Et vous, "),V("ce patch, il vous plaît"),K(" ? Dites-le en commentaire !")],"Et vous, ce patch, il vous plaît ? Dites-le-moi en commentaire !",.7);
+Lg.outro=line("outro",[K("Abonnez-vous pour la "),V("prochaine consultation"),K(" ! À bientôt.")],"Abonnez-vous pour la prochaine consultation ! À bientôt.",.7);
+window.LINES=LINES;
+
+// ---- Petits éléments ----
+function cardBadge(c,cx,cy,ch,a=1,glow=null,rot=-.04){const cw=ch*285/420;if(a<=0)return;
+  g.save();g.translate(cx,cy);g.scale(a,a);g.rotate(rot);if(glow){g.shadowColor=glow;g.shadowBlur=36;}
+  g.drawImage(IMG["card_"+c.key],-cw/2,-ch/2,cw,ch);g.shadowBlur=0;
+  if(c.variante==="évolution"){const bw=ch*.42;rr(-bw/2,ch/2-ch*.16,bw,ch*.16,ch*.08);g.fillStyle="#b04cff";g.fill();g.lineWidth=3;g.strokeStyle="#fff";g.stroke();
+    text("ÉVO",0,ch/2-ch*.045,{size:ch*.1,weight:900,color:"#fff",align:"center"});}
+  g.restore();}
+function pill(s,x,y,col,a=1,size=22,align="left"){if(a<=0)return;const w=mw(s,size,900)+28,x0=align==="center"?x-w/2:align==="right"?x-w:x;
+  g.save();g.globalAlpha*=a;rr(x0,y-size-6,w,size+16,(size+16)/2);g.fillStyle=col;g.fill();text(s,x0+14,y+2,{size,weight:900,color:col===C.gold||col==="#ffb347"?C.ink:"#fff"});g.restore();return w;}
+// gyrophare : lueur rouge et bleue qui tourne (accroche, générique)
+function gyro(T,k=1){g.save();g.globalCompositeOperation="screen";[["255,40,60",0],["60,120,255",Math.PI]].forEach(([c,ph])=>{
+  const a=(.5+.5*Math.sin(T*9+ph))*.42*k,x=ph?W-40:40,rg=g.createRadialGradient(x,120,0,x,120,900);
+  rg.addColorStop(0,`rgba(${c},${a})`);rg.addColorStop(1,`rgba(${c},0)`);g.fillStyle=rg;g.fillRect(0,0,W,H);});g.restore();}
+function stampU(c,cx,cy,u,t0){const t=p(u,t0,t0+.4);if(t<=0)return;const s=lerp(2,.72,eOut(t)),isN=c.sens==="nerf",col=isN?C.nerf:C.buff;
+  g.save();g.translate(cx,cy);g.rotate(-.12);g.scale(s,s);g.globalAlpha=clamp(t*2);
+  const l2=`SUPERCELL · ${dFR(U.PATCH).toUpperCase()}`,w=Math.max(mw(l2,26,900)+60,300);
+  rr(-w/2,-86,w,164,18);g.fillStyle="rgba(12,26,33,.9)";g.fill();g.lineWidth=8;g.strokeStyle=col;g.stroke();
+  rr(-w/2+12,-74,w-24,140,12);g.lineWidth=2;g.stroke();
+  text("OFFICIEL",0,-44,{size:22,weight:900,color:C.gold,align:"center",spacing:3});
+  text(isN?"NERF":"BUFF",0,16,{size:60,weight:900,color:col,align:"center",font:F.disp,spacing:6});
+  text(l2,0,56,{size:26,weight:900,color:"#fff",align:"center"});g.restore();}
+
+// Moniteur : part des decks jour par jour (fenêtre « 1 jour »), ligne verticale au jour du patch
+function moniteur(c,x,y,w,h,u,col,s0){
+  rr(x,y,w,h,12);g.fillStyle="#04110c";g.fill();g.strokeStyle="rgba(77,255,154,.45)";g.lineWidth=2;g.stroke();
+  const S=c.usage_jour,N=S.length,ok=S.filter(v=>v!=null);g.save();rr(x,y,w,h,12);g.clip();
+  g.strokeStyle=C.grid;g.lineWidth=1;for(let i=1;i<N;i++){const xx=x+w*i/N;g.beginPath();g.moveTo(xx,y);g.lineTo(xx,y+h);g.stroke();}
+  text("PART DES DECKS, JOUR PAR JOUR",x+16,y+26,{size:16,weight:800,color:"rgba(77,255,154,.8)",spacing:1,maxW:w*.62});
+  const M=Math.max(...ok)*1.18,top=y+44,bot=y+h-14,X=i=>x+24+(w-48)*i/(N-1),Y=v=>bot-(v/M)*(bot-top);
+  const ip=U.ECG_DAYS.indexOf(U.PATCH);
+  if(ip>=0){const xp=X(ip);g.setLineDash([7,6]);g.strokeStyle=C.gold;g.lineWidth=3;g.beginPath();g.moveTo(xp,top-6);g.lineTo(xp,bot);g.stroke();g.setLineDash([]);
+    text("PATCH",xp-8,y+26,{size:16,weight:900,color:C.gold,align:"right",alpha:p(u,s0,s0+.4)});}
+  const k=eIO(p(u,s0,s0+2.4)),xs=x+24+(w-48)*k;
+  g.save();g.beginPath();g.rect(x,y,xs-x+2,h);g.clip();g.strokeStyle=col;g.lineWidth=4;g.shadowColor=col;g.shadowBlur=14;g.lineJoin="round";
+  let open=false;g.beginPath();S.forEach((v,i)=>{if(v==null){open=false;return;}if(!open){g.moveTo(X(i),Y(v));open=true;}else g.lineTo(X(i),Y(v));});g.stroke();
+  g.shadowBlur=0;S.forEach((v,i)=>{if(v==null)return;g.fillStyle=col;g.beginPath();g.arc(X(i),Y(v),5,0,7);g.fill();});
+  const il=N-1;if(k>=1&&S[il]!=null){text(pct(S[il],0),X(il)-10,Y(S[il])-14,{size:22,weight:900,color:"#fff",align:"right"});}
+  g.restore();g.restore();}
+
+// ---- Scènes ----
+function drawGen(u,T){
+  const bg=g.createRadialGradient(W/2,820,60,W/2,820,1250);bg.addColorStop(0,"#6a1f2a");bg.addColorStop(1,"#12070a");g.fillStyle=bg;g.fillRect(0,0,W,H);
+  g.strokeStyle="rgba(255,120,120,.07)";g.lineWidth=1;for(let x=0;x<W;x+=60){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke();}for(let y=0;y<H;y+=60){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();}
+  gyro(T,.8);crTitle(W/2,215,u);crFan(ALL.map(c=>c.key),W/2,520,u,190);
+  const k=lerp(.85,1,eBack(p(u,0,.5)));
+  text("LE DIAGNOSTIC",W/2,780,{size:60,weight:900,color:C.mint,align:"center",font:F.disp,spacing:6});
+  g.save();g.translate(W/2,915);g.scale(k,k);g.font=`900 116px ${F.disp}`;g.textAlign="center";g.lineJoin="round";g.lineWidth=16;g.strokeStyle="#06201d";
+  g.strokeText("DR MOUSTACHE",0,0);const gr=g.createLinearGradient(0,-90,0,10);gr.addColorStop(0,"#ffffff");gr.addColorStop(1,"#bff3e8");g.fillStyle=gr;g.fillText("DR MOUSTACHE",0,0);g.restore();
+  const mk="SPÉCIAL URGENCES",mwid=mw(mk,40,900)+80,s2=eBack(p(u,.3,.7));
+  g.save();g.translate(W/2,1010);g.scale(s2,s2);rr(-mwid/2,-34,mwid,72,36);g.fillStyle="#d63339";g.fill();text(mk,0,16,{size:40,weight:900,color:"#fff",align:"center",spacing:2});g.restore();
+  text(`équilibrage du ${dFR(U.PATCH)} · changements officiels`,W/2,1110,{size:34,weight:800,color:C.gold,align:"center",alpha:p(u,.6,1)});
+}
+function sceneGenerique(u,D,T){const t0=D-.8;if(u<t0){drawGen(u,T);return;}
+  sceneIntro(0,INTRO_D,T);const o=eIO(p(u,t0,D));g.save();g.beginPath();g.rect(0,0,W,H);g.arc(W/2,820,o*1300,0,7,true);g.clip("evenodd");drawGen(t0,T);g.restore();}
+
+// 0. Accroche : bloc en alerte, les patients, la nouvelle du jour
+function sceneAccroche(u,D,T){
+  set("bloc",T);gyro(T,1);screenClip();const s=SCR;
+  crTitle(s.x+s.w/2,s.y+92,u,.6);
+  const fl=Math.floor(T*3)%2;rr(s.x+s.w/2-260,s.y+150,520,64,32);g.fillStyle=fl?"#d63339":"#a3202a";g.fill();
+  text("ÉQUILIBRAGE D'URGENCE",s.x+s.w/2,s.y+194,{size:36,weight:900,color:"#fff",align:"center",spacing:2});
+  const n=ALL.length,ch=196;
+  ALL.forEach((c,i)=>{const cx=s.x+s.w/2+(i-(n-1)/2)*300,a=eBack(p(u,.3+i*.25,.8+i*.25));cardBadge(c,cx,s.y+338,ch,a,c.sens==="nerf"?C.nerf:C.buff,(i-(n-1)/2)*.08);
+    pill(c.sens==="nerf"?"NERF":"BUFF",cx,s.y+338+ch/2+38,c.sens==="nerf"?C.nerf:C.buff,p(u,1.2+i*.25,1.5+i*.25),24,"center");});
+  if(NERF&&NERF.avant.rank===1&&NERF.apres.rank>1){const a=p(u,2.2,2.6);if(a>0){const cx=s.x+s.w/2-(n-1)/2*300;
+    g.save();g.globalAlpha=a;g.translate(cx+78,s.y+250);g.rotate(.16);rr(-52,-30,104,56,12);g.fillStyle=C.gold;g.fill();text("N°1",0,12,{size:32,weight:900,color:C.ink,align:"center"});
+    g.strokeStyle="#d63339";g.lineWidth=9;g.beginPath();g.moveTo(-60,-34);g.lineTo(60,30);g.stroke();g.restore();}}
+  g.restore();
+  bug();chatte(u<1.6?"surprise":"neutre",T,spk("accroche",ACC_SAY,u));
+  BUB(Lg.accroche,p(u,ACC_SAY-.05,ACC_SAY+.25));
+  lowerThird("URGENCES · DR MOUSTACHE",`Équilibrage du ${dFR(U.PATCH)}`,"Clash Royale · stats du Top 1000 mondial",p(u,0,.3),"#d63339");
+}
+// 1. Intro : c'est officiel, pas notre proposition
+function sceneIntro(u,D,T){
+  set("cabinet",T);screenClip();const s=SCR;
+  text("URGENCES",s.x+s.w/2,s.y+72,{size:48,weight:900,color:"#ff7a7f",align:"center",font:F.disp,spacing:6,alpha:p(u,.1,.5)});
+  text("les changements OFFICIELS de Supercell",s.x+s.w/2,s.y+116,{size:28,weight:800,color:C.gold,align:"center",alpha:p(u,.4,.8),maxW:s.w-60});
+  const n=ALL.length,ch=200;
+  ALL.forEach((c,i)=>{const cx=s.x+s.w/2+(i-(n-1)/2)*260,a=eBack(p(u,.6+i*.3,1.1+i*.3));cardBadge(c,cx,s.y+290,ch,a);
+    pill(c.sens==="nerf"?"AU BLOC":"EN CONSULTATION",cx,s.y+290+ch/2+44,c.sens==="nerf"?C.nerf:C.buff,p(u,1.4+i*.3,1.8+i*.3),20,"center");});
+  text(`avant : ${AV} · après : ${AP}`,s.x+s.w/2,s.y+s.h-24,{size:22,weight:700,color:C.dim,align:"center",alpha:p(u,2.4,2.8),maxW:s.w-60});
+  g.restore();
+  bug();chatte(u<1.4?"salut":"neutre",T,spk("intro",INTRO_SAY,u));
+  BUB(Lg.intro,p(u,INTRO_SAY-.05,INTRO_SAY+.25));
+  lowerThird("LE DIAGNOSTIC DU DR MOUSTACHE","Spécial urgences","changements officiels de Supercell · notre lecture des stats",p(u,.2,.7));
+  curtain(u);
+}
+// 2. Un patient : (A) le mal et le traitement, (B) avant / après
+function scenePatient(u,D,T,i){
+  const c=PTS[i],isN=c.sens==="nerf",col=isN?C.nerf:C.buff,TB=TIMES[i].b;
+  set(isN?"bloc":"cabinet",T);screenClip();const s=SCR,R_=Math.min(s.x+s.w,SAFE_R)-24;
+  text(isN?`PATIENT ${i+1}/${PTS.length} · AU BLOC`:`PATIENT ${i+1}/${PTS.length} · EN CONSULTATION`,s.x+28,s.y+46,{size:24,weight:900,color:col,spacing:2,alpha:p(u,.2,.5)});
+  if(u<TB){
+    const cx=s.x+(isN?160:130),ch=isN?270:240;cardBadge(c,cx,s.y+260,ch,eBack(p(u,.2,.7)),col);
+    const X=s.x+(isN?330:270),Wd=R_-X;
+    text(nomC(c),X,s.y+108,{size:46,weight:900,font:F.disp,color:C.paper,alpha:p(u,.4,.8),maxW:Wd});
+    text(`${pct(c.avant.usage)} des decks · n°${c.avant.rank}`,X,s.y+148,{size:24,weight:700,color:C.dim,alpha:p(u,.6,1),maxW:Wd});
+    pill(VERD[c.avant.verdict](c),X,s.y+196,VCOL[c.avant.verdict],p(u,.9,1.2),20);
+    const serre=c.changements.length>2,t0y=serre?246:252,dy=serre?50:72;   // 3 changements ou plus : libellé et valeur sur une ligne
+    text("TRAITEMENT OFFICIEL",X,s.y+t0y,{size:20,weight:900,color:C.gold,spacing:2,alpha:p(u,TREAT,TREAT+.3)});
+    c.changements.forEach((x,k)=>{const yy=s.y+t0y+(serre?44:38)+k*dy,a=p(u,TREAT+.3+k*.5,TREAT+.7+k*.5);
+      const up=typeof x.avant==="number"&&(x.levier.startsWith("Vitesse")?x.apres<x.avant:x.apres>x.avant);
+      if(serre){const vw=Math.min(mw(chg(x),30,900),Wd*.5);text(x.levier.replace("Capacité : dégâts aux tours","Capacité (tours)"),X,yy,{size:22,weight:700,color:C.dim,alpha:a,maxW:Wd-vw-16});
+        text(chg(x),R_,yy,{size:30,weight:900,color:up?C.buff:C.nerf,align:"right",alpha:a,maxW:vw});return;}
+      text(x.levier,X,yy,{size:21,weight:700,color:C.dim,alpha:a,maxW:Wd});
+      text(chg(x),X,yy+38,{size:34,weight:900,color:up?C.buff:C.nerf,alpha:a,maxW:Wd});});
+    if(c.dps){const yy=s.y+t0y+(serre?40:38)+c.changements.length*dy,a=p(u,TREAT+.3+c.changements.length*.5,TREAT+.7+c.changements.length*.5);
+      text(`${serre?"":"soit "}${c.dps.variation>=0?"+":"−"}${fr(Math.abs(c.dps.variation*100),0)} % de dégâts par seconde`,X,yy+4,{size:24,weight:800,color:C.mint,alpha:a,maxW:Wd});}
+    g.restore();
+    stampU(c,cx,s.y+260,u,TB-1.6);
+  } else {
+    const v=u-TB;
+    cardBadge(c,s.x+R_-s.x-50,s.y+92,96,1,null,0);
+    text(nomC(c),s.x+28,s.y+96,{size:38,weight:900,font:F.disp,color:C.paper,maxW:R_-s.x-130});
+    text("AVANT / APRÈS LE PATCH",s.x+28,s.y+128,{size:19,weight:900,color:C.gold,spacing:2,maxW:R_-s.x-130});
+    const c1=s.x+s.w*(isN?.42:.46),c2=s.x+s.w*(isN?.68:.76),r0=s.y+170;
+    text(`AVANT (${AV})`,c1,r0-10,{size:19,weight:900,color:C.dim,align:"center",maxW:s.w*.24});
+    text(`APRÈS (${AP})`,c2,r0-10,{size:19,weight:900,color:C.dim,align:"center",maxW:s.w*.24,alpha:p(v,.5,.8)});
+    const rows=[["Part des decks",pct(c.avant.usage),pct(c.apres.usage)],["Rang (usage)",`n°${c.avant.rank}`,`n°${c.apres.rank}`],
+      ["Victoires / normale",pts(c.avant.rel),pts(c.apres.rel)]];
+    rows.forEach(([l,a,b],k)=>{const yy=r0+38+k*42;
+      text(l,s.x+28,yy,{size:24,weight:700,color:C.dim,maxW:c1-s.x-28-s.w*.12});
+      text(a,c1,yy,{size:32,weight:900,color:C.paper,align:"center"});
+      text("→",(c1+c2)/2,yy,{size:30,weight:900,color:C.gold,align:"center",alpha:p(v,.4+k*.35,.7+k*.35)});
+      text(b,c2,yy,{size:36,weight:900,color:"#fff",align:"center",alpha:p(v,.5+k*.35,.8+k*.35)});});
+    const yv=r0+38+3*42+4;
+    pill(VERD[c.avant.verdict](c),c1,yv,VCOL[c.avant.verdict],1,18,"center");
+    pill(VERD[c.apres.verdict](c),c2,yv,VCOL[c.apres.verdict],p(v,1.6,2),18,"center");
+    const my=yv+20,mh=Math.min(s.y+s.h-14,SAFE_B)-my;
+    moniteur(c,s.x+28,my,R_-s.x-28,mh,v,isN?"#ff7a7f":C.ecg,.6);
+    g.restore();
+  }
+  curtain(u);bug();
+  const say=u<TB?spk("mal"+i,MAL_SAY,u):spk("apres"+i,TB+APR_SAY,u);
+  if(isN) chatte("bloc",T,say);
+  else chatte(u>TB-1.6&&u<TB-1.0?"tampon":u>TB-1.0&&u<TB-.4?"tampon_frappe":u>TB+APR_SAY+vd("apres"+i)&&u<D-.2?"satisfaite":"neutre",T,say);
+  if(u<TB) BUB(Lg["mal"+i],p(u,MAL_SAY-.05,MAL_SAY+.25)); else BUB(Lg["apres"+i],p(u,TB+APR_SAY-.05,TB+APR_SAY+.25));
+  lowerThird(isN?`AU BLOC · NERF OFFICIEL`:`EN CONSULTATION · BUFF OFFICIEL`,nomC(c),u<TB?c.court:`avant ${AV} · après ${AP} · Top 1000`,p(u,.3,.7),isN?"#d63339":"#1d9a5a");
+}
+// 3. Compte rendu opératoire
+function sceneBilan(u,D,T){
+  set("cabinet",T);
+  const s=SCR,x=s.x+22,y=s.y+16,w=s.w-44,h=s.h-32,a=eOut(p(u,0,.6));
+  g.save();g.translate(0,(1-a)*80);g.globalAlpha=a;
+  g.save();g.shadowColor="rgba(0,0,0,.4)";g.shadowBlur=20;rr(x,y,w,h,10);g.fillStyle="#fdfdf8";g.fill();g.restore();
+  g.fillStyle="#d63339";g.fillRect(x,y,w,8);
+  text("Dr Moustache",x+28,y+56,{size:34,weight:900,color:C.ink,font:F.disp});
+  text("COMPTE RENDU",x+w-28,y+56,{size:26,weight:900,color:"#d63339",align:"right",spacing:3});
+  text(`Équilibrage d'urgence du ${dFR(U.PATCH)} · avant ${AV}, après ${AP}`,x+28,y+88,{size:19,weight:700,color:"#5b7179",maxW:w-56});
+  g.strokeStyle="#d6e2df";g.lineWidth=2;g.beginPath();g.moveTo(x+24,y+104);g.lineTo(x+w-24,y+104);g.stroke();
+  const ch=92,cw=ch*285/420;
+  PTS.forEach((c,i)=>{const t=p(u,.6+i*.6,1+i*.6);if(t<=0)return;const ly=y+170+i*120,isN=c.sens==="nerf";
+    g.save();g.globalAlpha*=t;g.drawImage(IMG["card_"+c.key],x+30,ly-ch/2,cw,ch);
+    text(nomC(c),x+48+cw,ly-14,{size:28,weight:900,color:C.ink,maxW:w-cw-80});
+    text(`${isN?"▼ nerf":"▲ buff"} · decks ${pct(c.avant.usage)} → ${pct(c.apres.usage)}`,x+48+cw,ly+20,{size:22,weight:800,color:isN?"#d63339":"#1d9a5a",maxW:w-cw-80});
+    const vw=pill(VERD[c.avant.verdict](c),x+48+cw,ly+58,VCOL[c.avant.verdict],1,16);
+    text("→",x+48+cw+vw+20,ly+56,{size:22,weight:900,color:C.ink,align:"center"});
+    pill(VERD[c.apres.verdict](c),x+48+cw+vw+40,ly+58,VCOL[c.apres.verdict],1,16);
+    g.restore();});
+  const sg=p(u,2.4,3.4);if(sg>0){g.save();g.beginPath();g.rect(x+w-260,y+h-58,250*sg,58);g.clip();g.strokeStyle=C.ink;g.lineWidth=3;g.beginPath();
+    for(let k=0;k<=60;k++){const xx=x+w-250+k*3.6,yy=y+h-28+Math.sin(k*.55)*14*(1-k/80)+(k%9<2?-10:0);k?g.lineTo(xx,yy):g.moveTo(xx,yy);}g.stroke();g.restore();}
+  g.restore();
+  bug();const qa=BIL_SAY+vd("bilan")+.4;
+  chatte(u>qa-.5&&u<qa?"satisfaite":"neutre",T,u<qa?spk("bilan",BIL_SAY,u):spk("question",qa,u));
+  if(u<qa) BUB(Lg.bilan,p(u,BIL_SAY-.05,BIL_SAY+.25)); else BUB(Lg.question,p(u,qa-.05,qa+.25));
+  lowerThird("LE COMPTE RENDU",`${PTS.length} patients opérés`,`un seul jour après le patch : à confirmer`.replace("un seul jour",U.APRES.days_used===1?"un seul jour":U.APRES.days_used+" jours"),p(u,.3,.7),"#d63339");
+}
+function sceneOutro(u,D,T){
+  set("cabinet",T);screenClip();const s=SCR;
+  text("PROCHAINE CONSULTATION",s.x+s.w/2,s.y+100,{size:44,weight:900,color:C.mint,align:"center",font:F.disp,maxW:s.w-60});
+  text("abonnez-vous !",s.x+s.w/2,s.y+150,{size:34,weight:700,color:C.paper,align:"center"});
+  const L=[`Changements : notes officielles de Supercell (${dFR(U.PATCH)})`,"Stats : API officielle Clash Royale, Top 1000 mondial",
+    `Avant : ${AV} · Après : ${AP} (jour du patch exclu)`,"Victoires comparées à la normale (decks comparables), marge 95 %","Contenu de fan, non affilié à Supercell"];
+  L.forEach((l,i)=>text(l,s.x+s.w/2,s.y+240+i*38,{size:21,weight:600,color:C.dim,align:"center",alpha:p(u,.4+i*.15,.8+i*.15),maxW:s.w-60}));
+  g.restore();
+  bug();const v=VX.outro?vd("outro"):3;chatte(u>OUT_SAY+v?"salut":"neutre",T,spk("outro",OUT_SAY,u));
+  BUB(Lg.outro,p(u,OUT_SAY-.05,OUT_SAY+.25));
+  lowerThird("LE DIAGNOSTIC DU DR MOUSTACHE","Spécial urgences","Clash Royale Meta Tracker",1,"#d63339");
+  const f=p(u,D-.8,D);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
+}
+
+// ---- Déroulé : chaque scène dure au moins le temps de ses répliques (≥ 62 s pour TikTok) ----
+const ACC_SAY=.25,INTRO_SAY=.5,MAL_SAY=.8,TREAT=2.2,APR_SAY=.5,BIL_SAY=.6,OUT_SAY=.4,T_MIN=62;
+const ACC_D=Math.max(5,ACC_SAY+vd("accroche")+.8),INTRO_D=Math.max(7,INTRO_SAY+vd("intro")+1);
+const TIMES=PTS.map((c,i)=>{const b=Math.max(MAL_SAY+vd("mal"+i)+1.9,TREAT+.7+c.changements.length*.5+2.2);return {b,D:b+Math.max(7,APR_SAY+vd("apres"+i)+1.4)};});
+const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
+const VOICE=[];const say=(id,u0)=>VOICE.push({id,t:T0+u0});
+say("accroche",ACC_SAY);add(sceneAccroche,ACC_D);add(sceneGenerique,2.6);
+say("intro",INTRO_SAY);add(sceneIntro,INTRO_D);
+PTS.forEach((c,i)=>{say("mal"+i,MAL_SAY);VOICE.push({id:"apres"+i,t:T0+TIMES[i].b+APR_SAY});add(scenePatient,TIMES[i].D,i);});
+say("bilan",BIL_SAY);VOICE.push({id:"question",t:T0+BIL_SAY+vd("bilan")+.4});add(sceneBilan,Math.max(8,BIL_SAY+vd("bilan")+.4+vd("question")+1.2));
+say("outro",OUT_SAY);add(sceneOutro,Math.max(5,OUT_SAY+vd("outro")+2.2,T_MIN-T0));
+const T_END=T0;
+const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
+  if(n==="sceneAccroche"){CUES.push({t:sc.t0+.02,k:"sirene"});ALL.forEach((_,i)=>CUES.push({t:sc.t0+.3+i*.25,k:"beep"}));return;}
+  if(n==="sceneGenerique"){CUES.push({t:sc.t0+.1,k:"fanfare"});CUES.push({t:sc.t0+sc.D-.8,k:"whoosh"});return;}
+  CUES.push({t:sc.t0,k:"whoosh"});
+  if(n==="scenePatient"){const i=sc.args[0],c=PTS[i],b=TIMES[i].b;
+    c.changements.forEach((_,k)=>CUES.push({t:sc.t0+TREAT+.3+k*.5,k:"beep"}));
+    CUES.push({t:sc.t0+b-1.6,k:"stamp"});CUES.push({t:sc.t0+b-1.5,k:c.sens==="nerf"?"down":"up"});
+    CUES.push({t:sc.t0+b,k:"whoosh"});for(let k=0;k<3;k++)CUES.push({t:sc.t0+b+.8+k*.8,k:"beep"});}
+  if(n==="sceneBilan") CUES.push({t:sc.t0+2.4,k:"fanfare"});});
+window.TIMELINE={T_END,CUES,VOICE:Object.keys(VX).length?VOICE:[],scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
+function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
+  const sc=SC.find(s=>T>=s.t0&&T<s.t0+s.D)||SC[SC.length-1];sc.fn(T-sc.t0,sc.D,T,...sc.args);}
+window.render=render;
+window.ready=Promise.all([load("cabinet","art/cabinet.jpg"),load("bloc","art/bloc.jpg"),...POSES.map(k=>load("chatte_"+k,`art/chatte_${k}.png`)),
+  ...ALL.map(c=>load("card_"+c.key,`../portrait/img/${c.key}.png`)),
+  ...["500","600","700","800","900"].map(w=>document.fonts.load(`${w} 40px Inter`)),document.fonts.load('900 40px "Inter Display"')]).then(()=>true);
+if(!location.search.includes('render')) window.ready.then(()=>{const t0=performance.now();(function loop(){render(((performance.now()-t0)/1000)%T_END);requestAnimationFrame(loop)})();});
+</script></body></html>

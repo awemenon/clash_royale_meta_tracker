@@ -35,6 +35,10 @@ VOIX = {
               "relief": 1.0},
     # Coach de la Compo du jour (D156, D157) : **voix de l'humain clonée** (motion/voix_clone.py) si sa référence privée est
     # présente (dépôt awemenon/voix-coach à côté de ce dépôt) ; sinon « Pierre » (upmc, locuteur 1). Tempo du clone : 1,05.
+    # Dr Moustache, la Chatte du Diagnostic (D168) : **voix clonée** d'un extrait fourni par l'humain (dépôt privé
+    # awemenon/voix-coach, docteur/) si la référence est présente ; sinon « Jessica » comme la Biche.
+    "chatte": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
+               "relief": 1.0, "clone": {"reference": "../voix-coach/docteur/reference.wav", "tempo": 1.05}},
     "coach": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 1, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
               "relief": 1.0, "clone": {"reference": "../voix-coach/reference.wav", "tempo": 1.05}},
 }

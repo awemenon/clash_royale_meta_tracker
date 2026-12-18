@@ -1,7 +1,35 @@
 {
  "_doc": "Antécédents des cartes (patchs d'équilibrage déjà appliqués par Supercell), tenus à la main avec leur source. Faits extérieurs au tracker : n'ajouter qu'une ligne sourcée (notes officielles de Supercell de préférence).",
  "cartes": {
-  "26000107": [{"quand": "octobre 2026", "change": "dégâts 168 → 153", "source": "https://supercell.com/en/games/clashroyale/blog/release-notes/october-balance-changes-2026/"}],
-  "26000023": [{"quand": "septembre 2026", "variante": "héros", "change": "gel de la capacité 7 s → 5 s", "source": "https://supercell.com/en/games/clashroyale/blog/release-notes/september-balance-changes-2026/"}]
+  "26000107": [
+   {
+    "quand": "octobre 2026",
+    "change": "dégâts 168 → 153",
+    "source": "https://supercell.com/en/games/clashroyale/blog/release-notes/october-balance-changes-2026/"
+   }
+  ],
+  "26000023": [
+   {
+    "quand": "septembre 2026",
+    "variante": "héros",
+    "change": "gel de la capacité 7 s → 5 s",
+    "source": "https://supercell.com/en/games/clashroyale/blog/release-notes/september-balance-changes-2026/"
+   }
+  ],
+  "26000072": [
+   {
+    "quand": "16 décembre 2026",
+    "variante": "évolution",
+    "change": "archères furtives : bonus de vitesse d'attaque retiré (×2,8 → ×1)",
+    "source": "https://supercell.com/en/games/clashroyale/blog/release-notes/december-2026-balance-changes/"
+   }
+  ],
+  "26000108": [
+   {
+    "quand": "16 décembre 2026",
+    "change": "dégâts 384 → 419, vitesse 1,5 s → 1,4 s, capacité sur les tours 563 → 419",
+    "source": "https://supercell.com/en/games/clashroyale/blog/release-notes/december-2026-balance-changes/"
+   }
+  ]
  }
 }

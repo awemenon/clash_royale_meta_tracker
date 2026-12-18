@@ -1,7 +1,7 @@
 ---
 name: video
 description: Fabrique les vidéos TikTok du projet à partir des snapshots — « Le Top 10 du jour » (quotidien, la Biche), « Le Labo de Démolition » (lundi, le Tigre, win conditions du samedi + dimanche) « Flash Bourse du Méta » (mardi, Taureau et Ours, semaine du lundi au dimanche), « La Compo du jour » (quotidien, le Coach panda, deck de la veille) et « Les Bizarreries du mois » (quiz mensuel, la Fouine) — avec contrôles, planche d'aperçu, rendu, commit et journal.
-argument-hint: "deck <AAAA-MM-JJ> | top10 <AAAA-MM-JJ> | labo <dimanche> | flash <dimanche> [--a-suivre ID,ID] | curios <AAAA-MM-JJ> | docteur <AAAA-MM-JJ>"
+argument-hint: "deck <AAAA-MM-JJ> | top10 <AAAA-MM-JJ> | labo <dimanche> | flash <dimanche> [--a-suivre ID,ID] | curios <AAAA-MM-JJ> | docteur <AAAA-MM-JJ> | urgence <patch> --apres <J>"
 ---
 
 Consigne : **$ARGUMENTS**
@@ -30,6 +30,12 @@ Les deux émissions sont décrites dans `docs/studio/DECISIONS.md` (D119). Tout 
   (3 nerfs, 2 buffs : carte, levier, valeur, motif) en choisissant parmi les candidats que liste le script (il refuse
   une carte hors règle) ; antécédents sourcés dans `motion/docteur/historique.json`. Choix éditorial : le proposer à
   l'humain avant le rendu.
+- **Dr Moustache – spécial urgences <patch>** (D168, hors calendrier : équilibrage d'urgence de Supercell en cours de saison) :
+  écrire d'abord `motion/docteur/urgences/<patch>.json` (changements **officiels**, recopiés des notes de Supercell avec la
+  source ; `court` et `motif` dits par la Chatte), et l'antécédent dans `motion/docteur/historique.json`. Puis
+  `motion/fabriquer.sh urgence <patch> --apres <J>` (J ≥ lendemain du patch ; avant = 3 jours avant le patch, après = jours
+  entiers après). Voix clonée de la Chatte : `../voix-coach/docteur/reference.wav` (dépôt privé, comme le Coach).
+  Commiter `urgence_<patch>.js`, `voix_urgence_<patch>.js` et `urgences_dr_moustache_<patch>.mp4`.
 - **Flash <dimanche>** : semaine lundi → dimanche (fenêtre 7 jours du snapshot du dimanche, complète) comparée
   à la semaine précédente (fenêtre 7 jours du dimanche d'avant, au moins 4 jours valides ; « (n j) » affiché sinon). Si un fichier manque, `git pull` (la collecte publie chaque jour sur `main`).
 
@@ -62,6 +68,7 @@ motion/fabriquer.sh flash <J> ...    # → motion/bourse/flash_bourse_<J>.mp4 (�
 motion/fabriquer.sh labo <dimanche>  # → motion/labo/labo_demolition_<dimanche>.mp4 (≈ 65 s)
 motion/fabriquer.sh curios <J>       # → motion/curios/bizarreries_<J>.mp4 (≈ 64 s)
 motion/fabriquer.sh docteur <J>      # → motion/docteur/diagnostic_dr_moustache_<J>.mp4 (≈ 93 s)
+motion/fabriquer.sh urgence <patch> --apres <J>  # → motion/docteur/urgences_dr_moustache_<patch>.mp4 (≥ 62 s, voix clonée)
 ```
 Extraire 3 ou 4 images (`ffmpeg -ss <t> -i <mp4> -frames:v 1 ...`) et les regarder : générique, une carte, classement.
 Son (D164, D165) : la règle (`motion/son.py`) s'applique seule à toutes les voix : nouveau tirage si grondement ou fin coupée,

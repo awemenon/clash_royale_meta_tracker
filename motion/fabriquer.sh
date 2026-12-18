@@ -9,13 +9,14 @@
 #   motion/fabriquer.sh deck <AAAA-MM-JJ> [--apercu] [--enregistrer]      « La Compo du jour » (D154–D156, le Coach ; combats du jour J)
 #   motion/fabriquer.sh marathon <AAAA-MM-JJ> --pseudo "<pseudo>" [--apercu]   « La Compo du jour – spécial marathon » (D159, le Coach)
 #   motion/fabriquer.sh docteur <AAAA-MM-JJ> [--apercu]                    « Le Diagnostic du Dr Moustache » (mi-saison ; ordonnance dans motion/docteur/ordonnances/<date>.json)
+#   motion/fabriquer.sh urgence <patch AAAA-MM-JJ> --apres <AAAA-MM-JJ> [--apercu]  « Dr Moustache – spécial urgences » (D168, équilibrage d'urgence de Supercell)
 # --apercu : données + contrôles + planche d'aperçu seulement (pas de rendu, ~15 s).
 # Sortie : motion/top10/top10_du_jour_<date>.mp4, motion/bourse/flash_bourse_<date>.mp4 ou motion/labo/labo_demolition_<date>.mp4 (≈ 3 min de rendu).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 EMISSION=${1:?émission : top10 ou flash}; D=${2:?date AAAA-MM-JJ}; shift 2
-APERCU=0; A_SUIVRE=""; EVO=""; FIN=""; ENREG=""; PSEUDO=""
-while [ $# -gt 0 ]; do case "$1" in --apercu) APERCU=1;; --a-suivre) A_SUIVRE="$2"; shift;; --evo) EVO="$2"; shift;; --fin-de-saison) FIN="--fin-de-saison";; --enregistrer) ENREG="--enregistrer";; --pseudo) PSEUDO="$2"; shift;; *) echo "option inconnue : $1"; exit 2;; esac; shift; done
+APERCU=0; A_SUIVRE=""; EVO=""; FIN=""; ENREG=""; PSEUDO=""; APRES=""
+while [ $# -gt 0 ]; do case "$1" in --apercu) APERCU=1;; --a-suivre) A_SUIVRE="$2"; shift;; --evo) EVO="$2"; shift;; --fin-de-saison) FIN="--fin-de-saison";; --enregistrer) ENREG="--enregistrer";; --pseudo) PSEUDO="$2"; shift;; --apres) APRES="$2"; shift;; *) echo "option inconnue : $1"; exit 2;; esac; shift; done
 TMP=$(mktemp -d)
 case "$EMISSION" in
   top10) DIR=motion/top10; PAGE=court.html; DATA=$DIR/jour_$D.js; OUT=$DIR/top10_du_jour_$D.mp4   # format court (D165)
@@ -34,9 +35,13 @@ case "$EMISSION" in
          python3 motion/deck/marathon.py "$D" --pseudo "${PSEUDO:?--pseudo requis}" > "$DATA";;
   docteur) DIR=motion/docteur; PAGE=docteur.html; DATA=$DIR/diagnostic_$D.js; OUT=$DIR/diagnostic_dr_moustache_$D.mp4
          python3 -I motion/docteur/diagnostic.py "$D" > "$DATA";;
+  # Spécial urgences (D168) : <date du patch> --apres <dernier jour J> ; changements officiels dans motion/docteur/urgences/<patch>.json
+  urgence) DIR=motion/docteur; PAGE=urgence.html; DATA=$DIR/urgence_$D.js; OUT=$DIR/urgences_dr_moustache_$D.mp4
+         [ -n "$APRES" ] || { echo "urgence : --apres <AAAA-MM-JJ> obligatoire (dernier jour entier après le patch)"; exit 2; }
+         python3 -I motion/docteur/urgence.py "$D" "$APRES" > "$DATA";;
   pionniers) DIR=motion/pionniers; PAGE=pionniers.html; DATA=$DIR/jour_$D.js; OUT=$DIR/pionniers_$D.mp4
          python3 -I motion/pionniers/jour.py "$D" > "$DATA";;
-  *) echo "émission inconnue : $EMISSION (top10 | top10-long | flash | labo | curios | docteur | pionniers | deck | marathon)"; exit 2;;
+  *) echo "émission inconnue : $EMISSION (top10 | top10-long | flash | labo | curios | docteur | urgence | pionniers | deck | marathon)"; exit 2;;
 esac
 echo "données : $DATA"
 # Contrôles : illustration présente pour chaque carte, nom français connu (sinon nom anglais de l'API à l'écran)
@@ -69,15 +74,15 @@ if en: print('ATTENTION nom français inconnu (ajouter dans motion/cartes.json) 
 if bad: print('ERREUR illustration manquante dans motion/portrait/img/ :',', '.join(bad)); sys.exit(1)
 PY
 # Voix (D133, D149) : les répliques de la page sont lues par motion/voix.py (Top 10, Labo, Pionniers)
-VOIXJS=$DIR/voix_$D.js; [ "$EMISSION" = marathon ] && VOIXJS=$DIR/voix_marathon_$D.js; 
-if [ "$EMISSION" = top10 ] || [ "$EMISSION" = top10-long ] || [ "$EMISSION" = labo ] || [ "$EMISSION" = pionniers ] || [ "$EMISSION" = deck ] || [ "$EMISSION" = marathon ]; then
+VOIXJS=$DIR/voix_$D.js; [ "$EMISSION" = marathon ] && VOIXJS=$DIR/voix_marathon_$D.js; [ "$EMISSION" = urgence ] && VOIXJS=$DIR/voix_urgence_$D.js; 
+if [ "$EMISSION" = top10 ] || [ "$EMISSION" = top10-long ] || [ "$EMISSION" = labo ] || [ "$EMISSION" = pionniers ] || [ "$EMISSION" = deck ] || [ "$EMISSION" = marathon ] || [ "$EMISSION" = urgence ]; then
   echo "window.VOIX = null;" > "$VOIXJS"
   node motion/outils.js lignes "$DIR/$PAGE?d=$D" > "$TMP/lignes.json"
   python3 -c "import piper, parselmouth" 2>/dev/null || pip install -q piper-tts praat-parselmouth   # parselmouth : relief (désactivé, D137)
   # Voix clonées du Coach (D157) et de la Biche (D161) : si la référence privée (dépôt awemenon/voix-coach à côté de celui-ci)
   # est là, environnement Python séparé pour Chatterbox (~6 Go, hors du dépôt), installé une fois par machine.
   CLONE_PY=${VOIX_CLONE_PY:-$HOME/.cache/voix-clone/bin/python}
-  REF=; case $EMISSION in deck|marathon) REF=../voix-coach/reference.wav;; top10|top10-long) REF=../voix-coach/biche/reference.wav;; esac
+  REF=; case $EMISSION in deck|marathon) REF=../voix-coach/reference.wav;; top10|top10-long) REF=../voix-coach/biche/reference.wav;; urgence) REF=../voix-coach/docteur/reference.wav;; esac
   if [ -n "$REF" ] && [ -f "$REF" ] && [ ! -x "$CLONE_PY" ]; then
     PYV=$(command -v python3.11 || command -v python3.12); echo "installation de la voix clonée ($PYV, ~6 Go, quelques minutes)"
     "$PYV" -m venv "$(dirname "$(dirname "$CLONE_PY")")" && "$CLONE_PY" -m pip install -q chatterbox-tts num2words

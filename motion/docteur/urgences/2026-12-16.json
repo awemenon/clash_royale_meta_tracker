@@ -1,0 +1,18 @@
+{
+ "_doc": "Équilibrage d'urgence de Supercell (D168) : changements officiels, recopiés à la main depuis les notes de Supercell (faits extérieurs au tracker, sourcés). Les chiffres d'usage et de victoires viennent des snapshots (urgence.py).",
+ "date": "2026-12-16",
+ "source": "https://supercell.com/en/games/clashroyale/blog/release-notes/december-2026-balance-changes/",
+ "source_2": "https://royaleapi.com/blog/season-90-balance-mid-season-december-2026",
+ "patients": [
+  {"id": 26000072, "sens": "nerf", "variante": "évolution",
+   "changements": [{"levier": "Vitesse d'attaque des archères furtives (évolution)", "avant": "×2,8", "apres": "×1"}],
+   "court": "plus de bonus de vitesse d'attaque",
+   "motif": "Les archères furtives de son évolution perdent leur bonus de vitesse d'attaque."},
+  {"id": 26000108, "sens": "buff",
+   "changements": [{"levier": "Dégâts", "avant": 384, "apres": 419},
+                   {"levier": "Vitesse d'attaque", "avant": 1.5, "apres": 1.4, "unite": "s"},
+                   {"levier": "Capacité : dégâts aux tours", "avant": 563, "apres": 419}],
+   "court": "plus fort, sauf contre les tours",
+   "motif": "Il frappe plus fort et plus vite, mais sa capacité fait moins mal aux tours."}
+ ]
+}
