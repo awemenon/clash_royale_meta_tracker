@@ -112,6 +112,12 @@ def main(day):
         s = ser[c["id"]]
         c["serie"] = {"top10": s["top10"], "rang": s["rang"],
                       "debut_top10": first and s["top10"] == days, "debut_rang": first and s["rang"] == days}
+    # ancien n°1 détrôné (D167) : nombre de jours valides d'affilée en tête jusqu'à la veille
+    for c in data["CARDS"]:
+        if c.get("prev") and c["prev"].get("rank") == 1 and c["rank"] != 1:
+            sp, firstp, oldp = series(data["PREV"], [c["id"]])
+            dp = (dt.date.fromisoformat(data["PREV"]) - dt.date.fromisoformat(oldp)).days + 1
+            c["regne"] = {"jours": sp[c["id"]]["rang"], "debut": firstp and sp[c["id"]]["rang"] == dp}
     data["HAUSSE"] = hausse(day, data["PREV"])
     data["NIVEAUX"] = niveaux(day, data["CARDS"][0]["id"])
     data["FORMAT"] = "court"

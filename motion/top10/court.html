@@ -138,6 +138,7 @@ function quote(c){const rm=c.v.rank,pl=plur(c.name);
   if(FIRST&&c.rank===1) return [Au(c.name),K(pl?" ouvrent la saison en tête, dans ":" ouvre la saison en tête, dans "),Au(pct(c.usage)),K(" des decks !")];
   if(FIRST) return [Au(c.name),K(pl?` démarrent la saison n°${c.rank}, dans `:` démarre la saison n°${c.rank}, dans `),Au(pct(c.usage)),K(" des decks.")];
   if(rm.kind==="new") return [K("Nouvelle entrée : "),Au(c.name),K(` directement n°${c.rank} !`)];
+  if(c.regne) return [K("Fin de règne : "),Au(c.name),K(` ${pl?"perdent":"perd"} la couronne après ${c.regne.jours} jours !`)];
   if(c.rank===1&&rm.kind==="flat") return [Au(c.name),K(pl?" gardent la couronne !":" garde la couronne !")];
   if(c.rank===1) return [Au(c.name),K(pl?" prennent la tête du classement !":" prend la tête du classement !")];
   if(rm.kind==="up") return [K(pl?`${c.name} gagnent `:`${c.name} gagne `),Gd(`${rm.d} place${rm.d>1?"s":""}`),K(" aujourd'hui !")];
@@ -406,6 +407,7 @@ function dit(c){const rm=c.v.rank,pl=plur(c.name),n=c.name,V=(a,b)=>pl?b:a,r=c.r
     `À la ${r}e place, ${n} ! Dans ${environ(c.usage)} des decks.`],r);
   if(rm.kind==="new") return pick([`Grosse surprise ! ${n} ${V("fait","font")} son entrée, directement à la ${r}e place !`,
     `Ça bouge ! ${n} ${V("débarque","débarquent")} dans le Top 10, directement à la ${r}e place !`],r);
+  if(c.regne) return `Fin de règne ! Après ${c.regne.jours} jours en tête${c.regne.debut?", depuis le début de la saison":""}, ${n} ${V("passe","passent")} ${r}e${V("","s")}, avec ${environ(c.usage)} des decks.`;
   if(r===1&&rm.kind==="flat") return `Et qui garde la couronne ? ${n}, encore et toujours ! Avec ${environ(c.usage)} des decks.`;
   if(r===1) return `Et qui prend la tête du classement ? ${n} ! Avec ${environ(c.usage)} des decks.`;
   if(rm.kind==="up") return pick([`${n} ${V("gagne","gagnent")} ${places(rm.d)} ! Et ${V("passe","passent")} ${r}e.`,
@@ -432,15 +434,19 @@ const ptsDit=d=>{const v=Math.abs(d)*100,f_=Math.floor(v);return v<1?"moins d'un
 const ENT=CARDS.filter(c=>c.v.rank.kind==="new").sort((a,b)=>a.rank-b.rank);
 const MV=CARDS.filter(c=>c.v.usage!=="flat").sort((a,b)=>Math.abs(b.usage-b.prev.usage)-Math.abs(a.usage-a.prev.usage));
 // 0. carte mystère : le n°1 du Top 1000 est aussi n°1 du Top 100, et nettement plus joué en haut (court.py) ; révélée au n°1.
-const NV=J.NIVEAUX, MYST=!!(NV&&NV["100"].rank===1&&NV.verdict_100==="up");
-const HOOK=MYST?{c:CARDS[0],k:"mystere"}:CARDS[0].v.rank.kind!=="flat"?{c:CARDS[0],k:"tete"}:ENT.length?{c:ENT[0],k:"entree"}:MV.length?{c:MV[0],k:MV[0].v.usage}:{c:CARDS[0],k:"garde"};
+// Un nouveau n°1 passe avant la carte mystère (D167) : le changement de leader est le fait du jour.
+const NOUVEAU1=CARDS[0].v.rank.kind!=="flat", DETRONE=CARDS.find(c=>c.regne)||null;
+const NV=J.NIVEAUX, MYST=!NOUVEAU1&&!!(NV&&NV["100"].rank===1&&NV.verdict_100==="up");
+const HOOK=NOUVEAU1?{c:CARDS[0],k:"tete"}:MYST?{c:CARDS[0],k:"mystere"}:ENT.length?{c:ENT[0],k:"entree"}:MV.length?{c:MV[0],k:MV[0].v.usage}:{c:CARDS[0],k:"garde"};
 
 // ---- Répliques : bulle (lue à l'écran) et phrase dite ----
 const L={}, OUTS=J.OUT_OF_TOP||[];
 {const c=HOOK.c,n=c.name,pl=plur(n),V=(a,b)=>pl?b:a,dp=Math.abs(c.usage-c.prev.usage),pts=Math.max(1,Math.round(dp*100));
  L.accroche=HOOK.k==="mystere"?line("accroche",[K("Clash Royale : une carte "),Au("écrase le Top 100"),K(" : "),Au(pct(NV["100"].usage)),K(" des decks ! "),K("Laquelle ? Réponse au n°1 !")],
     `Dans Clash Royale, une carte écrase complètement le Top 100 ! Elle est dans ${environ(NV["100"].usage)} des decks... Mais laquelle ? Réponse au moment du numéro un !`)
-  :HOOK.k==="tete"?line("accroche",[Au(n),K(V(" prend"," prennent")+" la tête du Top 10 !")],`Nouveau numéro un ! ${n} ${V("prend","prennent")} la tête du Top 10 !`)
+  :HOOK.k==="tete"?(DETRONE?line("accroche",[K("Fin de règne ! "),Au(n),K(V(" prend"," prennent")+" la tête du Top 10 !")],
+      `Coup de tonnerre dans Clash Royale ! Après ${DETRONE.regne.jours} jours en tête, ${DETRONE.name} ${plur(DETRONE.name)?"perdent":"perd"} la couronne. ${n} ${V("prend","prennent")} la tête du Top 10 !`)
+    :line("accroche",[Au(n),K(V(" prend"," prennent")+" la tête du Top 10 !")],`Nouveau numéro un ! ${n} ${V("prend","prennent")} la tête du Top 10 !`))
   :HOOK.k==="entree"?line("accroche",[Au(n),K(V(" débarque"," débarquent")+" dans le Top 10, directement "),Au(`n°${c.rank}`),K(" !")],
     `Grosse surprise ! ${n} ${V("débarque","débarquent")} dans le Top 10, directement ${c.rank}e ! ${V("Sa","Leur")} part des decks gagne ${ptsDit(c.usage-c.prev.usage)} en un jour.`)
   :HOOK.k==="up"?line("accroche",[Au(n),K(" : "),Gd(dpt(c.usage-c.prev.usage)),K(" en un jour !")],`${n} ${V("explose","explosent")} ! Près de ${pts} points de decks en plus, en un seul jour !`)
