@@ -39,6 +39,13 @@ VOIX = {
     # awemenon/voix-coach, docteur/) si la référence est présente ; sinon « Jessica » comme la Biche.
     "chatte": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
                "relief": 1.0, "clone": {"reference": "../voix-coach/docteur/reference.wav", "tempo": 1.05}},
+    # Taureau et Ours du Flash Bourse (D169) : **voix clonées** d'extraits fournis par l'humain (dépôt privé awemenon/voix-coach,
+    # taureau/ et ours/) si les références sont présentes ; sinon Piper « Pierre » (Taureau) et « Tom » (Ours).
+    # "verif" : chaque réplique est réécoutée par Whisper, nouveau tirage si elle est mal comprise (voix_clone.py, D169).
+    "taureau": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 1, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
+                "relief": 1.0, "clone": {"reference": "../voix-coach/taureau/reference.wav", "tempo": 1.25, "verif": True}},   # référence lente (10,5 car./s à 1,05)
+    "ours": {"modele": "fr/fr_FR/tom/medium/fr_FR-tom-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
+             "relief": 1.0, "clone": {"reference": "../voix-coach/ours/reference.wav", "tempo": 1.05, "verif": True}},
     "coach": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 1, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
               "relief": 1.0, "clone": {"reference": "../voix-coach/reference.wav", "tempo": 1.05}},
 }
@@ -172,7 +179,8 @@ def clones(lignes, dossier):
     par_ref = {}
     for L in lignes:
         r = clone_ref(VOIX[L.get("voix", "biche")])
-        if r: par_ref.setdefault(r, []).append({"id": L["id"], "texte": oral(L["texte"]), **({"energie": L["energie"]} if "energie" in L else {})})
+        if r: par_ref.setdefault(r, []).append({"id": L["id"], "texte": oral(L["texte"]), **({"energie": L["energie"]} if "energie" in L else {}),
+                                                **({"verif": True} if VOIX[L.get("voix", "biche")]["clone"].get("verif") else {})})
     out = {}
     for (ref, py), ls in par_ref.items():
         f = os.path.join(dossier, "_clone.json"); json.dump(ls, open(f, "w"), ensure_ascii=False)

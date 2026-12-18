@@ -54,23 +54,52 @@ def queue(w, sr):
     return w
 
 
+def plat(s):
+    """Texte comparable : nombres en lettres, minuscules, sans accents ni ponctuation."""
+    import unicodedata
+    s = unicodedata.normalize("NFD", lettres(s).lower())
+    return " ".join(re.sub(r"[^a-z ]", " ", "".join(c for c in s if unicodedata.category(c) != "Mn")).split())
+
+
+class Ecoute:
+    """Vérification par transcription (D169) : Whisper « small » (faster-whisper, téléchargé depuis huggingface.co au premier
+    usage) réécoute la réplique ; score = ressemblance (0–1) entre le texte voulu et ce qui est compris."""
+    def __init__(self):
+        from faster_whisper import WhisperModel
+        self.m = WhisperModel("small", device="cpu", compute_type="int8")
+
+    def score(self, w, sr, texte):
+        import difflib, torchaudio.functional as AF
+        a = AF.resample(w, sr, 16000).squeeze().numpy().astype("float32")
+        segs, _ = self.m.transcribe(a, language="fr", beam_size=5)
+        dit = " ".join(x.text for x in segs)
+        return difflib.SequenceMatcher(None, plat(texte).split(), plat(dit).split()).ratio(), dit
+
+
 def main(lignes, dossier, ref):
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
     m = ChatterboxMultilingualTTS.from_pretrained(device="cpu")
-    for L in json.load(open(lignes)):
+    LS = json.load(open(lignes))
+    ecoute = Ecoute() if any(L.get("verif") for L in LS) else None
+    for L in LS:
         t = lettres(L["texte"])
+        if os.environ.get("VOIX_REPRISE") and os.path.exists(os.path.join(dossier, L["id"] + "_brut.wav")):   # reprise d'un rendu interrompu
+            print(f"{L['id']:>10} (clonée, reprise)", file=sys.stderr, flush=True); continue
         # « energie » (D164) : expressivité de Chatterbox (0,5 par défaut) ; plus haut = plus d'élan (accroche)
         e = float(L.get("energie", 0.5)); opts = {"exaggeration": e, "cfg_weight": 0.5 if e <= 0.5 else 0.35}
-        meilleur = None
-        for essai in range(3):                                   # jusqu'à 3 tirages si la fin est coupée (D162) ou si ça gronde (D164)
+        meilleur = None; verif = ecoute is not None and L.get("verif")
+        for essai in range(5 if verif else 3):                   # tirages si la fin est coupée (D162), si ça gronde (D164), si c'est mal dit (D169)
             w = m.generate(t, language_id="fr", audio_prompt_path=ref, **opts)
             g = grondements(w.squeeze().numpy(), m.sr); fc = fin_coupee(w, m.sr)
-            if meilleur is None or len(g) + fc < meilleur[0]: meilleur = (len(g) + fc, w)
-            if not fc and not g: break
-            print(f"{L['id']:>10} {'grondement ' + str(g) if g else 'fin coupée'} (essai {essai + 1}), nouveau tirage", file=sys.stderr, flush=True)
+            sc, dit = ecoute.score(w, m.sr, L["texte"]) if verif else (1.0, "")
+            cle = (sc < 0.75, len(g) + fc, -sc)                   # d'abord bien compris, puis sans défaut, puis le mieux compris
+            if meilleur is None or cle < meilleur[0]: meilleur = (cle, w, sc, dit)
+            if not fc and not g and sc >= 0.75: break
+            print(f"{L['id']:>10} {'grondement ' + str(g) if g else 'fin coupée' if fc else f'mal compris ({sc:.2f} : {dit.strip()})'} (essai {essai + 1}), nouveau tirage", file=sys.stderr, flush=True)
         else:
             w = meilleur[1]
-            print(f"ATTENTION {L['id']} : défaut encore là après 3 tirages — corrigé par voix.py, à écouter", file=sys.stderr, flush=True)
+            print(f"ATTENTION {L['id']} : défaut encore là après {essai + 1} tirages (compris {meilleur[2]:.2f}) — corrigé par voix.py, à écouter", file=sys.stderr, flush=True)
+        if verif: print(f"{L['id']:>10} compris {meilleur[2] if meilleur[1] is w else sc:.2f}", file=sys.stderr, flush=True)
         w = queue(w, m.sr)
         ta.save(os.path.join(dossier, L["id"] + "_brut.wav"), w, m.sr, encoding="PCM_S", bits_per_sample=16)
         print(f"{L['id']:>10} (clonée)  {t}", file=sys.stderr, flush=True)

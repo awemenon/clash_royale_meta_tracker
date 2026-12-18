@@ -36,6 +36,8 @@ Les deux émissions sont décrites dans `docs/studio/DECISIONS.md` (D119). Tout 
   `motion/fabriquer.sh urgence <patch> --apres <J>` (J ≥ lendemain du patch ; avant = 3 jours avant le patch, après = jours
   entiers après). Voix clonée de la Chatte : `../voix-coach/docteur/reference.wav` (dépôt privé, comme le Coach).
   Commiter `urgence_<patch>.js`, `voix_urgence_<patch>.js` et `urgences_dr_moustache_<patch>.mp4`.
+- **Flash, période choisie** (D170) : `motion/fabriquer.sh flash <J> --avant <J0>` (fenêtre 7 jours finissant J, ≥ 4 jours
+  valides, comparée à celle de J0 ; ex. 14/12 contre 06/12, dernière semaine de la saison précédente).
 - **Flash <dimanche>** : semaine lundi → dimanche (fenêtre 7 jours du snapshot du dimanche, complète) comparée
   à la semaine précédente (fenêtre 7 jours du dimanche d'avant, au moins 4 jours valides ; « (n j) » affiché sinon). Si un fichier manque, `git pull` (la collecte publie chaque jour sur `main`).
 
@@ -64,7 +66,8 @@ Le script écrit `motion/<top10|bourse>/apercu_<J>.jpg` (une image par scène ; 
 ```
 motion/fabriquer.sh top10 <J>        # → motion/top10/top10_du_jour_<J>.mp4 (format court D165, ≈ 90 s, voix de la Biche)
 #   voix de la Biche = voix clonée (D161) si ../voix-coach/biche/reference.wav est là (dépôt privé à ajouter), sinon Piper
-motion/fabriquer.sh flash <J> ...    # → motion/bourse/flash_bourse_<J>.mp4 (≈ 95 s)
+motion/fabriquer.sh flash <J> ...    # → motion/bourse/flash_bourse_<J>.mp4 (accroche + générique court, voix clonées du Taureau et de l'Ours, D169)
+#   voix = ../voix-coach/taureau/ et ours/reference.wav (dépôt privé à ajouter), sinon Piper ; commiter aussi voix_<J>.js
 motion/fabriquer.sh labo <dimanche>  # → motion/labo/labo_demolition_<dimanche>.mp4 (≈ 65 s)
 motion/fabriquer.sh curios <J>       # → motion/curios/bizarreries_<J>.mp4 (≈ 64 s)
 motion/fabriquer.sh docteur <J>      # → motion/docteur/diagnostic_dr_moustache_<J>.mp4 (≈ 93 s)
@@ -76,7 +79,7 @@ puis grondement et bruit isolé dans une pause rendus muets. « SON : bruit dans
 de seconde (clic) est normal ; « grondement effacé » ou « ATTENTION » : écouter la réplique citée, ou relancer le rendu.
 
 ## 4. Livrer
-- Commiter le `.js` de données et le `.mp4` (pas l'aperçu), message `motion/<top10|bourse>: vidéo du <J>`. Top 10 et Labo : commiter aussi `voix_<J>.js`.
+- Commiter le `.js` de données et le `.mp4` (pas l'aperçu), message `motion/<top10|bourse>: vidéo du <J>`. Top 10, Labo et Flash : commiter aussi `voix_<J>.js`.
 - Voix (Top 10 : la Biche, D133 ; Labo : le Tigre, voix « Tom », D149) : `motion/voix.py` lit chaque bulle avec Piper (voix « Jessica », diction D135 : débit 0,9 puis son accéléré de 15 %), télécharge le modèle au premier usage depuis huggingface.co (environnement : `huggingface.co` et `*.hf.co` autorisés) ; le texte oral (« Top disse », « numéro », « douzième ») s'affiche dans la sortie du script : le relire.
 - Ajouter une ligne dans `docs/studio/JOURNAL.md` (date, émission, faits marquants : nouvelle n°1, entrées, sorties).
 - Pousser sur la branche de travail ; sur `main` seulement si l'humain l'a demandé.

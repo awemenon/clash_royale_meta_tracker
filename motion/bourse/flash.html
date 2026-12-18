@@ -9,12 +9,14 @@ html,body{margin:0;background:#1d1a16;overflow:hidden}canvas{display:block}
 <script>
 // Date des données : ?d=AAAA-MM-JJ (défaut : 2026-11-28) ; charge semaine_<date>.js produit par le script de données.
 window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-11-29";
-document.write('<script src="semaine_'+window.DATE+'.js"><\/script>');
+document.write('<script src="semaine_'+window.DATE+'.js"><\/script><script src="voix_'+window.DATE+'.js"><\/script>');
 </script>
 <script>
 // « Flash Bourse du Méta » : vidéo hebdo des hausses / baisses d'usage (Top 1000).
 // Données : window.SEMAINE, produit par motion/bourse/semaine.py (aucun chiffre calculé ici, P2) ;
 // les phrases des présentateurs sont des modèles remplis avec ces chiffres.
+// D169 : accroche avant le générique (« Clash Royale » visible et dit, comme le Top 10, la Compo et les Urgences), générique
+// court, voix clonées du Taureau et de l'Ours (motion/voix.py) ; la phrase dite est écrite à part de la bulle (D134).
 // Zone sûre TikTok : rien d'important sous SAFE_B ni à droite de SAFE_R entre y 700 et SAFE_B ;
 // barre de recherche en haut : rien d'important au-dessus de y ≈ 130.
 // Rendu : node ../portrait/render.js ../bourse/flash.html <sortie.mp4> <audio.wav> ; images clés : key(1|2|3).
@@ -78,8 +80,9 @@ function wipe(u){const k=eOut(p(u,0,.4)), x=SCR.x+SCR.w*k;
 // ---- Présentateur : buste 1024², ancré par les mains posées sur le bureau, respiration légère ----
 // Bouche : alterne neutre / parle tant qu'il parle (motif pseudo-aléatoire, déterministe).
 function mouth(t){return Math.sin(t*21)+Math.sin(t*33+1.3)*.8>-.2;}
+// talking : "o"/"c" (bouche ouverte/fermée selon l'enveloppe de la voix), "m" ou true (mouvement simulé), false
 function presenter(who,pose,x,deskY,s,t,talking){
-  let k=pose; if(talking&&pose==="neutre") k=mouth(t)?"parle":"neutre";
+  let k=pose; if(talking&&pose==="neutre") k=(talking==="o"||((talking===true||talking==="m")&&mouth(t)))?"parle":"neutre";
   const im=IMG[who+"_"+k], sz=1024*s, br=1+.006*Math.sin(t*2.1+(who==="ours"?1:0));
   g.save();g.translate(x+sz/2,deskY);g.scale(1,br);g.drawImage(im,-sz/2,-830*s,sz,sz);g.restore();}
 // Positions : seul (grand, à gauche) ou en duo
@@ -89,7 +92,7 @@ const DUO={bull:{x:-70,desk:1235,s:.56,mouth:[216,972]}, bear:{x:320,desk:1235,s
 // ---- Bandeau défilant (haut, sous la barre de recherche TikTok) ----
 function ticker(T){
   const y=238,h=50; g.fillStyle=C.ink;g.fillRect(0,y,W,h);g.fillStyle=C.brass;g.fillRect(0,y,W,3);g.fillRect(0,y+h-3,W,3);
-  const items=[...S.up.map(r=>[r,1]),...S.down.map(r=>[r,-1])];
+  const items=[...S.up.map(r=>[r,1]),...S.down.map(r=>[r,-1])].filter(([r])=>r!==S.up[0]||T>=REVEAL_T);   // la carte mystère reste cachée jusqu'à sa révélation
   g.save();g.beginPath();g.rect(0,y,W,h);g.clip();
   let total=0;const ws=items.map(([r])=>{const w=mw(r.name.toUpperCase(),26,600,F.mono)+mw(pts(r.delta),26,700,F.mono)+90;total+=w;return w;});
   let x=-((T*110)%total);
@@ -111,7 +114,7 @@ function bug(T){
 
 // ---- Courbe d'une carte sur l'écran (prog : part dessinée, 0 → 1) ----
 function chart(r,dir,x,y,w,h,prog=1){
-  const ser=r.series, n=ser.length, lo=Math.min(...ser), hi=Math.max(...ser);
+  const ser=r.series, n=ser.length, ok=ser.filter(v=>v!=null), lo=Math.min(...ok), hi=Math.max(...ok);   // null = jour non valide (D170)
   const pad=(hi-lo)*.25+0.005, y0=Math.max(0,lo-pad), y1=hi+pad;
   const X=i=>x+i/(n-1)*w, Y=v=>y+h-(v-y0)/(y1-y0)*h;
   const band=(i0,i1,lab,col)=>{const xa=Math.max(x,X(i0)-w/(n-1)/2), xb=Math.min(x+w,X(i1)+w/(n-1)/2);
@@ -119,15 +122,17 @@ function chart(r,dir,x,y,w,h,prog=1){
     text(lab,(xa+xb)/2,y-10,{size:20,weight:500,color:C.dim,font:F.mono,align:"center"});};
   const sp=S.split;  // points de la semaine précédente (D123 : semaines du lundi au dimanche)
   band(0,sp-1,`${DM(S.before.start)}–${DM(S.before.end)}${S.before.days_used<7?` (${S.before.days_used} j)`:""}`,"rgba(246,234,210,.06)");
-  band(sp,n-1,`${DM(S.after.start)}–${DM(S.after.end)}`,"rgba(246,234,210,.10)");
+  band(sp,n-1,`${DM(S.after.start)}–${DM(S.after.end)}${S.after.days_used<7?` (${S.after.days_used} j)`:""}`,"rgba(246,234,210,.10)");
   g.strokeStyle=C.grid;g.lineWidth=1;for(let k=0;k<=4;k++){const yy=y+k*h/4;g.beginPath();g.moveTo(x,yy);g.lineTo(x+w,yy);g.stroke();}
   const col=dir>0?C.up:C.down, m=(n-1)*prog;
   g.save();g.setLineDash([8,8]);g.lineWidth=2;
   g.strokeStyle="rgba(246,234,210,.45)";g.beginPath();g.moveTo(X(0),Y(r.before));g.lineTo(X(sp-1),Y(r.before));g.stroke();
   if(prog>=1){g.strokeStyle=col;g.beginPath();g.moveTo(X(sp),Y(r.after));g.lineTo(X(n-1),Y(r.after));g.stroke();}
   g.restore();
-  const li=Math.floor(m), fx=m%1, ex=li<n-1?lerp(X(li),X(li+1),fx):X(li), ey=li<n-1?lerp(Y(ser[li]),Y(ser[li+1]),fx):Y(ser[li]);
-  g.save();g.beginPath();for(let i=0;i<=li;i++){i?g.lineTo(X(i),Y(ser[i])):g.moveTo(X(i),Y(ser[i]));} g.lineTo(ex,ey);
+  const li=Math.floor(m), fx=m%1, nx=li<n-1&&ser[li]!=null&&ser[li+1]!=null;
+  let lv=li;while(lv>0&&ser[lv]==null)lv--;
+  const ex=nx?lerp(X(li),X(li+1),fx):X(lv), ey=nx?lerp(Y(ser[li]),Y(ser[li+1]),fx):Y(ser[lv]);
+  g.save();g.beginPath();let open=false;for(let i=0;i<=li;i++){if(ser[i]==null){open=false;continue;}open?g.lineTo(X(i),Y(ser[i])):g.moveTo(X(i),Y(ser[i]));open=true;} if(nx)g.lineTo(ex,ey);
   g.lineWidth=6;g.lineJoin="round";g.lineCap="round";g.strokeStyle=col;g.shadowColor=col;g.shadowBlur=14;g.stroke();g.restore();
   g.fillStyle=col;g.beginPath();g.arc(ex,ey,9+3*Math.sin(prog*20)*(1-prog),0,7);g.fill();
   text(pct(ser[0],0),x-12,Y(ser[0])+7,{size:20,weight:500,color:"rgba(246,234,210,.55)",font:F.mono,align:"right"});
@@ -168,9 +173,9 @@ function lowerThird(kicker,title,sub,dir,a=1){
 // ---- Phrases des présentateurs (modèles remplis avec les chiffres de semaine.py) ----
 const G_=(s)=>[s,C.upD], R_=(s)=>[s,C.downD], K=(s)=>[s,C.ink];
 function quoteUp(r,rank){
-  if(rank===1) return r.ratio>=1.95?[K("Son usage a "),G_("DOUBLÉ"),K(" en une semaine ! Du jamais vu.")]
-                                   :[G_(pts(r.delta)),K(" en une semaine : la star du marché !")];
-  return {5:[K("Ça grimpe : "),G_(pts(r.delta)),K(` pour ${r.name} !`)],
+  if(rank===1) return [K("La carte mystère : "),G_(r.name),K(" ! "),...(r.ratio>=3?[K("Usage "),G_(`×${fr(r.ratio,1)}`),K(` : ${pct(r.before)} → ${pct(r.after)}.`)]:r.ratio>=1.95?[K("Son usage a "),G_("DOUBLÉ"),K(".")]
+                                   :[G_(pts(r.delta)),K(" en une semaine : la star du marché !")])];   // révélation (accroche, D169)
+  return {5:[K("Ça monte : "),G_(pts(r.delta)),K(` pour ${r.name} !`)],
           4:[K(`De ${pct(r.before)} à ${pct(r.after)}. Les joueurs en redemandent !`)],
           3:[G_(pts(r.delta)),K(" en une semaine. Belle séance !")],
           2:[G_(pts(r.delta)),K(" ! Le marché s'emballe.")]}[rank];
@@ -183,6 +188,48 @@ function quoteDown(r,rank){
           3:[R_(pts(r.delta)),K(". Le marché n'en veut plus.")],
           2:[R_(pts(r.delta)),K(". Aïe.")]}[rank];
 }
+// ---- Voix (D169) : répliques lues par motion/voix.py ; sans voix_<date>.js, durées estimées ----
+const VX=(window.VOIX&&window.VOIX.lines)||{}, LINES=[];
+const plain=segs=>segs.map(x=>x[0]).join("");
+function line(id,who,segs,dit,energie){LINES.push({id,texte:dit||plain(segs),voix:who,...(energie!=null?{energie}:{})});return segs;}
+const vd=id=>VX[id]?VX[id].d:LINES.find(l=>l.id===id).texte.length*.06;
+function spk(id,u0,u){const v=VX[id];if(!v)return u>u0&&u<u0+vd(id)?"m":false;const k=Math.floor((u-u0)*30);return k>=0&&k<v.env.length?(v.env[k]==="1"?"o":"c"):false;}
+const env=x=>{const v=x*100,f=Math.floor(v);return v-f<.5?`${f} %`:`presque ${f+1} %`;};   // à l'oral, comme la bulle (P2)
+const ptd=d=>{const v=Math.abs(d*100);return `${fr(v,1).replace(/,0$/,"")} point${v>=2?"s":""}`;};
+const fois=r=>r.ratio>=3?`multiplié par plus de ${Math.floor(r.ratio)}`:r.ratio>=1.95?"doublé":r.ratio>=1.8?"presque doublé":null;   // multiplicateur d'usage dit
+const R1=S.up[0], DOUBLE=fois(R1);
+const SAISONS=S.season_before&&S.season_after&&S.season_before!==S.season_after;   // D170 : comparaison à la saison précédente
+const Lg={};
+Lg.accroche=line("accroche","taureau",DOUBLE?(R1.ratio>=3?[K("Clash Royale : une carte a vu son usage "),G_(`×${fr(R1.ratio,1)}`),K(" cette semaine… Laquelle ?")]
+    :[K("Clash Royale : une carte a "),G_(DOUBLE.toUpperCase()),K(" son usage cette semaine… Laquelle ?")])
+    :[K("Clash Royale : une carte a pris "),G_(pts(R1.delta)),K(" cette semaine… Laquelle ?")],
+  DOUBLE?(R1.ratio>=3?`Clash Royale ! Cette semaine, une carte a vu son usage ${DOUBLE} dans le Top 1000 ! Laquelle ? Réponse à la fin du flash !`
+    :`Clash Royale ! Cette semaine, une carte a ${DOUBLE} son usage dans le Top 1000 ! Laquelle ? Réponse à la fin du flash !`)
+    :`Clash Royale ! Cette semaine, une carte a pris ${ptd(R1.delta)} d'usage dans le Top 1000 ! Laquelle ? Réponse à la fin du flash !`,1);
+Lg.titre=line("titre","taureau",SAISONS?[K("Bonsoir ! "),G_("Nouvelle saison"),K(" : on la compare à la dernière semaine de la précédente.")]:[K("Bonsoir ! Voici les cours du méta de la semaine.")],
+  SAISONS?`Bonsoir ! Voici les cours du méta, ${WEEK_TXT}. Première semaine de la nouvelle saison, comparée à la dernière semaine de la saison précédente !`
+    :`Bonsoir ! Voici les cours du méta, semaine ${WEEK_TXT}.`,.7);
+Lg.relaisA1=line("relaisA1","taureau",[K("On commence par les baisses. À toi, "),R_("l'Ours"),K(" !")],"On commence par les baisses. C'est à toi, l'Ours !");
+Lg.relaisA2=line("relaisA2","ours",[K("Merci le Taureau. Accrochez-vous…")],"Merci le Taureau. Accrochez-vous…");
+Lg.relaisB1=line("relaisB1","ours",[K("Fini les mauvaises nouvelles. À toi, "),G_("le Taureau"),K(" !")],"Fini les mauvaises nouvelles. À toi, le Taureau !");
+Lg.relaisB2=line("relaisB2","taureau",[K("Merci l'Ours ! Place aux "),G_("hausses"),K(" !")],"Merci l'Ours ! Et maintenant, les cartes qui montent !",.7);   // « Place aux hausses » mal dit par la voix clonée
+const pl=n=>/s$/.test(n.split(" ")[0]), vb=(n,sg,pu)=>pl(n)?pu:sg;   // accord sur le 1er mot : « Électrocuteurs passent », « Cabane de gobelins grimpe »
+function ditUp(r,rank){const n=r.name;
+  if(rank===1){const d=fois(r)?`a ${fois(r).replace("multiplié","été multiplié")}`:`a pris ${ptd(r.delta)}`;
+    return `Et la carte mystère, c'était… ${n} ! ${vb(n,"Son","Leur")} usage ${d} en une semaine : de ${env(r.before)} à ${env(r.after)} des decks !`;}
+  return {5:`Ça monte pour ${n} : plus ${ptd(r.delta)} !`,4:`${n} ${vb(n,"passe","passent")} de ${env(r.before)} à ${env(r.after)} des decks. Les joueurs en redemandent !`,
+    3:`${n} : plus ${ptd(r.delta)} en une semaine. Belle séance !`,2:`Numéro deux des hausses : ${n}, plus ${ptd(r.delta)} ! Le marché s'emballe.`}[rank];}
+function ditDown(r,rank){const n=r.name;
+  if(rank===1) return `Et la plus forte baisse de la semaine : ${n}. Moins ${ptd(r.delta)} en sept jours… Ça sent le roussi.`;
+  if(r.after>=1/3) return `${n} ${vb(n,"perd","perdent")} ${ptd(r.delta)}… mais ${vb(n,"reste","restent")} dans plus d'un deck sur trois.`;
+  return {5:`${n} : moins ${ptd(r.delta)}. Rien de grave… pour l'instant.`,4:`${n} ${vb(n,"passe","passent")} de ${env(r.before)} à ${env(r.after)} des decks. Les joueurs vendent !`,
+    3:`${n} ${vb(n,"perd","perdent")} ${ptd(r.delta)}. Le marché n'en veut plus.`,2:`${n} : moins ${ptd(r.delta)}. Aïe !`}[rank];}
+S.down.forEach((r,i)=>{Lg["down"+(i+1)]=line("down"+(i+1),"ours",quoteDown(r,i+1),ditDown(r,i+1));});
+S.up.forEach((r,i)=>{Lg["up"+(i+1)]=line("up"+(i+1),"taureau",quoteUp(r,i+1),ditUp(r,i+1),i===0?1:null);});
+Lg.board1=line("board1","taureau",[K("Belle semaine pour "),G_(S.up[0].name),K(" !")],`Belle semaine pour ${S.up[0].name} !`);
+Lg.board2=line("board2","ours",[K("Moins drôle pour "),R_(S.down[0].name),K("…")],`Moins drôle pour ${S.down[0].name}…`);
+Lg.outro=line("outro","ours",[K("Bonne semaine… et à mardi prochain !")],"Bonne semaine… et à mardi prochain !",.7);
+window.LINES=LINES;
 const REACT={1:{5:"clin",4:"rire",3:"enthousiaste",2:"clin",1:"enthousiaste"}, "-1":{5:"depite",4:"sceptique",3:"depite",2:"sceptique",1:"sceptique"}};
 
 // =====================================================================================
@@ -223,11 +270,11 @@ function drawGen(u,T){
   // deux bandeaux de cotation qui défilent en sens inverse
   [[400,1],[1380,-1]].forEach(([y,d])=>{g.fillStyle="rgba(0,0,0,.55)";g.fillRect(0,y,W,54);g.fillStyle=C.brass;g.fillRect(0,y,W,2);g.fillRect(0,y+52,W,2);
     let x=d>0?-((u*160)%1400):-1400+((u*160)%1400);
-    for(let rep=0;rep<4;rep++)ALL.forEach(r=>{const dir=r.delta>0?1:-1,col=dir>0?C.up:C.down,nm=r.name.toUpperCase();
+    for(let rep=0;rep<4;rep++)ALL.filter(r=>r!==S.up[0]).forEach(r=>{const dir=r.delta>0?1:-1,col=dir>0?C.up:C.down,nm=r.name.toUpperCase();
       text(nm,x,y+37,{size:26,weight:600,color:C.cream,font:F.mono});const nx=x+mw(nm,26,600,F.mono)+14;tri(dir,nx+10,y+27,18,col);
       text(pts(r.delta),nx+28,y+37,{size:26,weight:700,color:col,font:F.mono});x+=mw(nm,26,600,F.mono)+mw(pts(r.delta),26,700,F.mono)+90;});});
   // titre : FLASH lettre par lettre, BOURSE, DU MÉTA
-  crTitle(W/2,215,u);crFan(S.up.map(r=>r.key),W/2,575,u,200);  // reconnaissable dès t = 0
+  crTitle(W/2,215,u);crFan([...S.up.slice(1,4),...S.down.slice(0,2)].map(r=>r.key),W/2,575,u,200);   // sans la carte mystère  // reconnaissable dès t = 0
   const cx=W/2,cy=930;
   const L="FLASH".split(""),fw=mw("FLASH",230,700,F.title);let lx=cx-fw/2;
   L.forEach((ch,i)=>{const a=eOut(p(u,.25+i*.09,.55+i*.09)),w=mw(ch,230,700,F.title);
@@ -244,37 +291,37 @@ function drawGen(u,T){
     text("EN DIRECT",cx-96,cy+383,{size:30,weight:700,color:C.cream,alpha:la,spacing:4});}
 }
 function sceneGenerique(u,D,T){
-  const t0=D-1.2, ug=u*.7;  // animations ralenties (×1/0,7) : titre complet vers 3,5 s, puis affiché seul jusqu'à l'ouverture
+  const t0=D-.8, ug=u*1.3;  // générique court (D169, après l'accroche) : animations accélérées, titre complet vers 1,8 s
   if(u<t0){drawGen(ug,T);return;}
-  sceneIntro(0,6,T);  // le plateau apparaît derrière le rideau qui remonte, lamelle par lamelle (du bas vers le haut)
+  sceneTitle(0,TITLE_D,T);  // le plateau apparaît derrière le rideau qui remonte, lamelle par lamelle (du bas vers le haut)
   const N=14,bh=H/N;
   for(let i=0;i<N;i++){const j=N-1-i,o=eIO(p(u,t0+j*.035,t0+.5+j*.035));if(o>=1)continue;
     const y=i*bh,h=bh*(1-o);g.save();g.beginPath();g.rect(0,y,W,h);g.clip();drawGen(ug,T);g.restore();
     g.fillStyle=C.brass;g.fillRect(0,y+h-3,W,3);}
 }
-function sceneIntro(u,D,T){
+// ---- Accroche, avant le générique (D169) : « Clash Royale » visible et dit, la carte mystère en silhouette ----
+function sceneAccroche(u,D,T){
   set(1);screenBase();
   const r=S.up[0];
   g.save();g.beginPath();rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.clip();
+  crTitle(SCR.x+SCR.w/2,SCR.y+92,u,.5);
   // carte mystère : silhouette + point d'interrogation + flèche qui grimpe
-  const a=eOut(p(u,.3,1.2)), th=300, tw=th*285/420, cx=SCR.x+SCR.w-250, cy=SCR.y+260;
+  const a=eOut(p(u,.3,1.2)), th=300, tw=th*285/420, cx=SCR.x+SCR.w-250, cy=SCR.y+340;
   const oc=document.createElement('canvas');oc.width=tw;oc.height=th;const o=oc.getContext('2d');
   o.drawImage(IMG["card_"+r.key],0,0,tw,th);o.globalCompositeOperation="source-in";o.fillStyle="#2c3a58";o.fillRect(0,0,tw,th);
   g.save();g.globalAlpha=a;g.drawImage(oc,cx-tw/2,cy-th/2+(1-a)*40);g.restore();
   text("?",cx,cy+50,{size:200,weight:700,color:C.brass,align:"center",alpha:a});
   const k=eIO(p(u,.6,2.6)); g.save();g.strokeStyle=C.up;g.lineWidth=10;g.lineCap="round";g.lineJoin="round";g.shadowColor=C.up;g.shadowBlur=18;
-  g.beginPath();const pts_=[[110,500],[230,470],[300,420],[390,400],[470,300],[560,180]].map(([x,y])=>[SCR.x+x,SCR.y+y]);
+  g.beginPath();const pts_=[[110,560],[230,530],[300,480],[390,460],[470,360],[560,240]].map(([x,y])=>[SCR.x+x,SCR.y+y]);
   let L=0;const segs=[];for(let i=1;i<pts_.length;i++){const d=Math.hypot(pts_[i][0]-pts_[i-1][0],pts_[i][1]-pts_[i-1][1]);segs.push(d);L+=d;}
   let rem=L*k;g.moveTo(...pts_[0]);for(let i=1;i<pts_.length&&rem>0;i++){const f=Math.min(1,rem/segs[i-1]);g.lineTo(lerp(pts_[i-1][0],pts_[i][0],f),lerp(pts_[i-1][1],pts_[i][1],f));rem-=segs[i-1];}
   g.stroke();g.restore();
-  text(r.ratio>=1.95?"×2":"+?,? pt",SCR.x+330,SCR.y+130,{size:110,weight:800,color:C.up,font:F.mono,align:"center",alpha:p(u,2.4,2.8)});
+  text(r.ratio>=3||(r.ratio>=1.8&&r.ratio<1.95)?`×${fr(r.ratio,1)}`:r.ratio>=1.95?"×2":"+?,? pt",SCR.x+330,SCR.y+250,{size:110,weight:800,color:C.up,font:F.mono,align:"center",alpha:p(u,2.2,2.6)});
   g.restore();
-  bug(T);ticker(T);
-  const talk1=u>.6&&u<3.1, talk2=u>3.4&&u<D-.5;
-  presenter("taureau",u>D-1.2?"clin":"neutre",SOLO.x,SOLO.desk,SOLO.s,T,talk1||talk2);
-  if(u<3.25) bubble(r.ratio>=1.95?[K("Une carte a "),G_("DOUBLÉ"),K(" son usage cette semaine…")]:[K("Une carte a pris "),G_(pts(r.delta)),K(" cette semaine…")],
-    390,945,SAFE_R-390,SOLO.mouth,p(u,.5,.8));
-  else bubble([K("Réponse à la "),G_("fin de l'émission"),K(" !")],390,945,SAFE_R-390,SOLO.mouth,p(u,3.3,3.6));
+  bug(T);   // pas de bandeau défilant : il donnerait la réponse
+  presenter("taureau",u>D-.9?"clin":"neutre",SOLO.x,SOLO.desk,SOLO.s,T,spk("accroche",ACC_SAY,u));
+  bubble(Lg.accroche,390,945,SAFE_R-390,SOLO.mouth,p(u,ACC_SAY-.05,ACC_SAY+.25));
+  lowerThird("FLASH BOURSE DU MÉTA",`Semaine ${WEEK_TXT}`,"Clash Royale · Top 1000 mondial · réponse à la fin",1,p(u,0,.3));
 }
 
 function sceneTitle(u,D,T){
@@ -287,8 +334,8 @@ function sceneTitle(u,D,T){
   g.restore();
   lowerThird("CETTE SEMAINE",`Semaine ${WEEK_TXT}`,"cours = part des decks du Top 1000 qui contiennent la carte",0,p(u,.5,1));
   bug(T);ticker(T);
-  presenter("taureau","neutre",SOLO.x,SOLO.desk,SOLO.s,T,u>1&&u<D-.4);
-  bubble([K("Bonsoir ! Voici les cours du méta de la semaine.")],390,945,SAFE_R-390,SOLO.mouth,p(u,.9,1.2));
+  presenter("taureau","neutre",SOLO.x,SOLO.desk,SOLO.s,T,spk("titre",TITLE_SAY,u));
+  bubble(Lg.titre,390,945,SAFE_R-390,SOLO.mouth,p(u,TITLE_SAY-.05,TITLE_SAY+.25));
 }
 
 function sceneCard(u,D,T,r,rank,dir){
@@ -311,17 +358,18 @@ function sceneCard(u,D,T,r,rank,dir){
     tri(dir,vx-bw-40,s.y+548,42,col);text(big,vx,s.y+568,{size:84,weight:800,color:col,font:F.mono,align:"right"});g.restore();}
   g.restore();
   bug(T);ticker(T);
-  // présentateur : montre l'écran, puis commente (bouche), puis réagit
-  const pose=u<1.9?"montre":(u<D-1.3?"neutre":REACT[dir][rank]);
-  presenter(who,pose,SOLO.x,SOLO.desk,SOLO.s,T,u>=1.9&&u<D-1.4);
-  bubble(dir>0?quoteUp(r,rank):quoteDown(r,rank),390,945,SAFE_R-390,SOLO.mouth,p(u,1.9,2.2));
+  // présentateur : montre l'écran, puis commente (voix), puis réagit
+  const id=(dir>0?"up":"down")+rank, fin=CARD_SAY+vd(id);
+  presenter(who,u<1.9?"montre":(u<fin+.2?"neutre":REACT[dir][rank]),SOLO.x,SOLO.desk,SOLO.s,T,spk(id,CARD_SAY,u));
+  bubble(Lg[id],390,945,SAFE_R-390,SOLO.mouth,p(u,CARD_SAY-.05,CARD_SAY+.25));
   lowerThird(dir>0?"LES HAUSSES":"LES BAISSES",`N°${rank} · ${r.name}`,
     `moyenne ${DM(S.before.start)}–${DM(S.before.end)} → ${DM(S.after.start)}–${DM(S.after.end)} · Top 1000`,dir,p(u,.1,.55));
 }
 
 function sceneRelay(u,D,T,to){
+  const ids=to<0?["relaisA1","relaisA2"]:["relaisB1","relaisB2"], sw=RELAY_SAY+vd(ids[0])+.3, s2=sw+1.1;   // sw : passage de relais
   // Passage de relais : to = -1 (Taureau → Ours, avant les baisses), +1 (Ours → Taureau, avant les hausses)
-  const from=-to, m=lerp(from,to,eIO(p(u,1.9,2.9))), col=to>0?C.up:C.down, lab=to>0?"LES HAUSSES":"LES BAISSES";
+  const from=-to, m=lerp(from,to,eIO(p(u,sw,sw+1))), col=to>0?C.up:C.down, lab=to>0?"LES HAUSSES":"LES BAISSES";
   set(m);screenBase();
   g.save();g.beginPath();rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.clip();
   const a=p(u,.2,.6);
@@ -331,12 +379,11 @@ function sceneRelay(u,D,T,to){
   g.restore();
   bug(T);ticker(T);
   const A=to<0?"taureau":"ours", B=to<0?"ours":"taureau";
-  const ax=lerp(SOLO.x,-800,eIO(p(u,1.9,2.5))), bx=lerp(-800,SOLO.x,eIO(p(u,2.3,2.9)));
-  if(u<2.5) presenter(A,"neutre",ax,SOLO.desk,SOLO.s,T,u>.4&&u<1.9);
-  if(u>2.3) presenter(B,"neutre",bx,SOLO.desk,SOLO.s,T,u>3.1&&u<D-.3);
-  if(u<1.95) bubble(to<0?[K("On commence par les baisses. À toi, "),R_("l'Ours"),K(" !")]
-                        :[K("Fini les mauvaises nouvelles. À toi, "),G_("le Taureau"),K(" !")],390,945,SAFE_R-390,SOLO.mouth,p(u,.3,.6));
-  else if(u>3.0) bubble(to<0?[K("Merci le Taureau. Accrochez-vous…")]:[K("Merci l'Ours ! Place aux "),G_("hausses"),K(" !")],390,945,SAFE_R-390,SOLO.mouth,p(u,3.0,3.3));
+  const ax=lerp(SOLO.x,-800,eIO(p(u,sw,sw+.6))), bx=lerp(-800,SOLO.x,eIO(p(u,sw+.4,sw+1)));
+  if(u<sw+.6) presenter(A,"neutre",ax,SOLO.desk,SOLO.s,T,spk(ids[0],RELAY_SAY,u));
+  if(u>sw+.4) presenter(B,"neutre",bx,SOLO.desk,SOLO.s,T,spk(ids[1],s2,u));
+  if(u<sw+.05) bubble(Lg[ids[0]],390,945,SAFE_R-390,SOLO.mouth,p(u,RELAY_SAY-.05,RELAY_SAY+.25));
+  else if(u>s2-.1) bubble(Lg[ids[1]],390,945,SAFE_R-390,SOLO.mouth,p(u,s2-.1,s2+.2));
 }
 
 function sceneBoard(u,D,T){
@@ -360,11 +407,12 @@ function sceneBoard(u,D,T){
   g.restore();
   bug(T);ticker(T);
   const bIn=eOut(p(u,0,.6));
-  presenter("taureau",u>4.2?"rire":"neutre",lerp(-500,DUO.bull.x,bIn),DUO.bull.desk,DUO.bull.s,T,u>2.2&&u<4.1);
-  presenter("ours",u>6.4?"sceptique":"neutre",lerp(900,DUO.bear.x,bIn),DUO.bear.desk,DUO.bear.s,T,u>4.6&&u<6.3);
+  const b2=BOARD_SAY+vd("board1")+.4;
+  presenter("taureau",u>b2?"rire":"neutre",lerp(-500,DUO.bull.x,bIn),DUO.bull.desk,DUO.bull.s,T,spk("board1",BOARD_SAY,u));
+  presenter("ours",u>b2+vd("board2")+.2?"sceptique":"neutre",lerp(900,DUO.bear.x,bIn),DUO.bear.desk,DUO.bear.s,T,spk("board2",b2,u));
   const A=byId(S.a_suivre.up), B=byId(S.a_suivre.down);
-  if(u<4.3) bubble([K("Belle semaine pour "),G_(S.up[0].name),K(" !")],250,1035,500,DUO.bull.mouth,p(u,2.1,2.4),36);
-  else bubble([K("Moins drôle pour "),R_(S.down[0].name),K("…")],330,1035,SAFE_R-330,DUO.bear.mouth,p(u,4.5,4.8),36);
+  if(u<b2-.1) bubble(Lg.board1,250,1035,500,DUO.bull.mouth,p(u,BOARD_SAY-.05,BOARD_SAY+.25),36);
+  else bubble(Lg.board2,330,1035,SAFE_R-330,DUO.bear.mouth,p(u,b2-.1,b2+.2),36);
   lowerThird("À SUIVRE",`${A.name} ▲  vs  ${B.name} ▼`,"le duel de la semaine prochaine",0,p(u,.6,1.1));
 }
 
@@ -374,42 +422,54 @@ function sceneOutro(u,D,T){
   g.save();wipe(u);
   text("SOURCES & MÉTHODE",L,s.y+70,{size:40,weight:700,color:C.brass,spacing:3});
   const lines=["Données : API officielle Clash Royale",
-    `Top 1000 mondial · Path of Legends · ${nfr(S.battles_week)} parties en 7 jours`,
+    `Top 1000 mondial · Path of Legends · ${nfr(S.battles_week)} parties en ${S.after.days_used} jours${S.after.days_used<7?" valides":""}`,
     "Cours : part des decks qui contiennent la carte,",
     "  un joueur très actif ne pèse pas plus que les autres",
-    `Variation : moyenne ${DM(S.after.start)}–${DM(S.after.end)} vs ${DM(S.before.start)}–${DM(S.before.end)}`,
+    `Variation : moyenne ${DM(S.after.start)}–${DM(S.after.end)} vs ${DM(S.before.start)}–${DM(S.before.end)}${SAISONS?" (saison précédente)":""}`,
     "Affichée seulement si elle sort de la marge d'incertitude (95 %)",
     "Contenu de fan, non affilié à Supercell ni approuvé par Supercell"];
   lines.forEach((l,i)=>text(l,L,s.y+130+i*52,{size:24,weight:500,color:i===6?C.dim:C.cream,font:F.mono,alpha:p(u,.3+i*.12,.6+i*.12),maxW:SAFE_R-L-20}));
   g.restore();
   bug(T);ticker(T);
-  presenter("taureau",u>2.6?"clin":"neutre",DUO.bull.x,DUO.bull.desk,DUO.bull.s,T,false);
-  presenter("ours",u>2.6?"rire":"neutre",DUO.bear.x,DUO.bear.desk,DUO.bear.s,T,u>.5&&u<2.5);
-  bubble([K("Bonne semaine… et à mardi prochain !")],330,1035,SAFE_R-330,DUO.bear.mouth,p(u,.4,.7),36);
+  const fo=OUT_SAY+vd("outro");
+  presenter("taureau",u>fo?"clin":"neutre",DUO.bull.x,DUO.bull.desk,DUO.bull.s,T,false);
+  presenter("ours",u>fo?"rire":"neutre",DUO.bear.x,DUO.bear.desk,DUO.bear.s,T,spk("outro",OUT_SAY,u));
+  bubble(Lg.outro,330,1035,SAFE_R-330,DUO.bear.mouth,p(u,OUT_SAY-.05,OUT_SAY+.25),36);
   lowerThird("FLASH BOURSE DU MÉTA",`Semaine ${WEEK_TXT}`,"Clash Royale Meta Tracker",0,1);
   const f=p(u,D-.8,D); if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
 }
 
 // ---- Déroulé ----
+// D169 : accroche → générique court → titre ; chaque scène dure au moins le temps de ses répliques.
+const ACC_SAY=.25,TITLE_SAY=.9,RELAY_SAY=.3,CARD_SAY=2.0,BOARD_SAY=1.4,OUT_SAY=.4;
+const ACC_D=Math.max(5.5,ACC_SAY+vd("accroche")+.9), TITLE_D=Math.max(4.5,TITLE_SAY+vd("titre")+.8);
+const relayD=to=>{const ids=to<0?["relaisA1","relaisA2"]:["relaisB1","relaisB2"];return Math.max(4.5,RELAY_SAY+vd(ids[0])+.3+1.1+vd(ids[1])+.5);};
 const SC=[]; let T0=0;
+const VOICE=[];const say=(id,u0)=>VOICE.push({id,t:T0+u0});
 const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
-add(sceneGenerique,7); add(sceneIntro,6); add(sceneTitle,4.5);
+say("accroche",ACC_SAY);add(sceneAccroche,ACC_D); add(sceneGenerique,2.6);
+say("titre",TITLE_SAY);add(sceneTitle,TITLE_D);
 // Ordre (demande de l'humain) : les baisses d'abord (l'Ours), puis les hausses (le Taureau) ; la n°1 des hausses clôt.
-add(sceneRelay,4.5,-1);
-for(let i=S.down.length;i>=1;i--) add(sceneCard,i===1?6.5:5,S.down[i-1],i,-1);
-add(sceneRelay,4.5,1);
-for(let i=S.up.length;i>=1;i--) add(sceneCard,i===1?7:5.5,S.up[i-1],i,1);
-add(sceneBoard,8); add(sceneOutro,5.5);
+const relay=to=>{const ids=to<0?["relaisA1","relaisA2"]:["relaisB1","relaisB2"];say(ids[0],RELAY_SAY);say(ids[1],RELAY_SAY+vd(ids[0])+.3+1.1);add(sceneRelay,relayD(to),to);};
+const card=(r,i,dir)=>{const id=(dir>0?"up":"down")+i;say(id,CARD_SAY);add(sceneCard,Math.max(i===1?6.5:5,CARD_SAY+vd(id)+(i===1?1.6:1.2)),r,i,dir);};
+relay(-1);
+for(let i=S.down.length;i>=1;i--) card(S.down[i-1],i,-1);
+relay(1);
+for(let i=S.up.length;i>=1;i--) card(S.up[i-1],i,1);
+say("board1",BOARD_SAY);VOICE.push({id:"board2",t:T0+BOARD_SAY+vd("board1")+.4});
+add(sceneBoard,Math.max(8,BOARD_SAY+vd("board1")+.4+vd("board2")+1.5));
+say("outro",OUT_SAY);add(sceneOutro,Math.max(5.5,OUT_SAY+vd("outro")+2.5));
 const T_END=T0;
+const REVEAL_T=(SC.find(sc=>sc.fn===sceneCard&&sc.args[2]>0&&sc.args[1]===1)||{t0:0}).t0+CARD_SAY;
 // Repères sonores (lus par audio.py) : changement de scène, révélation d'une variation, cloche, relais
 const CUES=[];SC.forEach(sc=>{const n=sc.fn.name;
-  if(n==="sceneGenerique"){CUES.push({t:sc.t0+.3,k:"bell"});CUES.push({t:sc.t0+sc.D-1.2,k:"whoosh"});}
-  else if(n!=="sceneIntro") CUES.push({t:sc.t0,k:"whoosh"});
+  if(n==="sceneGenerique"){CUES.push({t:sc.t0+.1,k:"bell"});CUES.push({t:sc.t0+sc.D-.8,k:"whoosh"});}
+  else if(n!=="sceneAccroche"&&n!=="sceneTitle") CUES.push({t:sc.t0,k:"whoosh"});
   if(n==="sceneCard") CUES.push({t:sc.t0+2.1,k:sc.args[2]>0?"up":"down",big:sc.args[1]===1});
-  if(n==="sceneRelay") CUES.push({t:sc.t0+1.9,k:"relay",dir:sc.args[0]});
-  if(n==="sceneIntro") CUES.push({t:sc.t0+2.4,k:"up",big:true});});
+  if(n==="sceneRelay"){const ids=sc.args[0]<0?"relaisA1":"relaisB1";CUES.push({t:sc.t0+RELAY_SAY+vd(ids)+.3,k:"relay",dir:sc.args[0]});}
+  if(n==="sceneAccroche") CUES.push({t:sc.t0+2.2,k:"up",big:true});});
 const MOOD=SC.map(sc=>({t0:sc.t0,t1:sc.t0+sc.D,m:sc.fn.name==="sceneCard"?sc.args[2]:(sc.fn.name==="sceneRelay"?sc.args[0]:1)}));
-window.TIMELINE={T_END,CUES,MOOD,scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
+window.TIMELINE={T_END,CUES,MOOD,VOICE:Object.keys(VX).length?VOICE:[],scenes:SC.map(s=>({name:s.fn.name,t0:s.t0,D:s.D}))};
 
 function render(T){
   g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
