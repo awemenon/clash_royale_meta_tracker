@@ -15,6 +15,7 @@ describe('check:dist : comptes décimaux visibles (§10.8 v2.13)', () => {
       pct(0.6255), interval([0.540574, 0.6255]), points(-0.008), pointsInterval([-0.008, 0.032]),
       'intervalle de Wilson à z = 1.96 (<code>CI_Z</code>), calculé', '<td data-threshold="CI_Z">1.96</td>',
       nEquals(199.6), nEquals(0.25), `${int(10552.999999)} / ${int(74520)}`, '14/11/2026 03:52 UTC',
+      '<span class="note">jour invalide : COVERAGE_MIN: coverage_min=0.000 &lt; 0.9 ; GAP_PLAYER_RATE_MAX: gap_player_rate=0.134 &gt; 0.05</span>',
     ].join(' · ');
     expect(decimalCounts(visibleText(ok))).toEqual([]);
     expect(visibleText(nEquals(0.25)).replace(/\u00a0/g, ' ')).toBe('n < 1');

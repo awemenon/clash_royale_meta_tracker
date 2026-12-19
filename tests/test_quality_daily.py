@@ -133,7 +133,9 @@ def test_slot_honoured_at_tolerance_bound():
 
 def test_main_writes_one_quality_daily_row(tmp_path, capsys):
     data = tmp_path / "db"
-    assert quality.main(["--storage", "files", "--data-dir", str(data), "--day", DAY.isoformat()]) == 0
+    # now figé : avec l'heure réelle, DAY est antérieur à la coupure M27 et sa ligne est figée
+    assert quality.main(["--storage", "files", "--data-dir", str(data), "--day", DAY.isoformat()],
+                        now=AFTER_DAY) == 0
     table = json.loads((data / "quality_daily.json").read_text("utf-8"))
     assert list(table) == [DAY.isoformat()]
     row = table[DAY.isoformat()]
@@ -455,7 +457,8 @@ def test_main_returns_nonzero_when_computation_fails(tmp_path, monkeypatch, caps
         raise RuntimeError("panne de lecture")
 
     monkeypatch.setattr(quality, "compute_day", boom)
-    assert quality.main(["--storage", "files", "--data-dir", str(tmp_path), "--day", "2026-11-10"]) == 1
+    assert quality.main(["--storage", "files", "--data-dir", str(tmp_path), "--day", "2026-11-10"],
+                        now=AFTER_DAY) == 1
     assert "::error::" in capsys.readouterr().out
 
 
