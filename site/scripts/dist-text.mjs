@@ -17,10 +17,11 @@ export function visibleText(html) {
 /**
  * Nombre décimal hors fraction mise en forme : un compte pondéré s'affiche tronqué à l'entier,
  * donc tout nombre à virgule ou à point qui n'est ni un pourcentage, ni des points, ni une borne
- * d'intervalle « [a – b] » / « [a ; b] », ni une valeur de seuil citée avec sa clé (« 1.96 (CI_Z) »)
- * est un compte décimal visible.
+ * d'intervalle « [a – b] » / « [a ; b] », ni une valeur de seuil citée avec sa clé (« 1.96 (CI_Z) »),
+ * ni une mesure de qualité citée avec sa clé et son seuil dans un motif de jour invalide
+ * (« COVERAGE_MIN: coverage_min=0.000 < 0.9 ») est un compte décimal visible.
  */
-const DECIMAL = /(?<![\d.,[−+-])\d[\d ]*[.,]\d+(?![\d.,]*(?: (?:%|pt)| – |\]| ; | \([A-Z][A-Z0-9_]*\)))/g;
+const DECIMAL = /(?<![\d.,[−+-])(?<![a-z_]=)(?<![a-z_]=\d[\d.]* [<>] )\d[\d ]*[.,]\d+(?![\d.,]*(?: (?:%|pt)| – |\]| ; | \([A-Z][A-Z0-9_]*\)))/g;
 
 export function decimalCounts(text) {
   return [...text.matchAll(DECIMAL)].map((m) => text.slice(Math.max(0, m.index - 30), m.index + m[0].length).trim());

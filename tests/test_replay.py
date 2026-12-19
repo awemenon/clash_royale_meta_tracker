@@ -91,6 +91,9 @@ def two_runs(tmp_path):
 def fake_client(monkeypatch):
     clock = FakeClock()
     monkeypatch.setattr(collect, "_make_client", lambda token, transport: make_client(transport, clock, token))
+    # Horloge figée (passage d'origine à T0) : sinon la coupure M27 de la saison réelle écarte les
+    # combats des fixtures (novembre 2026).
+    monkeypatch.setattr(collect, "_utcnow", lambda: T0)
     return clock
 
 
@@ -110,6 +113,7 @@ def test_cli_offline_collect_then_replay_on_empty_base(tmp_path, monkeypatch, fa
 
     monkeypatch.setattr(collect, "_make_client", lambda *a: pytest.fail("aucun client au rejeu"))
     monkeypatch.setattr(collect, "run_fetch", lambda *a, **k: pytest.fail("aucune lecture API au rejeu"))
+    monkeypatch.setattr(collect, "_utcnow", lambda: REPLAY_AT)
     code = collect.main(["--replay", str(archive), "--storage", "files", "--data-dir", str(new_db)])
     assert code == 0  # passage d'origine `degraded` (petit classement) → rejeu `degraded`, code 0
     assert sorted(p.name for p in out.iterdir()) == before  # ni archive ni archive_ref.txt réécrits
@@ -189,8 +193,12 @@ def test_two_archives_replayed_in_order_same_m19_m20(two_runs, tmp_path):
     assert players_of(rebuilt) == players_of(orig)
 
 
-def test_replay_directory_on_empty_base(two_runs, tmp_path):
+def test_replay_directory_on_empty_base(two_runs, tmp_path, monkeypatch):
     orig, out, first, second = two_runs
+    # Horloge qui avance depuis REPLAY_AT (coupure M27 de l'époque des fixtures) : comme l'heure
+    # réelle, chaque archive rejouée part après la précédente.
+    ticks = iter(range(10**6))
+    monkeypatch.setattr(collect, "_utcnow", lambda: REPLAY_AT + timedelta(seconds=next(ticks)))
     rebuilt = tmp_path / "rebuilt"
     code = collect.main(["--replay", str(out), "--storage", "files", "--data-dir", str(rebuilt)])
     assert code == 0

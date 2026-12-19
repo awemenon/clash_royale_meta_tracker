@@ -562,6 +562,9 @@ def fake_client(monkeypatch):
     """`main` construit son client sur l'horloge simulée (aucune vraie attente)."""
     clock = FakeClock()
     monkeypatch.setattr(collect, "_make_client", lambda token, transport: make_client(transport, clock, token))
+    # Horloge du passage figée à T0 : sinon la coupure M27 de la saison réelle écarte les combats
+    # des fixtures (novembre 2026) dès que la saison suivante a SEASON_PURGE_GRACE_DAYS jours.
+    monkeypatch.setattr(collect, "_utcnow", lambda: T0)
     return clock
 
 
