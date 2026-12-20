@@ -384,7 +384,7 @@ const dire=s=>s.replace(/^[^A-Za-zÀ-ÿ0-9]+|[^A-Za-zÀ-ÿ0-9]+$/g,"");   // pse
  Lg.joueurs=line("joueurs",j?[K(`${D.DAY_STATS.players} joueurs l'ont lancé hier, dont `),Y(j.name),K(j.rank?`, ${j.rank}e mondial !`:" !")]
      :[K(`${D.DAY_STATS.players} joueurs du Top 1000 l'ont lancé hier !`)],
    (()=>{const P=D.DAY_STATS.players;
-    if(j&&dicible(j.name)&&dire(j.name)){const r=j.rank?`, ${j.rank}e mondial`:"",b=`${j.wins} victoires pour ${j.losses} défaites`,jn=dire(j.name);
+    if(j&&dicible(j.name)&&dire(j.name)){const r=j.rank?`, ${j.rank}e mondial`:"",pl=(n,m)=>`${n} ${m}${n>1?"s":""}`,b=`${pl(j.wins,"victoire")} pour ${pl(j.losses,"défaite")}`,jn=dire(j.name);
      return pick(3,[`Hier, ${P} joueurs l'ont lancé. Dont ${jn}${r} : ${b} !`,
       `${P} joueurs sur le terrain hier. Mention spéciale à ${jn}${r} : ${b} !`,
       `Hier, ${P} joueurs l'ont essayé. Parmi eux, ${jn}${r}, avec ${b} !`]);}
