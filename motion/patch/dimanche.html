@@ -1,0 +1,366 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Les Paris du Dimanche</title>
+<style>
+@font-face{font-family:"Cinzel";src:url("../curios/fonts/Cinzel.ttf");font-weight:400 900}
+html,body{margin:0;background:#0b2618;overflow:hidden}canvas{display:block}
+</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Dimanche des paris : ?d=AAAA-MM-JJ (défaut : 2026-12-20) ; charge dimanche_<date>.js (motion/patch/dimanche.py) et voix_dimanche_<date>.js.
+window.DATE=(location.search.match(/d=(\d{4}-\d{2}-\d{2})/)||[])[1]||"2026-12-20";
+document.write('<script src="dimanche_'+window.DATE+'.js"><\/script><script src="voix_dimanche_'+window.DATE+'.js"><\/script>');
+</script>
+<script>
+// « Les Paris du Dimanche » : chaque dimanche, la Renarde parie sur 3 decks du Top 1000 pour la semaine suivante (verdict le
+// dimanche d'après). Données : window.DIMANCHE (motion/patch/dimanche.py, aucun chiffre calculé ici, P2). Format des
+// émissions récentes (D156, D165, D169, D171) : accroche avant le générique, générique court (2,6 s), voix clonée de la
+// Renarde (motion/voix.py), chaque scène dure au moins le temps de ses répliques. Zone sûre TikTok comme verdict.html.
+// Rendu : motion/fabriquer.sh dimanche <dimanche>. Premier épisode (lancement) : pas de verdict, présentation des règles.
+const W=1080, H=1920, SAFE_B=1480, SAFE_R=920;
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+const D_=window.DIMANCHE, PR=D_.PARIS;
+
+const C={ink:"#1e1733", violet:"#3b2a66", brass:"#c9a24a", brassL:"#f1d58a", parch:"#f4ead2", dim:"rgba(244,234,210,.65)",
+  screen:"#141a33", nerf:"#ff6b5e", buff:"#5fd68a", retouche:"#7fb2ff", felt:"#1d6b47", feltD:"#0a2618", red:"#d8433a", win:"#ffd447", lose:"#8f8aa6"};
+const TYPE={nerf:{c:C.nerf,lab:"NERF",ico:"▼"},buff:{c:C.buff,lab:"BUFF",ico:"▲"},retouche:{c:C.retouche,lab:"RETOUCHE",ico:"⟳"}};
+const F={title:'"Cinzel", serif', body:'Inter, sans-serif', disp:'"Inter Display", Inter, sans-serif'};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t, p=(t,a,b)=>clamp((t-a)/(b-a));
+const eOut=t=>1-Math.pow(1-t,3), eIO=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2, eBack=t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const fr=(x,d=1)=>x.toFixed(d).replace('.',',');
+const pct=(x,d=1)=>fr(x*100,d)+" %";
+const pts=x=>(x>=0?"+":"−")+fr(Math.abs(x*100))+" pt";
+const MOIS_FR=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function text(s,x,y,{size=40,weight=700,color=C.parch,align="left",base="alphabetic",font=F.body,alpha=1,maxW=0,spacing=0}={}){
+  g.save();g.globalAlpha*=alpha;if(spacing)g.letterSpacing=spacing+"px";g.font=`${weight} ${size}px ${font}`;
+  if(maxW){const w=g.measureText(s).width;if(w>maxW){size*=maxW/w;g.font=`${weight} ${size}px ${font}`;}}
+  g.fillStyle=color;g.textAlign=align;g.textBaseline=base;g.fillText(s,x,y);g.restore();}
+function mw(s,size,weight,font=F.body){g.save();g.font=`${weight} ${size}px ${font}`;const w=g.measureText(s).width;g.restore();return w;}
+
+const IMG={};
+const load=(k,src)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{IMG[k]=im;res()};im.onerror=()=>rej(new Error(src));im.src=src;});
+const POSES=["neutre","neutre_parle","juge","marteau_arme","marteau_descente","marteau","marteau_rebond","pointe_gauche_mi1","pointe_gauche_mi2",
+  "pointe_gauche","pointe_gauche_parle","pointe_haut_mi2","pointe_haut","pointe_haut_parle","pouce_haut","pouce_bas","poing","carte_sort","carte",
+  "carte_parle","reflechit","sceptique","sceptique_parle","carnet","triomphe_arme","triomphe","grimace","haussement_mi","haussement","chuchote"];
+const MASQUES=["carte","carte_parle","carte_sort"];
+const CARDS=[...new Map(PR.flatMap(q=>q.cards).map(c=>[c.img||c.key,c])).values()];
+const IK=c=>c.img||c.key;   // illustration (évolution ou héros si la majorité la joue)
+const QUAD={carte:[[192,312],[313,303],[332,492],[211,502]],carte_parle:[[192,312],[313,303],[332,492],[211,502]],carte_sort:[[441,494],[581,494],[581,706],[441,706]]};
+
+// ---- Repère « Clash Royale » dès la 1re image (D124) ----
+function crTitle(cx,y,u,scale=1){
+  const ck=lerp(1.12,1,eOut(p(u,0,.4)))*scale;g.save();g.translate(cx,y);g.scale(ck,ck);g.rotate(-.02);
+  const word=(t,yy,size,c0,c1,c2)=>{g.font=`900 ${size}px "Inter Display", Inter`;g.textAlign="center";g.lineJoin="round";
+    g.lineWidth=size*.28;g.strokeStyle="#1d1a2e";g.strokeText(t,0,yy+size*.06);g.lineWidth=size*.2;g.strokeStyle="#2b2236";g.strokeText(t,0,yy);
+    const top=yy-size*.74,gr=g.createLinearGradient(0,top,0,yy);gr.addColorStop(0,c0);gr.addColorStop(.42,c1);gr.addColorStop(.46,c2);gr.addColorStop(1,c1);
+    g.fillStyle=gr;g.fillText(t,0,yy);g.lineWidth=size*.035;g.strokeStyle="rgba(255,255,255,.55)";g.save();g.beginPath();g.rect(-W,top-10,2*W,size*.22);g.clip();g.strokeText(t,0,yy);g.restore();};
+  word("CLASH",-40,104,"#ffffff","#e4e7ee","#a7adbb");word("ROYALE",65,120,"#fff1a8","#ffcc33","#e08a0c");g.restore();}
+function crFan(keys,cx,cy,u,ch=230){
+  const sp=lerp(.55,1,eOut(p(u,0,.6))),cw=ch*285/420,off=[0,-1,1,-2,2,-3].slice(0,keys.length);
+  off.map((o,i)=>[Math.abs(o),i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{const o=off[i];g.save();g.translate(cx+o*ch*.55*sp,cy+Math.abs(o)*ch*.09*sp);g.rotate(o*.15*sp);
+    g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=18;g.drawImage(IMG["card_"+keys[i]],-cw/2,-ch/2,cw,ch);g.restore();});}
+
+// ---- Plateau du cabinet (studio des Bizarreries) : bougies et bocaux qui pulsent ----
+const GLOWS=[{x:22,y:598,r:120,c:"255,190,90",f:9},{x:1058,y:586,r:120,c:"255,190,90",f:11},
+  {x:110,y:95,r:170,c:"126,224,176",f:2},{x:1030,y:930,r:130,c:"126,224,176",f:2.6},{x:120,y:1165,r:150,c:"255,200,110",f:0}];
+function set(T){g.drawImage(IMG.plateau,0,0,W,H);
+  g.save();g.globalCompositeOperation="screen";
+  GLOWS.forEach((q,i)=>{const k=q.f?(.55+.25*Math.sin(T*q.f+i)+.2*Math.sin(T*q.f*2.3+i*2)):.6;
+    const rg=g.createRadialGradient(q.x,q.y,0,q.x,q.y,q.r);rg.addColorStop(0,`rgba(${q.c},${.35*k})`);rg.addColorStop(1,`rgba(${q.c},0)`);g.fillStyle=rg;g.fillRect(q.x-q.r,q.y-q.r,2*q.r,2*q.r);});
+  g.restore();}
+const SCR={x:92,y:334,w:894,h:512};
+function screenOpen(u){set(0);}
+function screen(u,T,draw){set(T);rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.fillStyle=C.screen;g.fill();
+  g.save();rr(SCR.x,SCR.y,SCR.w,SCR.h,4);g.clip();
+  const k=eOut(p(u,0,.45));g.beginPath();g.arc(SCR.x+SCR.w/2,SCR.y+SCR.h/2,k*700,0,7);g.clip();   // ouverture en iris
+  // liseré « tapis » vert en haut de l'écran : repère de la série
+  g.fillStyle="rgba(29,107,71,.35)";g.fillRect(SCR.x,SCR.y,SCR.w,8);
+  draw();g.restore();}
+
+// ---- Renarde : buste 1024², bureau à y 830 de l'image ; x = −20 (les bras tendus atteignent x ≈ 42) ----
+const SOLO={x:-20,desk:1232,s:.66,mouth:[330,946]};
+function mouth(t){return Math.sin(t*21)+Math.sin(t*33+1.3)*.8>-.2;}
+const off=document.createElement('canvas');off.width=off.height=1024;const og=off.getContext('2d');
+function cardInHand(pose,key){  // carte du jeu incrustée dans le rectangle blanc, sous les doigts (masque)
+  const q=QUAD[pose],im=IMG["card_"+key];if(!q||!im)return null;const [tl,tr,,bl]=q,cw=285,ch=420;
+  og.setTransform(1,0,0,1,0,0);og.globalCompositeOperation="source-over";og.clearRect(0,0,1024,1024);
+  og.setTransform((tr[0]-tl[0])/cw,(tr[1]-tl[1])/cw,(bl[0]-tl[0])/ch,(bl[1]-tl[1])/ch,tl[0],tl[1]);
+  og.fillStyle="#faf6ec";og.fillRect(0,0,cw,ch);og.drawImage(im,0,0,cw,ch);
+  og.setTransform(1,0,0,1,0,0);og.globalCompositeOperation="destination-in";og.drawImage(IMG["masque_"+pose],0,0);og.globalCompositeOperation="source-over";
+  return off;}
+function renarde(pose,T,talking,{card=null,shake=0}={}){
+  let k=pose;if(talking&&IMG["renarde_"+pose+"_parle"])k=pose+"_parle";
+  const im=IMG["renarde_"+k],sz=1024*SOLO.s,br=1+.006*Math.sin(T*2.1);
+  const dx=shake?Math.sin(shake*90)*14*(1-shake):0, dy=shake?Math.cos(shake*70)*18*(1-shake):0;
+  g.save();g.translate(SOLO.x+sz/2+dx,SOLO.desk+dy);g.scale(1,br);g.translate(-sz/2,-830*SOLO.s);
+  g.drawImage(im,0,0,sz,sz);if(card){const o=cardInHand(k,card);if(o)g.drawImage(o,0,0,sz,sz);}g.restore();}
+// Poses par images clés [t, pose] ; gestes avec étapes intermédiaires (motion/patch/art/README.md)
+const KF=(u,keys)=>{let k=keys[0][1];for(const [t,v] of keys)if(u>=t)k=v;return k;};
+const G={
+  marteau:t=>[[t,"juge"],[t+.4,"marteau_arme"],[t+.6,"marteau_descente"],[t+.67,"marteau"],[t+.8,"marteau_rebond"],[t+1.1,"juge"]],
+  pointeHaut:t=>[[t,"pointe_gauche_mi1"],[t+.1,"pointe_haut_mi2"],[t+.2,"pointe_haut"]],
+  baisseHaut:t=>[[t,"pointe_haut_mi2"],[t+.1,"pointe_gauche_mi1"],[t+.2,"neutre"]],
+  pointeGauche:t=>[[t,"pointe_gauche_mi1"],[t+.1,"pointe_gauche_mi2"],[t+.17,"pointe_gauche"]],
+  pouce:(t,k)=>[[t,"pointe_gauche_mi1"],[t+.1,k]],
+  carte:t=>[[t,"carte_sort"],[t+.45,"carte"]],
+  triomphe:t=>[[t,"triomphe_arme"],[t+.18,"triomphe"]],
+  haussement:t=>[[t,"haussement_mi"],[t+.12,"haussement"]],
+};
+const shakeAt=(u,t)=>{const k=(u-t)/.35;return k>=0&&k<1?Math.max(k,.001):0;};   // secousse au coup de marteau
+
+// ---- Habillage ----
+function bug(){const t1="LES PARIS DU DIMANCHE",t2=`SEMAINE DU ${+D_.SEMAINE.from.slice(8)} AU ${+D_.SEMAINE.to.slice(8)}/${D_.SEMAINE.to.slice(5,7)}`,w1=mw(t1,28,800,F.title),w2=mw(t2,21,800),bw=w1+48;
+  rr(40,140,bw,62,10);g.fillStyle=C.feltD;g.fill();g.strokeStyle=C.brass;g.lineWidth=3;g.stroke();
+  text(t1,64,182,{size:28,weight:800,color:C.brassL,font:F.title});
+  rr(56+bw,149,w2+30,44,22);g.fillStyle=C.red;g.fill();text(t2,56+bw+(w2+30)/2,179,{size:21,weight:800,color:"#fff",align:"center"});}
+function lowerThird(kicker,title,sub,a=1){
+  const x=40-(1-eOut(clamp(a)))*960,y=1300,w=860,h=150;
+  g.save();g.shadowColor="rgba(0,0,0,.45)";g.shadowBlur=22;rr(x,y,w,h,14);g.fillStyle=C.parch;g.fill();g.restore();
+  rr(x,y,w,h,14);g.strokeStyle=C.brass;g.lineWidth=5;g.stroke();
+  const kw=mw(kicker,24,800,F.title)+44;rr(x+40,y-26,kw,48,24);g.fillStyle=C.felt;g.fill();text(kicker,x+62,y+7,{size:24,weight:800,color:C.brassL,font:F.title});
+  text(title,x+40,y+88,{size:50,weight:800,color:C.ink,font:F.title,maxW:w-70});
+  text(sub,x+40,y+128,{size:24,weight:500,color:"#5d5470",maxW:w-70});}
+function bubble(segs,x,y,w,tail,a=1,size=36){
+  if(a<=0)return; segs=segs.map(([s,c])=>[s.replace(/ ([!?;:%])/g," $1"),c]);
+  const words=[];segs.forEach(([s,c])=>s.split(/( +)/).forEach(t=>{if(t)words.push([t,c]);}));
+  const lines=[[]];let lw=0;const maxw=w-56;
+  words.forEach(([t,c])=>{const tw=mw(t,size,700);if(/^ +$/.test(t)){if(lw>0){lines[lines.length-1].push([t,c]);lw+=tw;}return;}
+    if(lw+tw>maxw&&lw>0){const Ln=lines[lines.length-1];while(Ln.length&&/^ +$/.test(Ln[Ln.length-1][0]))Ln.pop();lines.push([]);lw=0;}
+    lines[lines.length-1].push([t,c]);lw+=tw;});
+  const lh=size*1.22,h=lines.length*lh+40,s=eBack(clamp(a)),bx=clamp(tail[0]+30,x+44,x+w-44);
+  g.save();g.translate(tail[0],tail[1]);g.scale(s,s);g.translate(-tail[0],-tail[1]);g.globalAlpha*=clamp(a*3);
+  g.fillStyle="#fffaf0";g.strokeStyle=C.ink;g.lineWidth=5;rr(x,y,w,h,24);g.fill();g.stroke();
+  g.beginPath();g.moveTo(bx-26,y+4);g.lineTo(tail[0],tail[1]);g.lineTo(bx+26,y+4);g.closePath();g.fill();
+  g.beginPath();g.moveTo(bx-26,y);g.lineTo(tail[0],tail[1]);g.lineTo(bx+26,y);g.stroke();
+  lines.forEach((Ln,i)=>{let xx=x+28;Ln.forEach(([t,c])=>{text(t,xx,y+18+size+i*lh-6,{size,weight:700,color:c});xx+=mw(t,size,700);});});
+  g.restore();}
+const K=s=>[s,C.ink], V=s=>[s,"#1d7a4f"], R=s=>[s,"#c0392b"], Gd=s=>[s,"#a77a12"];
+const BUB=(segs,a)=>bubble(segs,440,990,SAFE_R-440,SOLO.mouth,a);
+const nom=c=>c.name+(c.variante?` (${c.variante})`:"");
+
+// ---- Cartes ----
+function card(key,x,y,ch,{rot=0,scale=1,glow=null,alpha=1}={}){const cw=ch*285/420;g.save();g.globalAlpha*=alpha;g.translate(x,y);g.rotate(rot);g.scale(scale,scale);
+  g.shadowColor=glow||"rgba(0,0,0,.5)";g.shadowBlur=glow?36:14;g.drawImage(IMG["card_"+key],-cw/2,-ch/2,cw,ch);g.restore();}
+function badge(type,x,y,r=22,a=1){const t=TYPE[type];g.save();g.globalAlpha*=a;g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=t.c;g.fill();
+  g.lineWidth=4;g.strokeStyle=C.ink;g.stroke();text(t.ico,x,y+r*.42,{size:r*1.15,weight:900,color:C.ink,align:"center"});g.restore();}
+function chip(x,y,r,col,rot=0){  // jeton de casino vu de dessus, légère perspective
+  g.save();g.translate(x,y);g.scale(1,.42);g.rotate(rot);
+  g.beginPath();g.arc(0,16,r,0,7);g.fillStyle="rgba(0,0,0,.45)";g.fill();
+  g.beginPath();g.arc(0,0,r,0,7);g.fillStyle=col;g.fill();g.lineWidth=3;g.strokeStyle="#1a1a1a";g.stroke();
+  for(let i=0;i<8;i++){g.save();g.rotate(i*Math.PI/4);g.fillStyle="#f6f1e3";g.fillRect(-r*.1,-r,r*.2,r*.26);g.restore();}
+  g.beginPath();g.arc(0,0,r*.62,0,7);g.strokeStyle="rgba(255,255,255,.75)";g.lineWidth=3;g.setLineDash([6,6]);g.stroke();g.setLineDash([]);
+  g.restore();}
+const CHIPS=Array.from({length:14},(_,i)=>({x:[150,232,190,850,930,890,170,910,210,870,150,930,190,890][i],
+  stack:i<3||i===6||i===8||i===10||i===12?0:1,d:.15+i*.09,col:["#c0392b","#1b1b1b","#e9e3d0","#c9a24a","#2f6fd1"][i%5]}));
+// =====================================================================================
+// Paris du Dimanche : textes, voix, scènes
+const MOIS_C=["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+const dFR=d=>{const j=+d.slice(8),m=+d.slice(5,7);return `${j===1?"1er":j} ${MOIS_FR[m-1]}`;};
+const SEM=`${+D_.SEMAINE.from.slice(8)}–${dFR(D_.SEMAINE.to)}`, SEMd=`du ${+D_.SEMAINE.from.slice(8)} au ${dFR(D_.SEMAINE.to)}`;
+const VER=`${+D_.VERIF.from.slice(8)}–${dFR(D_.VERIF.to)}`, VERd=`du ${+D_.VERIF.from.slice(8)} au ${dFR(D_.VERIF.to)}`;
+const TYP={monte:{lab:"ÇA VA MONTER",ico:"▲",c:C.buff,dit:"ça va monter !"},baisse:{lab:"ÇA VA BAISSER",ico:"▼",c:C.nerf,dit:"ça va baisser !"},
+  audace:{lab:"PARI AUDACIEUX",ico:"★",c:C.win,dit:"le pari osé !"}};
+const NB=["zéro","un","deux","trois","quatre","cinq","six","sept","huit","neuf","dix"];
+const ORD=["","premier","deuxième","troisième","quatrième","cinquième","sixième","septième","huitième","neuvième","dixième"];
+const pc2=x=>fr(x*100,2)+" %";                          // seuil du ticket, au centième de point (ce qui sera vérifié)
+const cible=q=>(q.sens===">"?"au-dessus de ":"sous ")+pc2(q.seuil);
+const wcOf=q=>(q.wincon&&q.cards.find(c=>c.id===q.wincon.id))||q.cards[q.cards.length-1];
+const deckNom=q=>"Deck "+wcOf(q).name;
+const autres=q=>q.cards.filter(c=>c.id!==wcOf(q).id).sort((a,b)=>b.elixir-a.elixir||a.name.localeCompare(b.name)).slice(0,2);
+const environ=x=>{const v=x*100,f=Math.floor(v);return v<1?fr(Math.round(v*10)/10)+" %":v-f<.5?`${f} %`:`presque ${f+1} %`;};
+const fois=r=>{const k=r<1?1/r:r,n=Math.round(k);if(k<1.8||n>10)return null;return `${Math.abs(k-n)<=.15?"":k<n?"presque ":"plus de "}${NB[n]}`;};   // « plus de cinq »
+
+// ---- Voix de la Renarde : répliques lues par motion/voix.py ; sans voix_dimanche_<date>.js, durées estimées ----
+const VX=(window.VOIX&&window.VOIX.lines)||{}, LINES=[];
+const plain=segs=>segs.map(x=>x[0]).join("");
+function line(id,segs,dit,energie){LINES.push({id,texte:dit||plain(segs),voix:"renarde",...(energie!=null?{energie}:{})});return segs;}
+const vd=id=>VX[id]?VX[id].d:LINES.find(l=>l.id===id).texte.length*.062;
+function spk(id,u0,u){const v=VX[id];if(!v)return u>u0&&u<u0+vd(id)?"m":"c";const k=Math.floor((u-u0)*30);return k>=0&&k<v.env.length&&v.env[k]==="1"?"o":"c";}
+const talk=(id,u0,u,T)=>{const s=spk(id,u0,u);return s==="o"||(s==="m"&&mouth(T));};
+const Lg={};
+Lg.accroche=line("accroche",[K("Clash Royale ! Chaque dimanche, je parie sur "),Gd("3 decks"),K(" du Top 1000. Verdict "),V("dimanche prochain"),K(" !")],
+  "Clash Royale ! Nouveau rendez-vous : chaque dimanche, je parie sur trois decks du Top 1000. Le verdict tombe le dimanche suivant !",1);
+Lg.intro=line("intro",[K("J'ai regardé "),V(`${D_.TOTAL.toLocaleString("fr-FR")} decks`),K(` du Top 1000, ${SEM}. Je parie sur leur part des decks, ${VER} !`)],
+  `Les règles : j'ai regardé tous les combats du Top 1000, ${SEMd}. Pour chaque deck, variantes comprises, je parie sur sa part des decks la semaine prochaine. On vérifie dimanche prochain !`,.7);
+PR.forEach((q,i)=>{const w=wcOf(q),[a1,a2]=autres(q),t=TYP[q.type],wr=Math.round(q.wr*100),f=fois(q.fin/q.debut);
+  let ind,indD;
+  if(q.type==="monte"){ind=[K(` ${pc2(q.usage)} des decks, `),V(`${fr(q.wr*100)} % de victoires`),K(f?`, usage ×${fr(q.fin/q.debut)} en fin de semaine !`:" et ça grimpe !")];
+    indD=`Il gagne ${wr} % de ses combats${f?`, et en fin de semaine, son usage a été multiplié par ${f.replace(/ fois$/,"")}`:", et de plus en plus de joueurs le copient"} !`;}
+  else if(q.type==="baisse"){ind=[K(` n°${q.rang} des plus joués… mais `),R(`${fr(q.wr*100)} % de victoires`),K(" !")];
+    indD=`C'est le ${ORD[q.rang]||q.rang+"e"} deck le plus joué… mais il perd plus qu'il ne gagne : ${wr} % de victoires.${q.fin<q.debut*.85?" Et il commence déjà à décrocher.":""}`;}
+  else {ind=[K(` seulement ${pc2(q.usage)} des decks… mais `),V(`${fr(q.wr*100)} % de victoires`),K(" !")];
+    indD=`Presque personne ne le joue : ${environ(q.usage)} des decks. Mais il gagne ${wr} % de ses combats !`;}
+  Lg["pari"+i]=line("pari"+i,[[`Pari n°${q.n} : `,"#a77a12"],[t.dit.replace(" !",""),t.c==C.win?"#a77a12":q.type==="monte"?"#1d7a4f":"#c0392b"],K(". "),V(deckNom(q)),K(","),...ind],
+    `Pari numéro ${NB[q.n]} : ${t.dit} Le deck ${w.name}, avec ${a1.name} et ${a2.name}. ${indD}`);
+  const miseD=q.type==="audace"?`Je parie qu'il dépassera ${fr(q.seuil*100,2)} % des decks la semaine prochaine : une fois et demie plus !`
+    :q.type==="monte"?`Je parie qu'il restera au-dessus de ${fr(q.seuil*100,2)} % des decks la semaine prochaine !`:`Je parie qu'il passera sous ${fr(q.seuil*100,2)} % des decks la semaine prochaine !`;
+  Lg["mise"+i]=line("mise"+i,[K("Mon pari : "),Gd(cible(q)),K(` des decks, ${VER} !`)],miseD,.85);});
+Lg.ticket=line("ticket",[K("Voilà mon ticket ! "),V("Et vous, vous pariez contre lequel"),K(" ? En commentaire !")],"Voilà mon ticket ! Et vous, vous pariez contre lequel ? Dites-le en commentaire !",.8);
+Lg.outro=line("outro",[K("Abonnez-vous : "),V("verdict dimanche prochain"),K(" !")],"Abonnez-vous ! Le verdict, c’est dimanche prochain !",.7);
+window.LINES=LINES;
+
+// ---- Petits éléments ----
+function hidden(x,y,ch,a,ico){const cw=ch*285/420;if(a<=0)return;g.save();g.globalAlpha*=a;rr(x-cw/2,y-ch/2,cw,ch,14);
+  const gr=g.createLinearGradient(0,y-ch/2,0,y+ch/2);gr.addColorStop(0,"#2b8a5c");gr.addColorStop(1,C.feltD);g.fillStyle=gr;g.fill();g.lineWidth=5;g.strokeStyle=C.brass;g.stroke();
+  text(ico||"?",x,y+ch*.17,{size:ch*.5,weight:900,color:C.brassL,align:"center",font:F.title});g.restore();}
+function stampP(cx,cy,u,t0,col=C.win,lab="PARIÉ"){const t=p(u,t0,t0+.22);if(t<=0)return;const s=lerp(2.3,1,eOut(t));
+  g.save();g.translate(cx,cy);g.rotate(-.1);g.scale(s,s);g.globalAlpha=clamp(t*2)*.95;const w=mw(lab,60,900,F.title)+80;
+  rr(-w/2,-52,w,104,14);g.fillStyle="rgba(20,26,51,.88)";g.fill();g.lineWidth=8;g.strokeStyle=col;g.stroke();rr(-w/2+11,-41,w-22,82,9);g.lineWidth=3;g.stroke();
+  text(lab,0,22,{size:60,weight:900,color:col,align:"center",font:F.title,spacing:5});g.restore();}
+function deckGrid(q,x,y,ch,gap,u,t0){const cw=ch*285/420;q.cards.forEach((c,k)=>{const a=eBack(p(u,t0+k*.08,t0+k*.08+.35));if(a<=0)return;
+  const cx=x+(k%4)*(cw+gap)+cw/2,cy=y+Math.floor(k/4)*(ch+gap)+ch/2,isW=c.id===wcOf(q).id;
+  card(IK(c),cx,cy,ch,{scale:a,glow:isW?TYP[q.type].c:null});
+  if(isW&&a>=1){g.save();rr(cx-cw/2,cy-ch/2,cw,ch,8);g.lineWidth=4;g.strokeStyle=TYP[q.type].c;g.stroke();g.restore();}});}
+function spark(q,x,y,w,h,u,t0){   // part des decks par jour (7 jours), 4 premiers jours / 3 derniers
+  const ds=Object.keys(q.per_day),vs=ds.map(d=>q.per_day[d]),mx=Math.max(...vs,q.seuil)*1.15,bw=w/ds.length;
+  ds.forEach((d,k)=>{const a=eOut(p(u,t0+k*.07,t0+k*.07+.3));if(a<=0)return;const bh=h*vs[k]/mx*a;
+    rr(x+k*bw+5,y+h-bh,bw-10,Math.max(bh,2),4);g.fillStyle=k>=4?TYP[q.type].c:"rgba(244,234,210,.45)";g.fill();
+    text(String(+d.slice(8)),x+k*bw+bw/2,y+h+24,{size:18,weight:700,color:C.dim,align:"center"});});
+  const la=p(u,t0+.8,t0+1.1);if(la>0){const ys=y+h-h*q.seuil/mx;g.save();g.globalAlpha*=la;g.strokeStyle=C.win;g.lineWidth=3;g.setLineDash([8,6]);
+    g.beginPath();g.moveTo(x,ys);g.lineTo(x+w,ys);g.stroke();g.setLineDash([]);g.restore();}}
+
+// ---- Scènes ----
+const GEN_KEYS=PR.map(q=>IK(wcOf(q)));
+function drawGen(u,T){
+  const bg=g.createRadialGradient(W/2,820,60,W/2,820,1250);bg.addColorStop(0,"#2b8a5c");bg.addColorStop(.6,C.felt);bg.addColorStop(1,C.feltD);g.fillStyle=bg;g.fillRect(0,0,W,H);
+  g.save();g.globalAlpha=.08;g.strokeStyle="#000";g.lineWidth=2;for(let i=-H;i<W;i+=22){g.beginPath();g.moveTo(i,0);g.lineTo(i+H,H);g.stroke();}g.restore();
+  crTitle(W/2,215,u);crFan(GEN_KEYS,W/2,500,u,190);
+  const k=lerp(.8,1,eBack(p(u,0,.45)));g.save();g.translate(W/2,830);g.scale(k,k);
+  g.font=`900 132px ${F.title}`;g.textAlign="center";g.lineJoin="round";g.lineWidth=18;g.strokeStyle="#06180f";g.strokeText("LES PARIS",0,0);
+  const gr=g.createLinearGradient(0,-100,0,10);gr.addColorStop(0,"#fff6d0");gr.addColorStop(.5,C.brassL);gr.addColorStop(1,"#b07a1a");g.fillStyle=gr;g.fillText("LES PARIS",0,0);
+  g.font=`800 88px ${F.title}`;g.lineWidth=14;g.strokeText("DU DIMANCHE",0,112);g.fillStyle=C.parch;g.fillText("DU DIMANCHE",0,112);g.restore();
+  const pl=`3 DECKS · 1 SEMAINE`,pw=mw(pl,38,800)+80;rr(W/2-pw/2,1000,pw,70,35);g.fillStyle=C.brass;g.fill();text(pl,W/2,1048,{size:38,weight:800,color:C.ink,align:"center"});
+  text(`Top 1000 · verdict le ${dFR(D_.VERIF.le)}`,W/2,1130,{size:36,weight:600,color:C.parch,align:"center",alpha:p(u,.3,.6)});
+  const cnt=[0,0];CHIPS.forEach((c,i)=>{const d=c.d*.6,t=p(u,d,d+.35);if(t<=0)return;const side=c.x<W/2?0:1,lvl=cnt[side]++;
+    chip(side?890:190,lerp(-80,1430-lvl*13,eOut(t)),58,c.col,i);});
+  const st=p(u,.85,1.05);if(st>0){const sc=lerp(2.4,1,eOut(st));g.save();g.translate(W/2,1270);g.rotate(-.12);g.scale(sc,sc);g.globalAlpha=clamp(st*2)*.92;
+    const bw=mw("1ER TICKET",70,900,F.title)+60+9*6;g.lineWidth=10;g.strokeStyle=C.win;rr(-bw/2,-62,bw,124,16);g.stroke();g.lineWidth=4;rr(-bw/2+16,-48,bw-32,96,10);g.stroke();
+    text("1ER TICKET",0,24,{size:70,weight:900,color:C.win,align:"center",font:F.title,spacing:6});g.restore();}
+}
+function sceneGenerique(u,D,T){const t0=D-.8;if(u<t0){drawGen(u,T);return;}
+  const f=eIO(p(u,t0,D-.03)),ang=f*Math.PI,sx=Math.abs(Math.cos(ang)),sc=1-.2*Math.sin(ang),back=f>=.5;
+  const bg=g.createRadialGradient(W/2,H/2,80,W/2,H/2,1200);bg.addColorStop(0,"#1b5a3c");bg.addColorStop(1,C.feltD);g.fillStyle=bg;g.fillRect(0,0,W,H);
+  if(sx>.004){g.save();g.translate(W/2,H/2);g.rotate((back?-1:1)*.06*Math.sin(ang));g.scale(sx*sc,sc);g.translate(-W/2,-H/2);
+    const r=lerp(0,60,Math.sin(ang));g.save();rr(0,0,W,H,r);g.clip();if(back)sceneIntro(0,INTRO_D,T);else drawGen(t0,T);
+    g.fillStyle=`rgba(0,0,0,${.45*(1-sx)})`;g.fillRect(0,0,W,H);g.restore();
+    g.lineWidth=14;g.strokeStyle=C.brass;g.globalAlpha=Math.sin(ang);rr(7,7,W-14,H-14,r);g.stroke();g.restore();}
+}
+// 0. Accroche : « Clash Royale » visible et dit, trois decks cachés (▲ ▼ ★)
+function sceneAccroche(u,D,T){
+  screen(1,T,()=>{const cx=SCR.x+SCR.w/2;crTitle(cx,SCR.y+100,u,.62);
+    const pl="NOUVEAU · LES PARIS DU DIMANCHE",pw=mw(pl,30,900,F.title)+70,fl=.5+.5*Math.sin(T*6);
+    rr(cx-pw/2,SCR.y+150,pw,62,31);g.fillStyle=C.red;g.fill();g.lineWidth=3;g.strokeStyle=`rgba(255,212,71,${.4+.6*fl})`;g.stroke();
+    text(pl,cx,SCR.y+192,{size:30,weight:900,color:"#fff",align:"center",font:F.title,spacing:1,maxW:SCR.w-60});
+    PR.forEach((q,i)=>{const x=510+i*180,y=SCR.y+300,a=eBack(p(u,.3+i*.2,.7+i*.2));if(a<=0)return;   // rien sous la tête (x < 440, y > 700)
+      g.save();g.translate(x,y);g.scale(a,a);g.translate(-x,-y);hidden(x,y,150,1,TYP[q.type].ico);g.restore();
+      text(`DECK N°${q.n}`,x,y+108,{size:26,weight:900,color:TYP[q.type].c,align:"center",font:F.title,alpha:p(u,.8+i*.2,1.1+i*.2)});});});
+  bug();
+  renarde(KF(u,[[0,"neutre"],...G.pointeHaut(.3)]),T,talk("accroche",ACC_SAY,u,T));
+  BUB(Lg.accroche,p(u,ACC_SAY-.05,ACC_SAY+.25));
+  lowerThird("NOUVEAU","Les Paris du Dimanche","Clash Royale · stats du Top 1000 mondial",p(u,0,.3));
+}
+// 1. Intro : les règles du jeu
+function sceneIntro(u,D,T){
+  screen(u,T,()=>{const cx=SCR.x+SCR.w/2,x=SCR.x+50,wd=SAFE_R-x-20;
+    text("LES RÈGLES",cx,SCR.y+76,{size:56,weight:900,color:C.brassL,align:"center",font:F.title,alpha:p(u,.2,.6)});
+    const R_=[["1","On regarde",`tous les combats du Top 1000, ${SEM}`],["2","On parie",`sur la part des decks de chaque deck (variantes à 1 carte près), ${VER}`],
+      ["3","Verdict",`dimanche ${dFR(D_.VERIF.le)} : gagné ou perdu, sans marge`]];
+    R_.forEach(([n,t,s],k)=>{const y=SCR.y+150+k*84,a=p(u,.8+k*.5,1.2+k*.5);if(a<=0)return;g.save();g.globalAlpha*=a;
+      g.beginPath();g.arc(x+28,y-10,28,0,7);g.fillStyle=C.brass;g.fill();text(n,x+28,y+2,{size:34,weight:900,color:C.ink,align:"center",font:F.title});
+      text(t,x+76,y-6,{size:34,weight:900,color:C.parch,font:F.title,maxW:wd-80});
+      text(s,x+76,y+32,{size:23,weight:600,color:C.dim,maxW:wd-80});g.restore();});});
+  bug();
+  renarde(KF(u,[[0,"neutre"],[2.2,"carnet"]]),T,talk("intro",INTRO_SAY,u,T));
+  BUB(Lg.intro,p(u,INTRO_SAY-.05,INTRO_SAY+.25));
+  lowerThird("LES RÈGLES",`Top 1000 · ${SEM}`,`${D_.TOTAL.toLocaleString("fr-FR")} decks observés · verdict le ${dFR(D_.VERIF.le)}`,p(u,.2,.7));
+}
+// 2. Un pari : le deck, ses chiffres, la courbe, puis la mise (tampon « PARIÉ » au coup de marteau)
+function scenePari(u,D,T,i){
+  const q=PR[i],TM=TIMES[i],t=TYP[q.type],w=wcOf(q);
+  screen(u,T,()=>{const s=SCR,ch=150,gap=10,cw=ch*285/420,X=s.x+30+4*cw+3*gap+34,Wd=SAFE_R-20-X;
+    const hl=`PARI N°${q.n} · ${t.lab} ${t.ico}`;text(hl,s.x+30,s.y+52,{size:30,weight:900,color:t.c,font:F.title,spacing:2,alpha:p(u,.1,.4)});
+    deckGrid(q,s.x+30,s.y+84,ch,gap,u,.4);
+    if(u<TM.m){
+      const rows=[["PART DES DECKS",pc2(q.usage),C.parch],["VICTOIRES",fr(q.wr*100)+" %",q.wr>=.5?C.buff:C.nerf]];
+      rows.forEach(([l,v,c],k)=>{const a=p(u,1.2+k*.3,1.5+k*.3);if(a<=0)return;text(l,X,s.y+110+k*104,{size:20,weight:900,color:C.brassL,spacing:1,alpha:a,maxW:Wd});
+        text(v,X,s.y+164+k*104,{size:54,weight:900,color:c,font:F.disp,alpha:a});});
+      text(`part des decks par jour`,X,s.y+336,{size:18,weight:700,color:C.dim,alpha:p(u,1.8,2.1),maxW:Wd});
+      spark(q,X,s.y+350,Wd,110,u,1.9);
+    } else {const v=u-TM.m;
+      const a=eBack(p(v,0,.4));g.save();g.translate(X+Wd/2,s.y+250);g.scale(a,a);g.translate(-(X+Wd/2),-(s.y+250));
+      rr(X,s.y+80,Wd,330,16);g.fillStyle=C.parch;g.fill();g.lineWidth=5;g.strokeStyle=C.brass;g.stroke();
+      g.setLineDash([10,8]);g.strokeStyle="rgba(30,23,51,.35)";g.lineWidth=2;g.beginPath();g.moveTo(X+16,s.y+150);g.lineTo(X+Wd-16,s.y+150);g.stroke();g.setLineDash([]);
+      text("TICKET N°"+q.n,X+Wd/2,s.y+128,{size:30,weight:900,color:C.ink,align:"center",font:F.title,spacing:3});
+      text("part des decks",X+Wd/2,s.y+196,{size:24,weight:700,color:"#5d5470",align:"center"});
+      text(q.sens===">"?"AU-DESSUS DE":"SOUS",X+Wd/2,s.y+246,{size:30,weight:900,color:q.type==="baisse"?"#c0392b":"#1d7a4f",align:"center",font:F.title});
+      text(pc2(q.seuil),X+Wd/2,s.y+322,{size:68,weight:900,color:C.ink,align:"center",font:F.disp});
+      text(VER,X+Wd/2,s.y+380,{size:24,weight:800,color:"#5d5470",align:"center",maxW:Wd-30});g.restore();
+      stampP(X+Wd/2,s.y+430,u,TM.st,t.c);}});
+  bug();
+  const pose=u<TM.m?KF(u,[[0,"neutre"],...G.carte(.5),[TM.m-.6,"carte_sort"],[TM.m-.3,"neutre"]]):KF(u,[[TM.m,"juge"],...G.marteau(TM.st-.67),...G.pouce(TM.st+.6,"pouce_haut")]);
+  renarde(pose,T,u<TM.m?talk("pari"+i,PARI_SAY,u,T):talk("mise"+i,TM.m+MISE_SAY,u,T),{card:u<TM.m?IK(w):null,shake:u>=TM.m?shakeAt(u,TM.st):0});
+  if(u<TM.m) BUB(Lg["pari"+i],p(u,PARI_SAY-.05,PARI_SAY+.25)); else BUB(Lg["mise"+i],p(u,TM.m+MISE_SAY-.05,TM.m+MISE_SAY+.25));
+  lowerThird(`PARI N°${q.n} · ${t.lab}`,deckNom(q),`${q.parties.toLocaleString("fr-FR")} decks joués · ${q.players} joueurs · ${SEM}`,p(u,.2,.6));
+}
+// 3. Le ticket : les trois paris
+function sceneTicket(u,D,T){
+  screen(u,T,()=>{const s=SCR,x=s.x+30,w=SAFE_R-10-x;
+    text(`LE TICKET DU ${dFR(D_.DIMANCHE).toUpperCase()}`,s.x+s.w/2,s.y+64,{size:40,weight:900,color:C.brassL,align:"center",font:F.title,spacing:3,maxW:s.w-40});
+    PR.forEach((q,i)=>{const y=s.y+142+i*104,a=p(u,.4+i*.4,.8+i*.4);if(a<=0)return;const t=TYP[q.type];g.save();g.globalAlpha*=a;
+      card(IK(wcOf(q)),x+40,y+14,92);text(deckNom(q),x+100,y,{size:30,weight:800,color:C.parch,maxW:w-360});
+      text(`${t.ico} ${t.lab.toLowerCase()}`,x+100,y+36,{size:22,weight:800,color:t.c,maxW:w-360});
+      const lab=cible(q),lw=mw(lab,26,900)+36;rr(x+w-lw,y-22,lw,52,26);g.fillStyle=t.c;g.fill();
+      text(lab,x+w-lw/2,y+13,{size:26,weight:900,color:C.ink,align:"center"});g.restore();});
+    const ta=p(u,1.8,2.2);if(ta>0)text(`verdict le ${dFR(D_.VERIF.le)} · part des decks ${VER}`,x+w,s.y+s.h-34,{size:24,weight:700,color:C.win,align:"right",alpha:ta,maxW:x+w-460});});
+  bug();
+  renarde(KF(u,[[0,"carnet"],...G.pointeGauche(TK_SAY+vd("ticket")*.4)]),T,talk("ticket",TK_SAY,u,T));
+  BUB(Lg.ticket,p(u,TK_SAY-.05,TK_SAY+.25));
+  lowerThird("LE TICKET","3 decks, 3 paris","et vous, vous pariez contre lequel ?",p(u,.2,.6));
+}
+function sceneOutro(u,D,T){
+  screen(u,T,()=>{const cx=SCR.x+SCR.w/2;
+    text("VERDICT",cx,SCR.y+82,{size:58,weight:900,color:C.brassL,align:"center",font:F.title});
+    text(`dimanche ${dFR(D_.VERIF.le)} · abonnez-vous !`,cx,SCR.y+128,{size:30,weight:600,color:C.parch,align:"center"});
+    const L=[`Paris : ${SEM}, Path of Legends, Top 1000 et adversaires (${D_.TOTAL.toLocaleString("fr-FR")} decks)`,
+      `Vérification : ${VER}, même mesure, sans marge`,"Deck = 8 cartes et variantes à 1 carte près ; miroirs exclus des victoires",
+      "Pari annulé si Supercell équilibre une des 8 cartes","API officielle Clash Royale · contenu de fan, non affilié à Supercell"];
+    L.forEach((l,k)=>text(l,cx,SCR.y+190+k*36,{size:21,weight:600,color:C.dim,align:"center",alpha:p(u,.4+k*.15,.8+k*.15),maxW:SCR.w-70}));});
+  bug();const v=vd("outro");
+  renarde(KF(u,[[0,"neutre"],[OUT_SAY+v+.3,"chuchote"]]),T,talk("outro",OUT_SAY,u,T));
+  BUB(Lg.outro,p(u,OUT_SAY-.05,OUT_SAY+.25));
+  lowerThird("LES PARIS DU DIMANCHE",`Verdict le ${dFR(D_.VERIF.le)} !`,"Clash Royale Meta Tracker",1);
+  const f=p(u,D-.8,D);if(f>0){g.fillStyle=`rgba(0,0,0,${f})`;g.fillRect(0,0,W,H);}
+}
+
+// ---- Déroulé : chaque scène dure au moins le temps de ses répliques (≥ 62 s pour TikTok) ----
+const ACC_SAY=.25,INTRO_SAY=.5,PARI_SAY=.8,MISE_SAY=.5,TK_SAY=.6,OUT_SAY=.4,T_MIN=62;
+const ACC_D=Math.max(5,ACC_SAY+vd("accroche")+.9),INTRO_D=Math.max(7,INTRO_SAY+vd("intro")+1);
+const TIMES=PR.map((q,i)=>{const m=Math.max(PARI_SAY+vd("pari"+i)+.8,6.5),st=m+MISE_SAY+Math.max(1.6,vd("mise"+i)-.4);
+  return {m,st,D:Math.max(st+2.2,m+MISE_SAY+vd("mise"+i)+1.2)};});
+const SC=[];let T0=0;const add=(fn,D,...args)=>{SC.push({fn,D,t0:T0,args});T0+=D;};
+const VOICE=[];const say=(id,u0)=>VOICE.push({id,t:T0+u0});
+say("accroche",ACC_SAY);add(sceneAccroche,ACC_D);add(sceneGenerique,2.6);
+say("intro",INTRO_SAY);add(sceneIntro,INTRO_D);
+PR.forEach((q,i)=>{say("pari"+i,PARI_SAY);VOICE.push({id:"mise"+i,t:T0+TIMES[i].m+MISE_SAY});add(scenePari,TIMES[i].D,i);});
+say("ticket",TK_SAY);add(sceneTicket,Math.max(7,TK_SAY+vd("ticket")+1.4));
+say("outro",OUT_SAY);add(sceneOutro,Math.max(5,OUT_SAY+vd("outro")+2.2,T_MIN-T0));
+const T_END=T0;
+const CUES=[];SC.forEach(sc=>{const n=sc.fn.name,t=sc.t0;
+  if(n==="sceneAccroche"){PR.forEach((_,i)=>CUES.push({t:t+.3+i*.2,k:"jeton"}));return;}
+  if(n==="sceneGenerique"){CUES.push({t:t+.1,k:"fanfare"});CHIPS.forEach(c=>CUES.push({t:t+c.d*.6+.32,k:"jeton"}));CUES.push({t:t+.85,k:"marteau"});CUES.push({t:t+sc.D-.8,k:"whoosh"});return;}
+  CUES.push({t,k:"whoosh"});
+  if(n==="sceneIntro") [0,1,2].forEach(k=>CUES.push({t:t+.8+k*.5,k:"jeton"}));
+  if(n==="scenePari"){const i=sc.args[0],q=PR[i],T_=TIMES[i];for(let k=0;k<8;k++)CUES.push({t:t+.4+k*.08,k:"jeton"});
+    CUES.push({t:t+1.9,k:q.type==="baisse"?"down":"up"});CUES.push({t:t+T_.m,k:"whoosh"});
+    CUES.push({t:t+T_.st,k:"marteau"});CUES.push({t:t+T_.st+.15,k:"jeton"});}
+  if(n==="sceneTicket"){PR.forEach((_,i)=>CUES.push({t:t+.4+i*.4,k:"jeton"}));CUES.push({t:t+1.8,k:"up",big:true});}});
+window.TIMELINE={T_END,CUES,VOICE:Object.keys(VX).length?VOICE:[],scenes:SC.map(s=>({name:s.fn.name+(s.args.length?s.args[0]:""),t0:s.t0,D:s.D}))};
+function render(T){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
+  const sc=SC.find(s=>T>=s.t0&&T<s.t0+s.D)||SC[SC.length-1];sc.fn(T-sc.t0,sc.D,T,...sc.args);}
+window.render=render;
+window.ready=Promise.all([load("plateau","../curios/art/plateau.jpg"),...POSES.map(k=>load("renarde_"+k,`art/renarde_${k}.png`)),
+  ...MASQUES.map(k=>load("masque_"+k,`art/renarde_${k}_masque.png`)),
+  ...CARDS.map(c=>load("card_"+IK(c),`../portrait/img/${IK(c)}.png`)),
+  ...["700","800","900"].map(w=>document.fonts.load(`${w} 40px "Cinzel"`)),...["500","600","700","800","900"].map(w=>document.fonts.load(`${w} 40px Inter`)),document.fonts.load('900 40px "Inter Display"')]).then(()=>true);
+if(!location.search.includes('render')) window.ready.then(()=>{const t0=performance.now();(function loop(){render(((performance.now()-t0)/1000)%T_END);requestAnimationFrame(loop)})();});
+</script></body></html>

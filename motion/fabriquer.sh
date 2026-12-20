@@ -11,6 +11,7 @@
 #   motion/fabriquer.sh docteur <AAAA-MM-JJ> [--apercu]                    « Le Diagnostic du Dr Moustache » (mi-saison ; ordonnance dans motion/docteur/ordonnances/<date>.json)
 #   motion/fabriquer.sh urgence <patch AAAA-MM-JJ> --apres <AAAA-MM-JJ> [--apercu]  « Dr Moustache – spécial urgences » (D168, équilibrage d'urgence de Supercell)
 #   motion/fabriquer.sh verdict <AAAA-MM-JJ> --paris <AAAA-MM-JJ> [--apercu]  « Les Paris du Patch – le verdict » (la Renarde ; 7 jours finissant ce jour, paris du jour --paris)
+#   motion/fabriquer.sh dimanche <dimanche AAAA-MM-JJ> [--apercu] [--enregistrer]  « Les Paris du Dimanche » (la Renarde ; 3 paris sur des decks, semaine dim → sam)
 # --apercu : données + contrôles + planche d'aperçu seulement (pas de rendu, ~15 s).
 # Sortie : motion/top10/top10_du_jour_<date>.mp4, motion/bourse/flash_bourse_<date>.mp4 ou motion/labo/labo_demolition_<date>.mp4 (≈ 3 min de rendu).
 set -euo pipefail
@@ -44,9 +45,12 @@ case "$EMISSION" in
   verdict) DIR=motion/patch; PAGE=verdict.html; DATA=$DIR/verdict_$D.js; OUT=$DIR/verdict_des_paris_$D.mp4
          [ -n "$PARIS" ] || { echo "verdict : --paris <AAAA-MM-JJ> obligatoire (jour où les paris ont été posés)"; exit 2; }
          python3 -I motion/patch/verdict.py "$PARIS" "$D" > "$DATA";;
+  # Paris du Dimanche : <dimanche> ; semaine observée = dimanche − 7 → samedi ; --enregistrer inscrit les paris dans motion/patch/dimanche.json
+  dimanche) DIR=motion/patch; PAGE=dimanche.html; DATA=$DIR/dimanche_$D.js; OUT=$DIR/paris_du_dimanche_$D.mp4
+         python3 motion/patch/dimanche.py "$D" $ENREG > "$DATA";;   # sans -I : lit les archives avec gh api (comme deck)
   pionniers) DIR=motion/pionniers; PAGE=pionniers.html; DATA=$DIR/jour_$D.js; OUT=$DIR/pionniers_$D.mp4
          python3 -I motion/pionniers/jour.py "$D" > "$DATA";;
-  *) echo "émission inconnue : $EMISSION (top10 | top10-long | flash | labo | curios | docteur | urgence | verdict | pionniers | deck | marathon)"; exit 2;;
+  *) echo "émission inconnue : $EMISSION (top10 | top10-long | flash | labo | curios | docteur | urgence | verdict | dimanche | pionniers | deck | marathon)"; exit 2;;
 esac
 echo "données : $DATA"
 # Contrôles : illustration présente pour chaque carte, nom français connu (sinon nom anglais de l'API à l'écran)
@@ -79,15 +83,15 @@ if en: print('ATTENTION nom français inconnu (ajouter dans motion/cartes.json) 
 if bad: print('ERREUR illustration manquante dans motion/portrait/img/ :',', '.join(bad)); sys.exit(1)
 PY
 # Voix (D133, D149) : les répliques de la page sont lues par motion/voix.py (Top 10, Labo, Pionniers, Compo, Urgences, Flash)
-VOIXJS=$DIR/voix_$D.js; [ "$EMISSION" = marathon ] && VOIXJS=$DIR/voix_marathon_$D.js; [ "$EMISSION" = urgence ] && VOIXJS=$DIR/voix_urgence_$D.js; 
-if [ "$EMISSION" = top10 ] || [ "$EMISSION" = top10-long ] || [ "$EMISSION" = labo ] || [ "$EMISSION" = pionniers ] || [ "$EMISSION" = deck ] || [ "$EMISSION" = marathon ] || [ "$EMISSION" = urgence ] || [ "$EMISSION" = flash ] || [ "$EMISSION" = verdict ]; then
+VOIXJS=$DIR/voix_$D.js; [ "$EMISSION" = marathon ] && VOIXJS=$DIR/voix_marathon_$D.js; [ "$EMISSION" = urgence ] && VOIXJS=$DIR/voix_urgence_$D.js; [ "$EMISSION" = dimanche ] && VOIXJS=$DIR/voix_dimanche_$D.js; 
+if [ "$EMISSION" = top10 ] || [ "$EMISSION" = top10-long ] || [ "$EMISSION" = labo ] || [ "$EMISSION" = pionniers ] || [ "$EMISSION" = deck ] || [ "$EMISSION" = marathon ] || [ "$EMISSION" = urgence ] || [ "$EMISSION" = flash ] || [ "$EMISSION" = verdict ] || [ "$EMISSION" = dimanche ]; then
   echo "window.VOIX = null;" > "$VOIXJS"
   node motion/outils.js lignes "$DIR/$PAGE?d=$D" > "$TMP/lignes.json"
   python3 -c "import piper, parselmouth" 2>/dev/null || pip install -q piper-tts praat-parselmouth   # parselmouth : relief (désactivé, D137)
   # Voix clonées du Coach (D157) et de la Biche (D161) : si la référence privée (dépôt awemenon/voix-coach à côté de celui-ci)
   # est là, environnement Python séparé pour Chatterbox (~6 Go, hors du dépôt), installé une fois par machine.
   CLONE_PY=${VOIX_CLONE_PY:-$HOME/.cache/voix-clone/bin/python}
-  REF=; case $EMISSION in deck|marathon) REF=../voix-coach/reference.wav;; top10|top10-long) REF=../voix-coach/biche/reference.wav;; urgence) REF=../voix-coach/docteur/reference.wav;; flash) REF=../voix-coach/taureau/reference.wav;; verdict) REF=../voix-coach/renarde/reference.wav;; esac
+  REF=; case $EMISSION in deck|marathon) REF=../voix-coach/reference.wav;; top10|top10-long) REF=../voix-coach/biche/reference.wav;; urgence) REF=../voix-coach/docteur/reference.wav;; flash) REF=../voix-coach/taureau/reference.wav;; verdict|dimanche) REF=../voix-coach/renarde/reference.wav;; esac
   if [ -n "$REF" ] && [ -f "$REF" ] && [ ! -x "$CLONE_PY" ]; then
     PYV=$(command -v python3.11 || command -v python3.12); echo "installation de la voix clonée ($PYV, ~6 Go, quelques minutes)"
     "$PYV" -m venv "$(dirname "$(dirname "$CLONE_PY")")" && "$CLONE_PY" -m pip install -q chatterbox-tts num2words faster-whisper

@@ -41,6 +41,11 @@ Les deux émissions sont décrites dans `docs/studio/DECISIONS.md` (D119). Tout 
   **finale** officielle de Supercell dans `motion/patch/equilibrages/<mois>.json` (clé `finale` : confirmé, adouci, retiré).
   Voix clonée de la Renarde : `../voix-coach/renarde/reference.wav` (dépôt privé). Commiter `verdict_<J>.js`, `voix_<J>.js`
   et `verdict_des_paris_<J>.mp4`.
+- **Paris du Dimanche <dimanche>** (D172, la Renarde, chaque dimanche) : `motion/fabriquer.sh dimanche <dimanche> --apercu`, puis rendu
+  avec `--enregistrer` (inscrit les 3 paris dans `motion/patch/dimanche.json`, pour le verdict et l'anti-redite). Semaine observée :
+  dimanche − 7 → samedi (archive brute, comme la Compo). Voix clonée de la Renarde (`../voix-coach/renarde/`). Commiter
+  `dimanche_<J>.js`, `voix_dimanche_<J>.js`, `dimanche.json` et `paris_du_dimanche_<J>.mp4`. Le verdict des paris de la semaine
+  précédente n'est pas encore fabriqué (à faire pour le 27/12).
 - **Flash, période choisie** (D170) : `motion/fabriquer.sh flash <J> --avant <J0>` (fenêtre 7 jours finissant J, ≥ 4 jours
   valides, comparée à celle de J0 ; ex. 14/12 contre 06/12, dernière semaine de la saison précédente).
 - **Flash <dimanche>** : semaine lundi → dimanche (fenêtre 7 jours du snapshot du dimanche, complète) comparée
