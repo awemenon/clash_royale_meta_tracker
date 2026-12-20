@@ -46,6 +46,10 @@ VOIX = {
                 "relief": 1.0, "clone": {"reference": "../voix-coach/taureau/reference.wav", "tempo": 1.25, "verif": True}},   # référence lente (10,5 car./s à 1,05)
     "ours": {"modele": "fr/fr_FR/tom/medium/fr_FR-tom-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
              "relief": 1.0, "clone": {"reference": "../voix-coach/ours/reference.wav", "tempo": 1.05, "verif": True}},
+    # Renarde des Paris du Patch (Verdict des Paris) : **voix clonée** d'un extrait fourni par l'humain (dépôt privé
+    # awemenon/voix-coach, renarde/) si la référence est présente ; sinon « Jessica » comme la Biche. Vérifiée par Whisper (D169).
+    "renarde": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 0, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
+                "relief": 1.0, "clone": {"reference": "../voix-coach/renarde/reference.wav", "tempo": 1.05, "verif": True}},
     "coach": {"modele": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", "locuteur": 1, "debit": 0.9, "regularite": 0.5, "tempo": 1.15,
               "relief": 1.0, "clone": {"reference": "../voix-coach/reference.wav", "tempo": 1.05}},
 }

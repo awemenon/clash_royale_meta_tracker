@@ -36,6 +36,11 @@ Les deux émissions sont décrites dans `docs/studio/DECISIONS.md` (D119). Tout 
   `motion/fabriquer.sh urgence <patch> --apres <J>` (J ≥ lendemain du patch ; avant = 3 jours avant le patch, après = jours
   entiers après). Voix clonée de la Chatte : `../voix-coach/docteur/reference.wav` (dépôt privé, comme le Coach).
   Commiter `urgence_<patch>.js`, `voix_urgence_<patch>.js` et `urgences_dr_moustache_<patch>.mp4`.
+- **Paris du Patch – le verdict <J>** (D171) : `motion/fabriquer.sh verdict <J> --paris <J0>` ; J = dernier jour d'une fenêtre
+  7 jours complète dans la saison du patch, J0 = jour des paris (`motion/patch/paris_<J0>.js`). Recopier d'abord la liste
+  **finale** officielle de Supercell dans `motion/patch/equilibrages/<mois>.json` (clé `finale` : confirmé, adouci, retiré).
+  Voix clonée de la Renarde : `../voix-coach/renarde/reference.wav` (dépôt privé). Commiter `verdict_<J>.js`, `voix_<J>.js`
+  et `verdict_des_paris_<J>.mp4`.
 - **Flash, période choisie** (D170) : `motion/fabriquer.sh flash <J> --avant <J0>` (fenêtre 7 jours finissant J, ≥ 4 jours
   valides, comparée à celle de J0 ; ex. 14/12 contre 06/12, dernière semaine de la saison précédente).
 - **Flash <dimanche>** : semaine lundi → dimanche (fenêtre 7 jours du snapshot du dimanche, complète) comparée
