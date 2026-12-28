@@ -1638,3 +1638,36 @@ def test_cli_last_run_trop_tot_et_manifeste(cli_world, capsys):
     assert ss.run_compute(origin, season_id="2026-11", archives_dir=out, root=root, now=now,
                           manifest=manifest) == 1
     assert "manifeste" in capsys.readouterr().out
+
+
+def test_season_summary_due():
+    due = ss.season_summary_due
+    jan = datetime(2027, 1, 7, 3, 50, tzinfo=timezone.utc)
+    last = date(2027, 1, 6)
+    assert due(jan - timedelta(days=1), True, date(2027, 1, 5), False) == ""
+    assert due(jan, True, last, False) == "2026-12"
+    assert due(jan + timedelta(days=1), True, last, False) == "2026-12"
+    assert due(jan, True, last, True) == ""
+    assert due(jan, False, last, False) == ""
+    assert due(jan, True, None, False) == ""
+    dec = datetime(2026, 12, 10, 8, tzinfo=timezone.utc)
+    assert due(dec - timedelta(minutes=1), True, date(2026, 12, 9), False) == "2026-11"
+    assert due(dec, True, date(2026, 12, 9), False) == ""
+
+
+def test_due_cli(tmp_path, monkeypatch):
+    from test_retention import _totals
+    from test_storage_contract import season_summary
+    from tracker.storage.files import FileStorage
+
+    db = tmp_path / "db"
+    store = FileStorage(db)
+    _totals(store, "2026-12", date(2026, 12, 8))
+    _totals(store, "2027-01", date(2027, 1, 6))
+    output = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    args = ["due", "--storage", "files", "--data-dir", str(db), "--now", "2027-01-07T03:50:00Z"]
+    assert ss.main(args) == 0
+    store.upsert_season_summary(season_summary())
+    assert ss.main(args) == 0
+    assert output.read_text() == "season=2026-12\nseason=\n"

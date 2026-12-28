@@ -614,3 +614,67 @@ def test_already_done_deferred_states():
     assert not retention.already_done([plain], C_NOV, RESET_DEC)  # purge de 00:17 : le report reste à tracer
     assert not retention.already_done([deferred], C_NOV)  # une trace différée n'est pas la purge non différée
     assert not retention.already_done([deferred], RESET_DEC)  # garde levée : la purge à la nouvelle coupure tourne
+
+
+def test_summary_guard_transition_and_resume(storage, capsys):
+    from test_storage_contract import season_summary
+
+    now = datetime(2027, 1, 7, 8, 17, tzinfo=UTC)
+    _, dec = _november_world(storage)
+    _totals(storage, DEC_SEASON, date(2026, 12, 8))
+
+    def passage(i):
+        at = now + i * STEP
+        _run(storage, at, gh=700 + i)
+        return retention.run_retention(storage, at + timedelta(minutes=2), 700 + i, 1)
+
+    assert passage(0).state.reason == "freeze"
+    assert _notes(storage, 700)["retention"]["deferred"] == "freeze"
+    _totals(storage, "2027-01", date(2027, 1, 6))
+    for i in (1, 2):
+        result = passage(i)
+        assert result.ran == (i == 1)
+        assert result.state.reason == "season_summary"
+        assert result.cutoff == RESET_DEC
+        retention.report(result)
+        assert "::warning::M27 purge de 2026-12 différée" in capsys.readouterr().out
+        assert dec.battle_id in storage.get_battles([dec.battle_id])
+    trace = _notes(storage, 701)["retention"]
+    assert trace["deferred"] == "season_summary"
+    assert trace["cutoff_calendar"] == "2027-01-04T08:00:00Z"
+    assert "retention" not in _notes(storage, 702)
+    storage.upsert_season_summary(season_summary())
+    after = passage(3)
+    assert after.ran and not after.deferred and after.result.battles_deleted == 1
+    assert not passage(4).ran
+
+
+def test_summary_guard_reads_only_when_needed():
+    from unittest.mock import Mock
+
+    store = Mock()
+    at = datetime(2027, 1, 7, 8, 17, tzinfo=UTC)
+    resolve = season_cutoff.effective_cutoff
+    assert not resolve(store, at - STEP).deferred
+    assert not store.mock_calls
+    store.card_totals_last_day.side_effect = [None, date(2026, 12, 8), None, None, None]
+    assert not resolve(store, AT_0817).deferred  # novembre hors garde
+    assert resolve(store, at).reason == "freeze"
+    store.get_season_summary.assert_not_called()
+    store.get_season_summary.return_value = None
+    assert resolve(store, at).reason == "season_summary"
+    store.get_season_summary.assert_called_once_with("2026-12")
+    store.get_season_summary.return_value = {"season_id": "2026-12"}
+    assert not resolve(store, at).deferred
+
+
+def test_summary_guard_first_purge_after_analysis(storage):
+    from test_storage_contract import season_summary
+
+    at = datetime(2027, 1, 7, 8, 17, tzinfo=UTC)
+    _totals(storage, DEC_SEASON, date(2026, 12, 8))
+    _totals(storage, "2027-01", date(2027, 1, 6))
+    state = season_cutoff.effective_cutoff(storage, at)
+    assert state.reason == "season_summary" and state.effective == RESET_DEC
+    storage.upsert_season_summary(season_summary())
+    assert season_cutoff.effective_cutoff(storage, at).iso() == "2027-01-04T08:00:00Z"
