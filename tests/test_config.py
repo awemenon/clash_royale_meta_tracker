@@ -368,6 +368,9 @@ def test_workflow_action_versions():
 def _steps(workflow: str) -> list[str]:
     """Blocs d'étapes du workflow (lecture texte : pas de dépendance YAML)."""
     text = (WORKFLOWS / workflow).read_text()
+    if workflow == SITE_DATA:
+        # Le job réutilisable est contrôlé intégralement à part.
+        text = text.partition("\n  season-summary:\n")[0]
     parts = text.split("\n      - ")[1:]
     return ["- " + part for part in parts]
 
@@ -496,12 +499,12 @@ def test_site_data_dispatch_only_no_schedule():
 
 
 def test_site_data_guard_timeout_concurrency_permissions():
-    """T35 : garde `vars.SITE_DATA_ENABLED` sur le seul job, sans contournement (pas de `||`) ;
+    """T35 : garde `vars.SITE_DATA_ENABLED` sur publish, sans contournement (pas de `||`) ;
     `timeout-minutes: 20` ; concurrence `site-data` sans annulation ; `contents: write` seul."""
     code = "\n".join(_code_lines(SITE_DATA))
     assert _job_timeouts(SITE_DATA) == {"publish": SITE_DATA_TIMEOUT_MIN}
     guards = [line for line in code.splitlines() if line.startswith("    if:")]
-    assert len(guards) == 1
+    assert guards[1:] == ["    if: needs.publish.outputs.season_summary_due != ''"]
     assert "vars.SITE_DATA_ENABLED == 'true'" in guards[0] and "||" not in guards[0]
     assert "github.ref == 'refs/heads/main'" in guards[0]  # §11.1 : data/ est commité sur main
     assert code.index("\n  publish:\n") < code.index(guards[0]) < code.index("\n    steps:\n")
@@ -519,7 +522,21 @@ def test_site_data_step_order_and_commands():
     cards, analyze_, commit, deploy = SITE_DATA_SECRETS["CR_API_TOKEN"], SITE_DATA_SECRETS["SUPABASE_DB_URL"], \
         "Commit de data/", SITE_DATA_SECRETS["VERCEL_DEPLOY_HOOK_URL"]
     assert names.index(cards) < names.index(analyze_) < names.index(commit) < names.index(deploy)
-    assert names[-1] == deploy
+    assert names[-2:] == [deploy, "Bilan à calculer"]
+    due = steps["Bilan à calculer"]
+    assert "        id: due" in due.splitlines()
+    assert _run_script(due).strip() == "python -m tracker.season_summary due --storage postgres"
+    code = "\n".join(_code_lines(SITE_DATA))
+    assert "      season_summary_due: ${{ steps.due.outputs.season }}" in code.splitlines()
+    assert code.split("\n  season-summary:\n")[1].strip() == """needs: publish
+    if: needs.publish.outputs.season_summary_due != ''
+    uses: ./.github/workflows/season-archive.yml
+    with:
+      season_id: ${{ needs.publish.outputs.season_summary_due }}
+      called: true
+      dry_run: false
+    secrets:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}"""
     assert _run_script(steps[cards]).strip() == "python -m tracker.cards"
     script = _run_script(steps[analyze_]).strip()
     assert script == 'python -m tracker.analyze --storage postgres --root . --git-sha "$CODE_SHA"'
@@ -538,20 +555,20 @@ def test_site_data_step_order_and_commands():
 
 
 def test_site_data_each_secret_only_in_its_step():
-    """T35 : chaque secret est lu une seule fois, dans le bloc `env:` de son étape ; aucun secret
+    """T35/T67 : secrets limités aux étapes prévues et à l’appel du bilan ; aucun secret
     au niveau du job ou du workflow, ni dans une commande (`run:`), ni dans une autre étape."""
     import re
 
     code_lines = _code_lines(SITE_DATA)
     code = "\n".join(code_lines)
-    assert sorted(re.findall(r"secrets\.([A-Za-z0-9_]+)", code)) == sorted(SITE_DATA_SECRETS)
+    assert sorted(re.findall(r"secrets\.([A-Za-z0-9_]+)", code)) == sorted([*SITE_DATA_SECRETS, "SUPABASE_DB_URL", "SUPABASE_DB_URL"])
     assert "github.token" not in code and "GITHUB_TOKEN" not in code and "toJSON(secrets" not in code
     # pas de bloc `env:` au niveau du workflow (0 espace) ni du job (4 espaces)
     assert not [line for line in code_lines if re.match(r"^( {0}| {4})env:", line)]
     steps = _named_steps(SITE_DATA)
     for secret, owner in SITE_DATA_SECRETS.items():
         for name, step in _steps_without_comments(SITE_DATA).items():
-            if name == owner:
+            if name == owner or (secret == "SUPABASE_DB_URL" and name == "Bilan à calculer"):
                 assert f"          {secret}: ${{{{ secrets.{secret} }}}}" in step.splitlines(), secret
             else:
                 assert secret not in step, (secret, name)

@@ -24,6 +24,8 @@ jobs:
     if: vars.SITE_DATA_ENABLED == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      season_summary_due: ${{ steps.due.outputs.season }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -91,3 +93,21 @@ jobs:
           curl -X POST "$VERCEL_DEPLOY_HOOK_URL" --fail --silent --show-error --output /dev/null \
             --max-time 30 --retry 3
           echo "déploiement de production demandé"
+
+      # Après publication, même si data/ est inchangé. Une erreur reste visible sans bloquer le site.
+      - name: Bilan à calculer
+        id: due
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: python -m tracker.season_summary due --storage postgres
+
+  season-summary:
+    needs: publish
+    if: needs.publish.outputs.season_summary_due != ''
+    uses: ./.github/workflows/season-archive.yml
+    with:
+      season_id: ${{ needs.publish.outputs.season_summary_due }}
+      called: true
+      dry_run: false
+    secrets:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}

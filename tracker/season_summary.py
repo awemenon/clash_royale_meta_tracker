@@ -71,7 +71,7 @@ from itertools import combinations, pairwise
 from pathlib import Path
 from typing import Any
 
-from tracker import analyze, cli, config
+from tracker import analyze, cli, config, season_cutoff
 from tracker.analyze import CardData, DailyCounts, Window
 from tracker.models import BattleRow
 
@@ -2066,14 +2066,45 @@ def run_witness(storage: Any, *, season_id: str, root: Path, git_commit: str, no
     return 0
 
 
+def season_summary_due(now: datetime, prev_has_totals: bool, current_last_day: date | None,
+                       prev_has_summary: bool) -> str:
+    """Saison à rejouer après analyse (M59), ou chaîne vide pour GitHub Actions."""
+    start, _ = config.season_of(now)
+    previous = season_cutoff.season_id(season_cutoff.previous_season_start(start))
+    if prev_has_summary or not prev_has_totals or current_last_day is None:
+        return ""
+    if current_last_day < start.date() + timedelta(days=config.CARD_STATS_RECOMPUTE_DAYS):
+        return ""
+    if previous < config.SEASON_SUMMARY_GUARD_FROM and config.season_purge_cutoff(now) == start:
+        return ""
+    return previous
+
+
+def run_due(storage: Any, now: datetime) -> int:
+    start, _ = config.season_of(now)
+    last = storage.card_totals_last_day(season_cutoff.season_id(start))
+    candidate = season_summary_due(now, True, last, False)
+    if candidate and (storage.card_totals_last_day(candidate) is None
+                      or storage.get_season_summary(candidate) is not None):
+        candidate = ""
+    line = f"season={candidate}"
+    print(line)
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with open(output, "a", encoding="utf-8") as stream:
+            print(line, file=stream)
+    return 0
+
+
 def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     parser = cli.base_parser("tracker.season_summary", "Bilan de saison (M49–M60) : calcul, validation, témoin.")
     sub = parser.add_subparsers(dest="command")
-    for name, help_text in (("compute", "rejeu, bilan, contrôles M59 (1)–(5), fichier"),
+    for name, help_text in (("due", "saison à calculer après publication"),
+                            ("compute", "rejeu, bilan, contrôles M59 (1)–(5), fichier"),
                             ("witness", "témoin season_summary du fichier commité (M59 (7))")):
         p = sub.add_parser(name, help=help_text)
-        p.add_argument("--season", required=True, help="saison AAAA-MM")
-        p.add_argument("--root", default=".", help="racine du dépôt (data/seasons, data/cards, docs)")
+        if name != "due":
+            p.add_argument("--season", required=True, help="saison AAAA-MM")
+            p.add_argument("--root", default=".", help="racine du dépôt (data/seasons, data/cards, docs)")
         p.add_argument("--storage", choices=["files", "postgres"], default="postgres")
         p.add_argument("--data-dir", help="répertoire du stockage fichiers")
         p.add_argument("--now", help="instant ISO 8601 (défaut : maintenant)")
@@ -2087,19 +2118,22 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     args = parser.parse_args(argv)
     if args.check:
         return cli.run_check(parser.prog)
-    if args.command not in ("compute", "witness"):
-        parser.error("commande attendue : compute ou witness")
+    if args.command is None:
+        parser.error("commande attendue : due, compute ou witness")
     if args.storage == "files" and not args.data_dir:
         parser.error("--storage files exige --data-dir")
     try:
         current = now or (_parse_time(args.now) if args.now else datetime.now(timezone.utc))
-        analyze.season_bounds(args.season)
+        if args.command != "due":
+            analyze.season_bounds(args.season)
     except ValueError as exc:
         parser.error(str(exc))
     from tracker.storage import open_storage
 
     storage = open_storage(args.storage, args.data_dir)
     try:
+        if args.command == "due":
+            return run_due(storage, current)
         if args.command == "compute":
             return run_compute(storage, season_id=args.season, archives_dir=Path(args.archives), root=Path(args.root),
                                now=current, manifest=Path(args.manifest) if args.manifest else None,
